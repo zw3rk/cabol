@@ -156,3 +156,7 @@ posture: concrete first-order instances, per-language spellings above.
 - Class: PARTIAL, rows=5 accepts=1/1 rejects=1/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-084-transaction-level-minting_battery.py.
 - Disclosure: paired-mint widening disclosed (rows 1-4); mint_validator callback fixed to const-True.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=5 accepts=0/1 rejects=4/4 dflt_o1_agree=True.
+- Rewrite: the spend gate is dropped (no validate_mint/1 clause, CLG-17(b) reject-all) — the paired-mint redeemer entry plus True-callback coupling (:24-40) and the minimal token-map non-emptiness (:45-47) are inexpressible (no locked-surface relation reads the tx-level redeemers list, the mint field, or a higher-order callback), and the r31 subset clause accepted 3 rows the source rejects (rows 2-4). Row 1 (source ACCEPT under the disclosed const-True callback instantiation) is a disclosed under-accept; rows 2-5 reject on both sides.

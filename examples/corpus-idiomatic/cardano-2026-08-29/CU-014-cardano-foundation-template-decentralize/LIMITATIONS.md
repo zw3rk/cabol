@@ -94,7 +94,7 @@ Lane uncertainties for the reviewer: 1. Datum-module stand-in: imports:`PlutusV3
 - tx_redeemer_constr/1 tag dispatch is pre-lock surface — pending-route (CLG-15).
 - Datum schema modules are named locked-surface imports but not resolvable products at the base commit — accepted-pending-route per A6.
 - Three same-kind datum-module imports extrapolate the attested single-schema-module import pattern (fixture vesting_datum_v1; CU-112/CU-117 vesting_params_v1) — unattested as a triple, disclosed in header.
-- Net acceptance relation is neither weaker nor stronger than the source (wider on the transfer leg, narrower on the six gapped legs) — stated in header per CLG-17; no semantic-equivalence claimed.
+- Net acceptance relation is STRICTLY STRONGER than the source r32 (narrowing; transfer leg dropped, all other legs fail-closed) — stated in header per CLG-17; no semantic-equivalence claimed.
 
 Lane uncertainties for the reviewer: 1. purpose token divergence: the pascard/abas siblings of this unit wrote "purpose: spending" with the minting half unmapped; I kept "minting+spending" per the four cardalog dual-purpose precedents — the controller may want to reconcile the unit's purpose tokens across languages. 2. Posture: I ruled fail-closed for the mint legs rather than CU-201's _ScriptInfo widening, because the overlapping tag spaces would let _ScriptInfo heads accept spending contexts under guard-free mint policies; the reasoning is in the header for the reviewer to confirm or overturn. 3. The three-datum-module import extrapolates the attested single-schema-module import pattern (fixture vesting_datum_v1; CU-112/CU-117 vesting_params_v1); a triple import is unattested. 4. The locked-surface check route was NOT run (lanes may not build/parse; controller verifies) — artifact is accepted-pending-route per A6; my checks were grep-level only.
 
@@ -166,9 +166,7 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
 - Disclosure: 4 over-accepts (countersig, token-carry, datum-update, payload-blind tag). CAP-DATUM-SCHEMA-MODULE + CAP-SIGNER-TYPED-DATUM-FIELD retired.
 
 ## r32 (lane 94, review r31 B2/B5)
-- Class: RECORDED-GAP (was PARTIAL), rows=0, refusal CLOG-E3102 (route compile).
-- The r31 "honest TransferOwnership leg exact" claim (line 165, r31 history) is
-  WITHDRAWN: the reviewer's 22-row probe shows 12 over-accept rows (only 4 were
-  disclosed) across the TransferOwnership continuing-cell, token-carried,
-  datum-update and new-owner-countersign legs. No artifact ships; nothing here
-  accepts what the original rejects. The r31 battery is retired.
+- Class: PARTIAL (was PARTIAL with 4 disclosed + 8 undisclosed over-accepts), rows=10 accepts=0/1 rejects=9/9 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-014-cardano-foundation-template-decentralize_battery.py (verify 10-row table).
+- Change: the r31 "honest TransferOwnership leg exact" claim is WITHDRAWN (reviewer's 22-row probe: 12 over-accept rows, only 4 disclosed). The leg is dropped (CU-214 posture): transfer_ownership_tag/1 keeps its tag fact, no clause selects any tag, so the entry predicate rejects every context (CLG-17(b) fail-closed, compiler warning). Sibling datum modules stay (no E3102); Revoke + all mint legs still fail-closed.
+- Disclosure: honest TransferOwnership accepts are disclosed under-accepts (row 1); countersig, token-carry, datum-update and payload-blind tag classes now both-reject. Zero over-accept rows.

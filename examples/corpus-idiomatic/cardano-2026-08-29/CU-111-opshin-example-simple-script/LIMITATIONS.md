@@ -95,3 +95,14 @@ Lane uncertainties for the reviewer: No sibling-language artifacts for CU-111 ex
   exact (15 rows). After/Before: 1ms open-bound slack x2 per leg, +inf-lower /
   -inf-upper narrowing, dead-key class (8 rows). All four r30 CROSS over-accepts
   reject under every form.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=41 accepts=14/14 rejects=25/27 dflt_o1_agree=True.
+- Rewrite: RequireAfter/RequireBefore legs read the RAW bound with its
+  closed/opened flag (after_lower_ok/2, before_upper_ok/2 over
+  tx_info_range/2; CU-214 raw-bound precedent), closing the 1ms open-bound
+  slack x4. The Sig clause carries sentinel guards (idle After >= 2^64-1,
+  idle Before <= 0), confining it to the Sig-form sidecar and closing the
+  dead-key over-accept x2. Only the +inf-lower / -inf-upper narrowings
+  remain disclosed (2 under-accept rows); nothing the source rejects is
+  accepted.

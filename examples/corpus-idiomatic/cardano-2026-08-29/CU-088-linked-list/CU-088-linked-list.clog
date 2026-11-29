@@ -91,9 +91,12 @@
 %   (source lines 219-237, 407-443) have no Horn spelling (call/1
 %   excluded, CLG-15; the CU-086 recorded disposition for
 %   validator_function).
-% Those are the whole bodies of all source helpers, so the entry clause
-% carries the expressible subset: the spending-purpose boundary head
-% with the datum left polymorphic.
+% Those are the whole bodies of all source helpers, so both spend gates
+% are DROPPED r32 (was the expressible subset: the spending-purpose
+% boundary head with the datum left polymorphic). The r31 subset clause
+% accepted every well-formed spending-purpose context — 2 over-accept rows
+% (row 3: no list-policy token; row 4: non-Element datum). The dropped
+% gates are a recorded capability gap (CLG-15), never a silent drop.
 %
 % Parameters (CLG-19, CLG-10): list_nft_policy_id, root_key,
 % node_key_prefix, node_key_prefix_length, nonce_validated,
@@ -132,37 +135,24 @@
 %
 % Net acceptance relation (CLG-17): against the module itself (library
 % functions, no validator) there is no acceptance relation to compare;
-% against any consumer spending validator wired to the spend gates the
-% exported entry accepts a strict superset — strictly weaker, no leg
-% stronger — because the source gates require the exact-one authentic
-% list input, the list-policy token-map presence (structural) or
-% absence (update), the authenticated element continuation, and the
-% callback verdicts, while the shell accepts every well-formed
-% spending-purpose context. Recorded deviation, not a silence.
+% against any consumer spending validator wired to the spend gates
+% nothing is accepted where the source rejects. Rows 1-2 (root update
+% with preserved continuation and true callbacks, source ACCEPT) are
+% disclosed under-accepts — the update leg's checks are inexpressible;
+% rows 3-6 reject on both sides.
 % Locked-form artifact: accepted-pending-route per A6 (the locked
 % fixture itself fails today's check route; HARNESS.md baseline
 % 2026-09-22; route not exercised in-lane — the controller verifies).
 
 :- module(cu088_linked_list, [linked_list/1]).
 :- use_module(cardano_plutus_v3).
-% r32 (review r31 B2): the structural-spend gates (token-map policy, continuation preservation, caller callbacks) leg is inexpressible - cu088_list_structure_v1 is the
-% unwritten schema module for that leg (no file and no embedded
-% copy exist), so `check` accepts the import by inference and
-% `compile` refuses (CLOG-E3102, route compile) at default and -O1.
-% No artifact ships; nothing here accepts what the original rejects.
-:- use_module(cu088_list_structure_v1).
 
 :- plutus(v3).
 :- export_validator(linked_list/1).
 
-% The head exposes the complete outer V3 path the spending half of this
-% library constrains: the spending purpose of the calling validator.
-% The spent output reference, the TxInfo (whose inputs, outputs and
-% mint the source walks with no locked-surface relation), the calling
-% validator's redeemer, and the spent datum are named ignores, each
-% checked by its enclosing schema (LD-D1, CLG-05).
-linked_list(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))
-).
+% No clause is given for linked_list/1 (CLG-17(b) reject-all): every
+% body construct of both spend gates is inexpressible (paragraphs above),
+% and an unconstrained spending clause accepts spends the gated library
+% rejects. With zero clauses the entry has no solution for any context,
+% so every spend rejects fail-closed (LD-D1: no solution rejects).
+% Non-spending purposes reject in both source and artifact.

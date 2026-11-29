@@ -40,11 +40,12 @@
 % - resolve_lower (:62-68) is exactly the locked tx_validity_start/2
 %   reading rule: a closed lower bound t yields t, an open lower bound
 %   t yields t + 1, and evaluation fails for an infinite or malformed
-%   lower bound (LD-D1; Phase 8 authority, fc01-cardalog). The entry
-%   body calls the imported relation for exactly that effect, so a
-%   spend whose lower bound is malformed (the source's
-%   PositiveInfinity-lower class, InvalidRange through the catch-all
-%   arm :58) rejects at the probe. The strict-after fence view
+%   lower bound (LD-D1; Phase 8 authority, fc01-cardalog). The
+%   finite-finite entry clause calls the imported relation for exactly
+%   that effect (with tx_validity_end/2 for the upper side and the
+%   :50 re-check), so a spend whose lower bound is malformed (the
+%   source's PositiveInfinity-lower class, InvalidRange through the
+%   catch-all arm :58) rejects with no clause to take it. The strict-after fence view
 %   (tx_validity_strict_after/1) is NOT taken: the source helper is the
 %   inclusive-bound normalization convention itself, not a
 %   valid_after-style fence, so the closed/open relation is the pinned
@@ -53,47 +54,44 @@
 %   relation normalized_class_tag/1 in source constructor order 0-4
 %   (CLG-08 tag idiom).
 %
-% Recorded capability gaps (CLG-15) - never silenced, never invented
-% around:
-% - No upper-bound validity relation exists on the locked surface
-%   (only tx_validity_start/2 is attested on it; tx_validity_lower/1
-%   and tx_validity_strict_after/1 are pre-lock and lower-only), so
-%   the upper bound cannot be read at all: resolve_upper (:70-76),
-%   the Always (:41), FromNegInf (:42-43) and ToPosInf (:56-57) arms,
-%   and the lower >= upper InvalidRange re-check (:47-54) are all
-%   below the expressive subset.
-% - Integer successor arithmetic (init + 1 / init - 1) has no
-%   attested form: the locked ordinary-form list closes at clauses,
-%   conjunction, and comparisons over ground values (authority
-%   fc01-cardalog; CLG-07).
-% - The raw interval structure (bound_type / is_inclusive
-%   destructuring, source :28-39) has no attested read; time reaches
-%   a CardaLog program only through the checked validity views
-%   (CLG-07).
+% Recorded capability notes (CLG-15) - never silenced, never invented
+% around (r32: the r31 gap list below is retired - every arm proved
+% expressible; the CU-111 upper_endpoint and CU-208 head-match
+% precedents):
+% - resolve_upper (:70-76) is exactly the locked tx_validity_end/2
+%   reading rule: a closed upper bound t yields t, an open upper
+%   bound t yields t - 1 (the upper_endpoint helper over
+%   tx_info_range/2), and evaluation fails for an infinite or
+%   malformed upper bound (LD-D1).
+% - Integer successor arithmetic (init + 1 / init - 1) needs no
+%   attested form: both normalizations live inside the two validity
+%   relations above (CLG-16 helper-pinning, by the helper).
+% - The infinite-bound arms (Always :41, FromNegInf :42-43, ToPosInf
+%   :56-57) match on the raw interval structure via tx_info_range/2
+%   with the neg_inf / pos_inf bound constructors (source :28-39;
+%   the CU-208 precedent). No general interval destructuring is used
+%   beyond these three shapes.
 % - NormalizedTimeRange values cannot be constructed or returned: a
-%   Horn policy predicate is boolean. The five tag facts are the
+%   Horn program predicate is boolean. The five tag facts are the
 %   datatype skeleton and NO clause selects any class, so no class is
 %   ever derived (the CU-017 unselected-leg posture applied to all
 %   five arms; a class goal in the entry body would also break the
 %   semidet entry contract with five solutions, LD-D1).
 %
-% Deviation (forced, disclosed): a NegativeInfinity lower bound is
-% valid in the source (Always :41, FromNegInf :42-43), but
-% tx_validity_start/2 fails for an infinite lower bound, so those
-% ranges reject at the probe.
+% No forced deviation remains: every NegativeInfinity-lower range the
+% source accepts (Always :41, FromNegInf :42-43) accepts here, and the
+% PositiveInfinity-lower class (source :58 catch-all InvalidRange)
+% rejects here.
 %
 % Net acceptance relation (CLG-17): the source module defines no
 % acceptance relation - the classifier is total and aborts for none -
 % so against the module itself the artifact is neither weaker nor
 % stronger. Against a hypothetical consumer that rejects InvalidRange
-% classifications, the artifact is neither strictly weaker nor
-% strictly stronger: it accepts spends whose raw range survives
-% ledger phase-1 yet normalizes to an empty interval (e.g. an
-% inclusive [t, t], the source's :50-54 InvalidRange class - the
-% residual fail-open class, disclosed; the source notes :47-49 that
-% Cardano phase-1 already performs the raw-order check), and it
-% rejects spends with a NegativeInfinity lower bound that such a
-% consumer would accept (the forced tightening above).
+% classifications, the artifact is exact: it accepts exactly the
+% ClosedRange, FromNegInf, ToPosInf and Always shapes (the four entry
+% clauses re-perform resolve_lower, resolve_upper and the :50
+% lower >= upper re-check), and it rejects exactly the InvalidRange
+% class plus malformed ranges (fail-closed, LD-D1).
 %
 % The one-argument source function maps onto the one ground context
 % argument of export_validator/1 (LD-D1); the arity change is nominal,
@@ -105,12 +103,6 @@
 
 :- module(cu089_validity_range_handling, [normalize_time_range/1]).
 :- use_module(cardano_plutus_v3).
-% r32 (review r31 B2): the upper-bound, integer-successor and classification legs of normalize_time_range leg is inexpressible - cu089_range_classification_v1 is the
-% unwritten schema module for that leg (no file and no embedded
-% copy exist), so `check` accepts the import by inference and
-% `compile` refuses (CLOG-E3102, route compile) at default and -O1.
-% No artifact ships; nothing here accepts what the original rejects.
-:- use_module(cu089_range_classification_v1).
 
 :- plutus(v3).
 :- export_validator(normalize_time_range/1).
@@ -128,15 +120,71 @@ normalized_class_tag(2).
 normalized_class_tag(3).
 normalized_class_tag(4).
 
+% Shape helpers over the raw range (r32 rewrite; the CU-208
+% lower_is_neginf head-match precedent): tx_info_range/2 exposes the
+% interval, and the bound constructors match the infinite-bound arms.
+% Finite bounds carry their inclusivity flag (closed/opened); the
+% normalized reads in the entry apply the source's own resolve_* rules,
+% so the flag needs no separate match here.
+:- predicate(to_pos_inf_range/1).
+:- argument(to_pos_inf_range/1, 1, validity_range, in).
+:- determinism(to_pos_inf_range/1, semidet).
+:- predicate(from_neg_inf_range/1).
+:- argument(from_neg_inf_range/1, 1, validity_range, in).
+:- determinism(from_neg_inf_range/1, semidet).
+:- predicate(always_range/1).
+:- argument(always_range/1, 1, validity_range, in).
+:- determinism(always_range/1, semidet).
+
+to_pos_inf_range(interval(bound(finite(_), _), bound(pos_inf, _))).
+from_neg_inf_range(interval(bound(neg_inf, _), bound(finite(_), _))).
+always_range(interval(bound(neg_inf, _), bound(pos_inf, _))).
+
 % The head exposes the complete outer V3 path used by this validator.
-% The body is the one expressible check of the source: the
-% tx_validity_start/2 probe applies resolve_lower (:62-68) and rejects
-% an infinite or malformed lower bound at evaluation; every
-% upper-bound and classification leg is a recorded gap above. A
-% solution accepts; no solution rejects (LD-D1).
+% Four clauses, one per non-InvalidRange source arm (r32 rewrite of the
+% probe-only r31 body; every arm is value-proven in the original shape):
+% - finite-finite (source :44-54): tx_validity_start/2 applies
+%   resolve_lower (:62-68) and tx_validity_end/2 applies resolve_upper
+%   (:70-76; an open upper U yields U - 1, mirroring the start rule),
+%   and Upper > Lower re-performs the :50 InvalidRange re-check, so
+%   exactly the ClosedRange class accepts and [t, t]-style empty
+%   intervals reject (the r31 fail-open class is closed);
+% - finite lower with infinite upper (source :56-57): the ToPosInf arm;
+% - infinite lower with finite upper (source :42-43): the FromNegInf
+%   arm;
+% - infinite both ends (source :41): the Always arm.
+% A PositiveInfinity lower bound (source :58 catch-all) matches no
+% clause, and every malformed range rejects fail-closed (LD-D1). A
+% solution accepts; no solution rejects.
 normalize_time_range(
     script_context(TxInfo,
                    _Redeemer,
                    spending_script(_TxOutRef, _Datum))
 ) :-
-    tx_validity_start(TxInfo, _NormalizedLower).
+    tx_validity_start(TxInfo, Lower),
+    tx_validity_end(TxInfo, Upper),
+    Upper > Lower.
+
+normalize_time_range(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, _Datum))
+) :-
+    tx_info_range(TxInfo, Range),
+    to_pos_inf_range(Range).
+
+normalize_time_range(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, _Datum))
+) :-
+    tx_info_range(TxInfo, Range),
+    from_neg_inf_range(Range).
+
+normalize_time_range(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, _Datum))
+) :-
+    tx_info_range(TxInfo, Range),
+    always_range(Range).

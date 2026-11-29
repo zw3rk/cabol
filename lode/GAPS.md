@@ -12,7 +12,15 @@
   nested cases load, 1023 fail); constants keep the full type-tree
   count; var/builtin/error leaves stay transparent; depth 1024
   loads, 1025 refuses. CABOL CU-059 `-O1` improves under the fixed
-  metric (guard no longer overcounts wide spines).
+  metric (the r14 guard under-counted wide spines as 1, so BASE
+  emitted a 1055-deep unloadable artifact; per-Apply counts more and
+  HEAD rescues it to a loadable artifact).
+
+- CABOL lane status (lane 94 r32): CU-059 `-O1` (BASE 1055-deep
+  unloadable, HEAD rescued to depth 607), CU-229 `-O1`, and CU-044
+  (default) are still PENDING — HEAD timed out on the loaded host;
+  queue/run evidence lives only in review-r31/xlang2/
+  (queue.out, run.sh) and review-r31/REVIEW.md rows 71-73, 115.
 
 ## 2026-11-26 lane 94 r30 CardaLog review-r28 REVISE width-rule close-out (branch family/cardalog-count-20261114)
 

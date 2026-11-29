@@ -1,1 +1,0 @@
-:- constructor(time_lock_datum, 0, time_lock_datum(integer, payment_key_hash, payment_key_hash)).

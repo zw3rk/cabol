@@ -13,7 +13,7 @@ deviation — never a silent simplification.
 - Iteration gaps (ABA-13): requireStrictlyAscending :625-632, requireDistinct :640-645, lovelace fold :464-467, donation/reclaimer zip fold :551-578.
 - Donation time fence isEntirelyBefore (:376-379, also inside both mint surfaces) reads the validity upper bound (pinned copy v1 Contexts.scala:264-270) — no surface spelling; full-interval access remains a gap.
 - Datum arithmetic (totalSum+amount :392, withdrawn+total :484/:584) unattested on this surface — dropped; needed only inside already-dropped legs.
-- Recipient field type coarsened: the source datum declares Recipient PubKeyHash (:36); the artifact's schema note and signer leg spell PaymentKeyHash, the surface's signer type (Ctx.Signers is LIST OF PaymentKeyHash, LD-A3) — nominal coarsening per the CU-008 sibling precedent, disclosed in the artifact header schema note (review N-1, W2-r1).
+- Recipient field type coarsened: the source datum declares Recipient PubKeyHash (:36); the artifact's schema note spells PaymentKeyHash (signer leg dropped r32), the surface's signer type (Ctx.Signers is LIST OF PaymentKeyHash, LD-A3) — nominal coarsening per the CU-008 sibling precedent, disclosed in the artifact header schema note (review N-1, W2-r1).
 - Donation-UTxO validator runs reject at the DIM where the source accepts membership-holding runs (:317-322, :356-361) — instance/trust deviation disclosed in the artifact comments; net relation unchanged.
 - Net acceptance relation: the artifact accepts no spends — strictly stronger than the source; the spelled Withdraw/Reclaim legs still end in fail-closed REJECT (ABA-22 rung b) because neither pair bounds a payout.
 
@@ -40,14 +40,14 @@ Lane uncertainties for the reviewer: I did not run the parser or compiler (lane 
 - Redeemer payloads (amount, three O(1) indices, donationInputIndices/reclaimerOutputIndices lists) unreachable - tag-only dispatch (CLG-15 redeemer-payload gap).
 - Donate leg fail-closed (CLG-17b): continuing-output, donation-output, mint, DonationDatum and upper-bound-clock checks all inexpressible; a tag-only clause would let anyone drain the campaign pot.
 - Reclaim leg fail-closed (CLG-17b): clock+goal expressible but authority (token custody) and destination checks inexpressible; a clause would authorize unverified pot drains by any party.
-- Withdraw leg strictly wider: dropped input/ref equality (line 294), NFT presence (303, 607-618), ascending-index guard (460, 620-632), donation-lovelace sum (463-467), recipient-output routing (469-478), burn verification (480, 647-672), partial-withdrawal datum rebuild + NFT preservation (483-505).
+- Withdraw leg DROPPED r32 (CU-214 posture): the r31 expressible subset accepted garbage-index spends the source rejects; the remaining branch checks - input/ref equality (line 294), NFT presence (303, 607-618), ascending-index guard (460, 620-632), donation-lovelace sum (463-467), recipient-output routing (469-478), burn verification (480, 647-672), partial-withdrawal datum rebuild + NFT preservation (483-505) - are all inexpressible (no input/output/value/mint or redeemer-payload relations). No clause selects any tag; honest Withdraw accepts are disclosed under-accepts.
 - Donation-input else-branches of Withdraw/Reclaim (source lines 317-322, 356-361) always reject: payload-list membership inexpressible and spent DonationDatum fails the six-field head (recorded tightening).
 - Donate's isEntirelyBefore(deadline) upper-bound clock inexpressible (no upper-bound relation; CU-006 Bid gap) - moot within the fail-closed leg.
 - Source inline error-string constants have no message channel; every rejection is ordinary clause failure (LD-D1).
 - Schema modules cardano_plutus_v3/crowdfunding_datum_v1 are not yet resolvable products and today's check route rejects locked forms - accepted-pending-route (A6); compile/plan verification not run by this lane, controller owns it.
 - tx_redeemer_constr/1 and tx_validity_strict_after/1 are pre-lock attested, pending-route forms (CLG-08/09, CLG-16).
 - LD-D3 Prolog-shaped directive forms are authority-sanctioned supplemental, not fixture-attested (CLG-12).
-- Net acceptance relation (CLG-17): neither weaker nor stronger than the source - Withdraw campaign branch strictly wider; Donate, Reclaim, Create-on-spend, donation-input else-branches, and both minting purposes strictly narrower.
+- Net acceptance relation (CLG-17): STRICTLY STRONGER than the source (narrowing) - every spending leg fails closed (Withdraw dropped r32; Donate, Reclaim, Create-on-spend tag-only; donation-input else-branches reject at the six-field head) and both minting purposes are uncovered; nothing is accepted that the source rejects.
 
 Lane uncertainties for the reviewer: 1. Scalus grounding: the corpus-vendored scalus Contexts.scala (ea3f939bdc3b) is Scalus 1.1.0 while the templates pin 0.18.2 (crowdfund/fullstack/scalus/build.sbt:6); the strict mapping rests primarily on the r1/r2-accepted CU-006/CU-040 precedent plus the unit driver's deadline+1000ms scheduling (CrowdfundingEmulatorTest.scala:462), with the vendored definition as corroboration. 2. TotalSum >= Goal compares two head-bound datum fields; no canonical artifact shows that exact shape (precedents compare a relation-bound var against a head-bound var) - judged within CLG-07's both-sides-ground law; reviewer attention invited. 3. Module/entry/datum-module names are lane choices per CLG-02/CLG-14; controller reconciles. 4. Checks not run by this lane: no compiler/parser invocation (forbidden here); locked forms are accepted-pending-route per A6 regardless.
 
@@ -100,3 +100,9 @@ Lane uncertainties for the reviewer: 1) require Datum.totalSum >= Datum.goal: >=
 - Class: PARTIAL, rows=8 accepts=0/0 rejects=7/8 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-012-cardano-foundation-template-crowdfund-sc_battery.py.
 - Disclosure: Withdraw faithful on sig/sum/window; Donate/Reclaim fail-closed, minting uncovered; garbage-index Withdraw disclosed accept-more.
+
+## r32 (lane 94, review r31 B2/B5)
+- Class: PARTIAL (was PARTIAL with 1 over-accept), rows=9 accepts=0/1 rejects=8/8 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-012-cardano-foundation-template-crowdfund-sc_battery.py (verify 9-row table).
+- Change: Withdraw leg dropped (CU-214 posture) - the r31 subset clause's garbage-index over-accept is closed by removing the clause; no clause selects any tag, so the entry predicate rejects every context (CLG-17(b) fail-closed, compiler warning).
+- Disclosure: honest Withdraw accepts are disclosed under-accepts (row 9); Donate/Reclaim fail-closed, minting uncovered. Zero over-accept rows.

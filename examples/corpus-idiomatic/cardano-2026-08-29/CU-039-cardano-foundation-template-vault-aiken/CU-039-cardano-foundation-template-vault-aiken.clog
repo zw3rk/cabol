@@ -51,32 +51,37 @@
 % (cocktail/vodka_extra_signatories, vault.ak:7,67,77,95) and becomes the
 % imported tx_signer/2 relation (CLG-06), as in CU-041.
 %
-% Expressible subset (CLG-17 rung (a), CU-019 posture): the three redeemer
-% tag selections, the owner-signature test, FINALIZE's Some-datum head
-% requirement (expect Some(withdraw_datum) = datum, vault.ak:75, spelled as
-% the just(vault_datum(...)) head; Nothing fails the head match, CLG-03),
-% and the strict FINALIZE clock. R31 pins (B1 exact-shape idiom,
-% test_locked_claim_preimage): every leg carries the
-% not(redeemer_field_value(Redeemer, 0, _)) arity gate (the source casts
-% the redeemer to Action, vault.ak:20-24), and WITHDRAW/CANCEL pin the
-% spent datum to nothing | just(vault_datum(_)) (the source casts it to
-% Option<WithdrawDatum>, vault.ak:31). The WITHDRAW/CANCEL conservation check
-% (find_input resolution vault.ak:46,86; own-address output filter and
-% lovelace sum vault.ak:47-51,88-92; equality vault.ak:66,94) and WITHDRAW's
-% continuing-output lock_time-already-past checks (vault.ak:52-64) have no
-% attested relations (CU-019 recorded the same find_input/own-output gap);
-% they are capability gaps (CLG-15), never silent drops.
+% Expressible subset (CLG-17 rung (a), CU-019 posture): the FINALIZE
+% redeemer tag selection, the owner-signature test, FINALIZE's Some-datum
+% head requirement (expect Some(withdraw_datum) = datum, vault.ak:75,
+% spelled as the just(vault_datum(...)) head; Nothing fails the head
+% match, CLG-03), and the strict FINALIZE clock. The FINALIZE clause
+% carries the not(redeemer_field_value(Redeemer, 0, _)) arity gate (the
+% source casts the redeemer to Action, vault.ak:20-24; the r31 B1
+% exact-shape idiom, test_locked_claim_preimage).
 %
-% Net acceptance relation (CLG-17): with deployment values bound, FINALIZE
-% is neither weaker nor stronger than the source (the source states no
-% output checks on FINALIZE either, vault.ak:71-73); WITHDRAW and CANCEL
-% are weaker than the source (conservation and continuing-output checks
-% inexpressible), still gated by the owner signature. As written — the
-% placeholder deployment relations unsatisfied — the artifact accepts
-% nothing (reject-all pending deployment instantiation, the CU-019
-% posture). Any other script purpose fails (source else(_) -> fail,
-% vault.ak:101-103); here that is ordinary clause failure of the
-% spending_script head (LD-D1).
+% r32 DROPPED legs (CU-214 precedent). WITHDRAW (Constr 0) and CANCEL
+% (Constr 2) have no clause: their owner-signature halves were
+% expressible but the conservation check (find_input resolution
+% vault.ak:46,86; own-address output filter and lovelace sum
+% vault.ak:47-51,88-92; equality vault.ak:66,94) and WITHDRAW's
+% continuing-output lock_time-already-past checks (vault.ak:52-64) have no
+% attested relations (CU-019 recorded the same find_input/own-output
+% gap) and no guard on the locked surface can close them (CLG-15), so the
+% legs are dropped, not approximated: the r31 clauses accepted
+% conservation-breaking and continuing-output-violating spends the source
+% rejects (five over-accept rows). The honest WITHDRAW/CANCEL accepts the
+% source grants are disclosed under-accepts.
+%
+% Net acceptance relation (CLG-17): with deployment values bound, nothing
+% is accepted where the source rejects. FINALIZE is neither weaker nor
+% stronger than the source (the source states no output checks on
+% FINALIZE either, vault.ak:71-73). As written — the placeholder
+% deployment relations unsatisfied — the artifact accepts nothing
+% (reject-all pending deployment instantiation, the CU-019 posture). Any
+% other script purpose fails (source else(_) -> fail, vault.ak:101-103);
+% here that is ordinary clause failure of the spending_script head
+% (LD-D1).
 %
 % The imported datum module cu039_vault_datum_v1 carries the source WithdrawDatum
 % {lock_time: Int} (vault.ak:26-28) as vault_datum/1 under the
@@ -92,12 +97,6 @@
 :- module(cu039_cardano_foundation_template_vault_aiken, [vault/1]).
 :- use_module(cardano_plutus_v3).
 :- use_module(cu039_vault_datum_v1).
-% r32 (review r31 B2): the value-conservation and continuing-output legs leg is inexpressible - cu039_conservation_v1 is the
-% unwritten schema module for that leg (no file and no embedded
-% copy exist), so `check` accepts the import by inference and
-% `compile` refuses (CLOG-E3102, route compile) at default and -O1.
-% No artifact ships; nothing here accepts what the original rejects.
-:- use_module(cu039_conservation_v1).
 
 :- plutus(v3).
 :- export_validator(vault/1).
@@ -109,24 +108,12 @@
 % (R4-P2 re-expression): exactly one deployment value, not an enumeration —
 % the same single-value cool-down producer the out/semidet LD-D3 triple
 % declared before; type-by-use pins it integer at the FINALIZE comparison.
-:- predicate(withdraw_tag/1).
-:- argument(withdraw_tag/1, 1, integer, in).
-:- determinism(withdraw_tag/1, semidet).
 :- predicate(finalize_tag/1).
 :- argument(finalize_tag/1, 1, integer, in).
 :- determinism(finalize_tag/1, semidet).
-:- predicate(cancel_tag/1).
-:- argument(cancel_tag/1, 1, integer, in).
-:- determinism(cancel_tag/1, semidet).
-:- predicate(selected_withdraw/1).
-:- argument(selected_withdraw/1, 1, integer, out).
-:- determinism(selected_withdraw/1, semidet).
 :- predicate(selected_finalize/1).
 :- argument(selected_finalize/1, 1, integer, out).
 :- determinism(selected_finalize/1, semidet).
-:- predicate(selected_cancel/1).
-:- argument(selected_cancel/1, 1, integer, out).
-:- determinism(selected_cancel/1, semidet).
 % r29 rewrite: the owner key hash is identity (SUB-PARAM-1 forbids it in
 % source AND sidecars), so vault_owner/1 is the disclosed LD-D4
 % placeholder fact (CU-029 precedent), not a clauseless carrier.
@@ -141,25 +128,16 @@
 :- argument(vault_wait_time/1, 1, integer, out).
 
 % Action = WITHDRAW | FINALIZE | CANCEL — Constr 0/1/2 in declaration
-% order (vault.ak:20-24). Neither deployment home carries a fabricated
-% value: vault_owner/1 is the clauseless relation (CLG-19.3, CU-019
-% posture) and vault_wait_time/1 the CLG-28 param whose value rides the
-% deployment sidecar (SUB-PARAM-1).
-withdraw_tag(0).
+% order (vault.ak:20-24); only FINALIZE (Constr 1) is dispatched here,
+% WITHDRAW and CANCEL having no clause (r32 drop, see header). Neither
+% deployment home carries a fabricated value: vault_owner/1 is the
+% clauseless relation (CLG-19.3, CU-019 posture) and vault_wait_time/1
+% the CLG-28 param whose value rides the deployment sidecar (SUB-PARAM-1).
 finalize_tag(1).
-cancel_tag(2).
-
-selected_withdraw(Action) :-
-    tx_redeemer_constr(Action),
-    withdraw_tag(Action).
 
 selected_finalize(Action) :-
     tx_redeemer_constr(Action),
     finalize_tag(Action).
-
-selected_cancel(Action) :-
-    tx_redeemer_constr(Action),
-    cancel_tag(Action).
 
 % Disclosed deployment placeholder (CU-029 LD-D4 convention): the source
 % fixes no owner key (vault.py:244-249 applies waitTime per deployment;
@@ -169,42 +147,10 @@ vault_owner(
     pkh('00000000000000000000000000000000000000000000000000000000')
 ).
 
-% WITHDRAW (Constr 0) — schedule (or re-schedule) a withdrawal. The
-% expressible core is the owner signature; the conservation rule and the
-% continuing-output lock_time-already-past checks are recorded gaps (see
-% header). The source casts the Aiken datum to Option<WithdrawDatum>
-% (vault.ak:31), so a malformed spent datum (e.g. Some(I 5)) fails the
-% source (r30 row 10); the two clauses below pin the datum to exactly the
-% shapes the source accepts - absent, or a well-formed vault_datum -
-% while a non-Spending purpose still fails the head match (LD-D1).
-% The redeemer arity gate not(redeemer_field_value(Redeemer, 0, _)) pins
-% Constr 0 [] (B1 idiom; the source casts the redeemer to Action,
-% vault.ak:20-24, so Constr 0 [I 1] fails there - r30 row 11).
-vault(
-    script_context(
-        TxInfo,
-        Redeemer,
-        spending_script(_TxOutRef, nothing)
-    )
-) :-
-    selected_withdraw(Action),
-    not(redeemer_field_value(Redeemer, 0, _)),
-    tx_signer(TxInfo, Owner),
-    vault_owner(Owner).
-
-vault(
-    script_context(
-        TxInfo,
-        Redeemer,
-        spending_script(_TxOutRef,
-                        just(vault_datum(_LockTime)))
-    )
-) :-
-    selected_withdraw(Action),
-    not(redeemer_field_value(Redeemer, 0, _)),
-    tx_signer(TxInfo, Owner),
-    vault_owner(Owner).
-
+% r32 (CU-214 precedent): WITHDRAW (Constr 0) has no clause - the leg
+% is dropped, see header. Owner-signed scheduling spends reject here;
+% the honest WITHDRAW accepts are disclosed under-accepts.
+%
 % FINALIZE (Constr 1) — the owner collects after the full cool-down. The
 % head requires the Some WithdrawDatum the source expects (vault.ak:75);
 % Nothing fails the head match (CLG-03). The comparison is vodka
@@ -227,33 +173,6 @@ vault(
     int_add(WaitTime, LockTime, CoolEnd),
     From > CoolEnd.
 
-% CANCEL (Constr 2) — abort a scheduled withdrawal. The owner-signature
-% half is expressed; the conservation half (same rule as WITHDRAW,
-% vault.ak:82-84,88-94) is a recorded gap (see header). The spent datum
-% takes the same two shapes as WITHDRAW (Option<WithdrawDatum>,
-% vault.ak:31) and the redeemer the same arity gate (r30 rows 10/11
-% apply to every leg through the shared Aiken casts).
-vault(
-    script_context(
-        TxInfo,
-        Redeemer,
-        spending_script(_TxOutRef, nothing)
-    )
-) :-
-    selected_cancel(Action),
-    not(redeemer_field_value(Redeemer, 0, _)),
-    tx_signer(TxInfo, Owner),
-    vault_owner(Owner).
-
-vault(
-    script_context(
-        TxInfo,
-        Redeemer,
-        spending_script(_TxOutRef,
-                        just(vault_datum(_LockTime)))
-    )
-) :-
-    selected_cancel(Action),
-    not(redeemer_field_value(Redeemer, 0, _)),
-    tx_signer(TxInfo, Owner),
-    vault_owner(Owner).
+% r32 (CU-214 precedent): CANCEL (Constr 2) has no clause - the leg is
+% dropped, see header. Owner-signed abort spends reject here; the honest
+% CANCEL accepts are disclosed under-accepts.

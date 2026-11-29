@@ -80,3 +80,14 @@ Lane uncertainties for the reviewer: The None-arm fail-closed posture is a CLG-1
 - Class: PARTIAL, rows=6 accepts=2/3 rejects=2/3 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-035-cardano-foundation-template-token-transf_battery.py.
 - Disclosure: Sidecar receiver disclosed; receiver-only gate discloses dust escape-hatch and anti-batch looseness (2 rows), 2 rejects matched.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=6 accepts=0/3 rejects=3/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-035-cardano-foundation-template-token-transf_battery.py.
+- Rewrite: the r31 receiver-gated Some-arm clause is dropped (CU-214 precedent) - its
+  anti-batching and target-token conjuncts are inexpressible (CLG-11/CLG-15) and it
+  accepted a receiver-signed foreign-departure spend the source rejects. The entry
+  predicate has no clause (fail-closed; the compiler emits the CLG-17(b) notice).
+  The three source accepts are disclosed under-accepts; every source reject rejects
+  on both sides. The r32 sentinel import (cu035_value_policy_v1, no such module) is
+  removed; no fake E3102 import is reintroduced.

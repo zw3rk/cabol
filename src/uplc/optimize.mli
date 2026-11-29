@@ -236,8 +236,10 @@ val max_encodable_program_depth : int
 (** AST nesting limit of the pinned evaluator (program wrapper plus
     every term node including leaves): deeper terms do not load.
     Calibrated against pluc (1022 nested lambdas parse, 1023 do not;
-    each flat [...] application bracket counts one level however wide,
-    lane 91 r14). *)
+    every [Apply] node counts 1 with no spine collapsing, so a flat
+    [...] application bracket of width n contributes n levels (lane 91
+    r31 per-Apply ruling: the r14 spine-collapse assumption is refuted
+    — a 1022-wide bracket loads and a 1023-wide one fails). *)
 
 val term_nesting_depth : Uplc_ast.term -> int
 (** Nesting depth of a term: [TLocated] is transparent (omitted from

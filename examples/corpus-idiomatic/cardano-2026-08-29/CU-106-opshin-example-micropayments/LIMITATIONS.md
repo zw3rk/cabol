@@ -93,3 +93,13 @@ Lane uncertainties for the reviewer: The TearDown OR-signature rendering chose C
 - Class: PARTIAL, rows=6 accepts=2/2 rejects=3/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-106-opshin-example-micropayments_battery.py.
 - Disclosure: TearDown honored with floor outputs; missing-floor weakening disclosed; Micropayments fail-closed (ed25519 unbuildable).
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
+- Rewrite: both TearDown clauses gain single-output-cover floors
+  (tx_output_lovelace/2 per party at or above its datum balance, source
+  :91-106), closing the r31 missing-floor over-accept. The guard is strictly
+  stronger than the source, which sums lovelace across all outputs per
+  credential: split payouts accept there and reject here (disclosed
+  under-accept direction). The Micropayments leg stays fail-closed
+  (ed25519/nonce/continuation inexpressible as before).

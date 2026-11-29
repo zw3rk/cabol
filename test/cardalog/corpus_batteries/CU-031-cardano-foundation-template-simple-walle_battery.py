@@ -46,7 +46,7 @@ Withdraw needs owner signature only (:75); else fail (:79-81). The source
 ignores the datum (:22). The artifact carries the ExecuteTx ECDSA leg
 (tag+arity gate, msg/sig fields) over the intent-input relation and the exact
 Withdraw leg; intent/payment/burn conjuncts are disclosed gaps.
-17 rows, dflt/-O1 agree.
+15 rows, dflt/-O1 agree.
 """
 import os
 import sys

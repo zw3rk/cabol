@@ -132,3 +132,7 @@ posture: concrete first-order instances, per-language spellings above.
 - Class: PARTIAL, rows=6 accepts=0/0 rejects=1/6 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-086-parameter-validation_battery.py.
 - Disclosure: Source is a design-pattern library with no validator; accept-all spending wrapper discloses 5 rows, 1 wrong-purpose row matched.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=6 accepts=0/0 rejects=6/6 dflt_o1_agree=True.
+- Rewrite: the accept-all spending shell is dropped (no wrapper/1 clause, CLG-17(b) reject-all) — every body construct of the apply_* and wrapper* families is inexpressible (blake2b_224 hashing, bytearray construction, higher-order parameter_serialiser/validator_function callbacks, unattested redeemer-record head patterns), and the r31 subset clause accepted 5 rows the library defines no verdict for. The source accepts nothing on any purpose; the clauseless entry rejects every context, so the artifact matches exactly and no honored accept exists by source semantics.

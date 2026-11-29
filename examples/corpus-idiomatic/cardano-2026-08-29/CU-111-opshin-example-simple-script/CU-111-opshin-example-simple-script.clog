@@ -10,8 +10,10 @@
 % After = 2^64-1 (no validity lower bound reaches it) or Before = -2^63
 % (no validity upper bound reaches it), and a non-signature deployment
 % binds the signature key to the dead key 00*28 (no private key exists
-% for it). The unit policy text is unchanged; only this header records
-% the discipline. Sentinel/sentinel-key assumptions are disclosed below.
+% for it). r32: the Sig clause enforces the discipline in-clause
+% (sentinel guards), so the idle Sig binding can no longer fire under
+% an After/Before deployment. The unit policy text is unchanged; only
+% this header records the discipline.
 % unit-id: CU-111-opshin-example-simple-script
 % corpus-row: CC-0111
 % source-repo: OpShin/opshin
@@ -70,23 +72,23 @@
 %   source's closed spelling (source line 99); a strict From > t is NOT
 %   the fix - it would falsely reject closed@t, which the source accepts
 %   (CU-112 reasoning; CLG-16 keeps opshin's inclusive family on >=).
-%   Disclosed deltas: an open lower bound L passes here iff L >= t - 1
-%   while the source needs L > t (so open@t-1 and open@t pass - the 1 ms
-%   closed/open slack, CLG-07/CLG-15, CU-112 precedent); a +inf lower
-%   bound accepts in the source (lines 102-103) but tx_validity_start
-%   fails on infinite bounds and supplies no sentinel (LD-D1), so it
-%   rejects here; a -inf lower bound rejects in both (source lines
-%   104-105 vs relation failure). Deployment extends
+%   r32: exact on both arms via after_lower_ok/2 (closed L: L >= t,
+%   source line 99; open L: L > t, source lines 99-100). A +inf lower
+%   bound accepts in the source (lines 102-103) but matches no helper
+%   clause (LD-D1), so it rejects here (disclosed narrowing, as
+%   before); a -inf lower bound rejects in both (source lines
+%   104-105 vs no match). Deployment extends
 %   deployed_require_after/1 (out/semidet: it produces the deployed
 %   timestamp for the grounded comparison, LD-D3/CLG-07).
 % - RequireBefore(t) (source lines 80-92, r29 batch-3 rewrite): the
 %   validity UPPER bound with closed/open arms over tx_validity_end/2
-%   (upper_endpoint over the V3 range). Closed upper bounds are exact
-%   (source lines 84-85); an open upper @T reads T-1 (disclosed +1 ms
-%   slack, mirroring the After-leg note); +inf upper rejects in the source
-%   (lines 88-89: PosInf -> False) and fails the read here too - match;
-%   -inf upper accepts in the source (lines 90-91) but fails the read here
-%   (disclosed, mirroring the After-leg +inf note). Deployment extends
+%   (upper_endpoint over the V3 range). r32: exact on both arms via
+%   before_upper_ok/2 (closed U: U <= t, source lines 84-85; open U:
+%   U < t, source lines 87-88, spelled T > B); +inf upper rejects in
+%   the source (lines 88-89: PosInf -> False) and matches no helper
+%   clause here too - match; -inf upper accepts in the source
+%   (lines 90-91) but matches nothing here (disclosed, mirroring the
+%   After-leg +inf note). Deployment extends
 %   deployed_require_before/1 (out/semidet, CLG-07).
 % - RequireAllOf / RequireAnyOf / RequireMOf (source lines 62-79):
 %   recursion over the sub-script list with all/any and a
@@ -98,37 +100,32 @@
 %   (fail-closed, CLG-17(b)). This includes the empty-list corners:
 %   RequireAllOf([]) and RequireMOf(0, _) accept in the source and
 %   reject here, within the same strictly-weaker disclosure.
-% Net acceptance relation (CLG-17, r31 rewrite, per single-form deployment):
-% RequireSignature deployments accept exactly when the source does, under
-% the dead-key assumption for nobody-signs rows (the idle Sig binding is
-% 00*28; a context signed by 00*28 with dead time legs is the only class
-% the artifact accepts that the source rejects - disclosed); RequireAfter
-% deployments are neither weaker nor stronger (accept open@(t-1) and
-% open@t extra, reject the +inf-lower class the source accepts - both
-% disclosed); RequireBefore deployments are neither weaker nor stronger
-% (accept open@(t+1) and open@t extra, reject the -inf-upper class the
-% source accepts - both disclosed); RequireAllOf / RequireAnyOf /
+% Net acceptance relation (CLG-17, r32 rewrite, per single-form deployment):
+% RequireSignature deployments accept exactly when the source does (the
+% r31 dead-key class is closed: the Sig clause carries sentinel guards
+% confining it to the Sig-form sidecar, so a deadkey-signed After/Before
+% transaction no longer accepts through the idle binding);
+% RequireAfter deployments are exact on finite bounds and reject the
+% +inf-lower class the source accepts (disclosed narrowing);
+% RequireBefore deployments are exact on finite bounds and reject the
+% -inf-upper class the source accepts (disclosed narrowing);
+% RequireAllOf / RequireAnyOf /
 % RequireMOf deployments are strictly weaker (fail-closed reject-all where
 % the source conditionally accepts - disclosed). A three-live-form sidecar
 % is outside this relation (see header). The assert messages (source
 % lines 107, 116) are off-chain error strings with no on-chain counterpart
 % (CU-112 precedent); the failing check rejects as ordinary clause failure
 % (LD-D1).
-% The two entry clauses are the CLG-08 alternative-clause branching with
-% the discriminator in the body: which parameter form deployment
-% registered decides which clause can succeed. Locked-form artifact:
+% The three entry clauses are the CLG-08 alternative-clause branching
+% with the discriminator in the body: which parameter form deployment
+% registered decides which clause can succeed (the Sig clause
+% additionally re-checks the time-leg sentinels, r32). Locked-form artifact:
 % accepted-pending-route per A6 - the locked fixture itself fails today's
 % check route (style guide Read-first 1; HARNESS.md baseline 2026-09-22,
 % exit 1 CLOG-LC2-E-PARSE).
 
 :- module(cu111_opshin_example_simple_script, [validate_script/1]).
 :- use_module(cardano_plutus_v3).
-% r32 (review r31 B2): the dead-key idle-Sig leg plus 1ms open-bound slack leg is inexpressible - cu111_form_discipline_v1 is the
-% unwritten schema module for that leg (no file and no embedded
-% copy exist), so `check` accepts the import by inference and
-% `compile` refuses (CLOG-E3102, route compile) at default and -O1.
-% No artifact ships; nothing here accepts what the original rejects.
-:- use_module(cu111_form_discipline_v1).
 
 :- plutus(v3).
 :- export_validator(validate_script/1).
@@ -151,25 +148,63 @@
 % literals are fabricated in source (CLG-19.3). The guarded legs enforce
 % the applied key and timestamp.
 
+% Raw-bound time checks (r32 rewrite of the r31 normalized reads; the
+% CU-214 recover_lower_bound precedent): the source compares the RAW
+% bound against the deployed timestamp (RequireAfter: closed L accepts
+% iff L >= t, open L iff L > t, source :98-101; RequireBefore: closed
+% U accepts iff U <= t, open U iff U < t, source :84-88), while
+% tx_validity_start/2 maps open L to L + 1 and tx_validity_end/2 maps
+% open U to U - 1 (the r31 1 ms slack on each leg). Matching the
+% closed/opened flag closes the slack exactly; infinite bounds match
+% no helper clause and fail fail-closed (LD-D1), which agrees with
+% the source on +inf-upper and -inf-lower and leaves the +inf-lower
+% and -inf-upper narrowings disclosed as before.
+:- predicate(after_lower_ok/2).
+:- argument(after_lower_ok/2, 1, validity_range, in).
+:- argument(after_lower_ok/2, 2, integer, in).
+:- determinism(after_lower_ok/2, semidet).
+:- predicate(before_upper_ok/2).
+:- argument(before_upper_ok/2, 1, validity_range, in).
+:- argument(before_upper_ok/2, 2, integer, in).
+:- determinism(before_upper_ok/2, semidet).
+
+after_lower_ok(interval(bound(finite(B), closed), _), T) :- B >= T.
+after_lower_ok(interval(bound(finite(B), opened), _), T) :- B > T.
+before_upper_ok(interval(_, bound(finite(B), closed)), T) :- B <= T.
+before_upper_ok(interval(_, bound(finite(B), opened)), T) :- T > B.
+
 % RequireSignature(h) (source lines 60-61): the deployed key must sign.
 % tx_signer/2 binds Required first so the in-mode deployment test is
-% called grounded (LD-D3), as CU-019 does for factory_owner/1.
+% called grounded (LD-D3), as CU-019 does for factory_owner/1. The
+% sentinel guards (r32) confine this clause to the single-form Sig
+% deployment: the idle time legs bind After = 2^64-1 (no validity
+% lower bound reaches it) and Before = -2^63, so demanding
+% IdleAfter >= 2^64-1 and IdleBefore <= 0 passes exactly the Sig-form
+% sidecar and fails the After/Before-form sidecars (whose live legs
+% bind 1000/2000). Without the guards a deadkey-signed After/Before
+% transaction accepts through the idle Sig binding - the r31
+% dead-key over-accept class, now closed.
 validate_script(
     script_context(TxInfo, _Redeemer, _ScriptInfo)
 ) :-
     tx_signer(TxInfo, Required),
-    deployed_require_signature(Required).
+    deployed_require_signature(Required),
+    deployed_require_after(IdleAfter),
+    IdleAfter >= 18446744073709551615,
+    deployed_require_before(IdleBefore),
+    IdleBefore <= 0.
 
-% RequireAfter(t) (source lines 93-105): the validity lower bound is at
-% or after the deployed timestamp; comparison only after both sides are
-% ground (CLG-07). Closed-arm exact, open-arm slack and +inf-lower
-% deviation as disclosed in the header.
+% RequireAfter(t) (source lines 93-105): the raw validity lower bound
+% clears the deployed timestamp per the flag (after_lower_ok/2);
+% comparison only after both sides are ground (CLG-07). Exact on
+% closed and open arms; the +inf-lower deviation is disclosed in the
+% header.
 validate_script(
     script_context(TxInfo, _Redeemer, _ScriptInfo)
 ) :-
-    tx_validity_start(TxInfo, From),
+    tx_info_range(TxInfo, Range),
     deployed_require_after(Before),
-    From >= Before.
+    after_lower_ok(Range, Before).
 
 :- param(deployed_require_before/1).
 :- argument(deployed_require_before/1, 1, integer, out).
@@ -177,6 +212,6 @@ validate_script(
 validate_script(
     script_context(TxInfo, _Redeemer, _ScriptInfo)
 ) :-
-    tx_validity_end(TxInfo, To),
+    tx_info_range(TxInfo, Range),
     deployed_require_before(Bound),
-    To <= Bound.
+    before_upper_ok(Range, Bound).

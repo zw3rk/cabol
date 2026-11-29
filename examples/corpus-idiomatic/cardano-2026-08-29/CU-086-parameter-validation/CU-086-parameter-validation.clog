@@ -44,14 +44,20 @@
 % CLG-15); and the redeemer payload binding
 % ParameterizedRedeemer{param, redeemer} has no attested head pattern
 % (redeemer-pattern heads unattested, CLG-15; only tag dispatch over
-% pre-lock relations exists, CLG-09). The entry clause therefore carries
-% the expressible subset: the spending-purpose boundary head. Net
-% acceptance relation (CLG-17): the exported entry accepts every
-% well-formed spending-purpose context — strictly WEAKER than the source
-% wrapper gate, which additionally required the resolved-parameter hash
-% equality and the callback verdict; the apply half's instance-hash
-% construction is not rendered at all. Both widenings are recorded
-% capability gaps (CLG-15), never silent drops.
+% pre-lock relations exists, CLG-09). Every body construct of both
+% families is therefore gapped, so the wrapper shell is DROPPED r32 (was
+% the expressible subset: the spending-purpose boundary head). The r31
+% subset clause accepted every well-formed spending-purpose context —
+% strictly WEAKER than the source wrapper gate, which additionally
+% required the resolved-parameter hash equality and the callback verdict,
+% while the apply half's instance-hash construction was not rendered at
+% all (5 over-accept rows: every spending row the library defines no
+% verdict for). The dropped shell is a recorded capability gap (CLG-15),
+% never a silent drop. Net acceptance relation against the source
+% (CLG-17): the source is a design-pattern LIBRARY with no validator
+% subject and accepts nothing on any purpose; the clauseless entry
+% rejects every context, so the artifact matches exactly and no honored
+% accept exists by source semantics.
 %
 % Parameters: hashed_parameter (the baked-in script parameter hash),
 % parameter_serialiser, validator_function, and the apply_* version byte
@@ -75,24 +81,14 @@
 
 :- module(cu086_parameter_validation, [wrapper/1]).
 :- use_module(cardano_plutus_v3).
-% r32 (review r31 B2): the no validator subject: design-pattern library of helper predicates only (N4) leg is inexpressible - cu086_library_subject_v1 is the
-% unwritten schema module for that leg (no file and no embedded
-% copy exist), so `check` accepts the import by inference and
-% `compile` refuses (CLOG-E3102, route compile) at default and -O1.
-% No artifact ships; nothing here accepts what the original rejects.
-:- use_module(cu086_library_subject_v1).
 
 :- plutus(v3).
 :- export_validator(wrapper/1).
 
-% The head exposes the complete outer V3 path the wrapper half constrains:
-% the parameterized (spending) script's own purpose. The TxInfo, the
-% wrapper's outer redeemer record (whose param and custom-redeemer fields
-% feed only gapped checks), the spent output reference, and the spent
-% datum are named ignores, each checked by its enclosing schema (LD-D1,
-% CLG-05).
-wrapper(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))
-).
+% No clause is given for wrapper/1 (CLG-17(b) reject-all): every body
+% construct of both the apply_* and wrapper* families is inexpressible
+% (paragraph above), and an unconstrained spending clause accepts spends
+% the source never accepts — the source is a library with no validator
+% subject. With zero clauses the entry has no solution for any context,
+% so every spend rejects fail-closed (LD-D1: no solution rejects).
+% Non-spending purposes reject in both source and artifact.

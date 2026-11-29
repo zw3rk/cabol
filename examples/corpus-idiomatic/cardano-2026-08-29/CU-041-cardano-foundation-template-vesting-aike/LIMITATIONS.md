@@ -160,3 +160,17 @@ Lane uncertainties for the reviewer: Strictness of valid_after is the one judgme
   artifact payment_key_hash needs 28B). The r28 E3103 "datum-schema-module"
   wall was false: sibling cu041_vesting_datum_v1.clog resolves before the
   stdlib and the existing clauses compile unchanged.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=18 accepts=6/7 rejects=11/11 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-041-cardano-foundation-template-vesting-aike_battery.py.
+- No clause change: the r31 artifact already accepts nothing the source rejects
+  (q7 over=0; the r31 26-row independent probe mismatches only the disclosed
+  tightening class). The r32 sentinel claim of an inexpressible "open-boundary
+  tick" leg (cu041_vesting_bounds_v1, no such module) does not reproduce:
+  upper bounds are irrelevant to both the source valid_after (lower bound only)
+  and the artifact lower_endpoint (infinite lowers fail closed), verified by two
+  new battery rows (17: closed lower T+1 with finite upper D+1, both accept;
+  18: -inf lower with finite upper D+1, both reject). The sentinel import is
+  removed; the honest sibling cu041_vesting_datum_v1 import stays; no fake E3102
+  import is reintroduced.

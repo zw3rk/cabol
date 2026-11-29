@@ -97,3 +97,16 @@ Lane uncertainties for the reviewer: 1) lane id: the ask pins w1-cc-0039-pascard
   Constr 1 [I 5] + 2 CANCEL analogues) are closed with B1 arity gates
   (`not(redeemer_field_value(Redeemer, 0, _))` on all three legs) and the
   `nothing` | `just(vault_datum(_))` head split matching Option<WithdrawDatum>.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=28 accepts=2/6 rejects=22/22 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-039-cardano-foundation-template-vault-aiken_battery.py.
+- Rewrite: the WITHDRAW (Constr 0) and CANCEL (Constr 2) clauses are dropped
+  (CU-214 precedent) - their conservation/continuing-output conjuncts are
+  inexpressible (CLG-15) and the r31 clauses accepted five spends the source
+  rejects (conservation breaks, drain-to-owner, future/datum-hash continuing
+  outputs). FINALIZE (Constr 1) is kept exact with its B1 arity gate; the four
+  honest WITHDRAW/CANCEL accepts are disclosed under-accepts. Dead tag/selector
+  decls for the dropped legs are removed. The r32 sentinel import
+  (cu039_conservation_v1, no such module) is removed; the honest sibling
+  cu039_vault_datum_v1 import stays; no fake E3102 import is reintroduced.
