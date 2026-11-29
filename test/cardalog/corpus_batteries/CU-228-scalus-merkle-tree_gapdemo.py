@@ -17,9 +17,9 @@
 # WIRE-DATUM: Constr:0:3 (root, element, proof) @ MerkleTree.scala:30
 # WIRE-REDEEMER: Constr:0:0 (unit; no source redeemer, disclosed) @ MerkleTree.scala:30
 #   row 1: MerkleTree.scala:34-38 (valid depth-1 proof: ACCEPT, oracle computed off-chain)
-#   row 2: MerkleTree.scala:38 (tampered element: REJECT)
+#   row 2: MerkleTree.scala:35 (tampered element: REJECT)
 #   row 3: MerkleTree.scala:35 (malformed proof length: REJECT)
-#   row 4: MerkleTree.scala:38 (wrong root: REJECT)
+#   row 4: MerkleTree.scala:35 (wrong root: REJECT)
 #   row 5: MerkleTree.scala:31 (minting purpose: no source entry -> both reject)
 #!/usr/bin/env python3
 """Battery CU-228-scalus-merkle-tree (RECORDED-GAP: reject-all artifact).
@@ -63,9 +63,9 @@ def ctx(datum, purpose=None):
 MINT = C.minting_script_info(bytes([5]) * 28)
 cases = [
     ("valid depth-1 proof (source ACCEPT; artifact REJECT: disclosed gap)", ctx(DAT()), DAT(), VOID, "accept", "reject"),  # MerkleTree.scala:34-38
-    ("tampered element (source REJECT; artifact REJECT)", ctx(DAT(elem=b"leaf-element-XXX")), DAT(elem=b"leaf-element-XXX"), VOID, "reject", "reject"),  # MerkleTree.scala:38
+    ("tampered element (source REJECT; artifact REJECT)", ctx(DAT(elem=b"leaf-element-XXX")), DAT(elem=b"leaf-element-XXX"), VOID, "reject", "reject"),  # MerkleTree.scala:35
     ("malformed proof length (source REJECT; artifact REJECT)", ctx(DAT(proof=PROOF + b"zz")), DAT(proof=PROOF + b"zz"), VOID, "reject", "reject"),  # MerkleTree.scala:35
-    ("wrong root (source REJECT; artifact REJECT)", ctx(DAT(root=bytes([9]) * 32)), DAT(root=bytes([9]) * 32), VOID, "reject", "reject"),  # MerkleTree.scala:38
+    ("wrong root (source REJECT; artifact REJECT)", ctx(DAT(root=bytes([9]) * 32)), DAT(root=bytes([9]) * 32), VOID, "reject", "reject"),  # MerkleTree.scala:35
     ("minting purpose (no source entry; both REJECT)", ctx(DAT(), purpose=MINT), DAT(), VOID, "reject", "reject"),  # MerkleTree.scala:31
 
 ]

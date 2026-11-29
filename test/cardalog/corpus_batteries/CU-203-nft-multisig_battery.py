@@ -19,16 +19,17 @@
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ index.tsx:212
 #   row 1: index.tsx:188-194 (3 signatures + 1 NFT minted + own input spent -> source ACCEPT)
 #   row 2: index.tsx:192-194 (only buyer+seller sign -> source REJECT)
-#   row 3: index.tsx:188 (2 NFTs minted -> source REJECT NFT1, artifact accepts -> disclosed)
-#   row 4: index.tsx:179 (spending purpose: not this minting script -> source REJECT, artifact accepts -> disclosed)
-#   row 5: index.tsx:188 (nothing minted -> source REJECT NFT1, artifact accepts -> disclosed)
-#   row 6: index.tsx:189-191 (3 signatures but foreign input only -> source REJECT NFT2, artifact accepts -> disclosed)
+#   row 3: index.tsx:188 (2 NFTs minted -> source REJECT NFT1, artifact REJECTs mint census)
+#   row 4: index.tsx:179 (spending purpose: not this minting script -> source REJECT, artifact REJECTs minting head)
+#   row 5: index.tsx:188 (nothing minted -> source REJECT NFT1, artifact REJECTs exact-one mint)
+#   row 6: index.tsx:189-191 (3 signatures but foreign input only -> source REJECT NFT2, artifact REJECTs authority leg)
 #!/usr/bin/env python3
-"""Battery CU-203-nft-multisig (PARTIAL: value/input-identity looseness, disclosed).
+"""Battery CU-203-nft-multisig (FAITHFUL: 6/6 match; value/input/purpose pinned).
 
 Oracle: pinned nft-multisig/pages/index.tsx @ 186166e1. The artifact
-requires buyer+seller+admin signatures on any purpose and ignores the
-minted value, the spent output, and the redeemer.
+requires the minting purpose with exactly one (own policy, deployed name)
+token (NFT1), the own outref spent (NFT2), and buyer+seller+admin signatures
+(NFT3-5); the redeemer is ignored exactly as the source ignores it.
 """
 import os
 import sys
@@ -68,10 +69,10 @@ ALL3 = [BUYER, SELLER, ADMIN]
 cases = [
     ("3 signatures 1 NFT own input (source ACCEPT)", ctx(ALL3, ONE), None, REDEEMER, "accept", "accept"),  # index.tsx:188-194
     ("buyer+seller only (source REJECT)", ctx([BUYER, SELLER], ONE), None, REDEEMER, "reject", "reject"),  # index.tsx:192-194
-    ("3 signatures 2 NFTs (source REJECT NFT1)", ctx(ALL3, TWO), None, REDEEMER, "reject", "accept"),  # index.tsx:188
-    ("spending purpose 3 signatures (source REJECT)", ctx(ALL3, ONE, purpose=SPENDPUR), None, REDEEMER, "reject", "accept"),  # index.tsx:179
-    ("3 signatures nothing minted (source REJECT NFT1)", ctx(ALL3, NOTHING_MINT), None, REDEEMER, "reject", "accept"),  # index.tsx:188
-    ("3 signatures foreign input (source REJECT NFT2)", ctx(ALL3, ONE, inputs=[C.tx_in(bytes.fromhex("ff" * 32), 9, BUYER, 5_000_000)]), None, REDEEMER, "reject", "accept"),  # index.tsx:189-191
+    ("3 signatures 2 NFTs (source REJECT NFT1)", ctx(ALL3, TWO), None, REDEEMER, "reject", "reject"),  # index.tsx:188
+    ("spending purpose 3 signatures (source REJECT)", ctx(ALL3, ONE, purpose=SPENDPUR), None, REDEEMER, "reject", "reject"),  # index.tsx:179
+    ("3 signatures nothing minted (source REJECT NFT1)", ctx(ALL3, NOTHING_MINT), None, REDEEMER, "reject", "reject"),  # index.tsx:188
+    ("3 signatures foreign input (source REJECT NFT2)", ctx(ALL3, ONE, inputs=[C.tx_in(bytes.fromhex("ff" * 32), 9, BUYER, 5_000_000)]), None, REDEEMER, "reject", "reject"),  # index.tsx:189-191
 ]
 
 if __name__ == "__main__":

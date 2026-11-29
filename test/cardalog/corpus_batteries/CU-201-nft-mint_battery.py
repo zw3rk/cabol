@@ -5,9 +5,12 @@
 #   fetched blob sha: dc8d0ee250af6a911e4afff6c501702c639532b4 (origin: github)
 #   source sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
 #     (== SOURCE.md cardalog pin and fetch manifest row)
-# DEPLOYMENT: none parameterised. TX_ID/TX_IDX/TN are compile-time source
-# constants (nft.hl:7-11); the authority leg is dropped (below), so the
-# artifact carries no sidecar.
+# DEPLOYMENT (r32 ADDENDUM 16 rewrite): TX_ID/TX_IDX are the source constants
+# (nft.hl:7-11, the 3-byte #abc123 placeholder); the artifact carries them as
+# `:- param` deployment relations bound from this sidecar (SUB-PARAM-1; the
+# source placeholder as deployment configuration, never a source literal).
+# (CU-201-nft-mint.params.json, sha256 bound by the checker). TN is the
+# empty name the clause spells directly (source line 11, 17-18).
 # SOURCE COPY: repo artifact (r29 batch-8 rewrite + r31 total-count census:
 # minting head, mints_exactly_one + empty-name qty-1 pin, count(tx_mint/3)
 # <= 1; authority-input leg dropped as unspellable 3-byte txid).
@@ -18,18 +21,19 @@
 #   mint rule: value_minted == Value::new(AssetClass(mph, ""), 1), i.e. the
 #     whole mint Value must equal exactly {(ownPolicy, ""): 1} (:15-23)
 #   authority rule: some input spends TxOutputId(TxId(#abc123), 0) (:24-27);
-#     #abc123 is 3 bytes — no reachable transaction carries such an input,
-#     and a 3-byte txid literal is unspellable on the locked surface, so
-#     the leg is dropped and disclosed (rows 2-3)
+#     #abc123 is 3 bytes and a 3-byte txid literal is unspellable on the
+#     locked surface (ADDENDUM 12(8), CLOG-E3014), so the outref rides the
+#     deployment sidecar and input_authority_spent/3 pins it (rows 2-3 reject
+#     exactly as the source does)
 # WIRE-DATUM: none @ nft.hl:13
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ nft.hl:15-28 | bytes @ nft.hl:13
 #   (the source ignores the redeemer (single-constructor enum Init, :13);
 #   rows 1-12 feed unit (Constr 0/0) and row 13 feeds bytes (B #ff))
 #   row 1: nft.hl:15-28 (mint {(P,""):1} + authority abc123#0: ACCEPT)
 #   row 2: nft.hl:24-27 (correct mint, no authority: original REJECT;
-#     artifact ACCEPT — disclosed, authority leg dropped)
+#     artifact REJECT, authority leg pinned via sidecar)
 #   row 3: nft.hl:10,24-27 (authority-like abc123#1 wrong idx: original
-#     REJECT; artifact ACCEPT — disclosed, authority leg dropped)
+#     REJECT; artifact REJECT, authority leg pinned via sidecar)
 #   row 4: nft.hl:22-23 (qty 2: REJECT)
 #   row 5: nft.hl:22-23 (burn -1: REJECT)
 #   row 6: nft.hl:11,17-23 (name 'A': REJECT)
@@ -40,12 +44,11 @@
 #   row 11: nft.hl:1,15 (spending purpose: REJECT, minting-only)
 #   row 12: nft.hl:1,15 (rewarding purpose: REJECT)
 #   row 13: nft.hl:13 (garbage redeemer unread: ACCEPT)
-"""Battery CU-201-nft-mint (PARTIAL: 11/13 match; rows 2-3 disclosed
-authority-leg accept-more).
+"""Battery CU-201-nft-mint (FAITHFUL: 13/13 match; authority leg via sidecar).
 
-Oracle: pinned original nft.hl @ 186166e1 (reviewer-verified 13-row table,
-review-r30 q3/B/cu201/probe.log: reviewer rewrite closes row 8, rows 2-3
-stay disclosed). 13 rows, dflt/-O1 agree.
+Oracle: pinned original nft.hl @ 186166e1. The authority outref
+(TX_ID/TX_IDX, :7-11, 24-27) rides the deployment sidecar (r32); rows 2-3
+(now both REJECT) pin the spent-input leg. 13 rows, dflt/-O1 agree.
 """
 import os
 import sys
@@ -59,6 +62,7 @@ UNIT = "CU-201-nft-mint"
 TAG = "cu201"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
 ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
+SIDECAR = os.path.join(W, "test/cardalog/corpus_batteries", "CU-201-nft-mint.params.json")
 ORIG = "nft.hl"
 
 P = CS
@@ -75,8 +79,8 @@ def c(mint, ins, purpose=MINTP, red="Constr 0 []"):
 
 rows = [
   ("mint {(P,''):1} + authority input abc123#0", "Accept", "Accept", c({(P, ""): 1}, [NORM, AUTH]), ORIG + ":15-28"),
-  ("mint {(P,''):1}, no authority input", "Reject", "Accept", c({(P, ""): 1}, [NORM]), ORIG + ":24-27"),
-  ("authority-like input abc123#1 (wrong idx)", "Reject", "Accept", c({(P, ""): 1}, [AUTH1]), ORIG + ":10,24-27"),
+  ("mint {(P,''):1}, no authority input", "Reject", "Reject", c({(P, ""): 1}, [NORM]), ORIG + ":24-27"),
+  ("authority-like input abc123#1 (wrong idx)", "Reject", "Reject", c({(P, ""): 1}, [AUTH1]), ORIG + ":10,24-27"),
   ("qty 2", "Reject", "Reject", c({(P, ""): 2}, [AUTH]), ORIG + ":22-23"),
   ("burn qty -1", "Reject", "Reject", c({(P, ""): -1}, [AUTH]), ORIG + ":22-23"),
   ("token name 'A'", "Reject", "Reject", c({(P, "41"): 1}, [AUTH]), ORIG + ":11,17-23"),
@@ -92,5 +96,6 @@ rows = [
 if __name__ == "__main__":
     br = [(n, "accept" if o == "Accept" else "reject", "accept" if a == "Accept" else "reject", fed, cmt)
           for (n, o, a, fed, cmt) in rows]
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W,
+                            extra=("--params", SIDECAR))
     raise SystemExit(run_rows(TAG, UNIT, br, arts))

@@ -8,15 +8,15 @@
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: MathBountyDatum {mTarget :: Integer} (MathBounty.hs:50-53, unstableMakeIsData);
 #   RedeemerType = Integer, DatumType = MathBountyDatum (MathBounty.hs:76-78);
-#   check: x*x == y (MathBounty.hs:63-64).
+#   check: x*x == y (MathBounty.hs:60-62).
 # WIRE-DATUM: Constr(tags=0;arity=1) @ MathBounty.hs:50-53
 # WIRE-REDEEMER: int @ MathBounty.hs:77
-#   row 1: MathBounty.hs:63-64 (7*7==49 accept, artifact rejects -> disclosed)
-#   row 2: MathBounty.hs:63-64 (5*5==25 accept, artifact rejects -> disclosed)
-#   row 3: MathBounty.hs:63-64 (6*6=36/=49 reject)
-#   row 4: MathBounty.hs:63-64 (negative guess -7*-7==49 accept -> disclosed)
+#   row 1: MathBounty.hs:60-62 (7*7==49 accept, artifact rejects -> disclosed)
+#   row 2: MathBounty.hs:60-62 (5*5==25 accept, artifact rejects -> disclosed)
+#   row 3: MathBounty.hs:60-62 (6*6=36/=49 reject)
+#   row 4: MathBounty.hs:60-62 (negative guess -7*-7==49 accept -> disclosed)
 #   row 5: MathBounty.hs:76-80 (minting purpose: not this spending script -> both reject)
-#   row 6: MathBounty.hs:63-64 (zero guess vs nonzero target -> reject)
+#   row 6: MathBounty.hs:60-62 (zero guess vs nonzero target -> reject)
 #!/usr/bin/env python3
 """Battery CU-133-plutus-cardano-samples (PARTIAL: clauseless reject-all, disclosed).
 
@@ -52,12 +52,12 @@ def ctx(redeemer, datum, purpose=None):
 
 
 cases = [
-    ("7 squared equals 49 (source ACCEPT)", ctx(C.i(7), datum_for(49)), datum_for(49), C.i(7), "accept", "reject"),  # MathBounty.hs:63-64
-    ("5 squared equals 25 (source ACCEPT)", ctx(C.i(5), datum_for(25)), datum_for(25), C.i(5), "accept", "reject"),  # MathBounty.hs:63-64
-    ("6 vs target 49 (source REJECT)", ctx(C.i(6), datum_for(49)), datum_for(49), C.i(6), "reject", "reject"),  # MathBounty.hs:63-64
-    ("-7 squared equals 49 (source ACCEPT)", ctx(C.i(-7), datum_for(49)), datum_for(49), C.i(-7), "accept", "reject"),  # MathBounty.hs:63-64
+    ("7 squared equals 49 (source ACCEPT)", ctx(C.i(7), datum_for(49)), datum_for(49), C.i(7), "accept", "reject"),  # MathBounty.hs:60-62
+    ("5 squared equals 25 (source ACCEPT)", ctx(C.i(5), datum_for(25)), datum_for(25), C.i(5), "accept", "reject"),  # MathBounty.hs:60-62
+    ("6 vs target 49 (source REJECT)", ctx(C.i(6), datum_for(49)), datum_for(49), C.i(6), "reject", "reject"),  # MathBounty.hs:60-62
+    ("-7 squared equals 49 (source ACCEPT)", ctx(C.i(-7), datum_for(49)), datum_for(49), C.i(-7), "accept", "reject"),  # MathBounty.hs:60-62
     ("minting purpose (source REJECT)", ctx(C.i(7), datum_for(49), purpose=MINT), datum_for(49), C.i(7), "reject", "reject"),  # MathBounty.hs:76-80
-    ("0 vs target 49 (source REJECT)", ctx(C.i(0), datum_for(49)), datum_for(49), C.i(0), "reject", "reject"),  # MathBounty.hs:63-64
+    ("0 vs target 49 (source REJECT)", ctx(C.i(0), datum_for(49)), datum_for(49), C.i(0), "reject", "reject"),  # MathBounty.hs:60-62
 ]
 
 if __name__ == "__main__":

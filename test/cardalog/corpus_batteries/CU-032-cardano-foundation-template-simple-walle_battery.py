@@ -9,12 +9,15 @@
 # WIRE SHAPE (verified row-by-row against the fetched original):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: none (the source defines no datum: "No Plutus contract is required",
-#     SimpleWalletTransactions.scala:11-13; the native MOf witness carries no datum)
+#     SimpleWalletTransactions.scala:11-15; the native MOf witness carries no datum)
 #   redeemer: none (native-script witness carries no redeemer; the battery feeds the
 #     conventional empty integer redeemer, which the artifact head ignores)
 #   accept rule: Timelock.MOf(required, owners): any `required` of `owners` must sign
 #     (SimpleWalletTransactions.scala:55, 82); instantiated here as 2-of-3.
-# WIRE-DATUM: none | Constr(tags=0;arity=0) @ SimpleWalletTransactions.scala:11-13
+# WIRE-DATUM: none | Constr(tags=0;arity=0) @ SimpleWalletTransactions.scala:11-15
+#   (r32: the artifact head requires the absent datum, exactly as the source
+#   defines no datum slot; the Constr 0 alternative survives only as the row 7
+#   negative control both sides reject)
 # WIRE-REDEEMER: int @ SimpleWalletTransactions.scala:55
 #   row 1: SimpleWalletTransactions.scala:55 (two owners sign: 2>=2)
 #   row 2: SimpleWalletTransactions.scala:55 (three owners sign: 3>=2)
@@ -22,18 +25,17 @@
 #   row 4: SimpleWalletTransactions.scala:55 (nobody signs: 0<2)
 #   row 5: SimpleWalletTransactions.scala:55 (only a non-owner signs: 0<2)
 #   row 6: SimpleWalletTransactions.scala:55 (one owner plus a non-owner: 1<2)
-#   row 7: disclosed (no datum in source; artifact head ignores the datum slot)
+#   row 7: SimpleWalletTransactions.scala:11-15 (datum-carrying spend: no datum slot, both REJECT)
 #   row 8: SimpleWalletTransactions.scala:49-88 (minting purpose: not a spend -> both reject)
 #!/usr/bin/env python3
-"""Battery CU-032-cardano-foundation-template-simple-walle (PARTIAL: datum looseness disclosed).
+"""Battery CU-032-cardano-foundation-template-simple-walle (FAITHFUL: 8/8 match).
 
 Oracle: pinned original SimpleWalletTransactions.scala @ cbc86fc5d (fetched 689b3c2f... bytes).
-The plain wallet ships no validator (:11-13); the one on-chain artifact is the MultiSigWallet
+The plain wallet ships no validator (:11-15); the one on-chain artifact is the MultiSigWallet
 native script Timelock.MOf(required, owners.map(Timelock.Signature)) (:55), instantiated here
-as 2-of-3 with placeholder owners (see header). Rows 1-6 and 8 match the source exactly on
-original-shaped data. Row 7 is a DISCLOSED difference: the source has no datum slot while the
-artifact head binds the datum position to an ignored variable, so a datum-carrying context
-accepts when the signatures suffice. Dual-verdict rows: (name, data, datum, redeemer, orig, art).
+as 2-of-3 with placeholder owners (see header). The artifact head requires the absent datum
+(`nothing`), exactly as the source defines no datum slot, so the datum-carrying row 7 rejects
+on both sides. Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
 import os as _os
@@ -70,7 +72,7 @@ cases = [
     ("nobody signs (source REJECT 0<2)", ctx([]), None, C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:55
     ("non-owner signs (source REJECT 0<2)", ctx([SX]), None, C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:55
     ("owner plus non-owner (source REJECT 1<2)", ctx([O1, SX]), None, C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:55
-    ("datum present (no source datum: REJECT; artifact ACCEPT: disclosed)", ctx([O1, O2], datum=C.Constr(0, ())), C.Constr(0, ()), C.i(0), "reject", "accept"),  # SimpleWalletTransactions.scala:11-13
+    ("datum present (no source datum: REJECT; artifact REJECT nothing-head)", ctx([O1, O2], datum=C.Constr(0, ())), C.Constr(0, ()), C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:11-15
     ("minting purpose (source REJECT not-spend; artifact REJECT)", ctx([O1, O2], purpose=MINT), None, C.i(0), "reject", "reject"),  # SimpleWalletTransactions.scala:49-88
 
 ]

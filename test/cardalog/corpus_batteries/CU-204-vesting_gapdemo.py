@@ -10,11 +10,14 @@
 # WIRE SHAPE (verified row-by-row against the fetched original vesting.hl):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: struct Datum{creator: PubKeyHash, beneficiary: PubKeyHash, deadline: Time}
-#     = Constr 0 [bytes28, bytes28, int] (vesting.hl:3-7; Helios struct encoding)
+#     = List [bytes28, bytes28, int] (vesting.hl:3-7; Helios 0.11.x multi-field
+#     struct encoding - the vendored compiler (vesting/src/helios.js, v0.11.2)
+#     lowers structs to plain lists, StructStatement.getConstrIndex = -1,
+#     per the 2022/11/25 changelog; r32 B1 fix)
 #   redeemer: enum Redeemer{Cancel, Claim} = Constr 0 [] | Constr 1 [] (vesting.hl:9-12, declaration order)
 #   accept rules: Cancel: now < deadline && creator signs (vesting.hl:19-25);
 #     Claim: now > deadline && beneficiary signs (vesting.hl:26-32); now = tx.time_range.start (vesting.hl:16)
-# WIRE-DATUM: Constr 0 [bytes28, bytes28, int] @ vesting.hl:3-7
+# WIRE-DATUM: list:3 @ vesting.hl:3-7
 # WIRE-REDEEMER: Constr 0 [] | Constr 1 [] @ vesting.hl:9-12
 #   row 1: vesting.hl:19-25 (creator cancel before deadline: source ACCEPT; artifact REJECT: disclosed)
 #   row 2: vesting.hl:26-32 (beneficiary claim after deadline: source ACCEPT; artifact REJECT: disclosed)
@@ -55,7 +58,7 @@ BENEF = bytes.fromhex("22" * 28)
 OTHER = bytes.fromhex("99" * 28)
 TXID = bytes.fromhex("aa" * 32)
 DEADLINE = 1000
-DATUM = C.Constr(0, (C.b(CREATOR), C.b(BENEF), C.i(DEADLINE)))
+DATUM = C.List((C.b(CREATOR), C.b(BENEF), C.i(DEADLINE)))
 CANCEL = C.Constr(0, ())
 CLAIM = C.Constr(1, ())
 

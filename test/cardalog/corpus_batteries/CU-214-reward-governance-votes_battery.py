@@ -28,14 +28,14 @@
 # WIRE-DATUM: Constr(tags=1;arity=1) | none @ index.pebble:11
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) | Constr(tags=2;arity=0) @ index.pebble:8-24
 #   (tag 2 is fed by the no-3rd-endpoint row; the original rejects it)
-#   row 1: index.pebble:8-15 (datum-named voter voted on govActionId: source ACCEPT)
-#   row 2: index.pebble:14 (no votes entry: source REJECT; artifact ACCEPT: disclosed)
-#   row 3: index.pebble:14 (vote on other action: source REJECT; artifact ACCEPT: disclosed)
-#   row 4: index.pebble:14 (other voter voted: source REJECT; artifact ACCEPT: disclosed)
+#   row 1: index.pebble:8-15 (datum-named voter voted on govActionId: source ACCEPT; disclosed under-accept, leg dropped)
+#   row 2: index.pebble:14 (no votes entry: source REJECT; artifact REJECT, leg dropped)
+#   row 3: index.pebble:14 (vote on other action: source REJECT; artifact REJECT, leg dropped)
+#   row 4: index.pebble:14 (other voter voted: source REJECT; artifact REJECT, leg dropped)
 #   row 5: index.pebble:11 (absent datum: source REJECT Some-destructure; artifact REJECT)
 #   row 6: index.pebble:18-23 (finite closed lower expiry+1, one owner output: source ACCEPT)
 #   row 7: index.pebble:21 (lower == expiry: source REJECT strict >; artifact REJECT)
-#   row 8: index.pebble:21 (open lower at expiry: source REJECT raw; artifact ACCEPT t+1: disclosed)
+#   row 8: index.pebble:21 (open lower at expiry: source REJECT raw; artifact REJECT raw-bound helper)
 #   row 9: index.pebble:21 (non-finite lower: source REJECT .finite(); artifact REJECT)
 #   row 10: index.pebble:22 (two outputs: source REJECT length; artifact REJECT two counts)
 #   row 11: index.pebble:22 (owner + other pubkey output: source REJECT; artifact REJECT)
@@ -56,7 +56,7 @@
 #   row 9: index.pebble:21 (non-finite lower: source REJECT .finite(); artifact REJECT no-sentinel)
 #   row 10: header purpose table (minting purpose: not this spending script; both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-214-reward-governance-votes (PARTIAL: votes-evidence gap disclosed).
+"""Battery CU-214-reward-governance-votes (PARTIAL: votes leg dropped, recover exact).
 
 Oracle: pinned src/index.pebble @ 84b7c677 (fetched 6871382b... bytes).
 rewardVote (Constr 0, index.pebble:8-16) pays whoever submits a tx in which
@@ -66,11 +66,11 @@ lines 14-15); no signature is required. recoverExpired (Constr 1, lines
 (line 21), exactly one output (line 22) paying ownerPkh (line 23).
 
 The artifact renders the recover leg exactly (expiry/owner_pkh from the
-deployment sidecar) and the reward leg as the expressible subset (tag +
-present datum); the votes-present check (lines 14-15) is a recorded gap
-(no locked-surface relation reads tx.votes: probe-cap-tx-votes, E3008),
-so rows where the vote is missing are DISCLOSED (orig=reject/art=accept).
-Rows 1 and 4 are honored original-shaped accepts.
+deployment sidecar; raw-bound helper closes the open-lower tick) and drops
+the reward leg (the votes-present check, lines 14-15, is inexpressible: no
+locked-surface relation reads tx.votes, probe cap-tx-votes E3008): tag 0
+has no clause, so row 1 (source ACCEPT) is a disclosed under-accept and rows
+2-5 (source REJECT) reject on both sides.
 Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -164,14 +164,14 @@ def ada_token_out():
 
 
 cases = [
-    ("reward voter voted on govAction (source ACCEPT)", ctx(REWARD, vts=votes([(VOTER, GA)])), VOTER, REWARD, "accept", "accept"),  # index.pebble:8-15
-    ("reward no votes (source REJECT; disclosed votes gap)", ctx(REWARD), VOTER, REWARD, "reject", "accept"),  # index.pebble:14 lookup(voter)! disclosed
-    ("reward voter voted on other action (source REJECT; disclosed gap)", ctx(REWARD, vts=votes([(VOTER, GA2)])), VOTER, REWARD, "reject", "accept"),  # index.pebble:14 lookup(govActionId) disclosed
-    ("reward other voter voted (source REJECT; disclosed gap)", ctx(REWARD, vts=votes([(VOTER2, GA)])), VOTER, REWARD, "reject", "accept"),  # index.pebble:14 disclosed
+    ("reward voter voted on govAction (source ACCEPT; disclosed votes under-accept)", ctx(REWARD, vts=votes([(VOTER, GA)])), VOTER, REWARD, "accept", "reject"),  # index.pebble:8-15
+    ("reward no votes (source REJECT; leg dropped)", ctx(REWARD), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
+    ("reward voter voted on other action (source REJECT; leg dropped)", ctx(REWARD, vts=votes([(VOTER, GA2)])), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
+    ("reward other voter voted (source REJECT; leg dropped)", ctx(REWARD, vts=votes([(VOTER2, GA)])), VOTER, REWARD, "reject", "reject"),  # index.pebble:14
     ("reward absent datum (source REJECT Some destructure)", ctx(REWARD, vts=votes([(VOTER, GA)]), datum=None), None, REWARD, "reject", "reject"),  # index.pebble:11
     ("recover closed lower exp+1 one owner output (source ACCEPT)", ctx(RECOVER, validity=LATE), VOTER, RECOVER, "accept", "accept"),  # index.pebble:18-23
     ("recover closed lower exp (source REJECT)", ctx(RECOVER, validity=closed_from(EXPIRY, True)), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21
-    ("recover open lower exp (source REJECT raw boundary; disclosed tick)", ctx(RECOVER, validity=closed_from(EXPIRY, False)), VOTER, RECOVER, "reject", "accept"),  # index.pebble:21 disclosed
+    ("recover open lower exp (source REJECT raw boundary)", ctx(RECOVER, validity=closed_from(EXPIRY, False)), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21
     ("recover -inf lower (source REJECT finite())", ctx(RECOVER, validity=closed_from()), VOTER, RECOVER, "reject", "reject"),  # index.pebble:21
     ("recover two identical owner outputs (source REJECT len==1)", ctx(RECOVER, validity=LATE, outputs=(C.tx_out(OWNER, 9_000_000), C.tx_out(OWNER, 9_000_000))), VOTER, RECOVER, "reject", "reject"),  # index.pebble:22
     ("recover owner + other pubkey output (source REJECT)", ctx(RECOVER, validity=LATE, outputs=(C.tx_out(OWNER, 9_000_000), C.tx_out(bytes.fromhex("bb" * 28), 2_000_000))), VOTER, RECOVER, "reject", "reject"),  # index.pebble:22

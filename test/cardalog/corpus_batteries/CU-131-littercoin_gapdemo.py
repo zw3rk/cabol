@@ -5,8 +5,10 @@
 #   source sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80 (== SOURCE.md cardalog pin and fetch manifest row)
 # WIRE SHAPE (verified row-by-row against the fetched original):
 # ENCODER (original type definitions fixing tag/arity/field order):
-#   datum: struct Datum { adaAmount: Int, lcAmount: Int } = Constr 0 [int, int]
-#     (lcValidator.hl: Datum struct; field order is source order)
+#   datum: struct Datum { adaAmount: Int, lcAmount: Int } = List [int, int]
+#     (lcValidator.hl:3-5; Helios 0.12.x multi-field struct encoding -
+#     lley154/littercoin pins @hyperionbt/helios 0.12.12; 2022/11/25 changelog;
+#     r32 B1 sweep fix)
 #   redeemer: enum Redeemer AddAda = Constr 0 [] | Mint = Constr 1 []
 #     | Burn { pkhBA, tnBA } = Constr 2 [bytes, bytes] (lcValidator.hl: enum Redeemer)
 #   AddAda accept rule: exactly one own output with inline datum, locked value == tt+ada,
@@ -15,7 +17,7 @@
 #     0 < lcDelta < outAda (LCV6-10, :94-109)
 #   Burn accept rule: outAda >= minAda, withdraw math, merchant outputs, locked value,
 #     owner signs (LCV13-21, :125-149).
-# WIRE-DATUM: Constr:0:2 (adaAmount, lcAmount) @ lcValidator.hl:3-5
+# WIRE-DATUM: list:2 (adaAmount, lcAmount) @ lcValidator.hl:3-5
 # WIRE-REDEEMER: Constr:0:0 (AddAda) | Constr:1:0 (Mint) | Constr:2:2 (Burn) @ lcValidator.hl:12-18 | Constr:9:0 (row 5 unknown tag) @ lcValidator.hl:12-18
 #   row 1: lcValidator.hl:79-81 (valid AddAda: ACCEPT)
 #   row 2: lcValidator.hl:94-109 (valid Mint: ACCEPT)
@@ -49,7 +51,7 @@ ART = os.path.join(W, "_build", "cardalog-corpus", UNIT_NAME)
 TXID = bytes.fromhex("aa" * 32)
 H = bytes.fromhex("11" * 28)
 def DAT(ada=2000000, lc=2):
-    return C.Constr(0, (C.i(ada), C.i(lc)))
+    return C.List((C.i(ada), C.i(lc)))
 ADD = C.Constr(0, ())
 MINT = C.Constr(1, ())
 BURN = C.Constr(2, (C.b(bytes([1]) * 28), C.b(b"tok")))

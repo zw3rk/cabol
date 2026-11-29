@@ -8,10 +8,10 @@
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   mint init(genesisUtxoIdx: int, ...) one-shot genesis asserting the exact mint
 #   (masterpiece.pebble:103-117); root datum Constr 0 [metadata, version, extra]
-#   (masterpiece.pebble:18, first state declared :165-168); spend commit/edit/hatch
+#   (comment :18 describes; first state declared :165-168); spend commit/edit/hatch
 #   legs over the validator-maintained datums with ascending leaf indices
 #   (masterpiece.pebble:176-248, 264-, 345-); fed redeemer i(0)/i(1) is schematic.
-# WIRE-DATUM: Constr(tags=0;arity=3) @ masterpiece.pebble:18
+# WIRE-DATUM: Constr(tags=0;arity=3) @ masterpiece.pebble:165-168
 # WIRE-REDEEMER: int @ masterpiece.pebble:103-104
 #   row 1: masterpiece.pebble:103-117 (exact genesis mint -> source ACCEPT, artifact rejects -> disclosed)
 #   row 2: masterpiece.pebble:176-248 (well-formed commit -> source ACCEPT -> disclosed)
