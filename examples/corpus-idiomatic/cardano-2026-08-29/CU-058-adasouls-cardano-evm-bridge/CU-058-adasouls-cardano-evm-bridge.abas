@@ -43,7 +43,7 @@
 ' struct with no variants to select, so no CASE is written (the
 ' CU-063 posture), and the binding stays unspellable: scalar = over
 ' key hashes spells (probe ABA-20-keyhash-eq.abas), but the
-' redeemer-side operand has no projection (probe ABA-08-redeemer-key-view.abas; gap below) and the
+' redeemer-side operand has no projection (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, but this operand has none; gap below) and the
 ' fixture/authority sanction IN membership and PosixTime comparisons
 ' (the CU-141 grounding). The
 ' signer leg is the authorization boundary and is fully expressible,

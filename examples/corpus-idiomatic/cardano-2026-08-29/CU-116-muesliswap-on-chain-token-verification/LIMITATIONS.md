@@ -35,10 +35,10 @@ Lane uncertainties for the reviewer: Parse gate NOT run — lane law reserves pa
 
 ## adabasic
 
-- Purpose gap: dual-purpose source (Minting/Spending dispatch, token_trust.py:16-27); locked surface has only SPENDING CONTEXT (ABA-20), so the Minting arm (own_address(policy_id), pid=policy_id, :17-19) is unrendered.
+- Purpose gap: dual-purpose source (Minting/Spending dispatch, token_trust.py:16-27); MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm, so the Minting arm (own_address(policy_id), pid=policy_id, :17-19) is unrendered.
 - 'Wrong purpose' rejection (:26-27) unspellable: the locked surface pins the purpose at the entry point.
 - Spending-branch own_addr/pid derivation (resolve_spent_utxo -> .address, policy_id_from_address, :24-25) unrendered: no spent-UTxO address projection or address-to-policy-id resolution on the surface (ABA-08).
-- Output loop (:28) unrendered: no loop construct on the locked surface (ABA-13); the entire per-output scan fails closed.
+- Output loop (:28) unrendered: general per-output iteration refuses (probe ABA-13-foreach.abas) while the bounded paid-to+SUM scan spells (probe ABA-13-foreach-ok.abas) but cannot carry the trust check; the entire per-output scan fails closed.
 - Trusted-token custody check (:32-33; TOKENNAME=b"trusted" :12) unrendered: no value lookup by policy id/token name, no address equality, no bytestring-literal spelling (ABA-16/FAM-2 open decision).
 - Output-datum requirement and resolution (:36-45) unrendered: no output access, no SomeOutputDatumHash/SomeOutputDatum/none discrimination, no datum-hash map lookup with Nothing() default. (probe ABA-08-ctx-outputs.abas)
 - Output-datum signer authorization (:46-48) unrendered: Boolean OR unattested on the locked surface, no mint-map keys projection (PubKeyHash compared against mint policy ids is a gap).

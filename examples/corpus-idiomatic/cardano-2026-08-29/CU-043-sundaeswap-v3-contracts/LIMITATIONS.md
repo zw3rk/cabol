@@ -58,7 +58,7 @@ artifact built as spending (CU-165 posture)
 trick) not rendered: the endpoint's legs (withdrawal lookup, credential equality)
 are a recorded gap (REWARDING CONTEXT itself spells, probe ABA-20-rewarding.abas;
 ABA-20)
-- Net relation (unreached -- refuses at :188:22, no artifact ships): the text
+- Net relation (unreached -- refuses at :189:22, no artifact ships): the text
 would accept nothing, strictly stronger vs the source spend arm (would accept
 strictly fewer transactions); mint and manage endpoints not exercised; must not
 be deployed in the source's place (ABA-22)

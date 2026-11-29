@@ -1,4 +1,4 @@
-' PARTIAL (lane 99 r33 B3, ADDENDUM 16 Pinged-slice rewrite): the source is a two-role state machine over Pinged/Ponged/Stopped with Stop/Ping/Pong inputs; this file renders the Pinged-datum slice (tag-0 nullary DIM through the mined USES module PingPongStateV1), dispatches the three input tags strictly, accepts Stop (the runner's S3/S4 checks are vacuous for the emptied final state), and rejects everything else.
+' PARTIAL (lane 99 r34 B2, Pinged-slice rewrite): the source is a two-role state machine over Pinged/Ponged/Stopped with Stop/Ping/Pong inputs; this file renders the Pinged-datum slice (tag-0 nullary DIM through the mined USES module PingPongStateV1), dispatches the three input tags, accepts Stop (the runner's S3/S4 checks are vacuous for the emptied final state), and rejects everything else.
 ' unit-id: CU-146-plutus-apps-use-case-ping-pong
 ' corpus-row: CC-0146
 ' source-repo: IntersectMBO/plutus-apps
@@ -29,16 +29,24 @@
 ' mempty, no extra constraints), so Stop from a decoded datum
 ' is accepted, matching the source (the final step is unconditional in the source too).
 '
-' Only the tag-0 datum (Pinged) decodes through the mined USES
-' module; Ponged/Stopped datums fail the DIM (stricter than the
-' source, which accepts Stop from any state: disclosed). The
+' Only the nullary tag-0 datum (Pinged) decodes through the mined
+' USES module; Ponged/Stopped datums fail the DIM although the source
+' accepts Stop from any state (PingPong.hs:89-94), and a tag-0 datum
+' carrying fields fails the DIM although the source's index-only
+' nullary decode (mkUntypedValidator, PingPong.hs:111; the TH
+' unsafeReconstructCase tests the constructor index only) still
+' decodes it to Pinged: three stricter-datum rows (disclosed). The
 ' redeemer dispatches on constructor tag (lane 99 r27 B3); tag-only
-' matching accepts an arity-1 Stop redeemer the source rejects
-' (decided allowance, disclosed).
+' matching accepts an arity-1 Stop redeemer, which the source's
+' index-only decode accepts too (no difference). Turns reject: the S5
+' continuing-output check (OnChain.hs:132-139) is inexpressible here,
+' so the two continuing-output turn rows the source accepts are
+' disclosed differences.
 '
 ' Battery: test/adabasic/corpus_batteries/CU-146-plutus-apps-use-case-ping-pong_battery.py
-' (18 original-shaped rows; 15 agree, 3 decided differences: 2
-' stricter-datum Stop rows + 1 malformed-redeemer row).
+' (20 original-shaped rows; 15 agree, 5 disclosed differences: 3
+' stricter-datum Stop rows (Ponged/Stopped datums + field-carrying
+' Pinged datum) + 2 continuing-output turn rows).
 CONTRACT PingPongSlice
 TARGET PlutusV3
 USES PingPongStateV1

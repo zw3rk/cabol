@@ -13,7 +13,7 @@ deviation — never a silent simplification.
 - USES ListingDatumV1 is a campaign datum-module stand-in with no resolvable schema product at this base (fixture VestingDatumV1 parity); controller owns schema provisioning.
 - Datum fields Price and Vendor are decoded but never read — their only consumer, check_paid, is the fail-closed leg.
 - Parse route not run by this lane (forbidden by the work order); artifact verifies via checklist A5/A6 accepted-pending-route, controller-owned.
-- Source helper functions are inlined as comments + single statements; no functions/loops/constants over these operands exist on the locked surface
+- Source helper functions are inlined as comments + single statements; the locked surface renders none of these operands
 (named FUNCTIONs, bounded loops and CONSTs spell -- probes
 ABA-20-function-ok.abas, ABA-13-foreach-ok.abas, ABA-16-const-bytes.abas -- but
 not over the inexpressible legs, ABA-13/ABA-16/ABA-20) and none were invented.

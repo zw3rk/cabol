@@ -73,9 +73,9 @@
 '   below carries that totality.
 '
 ' Expressibility: the minting purpose exceeds MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary, not the node legs) on this locked
-' surface - only SPENDING CONTEXT is sanctioned, and re-heading the
+' surface - MINTING CONTEXT validators spell and evaluate here, and re-heading the
 ' policy as a spending validator would swap its purpose - so the policy
-' body cannot be written, and this validator is an unreached record of (probe ABA-20-minting-own.abas)
+' body is not rendered by this file, and this validator is an unreached record of (probe ABA-20-minting-own.abas)
 ' the owed policy, not a deployable replacement. Beyond the
 ' purpose, none of the legs' conditions is spellable: there is no
 ' transaction input/output access or output-reference equality (the
@@ -87,7 +87,7 @@
 ' key check, the origin and sentinel names), and the insert/remove
 ' redeemer field key cannot be bound (only the LD-A4 bare
 ' SELECT CASE REDEEMER shape is sanctioned here). The validator
-' parameters utxo_ref and manager_pkh have no locked parameter form; (probe ABA-13-foreach-ok.abas)
+' parameters utxo_ref and manager_pkh have no locked parameter form beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas;
 ' they are recorded here, not relocated to a datum (a mint policy has
 ' no spending datum, and moving the manager into transaction-
 ' controlled data would change the trust model), and no key hash or

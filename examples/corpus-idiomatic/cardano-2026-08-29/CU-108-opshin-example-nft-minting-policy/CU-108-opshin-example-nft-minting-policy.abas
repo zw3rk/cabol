@@ -37,7 +37,7 @@ VALIDATOR MintNft
     ' mint-value or transaction-input access, no policy-id
     ' projection from the script purpose, no redeemer binding
     ' (only a variant SELECT CASE REDEEMER is sanctioned, and the
-    ' redeemer here is a raw TxOutRef), no TxOutRef field access (probe ABA-08-redeemer-key-view.abas)
+    ' redeemer here is a raw TxOutRef), no TxOutRef field access (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, field reads do not)
     ' or equality comparison, no bytestring concatenation or
     ' index-to-byte construction, no quantity comparison, no
     ' helper functions, and no iteration over minted names or (probe ABA-13-foreach.abas)

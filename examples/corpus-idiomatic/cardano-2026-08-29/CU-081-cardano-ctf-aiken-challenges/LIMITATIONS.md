@@ -43,7 +43,7 @@ Lane uncertainties for the reviewer: License recorded exactly as the work order 
 - Validator parameter config_policy_id dropped, not datum-relocated: its only consumer is the inexpressible reference-input lookup; a datum field would be dead payload (ABA-24(3); CU-152 precedent).
 - No USES module / datum DIM: the source ignores its own datum (bank.ak:16) and ConfigDatum/AccountDatum sit on a reference input and other outputs this surface cannot reach - no stand-in datum module fabricated (ABA-03).
 - No SELECT CASE REDEEMER: source redeemer is Void and dispatch is on transaction shape (account-input count); casing would fabricate a redeemer ABI the source lacks (ABA-20).
-- Source constants account_token_name "A" / config_token_name "CONFIG" (types.ak:22,25) have no expressible use and are not fabricated into checks. (probe ABA-16-const-bytes.abas)
+- Source constants account_token_name "A" / config_token_name "CONFIG" (types.ak:22,25) have no expressible use and are not fabricated into checks (ByteString CONST literals spell per probe ABA-16-const-bytes.abas, but no check here consumes them).
 - Source legs transfer (bank.ak:72-110), deposit/withdraw (:111-133), account opening (:134-153), the >2-input guard (:154) and balance >= 0 (:160) are each disclosed inexpressible (comparisons and arithmetic spell per probe ABA-20-let-arith.abas, but every operand is unreadable) under the single REJECT rather than separately spelled.
 - Parse route (dune exec adabasic -- parse <file>) not run - barred by the ask; verification is controller-owned; locked-surface artifact is expected to need the accepted-pending-route protocol.
 - No semantic-equivalence claim (campaign law): the artifact must not be deployed in the source's place.

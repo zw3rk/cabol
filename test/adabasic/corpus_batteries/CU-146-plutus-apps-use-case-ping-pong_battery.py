@@ -28,6 +28,8 @@
 #   row 16: PingPong.hs:102-104
 #   row 17: PingPong.hs:102-104
 #   row 18: PingPong.hs:62-62
+#   row 19: PingPong.hs:89-94
+#   row 20: PingPong.hs:89-94
 #!/usr/bin/env python3
 """Battery CU-146 ping-pong state machine (r33 B3 PARTIAL rewrite, ADDENDUM 16).
 
@@ -38,11 +40,15 @@ need the S5 continuing output with inline datum + preserved value;
 anything else (S6, bad datum/redeemer, non-spending purpose) rejects.
 
 The artifact renders the Pinged-datum slice (tag-0 nullary DIM through
-the mined USES module) with strict three-way redeemer dispatch; Stop
+the mined USES module) with tag dispatch on the three input tags; Stop
 accepts, turns reject (S5 output checks inexpressible: stricter,
 disclosed), Ponged/Stopped datums fail the DIM (stricter, disclosed).
-No accept of an original reject except the decided tag-only redeemer
-arity row (Constr 2 [B] accepted, source rejects: disclosed).
+The source decodes nullary datums and redeemers index-only
+(mkUntypedValidator, PingPong.hs:111; TH unsafeReconstructCase tests
+the constructor index only): Constr 0 [B] still decodes to Pinged and
+Constr 2 [B] still decodes to Stop, so the redeemer row matches on both
+sides while the field-carrying datum row is the third stricter-datum
+difference (disclosed).
 """
 import os, subprocess, sys
 import os as _os
@@ -72,8 +78,17 @@ DB = C.b(bytes([4]))
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 
-def ctx(signers, datum, redeemer, purpose=None):
+SCRIPT_HASH = bytes([0x5C]) * 28
+
+
+def script_output(new_datum):
+    addr = C.Constr(0, (C.Constr(1, (C.b(SCRIPT_HASH),)), C.nothing()))
+    return C.Constr(0, (addr, C.ada_value(5_000_000), C.Constr(2, (new_datum,)), C.nothing()))
+
+
+def ctx(signers, datum, redeemer, purpose=None, outputs=()):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, K_A, 5_000_000)],
+                     outputs=list(outputs),
                      signatories=list(signers),
                      validity=C.interval_half_open(500, 1_000_500))
     si = purpose if purpose is not None else C.spending_script_info(TXID, 0, datum)
@@ -95,10 +110,12 @@ cases = [
     ("Stop datum-less", ctx([K_A], None, STOP), None, STOP, "reject", "reject"),  # PingPong.hs:53-55 typed decode needs datum
     ("Stop datum=I 7", ctx([K_A], DI7, STOP), DI7, STOP, "reject", "reject"),  # PingPong.hs:53-55 strict decode rejects non-Constr
     ("Stop datum=tag-3", ctx([K_A], C.Constr(3, ()), STOP), C.Constr(3, ()), STOP, "reject", "reject"),  # PingPong.hs:53-55 strict decode rejects tag 3
-    ("Stop datum=C0[B]", ctx([K_A], D0X, STOP), D0X, STOP, "reject", "reject"),  # PingPong.hs:53-55 strict decode rejects arity 1
+    ("Stop datum=C0[B]", ctx([K_A], D0X, STOP), D0X, STOP, "accept", "reject"),  # PingPong.hs:53-55 index-only nullary decode accepts Constr 0 [B] as Pinged; DIM tag-0 nullary only (stricter, disclosed)
     ("Stop + Pinged rewarding", ctx([K_A], PINGED, STOP, purpose=C.rewarding_script_info()), PINGED, STOP, "reject", "reject"),  # PingPong.hs:102-104 spending only
     ("Stop + Pinged certifying", ctx([K_A], PINGED, STOP, purpose=C.certifying_script_info()), PINGED, STOP, "reject", "reject"),  # PingPong.hs:102-104 spending only
-    ("Stop + Pinged red=C2[B]", ctx([K_A], PINGED, STOPX), PINGED, STOPX, "reject", "accept"),  # PingPong.hs:62-62 strict decode rejects arity 1; SELECT matches tag 2 (decided allowance)
+    ("Stop + Pinged red=C2[B]", ctx([K_A], PINGED, STOPX), PINGED, STOPX, "accept", "accept"),  # PingPong.hs:62-62 index-only nullary decode accepts Constr 2 [B] as Stop; SELECT matches tag 2
+    ("Pong + Pinged continuing Ponged output", ctx([K_A], PINGED, PONG, outputs=[script_output(PONGED)]), PINGED, PONG, "accept", "reject"),  # PingPong.hs:89-94 turn accepts with S5 continuing output (OnChain.hs:114-141); S5 output checks inexpressible here (stricter, disclosed)
+    ("Ping + Ponged continuing Pinged output", ctx([K_A], PONGED, PING, outputs=[script_output(PINGED)]), PONGED, PING, "accept", "reject"),  # PingPong.hs:89-94 turn accepts with S5 continuing output (OnChain.hs:114-141); S5 output checks inexpressible here (stricter, disclosed)
 ]
 
 if __name__ == "__main__":

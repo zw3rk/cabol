@@ -14,7 +14,7 @@ deviation — never a silent simplification.
 - Continuing-output inline-datum decode expect InlineDatum(raw_datum_new) + FactoryDatum { products } (factory.ak:54-55) not expressible: only the spent input's Ctx.Datum is exposed.
 - Products membership list.has(products, product_policy_id) (factory.ak:60) not expressible: both operands (continuing-output datum list, redeemer field) are unavailable; IN has no expressible operands. (probe ABA-08-ctx-outputs.abas)
 - Redeemer payload fields product_policy_id/product_id unrepresentable: only LD-A4's bare SELECT CASE REDEEMER variant selection is sanctioned; typed redeemer binding is a gap (ABA-20).
-- In-file type declaration FactoryRedeemer (factory.ak:17-19) is pre-lock-only syntax; the variant survives only as a CASE label.
+- In-file TYPE declarations spell (probe ABA-20-infile-type.abas): FactoryRedeemer (factory.ak:17-19) is declared in-file, but its use-site operands refuse, so the decoded variant survives only as a CASE label.
 - USES module FactoryDatumV1 is a campaign-convention stand-in for the source's types package (source imports types.{FactoryDatum}, factory.ak:8); no real schema module exists at this base.
 - Deviation (fail-closed): DIM FactoryState rejects a missing or malformed spent-datum where the source ignores its own datum (_datum_opt) and would tolerate None; documented in the artifact comment.
 - No positive policy is enforced: the single CreateProduct arm fails closed with REJECT (CU-017 precedent); the owed checks are stated in comments and in this list.

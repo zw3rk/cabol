@@ -38,7 +38,7 @@ Lane uncertainties for the reviewer: Purpose 'spending' (over the source's mint 
 
 ## adabasic
 
-- Mint endpoint (:58-112) unrenderable: only SPENDING CONTEXT is sanctioned (ABA-20) — one-shot seed guard (:67), paired CIP-68 mint checks (:91-100), burn-may-not-mint arm (:101-110) all dropped as a purpose gap; spend rendered alone, no swap.
+- Mint endpoint (:58-112) unrendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm — one-shot seed guard (:67), paired CIP-68 mint checks (:91-100), burn-may-not-mint arm (:101-110) all dropped as a purpose gap; spend rendered alone, no swap.
 - Own policy id derivation from the spent output's script credential (:126-130) inexpressible: no spelling for the script's own address/policy id (ABA-08).
 - Spend-arm user-token presence check (:137-141) inexpressible: no tx-input, value or quantityOf access (ABA-08, ABA-20).
 - Continuation-output address/quantity checks (:143-148) and continuation inline-datum decode (:150-152) inexpressible: no output access or foreign-datum decode. (probe ABA-08-ctx-outputs.abas)

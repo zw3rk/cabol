@@ -164,7 +164,7 @@
 ' (:61): a missing or malformed datum rejects before any arm, in every
 ' action.
 '
-' Net relation (unreached: the file refuses with [ABAS-E2288] at :188:22,
+' Net relation (unreached: the file refuses with [ABAS-E2288] at :189:22,
 ' so no artifact ships): as written, the text would accept nothing. The
 ' source accepts a spending execution when every PoolScoop conjunct above
 ' holds, or when

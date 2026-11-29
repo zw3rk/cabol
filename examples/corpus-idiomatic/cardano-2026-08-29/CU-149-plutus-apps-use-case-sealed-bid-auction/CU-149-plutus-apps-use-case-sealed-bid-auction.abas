@@ -35,7 +35,7 @@
 ' feeds only the gapped payout outputs (:204, :231), and is not
 ' carried.
 '
-' PLACEBID (:178-187) is inexpressible: the redeemer payload SealedBid (probe ABA-08-redeemer-key-view.abas)
+' PLACEBID (:178-187) is inexpressible: the redeemer payload SealedBid (probe ABA-20-redeemer-payload.abas)
 ' is unreadable (redeemer binding beyond constructor selection is
 ' unattested, ABA-20), the one-bid-per-bidder guard (:179) needs a
 ' scan of the datum-carried bid list (no iteration or list machinery, (probe ABA-20-recursion.abas)
@@ -48,7 +48,7 @@
 ' unverifiable PlaceBid would let a transaction append an arbitrary
 ' sealed bid without proof, so it fails closed (ABA-22 rung b).
 '
-' REVEALBID (:189-199, :212-225) is inexpressible: both legs guard on (probe ABA-08-redeemer-key-view.abas)
+' REVEALBID (:189-199, :212-225) is inexpressible: both legs guard on the committed payload values (probe ABA-20-redeemer-payload.abas):
 ' hash membership, sealBid bid elem bids (:191) and its outbid form
 ' (:215-216), which also compares the redeemer bid against the datum
 ' highest; that needs the hash preimage, list membership and numeric
@@ -59,7 +59,7 @@
 ' apEndTime apPayoutTime (:192, a closed lower bound at apEndTime
 ' plus a fenceable upper bound (ABA-21-validity-end-fence.abas)) versus Interval.lessThan
 ' (1 + apPayoutTime) (:217, upper bound only), and discriminating the
-' datum state is inexpressible, so no fence is kept and the leg fails (probe ABA-03-zero-field-datum.abas)
+' datum state is inexpressible, so no fence is kept and the leg fails (only nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas, so this state keeps no fence)
 ' closed (ABA-22 rung b).
 '
 ' PAYOUT (:201-210, :227-237) keeps its one expressible leg: both

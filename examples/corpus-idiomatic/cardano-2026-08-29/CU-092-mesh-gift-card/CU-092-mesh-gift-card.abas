@@ -50,8 +50,8 @@
 ' for the mint-amount comparisons, no transaction-input access, no (probe ABA-08-ctx-inputs.abas)
 ' iteration (list.find), no output-reference type or equality, and
 ' no in-file type declarations (ABA-08, ABA-13, ABA-20). Only
-' SPENDING CONTEXT is sanctioned, so the gift_card mint policy
-' cannot be written from MINTING CONTEXT pins alone (probe ABA-20-minting-own.abas) and stays a recorded capability gap
+' SPENDING vehicle is rendered here (MINTING CONTEXT spells per probe ABA-20-minting-own.abas but carries no leg here), so the gift_card mint policy
+' cannot be written from MINTING CONTEXT pins alone (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the coupled mint leg is missing) and stays a recorded capability gap
 ' (ABA-20); only the redeem entry has a boundary, and every one of
 ' its legs consumes the missing mint inspection. The parameters
 ' token_name, policy_id, and utxo_ref are pinned at script-hash time

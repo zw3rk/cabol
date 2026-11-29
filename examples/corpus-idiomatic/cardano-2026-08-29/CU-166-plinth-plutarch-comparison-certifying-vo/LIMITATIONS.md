@@ -33,9 +33,9 @@ Lane uncertainties for the reviewer: Shell: PAS-17(1) clauseless per same-repo s
 
 - RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-166-plinth-plutarch-comparison-certifying-vo.abas` with [ABAS-E2279] at line 118 (the `DIM CertInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the certifying envelope plus index dispatch per the line-1 header guard, which the DIM line itself names.
-- CERTIFYING purpose inexpressible on locked surface (ABA-20): owed policy recorded as unshipped REJECT records on a SPENDING shell (record only; nothing ships)
+- CERTIFYING purpose not rendered: CERTIFYING CONTEXT validators spell and evaluate on this surface (probe ABA-20-certifying.abas); owed policy recorded as unshipped REJECT records on a SPENDING shell (record only; nothing ships)
 - Certificate selector unobservable (script-info projection unexposed, ABA-08): the 0-3 index dispatch is recorded, not rendered
-- Expiration script argument recorded, not relocated (no PARAMETER construct, no CONST spelling: ABA-16/FAM-2; ABA-24)
+- Expiration script argument recorded, not relocated: PARAMETER declarations exist in the legacy shell (probe ABA-13-foreach-ok.abas declares PARAMETERs) but cannot be consumed in a SPENDING CONTEXT body (probe ABA-20-param-select.abas); Integer CONSTs spell as values (probe ABA-16-const-int.abas) but no const literal is invented for the pin (FAM-2); ABA-24 datum relocation not taken
 - Deregistration leg content expressible in isolation (Ctx.ValidityStart > expiration) but not rendered: uniform application would reject source-accepted registrations and accept source-rejected non-abstain delegations (policy change, ABA-22)
 - Source's +infinite lower bound passes (:40) where the locked projection rejects infinite bounds (LD-A3) — recorded deviation, never exercised by the repo's own driver
 - Delegation legs' raw Constr field inspection unspellable (ABA-07; in-file CONSTR type declarations pre-lock, ABA-20)

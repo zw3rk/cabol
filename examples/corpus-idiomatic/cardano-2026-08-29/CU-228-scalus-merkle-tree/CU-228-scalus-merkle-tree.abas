@@ -80,7 +80,7 @@
 ' than an accept of a spend whose membership is unproven.
 '
 ' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
-' compile (default and -O1) refuse with [ABAS-E2279] at line 98
+' compile (default and -O1) refuse with [ABAS-E2279] at line 99
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Inputs projection (DIM ProofInputs AS Integer = Ctx.Inputs)
 ' has no checked lowering. Per the line-1 guard, membership still (probe ABA-03-bare-datum.abas)

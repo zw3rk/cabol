@@ -38,13 +38,13 @@ Lane uncertainties for the reviewer: Two judgment calls for the controller/revie
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 66 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
 - Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability LockedMinusUnlocked (locked-minus-unlocked token census for the wrapping invariant); the gap is the wrapping-invariant census over inputs, outputs, and mint per the in-body comment.
-- Minting purpose arm inexpressible: only SPENDING CONTEXT sanctioned (ABA-20/LD-A3); no MINTING boundary written.
-- Runtime purpose dispatch (Minting/Spending/else assert, wrapped_token.py:73-84) inexpressible: no purpose value or dispatch form on locked surface. (probe ABA-20-minting-own.abas)
-- own_policy_id/own_address (payment-credential -> policy id; Address(ScriptCredential(pid), NoStakingCredential)) inexpressible: no credential/address projection or construction. (probe ABA-20-keyhash-eq.abas)
+- Minting purpose arm not rendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas); no MINTING boundary written in this file.
+- Runtime purpose dispatch (Minting/Spending/else assert, wrapped_token.py:73-84) inexpressible: no purpose value or dispatch form on locked surface (MINTING CONTEXT spells per probe ABA-20-minting-own.abas; purpose-value dispatch does not).
+- own_policy_id/own_address (payment-credential -> policy id; Address(ScriptCredential(pid), NoStakingCredential)) inexpressible: no credential/address projection or construction (scalar key-hash equality spells per probe ABA-20-keyhash-eq.abas; credential/address projection does not).
 - own_spent_utxo out_ref resolution (wrapped_token.py:24-30) inexpressible: no TxOutRef field access or equality. (probe ABA-08-ctx-inputs.abas)
-- Input/output iteration and per-address token sums (all_tokens_unlocked/locked, wrapped_token.py:11-21,46-57) inexpressible: no loop (ABA-13), no tx input/output access (ABA-08), no value map lookup.
+- Input/output iteration and per-address token sums (all_tokens_unlocked/locked, wrapped_token.py:11-21,46-57) inexpressible: general iteration refuses (refusing probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry the per-address sums), no tx input/output access (ABA-08), no value map lookup.
 - Output inline-datum assertion datum == SomeOutputDatum(b"") (wrapped_token.py:54-56) inexpressible: no output datum access. (probe ABA-08-ctx-outputs.abas)
-- Mint read mint[own_pid]["w"+token_name] (wrapped_token.py:92) inexpressible: no mint census beyond own-policy exact pins (probe ABA-20-minting-own.abas), no bytestring concatenation.
+- Mint read mint[own_pid]["w"+token_name] (wrapped_token.py:92) inexpressible: no mint census beyond the own-policy exact pins that spell per probe ABA-20-minting-own.abas; no bytestring concatenation.
 - Invariant (all_locked - all_unlocked) * wrapping_factor == all_minted (wrapped_token.py:96-98) inexpressible: operators spell (probe ABA-20-let-arith.abas) but input/output/mint census operands are unreadable.
 - Three compile-time parameters not relocated into a datum (ABA-24(3)): no in-file type declaration, no schema module; binding them would not make the policy expressible.
 - Recorded gap (ABA-22): whole policy inexpressible; the unit ships no artifact, so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it. Nothing here is deployable as the source's spending-validator substitute.

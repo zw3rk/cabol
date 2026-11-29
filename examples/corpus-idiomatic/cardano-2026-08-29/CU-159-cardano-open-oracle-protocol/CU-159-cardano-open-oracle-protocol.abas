@@ -111,7 +111,7 @@
 ' and Data-shape inspection do not; currency symbols and token names carry no
 ' predicate-usable literal spelling (FAM-2, ABA-16-const-key.abas). The only hashing
 ' predicate on the surface is SHA2_256_EQ; the blake2b_256 seal checks are
-' inexpressible, with no broader hash support (ABA-20-sha2-ok.abas). The subject
+' inexpressible, with no broader hash support beyond the SHA2 shape that spells per probe ABA-20-sha2-ok.abas. The subject
 ' exercises all of these; the companions additionally need input/output/mint
 ' access and address equality.
 '

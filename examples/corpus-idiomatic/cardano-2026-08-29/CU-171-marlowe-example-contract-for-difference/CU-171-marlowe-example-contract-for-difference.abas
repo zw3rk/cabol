@@ -92,8 +92,8 @@
 ' per the pinned
 ' V1 semantics: a deposit applies only on an exact account/party/token/amount
 ' match (Semantics.hs:684-694); the party is a role token whose holding
-' authorizes the input, and this surface has no role construct -- its nearest (probe ABA-20-or-and.abas)
-' leg, signer membership (ABA-15), is not rendered (CU-146 rule): every party
+' authorizes the input, and this surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but signer membership (ABA-15) is not rendered (CU-146 rule): every party
 ' is a role token and no PaymentKeyHash appears anywhere in the row, so a
 ' Ctx.Signers gate would both swap the source's role-token authorization for
 ' signatures and require an invented identity (FAM-2, ABA-16). A choice

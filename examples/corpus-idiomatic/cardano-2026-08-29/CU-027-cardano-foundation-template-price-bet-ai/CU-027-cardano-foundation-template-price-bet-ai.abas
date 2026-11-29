@@ -67,8 +67,8 @@
 '   routing leg (full pot back to the owner's key address,
 '   :155-158) needs output scanning, address resolution, and
 '   lovelace accounting; following the accepted CU-005 Settle /
-'   CU-007 AnnounceWinner posture (ABA-22(a)) it is dropped and
-'   the arm accepts.
+'   CU-007 AnnounceWinner posture (ABA-22(a)) the payout leg is dropped and
+'   the arm keeps its two expressible legs.
 ' Source constructor labels Join/Win/Timeout carry over unchanged;
 ' the Aiken when-match is statically exhaustive, so CASE ELSE is
 ' defensive totality only (LD-A4).

@@ -45,7 +45,7 @@ Lane uncertainties for the reviewer: License: the header records BSD-3-Clause ex
 - Donate arm (:182-242) inexpressible: output inspection, continuation inline-datum decode, map filter/lookup/update, lovelace compare, and redeemer payload (amount, donor) - bare SELECT CASE cannot read payload fields (ABA-12/ABA-20); its strict start-before-deadline window (Ctx.ValidityStart < Deadline) is recorded in comments, not written.
 - Withdraw arm (:248-260): goal gate contractAmount >= goal inexpressible (map sum over inputs/outputs per ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas); the expressible post-deadline window and Recipient IN Ctx.Signers leg are recorded in comments, not written, since the arm fails closed regardless (CU-011 rationale: decorative REQUIREs enforce nothing).
 - Reclaim arm (:266-316) inexpressible: signatory-head access (:280-281), map lookup/size/delete, output-count and lovelace checks (ABA-13 iteration).
-- No sanctioned AND/OR conjunction on this surface (ABA-20): the source's conjunctive ladders render as documented legs, not conditions.
+- AND/OR spell (probe ABA-20-or-and.abas) but the conjunctive ladders' operands are unreadable here: the source's ladders render as documented legs, not conditions.
 - USES CrowdfundDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at this base).
 - Datum field names Recipient/Goal/Deadline/Wallets are translation naming of the source's cfRecipient/cfGoal/cfDeadline/cfWallets (Crowdfund/Types/CrowdfundState.hs).
 - CASE ELSE REJECT "unsupported redeemer" is unreachable for the source's total three-variant match (:340-355); kept for LD-A4/ABA-12 explicit totality.

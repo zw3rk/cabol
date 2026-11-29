@@ -20,7 +20,7 @@ ABA-20-or-and.abas, but the fee legs stay unreadable); branch dropped, and with 
 - Marketplace fee approximation payouts_sum*50/49/50 and the quantity >= fee check: Int arithmetic spells (probes
 ABA-20-let-arith.abas, ABA-20-int-mod.abas) but the fee pins over decomposed
 outputs do not (unsanctioned construct, ABA-20).
-- Redeemer payload payout_outputs_offset: record fields bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas reads preimage that way), which this SPENDING CONTEXT + SELECT CASE arm cannot use — no redeemer-field access beyond bare SELECT CASE here (gap, probe ABA-08-redeemer-key-view.abas); moot under the fail-closed Buy arm.
+- Redeemer payload payout_outputs_offset: record fields bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas reads preimage that way), which this SPENDING CONTEXT + SELECT CASE arm cannot use — no redeemer-field access beyond bare SELECT CASE here (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, record-field reads do not); moot under the fail-closed Buy arm.
 - CASE ELSE REJECT "unsupported redeemer" is a defensive totality arm; the source's two-variant match is total with no else arm — unreachable in the source.
 - Datum type rendered as USES AskDatumV1 schema stub; List<Payout> (nested address+amount struct) not declarable in-file (gap); only Owner is read — the payouts list is never consulted because Buy rejects.
 - Source expect Spend(out_ref) = purpose is covered by construction by SPENDING CONTEXT (purpose preserved: spending, never swapped).

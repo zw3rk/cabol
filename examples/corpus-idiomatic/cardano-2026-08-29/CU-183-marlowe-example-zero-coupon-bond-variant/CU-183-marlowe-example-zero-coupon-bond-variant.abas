@@ -83,8 +83,8 @@
 ' owes, per the pinned V1 semantics: the deposit applies only on an
 ' exact account/party/token/amount match (Semantics.hs:684-694); the
 ' party is a role token whose holding authorizes the input, and this
-' surface has no role construct -- its nearest leg, signer membership (probe ABA-20-or-and.abas)
-' (ABA-15), is not rendered here; the pay moves value out of the
+' surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but (ABA-15) signer membership is not rendered here; the pay moves value out of the
 ' account to a role payout (Semantics.hs:599-616, giveMoney :576-581),
 ' which needs output/value access the surface does not expose (ABA-08,
 ' ABA-20); and the continuation advance to the inner When needs
@@ -150,8 +150,8 @@ VALIDATOR ZeroCouponBondVariant
             ' owes this arm: the deposit applies on an exact
             ' account/party/token/amount match of 50 ADA by role
             ' LenderRoleToken (Semantics.hs:684-694); role holding
-            ' authorizes it, with no role construct or renderable signer (probe ABA-20-or-and.abas)
-            ' leg here; the arm must land while the validity lower bound
+            ' authorizes it, with no role construct or renderable signer leg beyond the OR/AND legs that spell per probe ABA-20-or-and.abas);
+            ' the arm must land while the validity lower bound
             ' is strictly before creation+240 s (:85-86;
             ' Semantics.hs:620-630); the contract then pays the 50 ADA
             ' to the borrower role (:46-55) and advances to the

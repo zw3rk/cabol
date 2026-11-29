@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-144-plutus-apps-use-case-multisig.abas` with [ABAS-E2279] at line 35 (the `DIM PresentCount AS Integer = Ctx.SignerCount` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the count of present signatories against minNumSignatures per the line-1 header guard, which the DIM line itself names.
-- n-of-m threshold (MultiSig.hs:62-65) inexpressible on locked surface (no loop ABA-13; no list count/element access; no AND/OR per ABA-20 table): an unshipped REJECT record, one message for the one inexpressible leg (ABA-22 rung b record; nothing ships).
+- n-of-m threshold (MultiSig.hs:62-65) inexpressible on locked surface: signature counting refuses (probe ABA-13-foreach-count.abas) and the signers list has no count/element access; boolean AND/OR spell (probe ABA-20-or-and.abas) but thresholds need counts: an unshipped REJECT record, one message for the one inexpressible leg (ABA-22 rung b record; nothing ships).
 - Net acceptance relation (intended record, unshipped): the source accepts when at least minNumSignatures configured signatories signed.
 - ABA-24(3) parameter relocation not taken: signatories/minNumSignatures remain validator parameters, datum left unit as in source; relocation recovers no expressiveness because the consuming policy needs list traversal and counting.
 - 1-of-m weakening alternative (datum key IN Ctx.Signers, CU-148 pattern) deliberately not taken: it would accept spends the source rejects (fail-open on the threshold).

@@ -32,7 +32,7 @@
 ' construction, LD-A3); a wrong purpose or a missing or malformed
 ' datum rejects at the boundary, as the source's match/fail does.
 '
-' BID is inexpressible: redeemer payload binding beyond constructor (probe ABA-08-redeemer-key-view.abas)
+' BID is inexpressible: redeemer payload binding beyond constructor (probe ABA-20-redeemer-payload.abas)
 ' selection is unattested (ABA-20), so the amount, bidder and three
 ' indices of Action.Bid (:77-83) are unreadable and the input-index
 ' self-guard (:120), the bidder signature (:181-184), the

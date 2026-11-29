@@ -63,8 +63,8 @@
 ' (ABA-20) - so this validator is an unreached record of the owed
 ' policy (check refuses at line 105; the unit ships nothing; nothing is
 ' accepted, rejected, or fail-closed by it). Further gapped, per leg:
-' the four script parameters have no construct and no sanctioned (probe ABA-13-foreach-ok.abas)
-' constant-literal spelling, and the mint purpose reads no script
+' the four script parameters have no construct and no sanctioned constant-literal spelling beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas)
+' and the mint purpose reads no script
 ' datum they could relocate into (ABA-16, ABA-20, ABA-24; no
 ' placeholder consts, no fabricated hashes); the withdrawal proof
 ' needs iteration and a withdrawals projection (ABA-13, ABA-08);

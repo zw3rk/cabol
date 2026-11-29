@@ -25,7 +25,7 @@
 ' the helper generic for ranges from any source.
 '
 ' Battery: test/adabasic/corpus_batteries/CU-089-validity-range-handling_battery.py
-' (30 original-shaped rows across the five classes; 20 agree, 10 disclosed
+' (30 original-shaped rows across the five classes; 19 agree, 11 disclosed
 ' NegativeInfinity-lower rows the source accepts and this surface refuses).
 CONTRACT ValidityRangeSlice
 TARGET PlutusV3

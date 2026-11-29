@@ -24,7 +24,7 @@ USES TimeLockDatumV1
 ' unListData; a List datum is the only shape the source accepts.
 ' The locked surface decodes only tag-0 Constr records through USES
 ' modules (the own-datum decode has no List spelling beyond tag-0 Constr decodes per ABA-03-zero-field-datum.abas; a non-zero tag
-' is ABAS-E2289), so the List shape is inexpressible here beyond the Constr-only surface (ABA-03-zero-field-datum.abas). The record
+' is ABAS-E2289), so the List shape is inexpressible here beyond the Constr-only surface that spells per probe ABA-03-zero-field-datum.abas. The record
 ' below names the three List positions in source order; because it is
 ' source-declared it does not resolve through the USES module above
 ' (the attempted module, kept for the datum census), and the DIM is

@@ -84,8 +84,8 @@
 ' discrimination (CU-141/CU-142/CU-146 same-repo precedent), and
 ' since every leg below is an unshipped REJECT record (record only)
 ' nothing reads the datum as a typed record either. The file therefore
-' has no USES and no (probe ABA-03-zero-field-datum.abas)
-' DIM, and the source's datum-side dispatch -- which rejects
+' has no USES and no DIM for this datum (nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas),
+' and the source's datum-side dispatch -- which rejects
 ' mismatched datum/redeemer pairs at :303 -- is structurally
 ' invisible here; on those pairs both renderings reject, and the
 ' one class beyond the source's decode (a
@@ -95,7 +95,7 @@
 ' The parameters -- the factory's usCoin, the pool-state coin c, and
 ' the minting policy's token name tn -- relocate by default into the
 ' decoded datum (ABA-24(3)), but there is no datum position here
-' (no DIM above; probe ABA-03-zero-field-datum.abas), every consumer is an inexpressible leg, and no
+' (no DIM above for this datum; only nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas), every consumer is an inexpressible leg, and no
 ' constant-literal spelling exists to hold them (ABA-16, FAM-2), so
 ' nothing relocates (CU-145/CU-150/CU-152 precedent).
 '
@@ -145,7 +145,7 @@ VALIDATOR Uniswap
             ' The Factory-datum leg (validateCreate :86-136); the
             ' pool pair it names is a redeemer payload, not bindable
             ' here (ABA-20). Its conditions need value, mint,
-            ' output-datum, and sqrt machinery this surface lacks (probe ABA-20-let-arith.abas)
+            ' output-datum, and sqrt machinery this surface lacks beyond the Int arithmetic that spells per probe ABA-20-let-arith.abas
             ' (see the provenance notes); the REJECT below stands rather
             ' than authorize an unverified pool creation (intended).
             REJECT "pool creation cannot be verified"

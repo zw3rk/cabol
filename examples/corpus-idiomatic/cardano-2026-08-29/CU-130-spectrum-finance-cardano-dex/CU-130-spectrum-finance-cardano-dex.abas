@@ -56,7 +56,7 @@
 ' redeemer-value comparison exists on this surface (ABA-20). Two
 ' shell deviations, disclosed: (1) the redeemer's selfIx field and
 ' the pelemAt input selection (:188-206) have no locked-surface (probe ABA-08-ctx-inputs.abas)
-' form -- no redeemer field access beyond variant selection (probe ABA-08-redeemer-key-view.abas)
+' form -- no redeemer field access beyond variant selection (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, field reads do not)
 ' (ABA-12, ABA-20) and no transaction-input access (ABA-08) -- so
 ' the SPENDING CONTEXT line binds the actually-spent UTxO instead;
 ' (2) the source's action match is total, dispatching any integer

@@ -43,12 +43,12 @@ Lane uncertainties for the reviewer: Subject selection: the pinned file holds tw
 
 ## adabasic
 
-- Only the source's spending leg (swap_script) is rendered; beacon_script's certifying/minting/rewarding purposes have no entry point on the locked surface (ABA-20) and are disclosed in the header, not rendered.
+- Only the source's spending leg (swap_script) is rendered; beacon_script's certifying/minting/rewarding purposes are not rendered in this file (companion boundaries spell per probes ABA-20-certifying.abas, ABA-20-minting-own.abas, ABA-20-rewarding.abas) and are disclosed in the header, not rendered.
 - All four redeemer arms fail closed (ABA-22(b)): staking_credential_approves and the beacon mint/staking execution checks need tx address, mint-value, and withdrawal access that does not exist (ABA-08).
 - valid_swap's input/output beacon-and-value scans and corresponding-output search (same address, datum equal except prev_input = Some(input_ref)) need iteration plus output/value/address/datum inspection -- gaps (ABA-13/ABA-08).
-- Price-bound leg (offer_taken * numerator <= ask_given * denominator), ada-deposit-only rule, and ask-flux >= 0 need value algebra and integer multiplication -- gap (ABA-20).
-- Expiration legs (invalid-hereafter <= expiration, expiration % 60000 == 0, upper bound required when expiration set) need the validity upper bound and modulo; the surface exposes only lower-bound Ctx.ValidityStart, which the source's spend leg never checks -- no time REQUIRE written (ABA-08/ABA-20).
-- sha2_256 beacon-identity derivations (pair/asset beacons) and sorted-pair ordering (asset1 < asset2) have no crypto predicate or bytestring spelling on this surface -- gap (ABA-20).
+- Price-bound leg (offer_taken * numerator <= ask_given * denominator), ada-deposit-only rule, and ask-flux >= 0 need value algebra over input/output values (inputs/outputs refuse per probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas) and integer multiplication (spells per probe ABA-20-arith-mul.abas, but the operands are unavailable) -- gap.
+- Expiration legs (invalid-hereafter <= expiration, expiration % 60000 == 0, upper bound required when expiration set) need the expiration Option<Int> datum field (refuses per probe ABA-03-option-field.abas) and bound containment beyond the fence that spells (upper-bound fences spell per probe ABA-21-validity-end-fence.abas; modulo spells per probe ABA-20-int-mod.abas) -- no time REQUIRE written.
+- sha2_256 beacon-identity derivations (pair/asset beacons) and sorted-pair ordering (asset1 < asset2) exceed the sha2 shape that spells (probe ABA-20-sha2-ok.abas): bytestring slicing/concatenation and sorted comparison are unattested on this surface -- gap.
 - dapp_hash validator parameter not relocated into a datum (ABA-24(3)) -- moot since no leg it serves is expressible; no placeholder-const spelling exists (ABA-16).
 - Net acceptance relation: strictly stronger -- this artifact accepts nothing (every branch rejects) while the source accepts spending executions whose owed legs pass; not deployable in the source's place.
 - CASE ELSE arm is unreachable in the source (total four-variant match); kept for explicit totality per ABA-12 and CU-097 precedent.

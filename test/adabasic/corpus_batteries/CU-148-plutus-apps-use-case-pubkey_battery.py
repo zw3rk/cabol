@@ -32,9 +32,11 @@
 Oracle: PubKey.hs @ dbafa0ff: mkValidator key () () ctx succeeds
 exactly when the spending transaction is signed by the key hash the
 validator was compiled against (V2.txSignedBy, PubKey.hs:44-52). The
-datum () (PubKey.hs:39) and redeemer () (PubKey.hs:44) decode strictly
-via unsafeFromBuiltinData: a non-Constr or a Constr with a non-zero
-tag fails.
+datum () (PubKey.hs:39) and redeemer () (PubKey.hs:44) decode through
+mkUntypedValidator's unsafeFromBuiltinData, whose TH
+unsafeReconstructCase tests only the constructor index for nullary
+constructors (field lists unread): a non-Constr or a Constr with a
+non-zero tag fails, but Constr 0 [B ...] still decodes to ().
 
 Dual-verdict rows (lane 99 r30 rule G): each row carries the ORIGINAL's
 verdict and the ARTIFACT's documented verdict; the harness asserts the
@@ -89,10 +91,10 @@ cases = [
     ("other-key signs datum=C0[] red=C0[]", ctx([K_B], D0), D0, R0, "reject", "reject"),  # PubKey.hs:44-52 key mismatch
     ("unsigned datum=C0[] red=C0[]", ctx([], D0), D0, R0, "reject", "reject"),  # PubKey.hs:44-52 no signature
     ("key signs red=C1[]", ctx([K_A], D0, redeemer=R1), D0, R1, "reject", "reject"),  # PubKey.hs:44 strict () decode rejects tag 1
-    ("key signs red=C0[B]", ctx([K_A], D0, redeemer=R0X), D0, R0X, "reject", "accept"),  # PubKey.hs:44 strict () decode rejects arity 1; SELECT matches tag 0 (decided allowance)
+    ("key signs red=C0[B]", ctx([K_A], D0, redeemer=R0X), D0, R0X, "accept", "accept"),  # PubKey.hs:44-52 mkUntypedValidator index-only nullary decode accepts Constr 0 [B]; SELECT matches tag 0
     ("key signs red=int", ctx([K_A], D0, redeemer=RI0), D0, RI0, "reject", "reject"),  # PubKey.hs:44 strict () decode rejects non-Constr
     ("key signs red=bytes", ctx([K_A], D0, redeemer=RB), D0, RB, "reject", "reject"),  # PubKey.hs:44 strict () decode rejects non-Constr
-    ("key signs datum=C0[B]", ctx([K_A], D0X), D0X, R0, "reject", "reject"),  # PubKey.hs:39 strict () decode rejects arity 1
+    ("key signs datum=C0[B]", ctx([K_A], D0X), D0X, R0, "accept", "reject"),  # PubKey.hs:39 index-only nullary decode accepts Constr 0 [B]; DIM tag-0 nullary only (stricter, disclosed)
     ("key signs datum=C1[]", ctx([K_A], D1), D1, R0, "reject", "reject"),  # PubKey.hs:39 strict () decode rejects tag 1
     ("key signs datum=bytes", ctx([K_A], DB), DB, R0, "reject", "reject"),  # PubKey.hs:39 strict () decode rejects non-Constr
     ("key signs datum-less", ctx([K_A], None), None, R0, "reject", "reject"),  # PubKey.hs:39 typed validator needs the datum

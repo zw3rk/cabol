@@ -41,9 +41,9 @@ Lane uncertainties for the reviewer: Render-leg choice: the spending leg over th
 
 - RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 82 (`DIM PoolInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
 - Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the pool-output-scan, value-quantityOf and reserve-arithmetic projection per the line-1 comment.
-- Minting endpoint (AmmValidator.scala:66-86) unrendered - only SPENDING CONTEXT is sanctioned (ABA-20); the LP-delta mint policy is a capability gap.
+- Minting endpoint (AmmValidator.scala:66-86) unrendered - MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm; the LP-delta mint policy is a capability gap.
 - All three spending legs have no expressible guard (REJECT statements kept below the check refusal, unreached): redeemer payload binding beyond constructor selection is unattested (ABA-20), so x0/x1, lp, t0In/amountIn/minAmountOut are unreadable; the unit ships nothing, so the REJECTs deploy no fail-closed posture.
-- Continuation pool output discovery (:57-63, :77, :101) and its inline-datum re-read (:51-54) unexpressible - no output access or iteration (ABA-13/ABA-20).
+- Continuation pool output discovery (:57-63, :77, :101) and its inline-datum re-read (:51-54) unexpressible - no output access or foreign-datum decode (refusing probe ABA-08-ctx-outputs.abas); general iteration refuses (refusing probe ABA-13-foreach.abas).
 - Reserve-binding epilogue quantityOf(t0/t1) === r0/r1 (:116-123) unexpressible - no value quantity lookup on this surface.
 - Handler arithmetic (multiplication, division, min, sqrt) and datum-field equality (:126-208) unexpressible on the locked surface.
 - AmmParams (t0/t1/feeNumerator/feeDenominator) not relocated into the datum - CU-113 posture over the ABA-24(3) default, disclosed in comments (instance/trust-model change avoided; no leg could consume the fields).

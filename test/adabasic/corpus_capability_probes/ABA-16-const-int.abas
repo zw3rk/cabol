@@ -1,0 +1,16 @@
+' Capability probe (lane 99 r34): CONST Integer in Int arithmetic
+' over a datum Int field. Compiles at default and -O1; pinned by
+' check_capability_positive (static cite) + live compile in --reverify.
+' CONST Integer in a REQUIRE arithmetic leg over a datum Int field
+' compiles and evaluates.
+CONTRACT ConstIntArith
+TARGET PlutusV3
+USES FaucetDatumV1
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM F AS FaucetDatum = Ctx.Datum
+    CONST MinLock AS Integer = 300000
+    REQUIRE F.withdrawalAmount + MinLock >= 300001
+    ACCEPT
+END VALIDATOR
+END CONTRACT

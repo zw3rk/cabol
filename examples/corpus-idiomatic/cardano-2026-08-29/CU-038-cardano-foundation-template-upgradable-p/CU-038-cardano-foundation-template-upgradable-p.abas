@@ -36,7 +36,7 @@
 ' inline-datum requirement, value preservation, and the
 ' logic-invocation withdrawal are all unsanctioned (ABA-20 gaps);
 ' and no redeemer payload binding exists beyond bare SELECT CASE,
-' so Upgrade's newLogicHash (:31) cannot be read back either. (probe ABA-08-redeemer-key-view.abas)
+' so Upgrade's newLogicHash (:31) cannot be read back either (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, field reads do not).
 '
 ' Call: its authorization root is the withdrawal ceremony itself --
 ' forced script composition -- not a signature, so no conjunct of

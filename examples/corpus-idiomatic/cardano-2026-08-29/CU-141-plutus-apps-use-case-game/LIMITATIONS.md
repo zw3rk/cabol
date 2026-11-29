@@ -36,7 +36,7 @@ Lane uncertainties for the reviewer: The Context.Redeemer.Sha256(X) predicate se
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the clear-redeemer-bytes projection feeding the sha2_256 equality per the line-1 header guard, which the DIM line itself names.
 - sha2_256 hashing is a recorded gap (ABA-20: crypto predicates pre-lock only) - the game's acceptance leg cannot be verified
 - digest == sha2_256(guess) inexpressible on these operands: the datum digest is a bare bytestring with no DIM carrier (ABA-03-bare-datum.abas) and the clear-redeemer-bytes projection is refused ([ABAS-E2279] at .abas:72); byte-string equality and SHA2_256_EQ spell only over readable operands (ABA-20-sha2-ok.abas).
-- Redeemer payload inaccessible: only SELECT CASE constructor selection is sanctioned and ClearString has no constructors (probe ABA-08-redeemer-key-view.abas)
+- Redeemer payload inaccessible: constructor selection (SELECT CASE REDEEMER) and record-field MATCH WHEN both spell (probes ABA-08-redeemer-key-view.abas, ABA-08-redeemer-field.abas), but the ClearString bare-bytestring redeemer has no decodable shape, so no payload read is rendered.
 - Datum (HashedString bare digest, not a record) has no typed DIM/USES carrier (bare-bytes DIM refused, ABA-03-bare-datum.abas); in-file LIST types spell (ABA-20-infile-type.abas) but no record twin is attempted here.
 - Source acceptance (record, not a claim; this unit ships no artifact): the source's accepted set is exactly spends whose redeemer hashes to the datum digest (recorded gap)
 - Off-chain lock/guess endpoints, findSecretWordValue/secretWordValue, and the selectList loop are not rendered (no on-chain counterpart on this surface)

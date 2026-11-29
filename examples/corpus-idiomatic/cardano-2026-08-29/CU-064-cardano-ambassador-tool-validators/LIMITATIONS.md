@@ -40,7 +40,7 @@ Lane uncertainties for the reviewer: 1) The cocktail dependency (value_policy_in
 - USES/DIM omitted: source binds _datum unused (spend.ak:9); a stand-in ProposalDatumV1 decode would add a reject condition the source never imposes (CU-085/CU-087/CU-060 posture).
 - oracle_nft PolicyId parameter recorded, not relocated: no parameter construct, no constant-literal spelling (FAM-2/ABA-16), no placeholder-const alternative (ABA-24); datum relocation would move trusted oracle selection into transaction data.
 - cocktail helper body unavailable in snapshot (aiken.lock: stdlib v2.2.0, vodka 0.1.13 only); burn-gate semantics from call site spend.ak:23 alone.
-- Source else(_) { fail } (spend.ak:26-28) realized by the SPENDING CONTEXT boundary (ABA-20: only spending sanctioned).
+- Source else(_) { fail } (spend.ak:26-28) realized by the SPENDING CONTEXT boundary (all six purposes compile and evaluate — probes ABA-20-certifying.abas, ABA-20-voting.abas, ABA-20-proposing.abas, ABA-20-minting-own.abas — but this source's fallback is spend-scoped, so no purpose swap is rendered).
 - SELECT CASE/REQUIRE omitted: the source gates on neither redeemer nor datum; adding either would strengthen the policy beyond the source.
 - Header line 6 (source-sha256) is 81 columns - comment-only over-width, CU-041 header precedent.
 - Parse route NOT run (work order forbids parsers/builds; controller verifies): expect accepted-pending-route (A5/A6) at base 2c2700dcc; checks I ran were hash (shasum -a 256, matched twice), citation verification against source lines, and artifact structure greps (tabs, statement forms, indent).

@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - Output/value verification inexpressible: tx.outputs_sent_to(pkh).head.value == Value::lovelace(n) legs (donation.hl:60-65,69-73) have no locked-surface exact-pin construct (asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) spell, (probe ABA-20-value-predicate.abas)
 probe ABA-20-value-predicate.abas, but not exact pins; ABA-08/ABA-20); both arms
-fail closed (unreached -- refuses at :70:26, no artifact ships) -- net acceptance:
+fail closed (unreached -- refuses at :74:26, no artifact ships) -- net acceptance:
 the text would reject every input, strictly stronger than the source.
 - Split arithmetic untranslated as helpers: getDonationAmt, SPLIT=90, minAda=1000000 floor (donation.hl:31-47) inline as literals -- LET named constants, Int arithmetic and named FUNCTIONs exist, but the unit ships no artifact for the outputs legs; the policy each arm owes is recorded in comments.
 - Merchant/donor/refund baked key hashes (donation.hl:15-24) not carried into the datum: they appear only in payout legs inexpressible beyond the attested threshold predicates (ABA-20-value-predicate), and baking instance keys as

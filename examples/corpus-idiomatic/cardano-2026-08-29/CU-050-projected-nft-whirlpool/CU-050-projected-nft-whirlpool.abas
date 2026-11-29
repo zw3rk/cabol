@@ -72,7 +72,7 @@
 ' Ctx.Signers spelling (ABA-15); no such field exists in any source
 ' variant, and re-typing the sum into a key-typed datum field would
 ' misstate the source datum for zero relational gain (the status
-' branches stay inexpressible), so no signer REQUIRE is written (probe ABA-20-keyhash-eq.abas)
+' branches stay inexpressible), so no signer REQUIRE is written (scalar key-hash equality spells per probe ABA-20-keyhash-eq.abas, but no key-typed field exists to compare)
 ' (ABA-24 paragraph 3). The NFT arm needs input lookup by output
 ' reference and a value quantity check (:123-130) -- no input or value
 ' access (ABA-08). The Receipt arm needs the script's own credential

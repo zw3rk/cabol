@@ -109,7 +109,7 @@
 ' typed decode is the one faithful leg -- the source arms take a typed
 ' OptionsDatum parameter and error on a datum that fails to decode -- as
 ' written a missing or malformed datum ends in REJECT at the DIM before
-' any policy statement (LD-A3). Per-arm variant selection itself has no (probe ABA-20-let-arith.abas)
+' any policy statement (LD-A3). Per-arm variant selection is subsumed by that upfront DIM (probe ABA-03-bare-datum.abas)
 ' construct here. Delegated-module disclosure: the deep validation
 ' bodies (proposal_validation, purchase_execute_or_close_expired_
 ' validation, address_update_validation, utils, data/{core,datums,

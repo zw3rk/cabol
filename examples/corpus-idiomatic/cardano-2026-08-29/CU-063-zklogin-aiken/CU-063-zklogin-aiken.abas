@@ -64,8 +64,8 @@
 ' (ABA-13) and no functions to carry zk_verify_or_fail (ABA-20).
 '
 ' zk_login_id is deployment-time configuration: part of the script
-' hash and a bound Groth16 public input. The locked surface has no (probe ABA-13-foreach-ok.abas)
-' parameter construct, and relocating it into a spender-supplied
+' hash and a bound Groth16 public input. The locked surface has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas;
+' relocating it into a spender-supplied
 ' datum would move the identity the proof must bind into
 ' transaction data, changing the policy (ABA-24); it is recorded,
 ' not relocated (CU-227/CU-060 posture). No USES module is declared:

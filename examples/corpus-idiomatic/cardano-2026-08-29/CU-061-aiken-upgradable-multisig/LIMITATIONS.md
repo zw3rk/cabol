@@ -6,9 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Mint purpose unwritable: locked surface sanctions only SPENDING CONTEXT (ABA-20, LD-A3), so validate_init (token bootstrap, inline-datum validation, unique blake2b_256(cbor) token name) and validate_end (burn all at -1) have no on-chain rendering; mint executions reject at the purpose boundary — recorded purpose gap, not a posture choice.
-- m-of-n threshold signature rule (signed_within_threshold, utils.ak:56-81) inexpressible: no loop, no list count or element access, no AND/OR (ABA-13/ABA-20); even a 1-of-m weakening cannot be spelled (datum.signers is a list) — all three spend legs fail closed (CU-144 precedent).
-- Continuation-output access (same-credential check, inline-datum equality/datum rewrite) unexposed: context offers only Ctx.Signers and Ctx.ValidityStart (ABA-08) — Sign/Update legs cannot verify state continuity.
+- Mint purpose unrendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm, so validate_init (token bootstrap, inline-datum validation, unique blake2b_256(cbor) token name) and validate_end (burn all at -1) have no on-chain rendering here — recorded purpose gap, not a posture choice.
+- m-of-n threshold signature rule (signed_within_threshold, utils.ak:56-81) inexpressible: no list count or element access (counting refuses per probe ABA-13-foreach-count.abas); boolean AND/OR spell (probe ABA-20-or-and.abas) but thresholds need counts the surface cannot produce; even a 1-of-m weakening cannot be spelled (datum.signers is a list) — all three spend legs fail closed (CU-144 precedent).
+- Continuation-output access (same-credential check, inline-datum equality/datum rewrite) unexposed (outputs refuse per probe ABA-08-ctx-outputs.abas): Ctx.Signers, Ctx.ValidityStart and Ctx.ValidityEnd spell — Sign/Update legs cannot verify state continuity.
 - Value/mint/token-quantity inspection (quantity_of, tokens, spending_limit headroom, burn -1) unexposed on the locked surface — Sign's limit, Update's value continuity, Remove's burn unverifiable.
 - The script's own policy id (own_policy) has no spelling on this surface (CU-084 precedent). (probe ABA-20-keyhash-eq.abas)
 - USES MultisigDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema product resolves at this base — disclosed in artifact schema note.

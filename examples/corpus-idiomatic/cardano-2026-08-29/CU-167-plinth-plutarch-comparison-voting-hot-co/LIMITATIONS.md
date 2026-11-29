@@ -34,7 +34,7 @@ Lane uncertainties for the reviewer: Parse gate not run (work order prohibits pa
 
 - RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-167-plinth-plutarch-comparison-voting-hot-co.abas` with [ABAS-E2279] at line 93 (the `DIM VoteInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the VotingScript gate plus the per-input exactly-one value walk per the line-1 header guard, which the DIM line itself names.
-- VOTING purpose unspellable: only SPENDING CONTEXT sanctioned (ABA-20); file is an unshipped REJECT-record spending shell (record only; nothing ships).
+- VOTING purpose not rendered: VOTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-voting.abas); file is an unshipped REJECT-record spending shell (record only; nothing ships).
 - Script-info projection unexposed (ABA-08): the VotingScript envelope gate (Voting.hs:92-95) is unobservable.
 - No tx-input list, TxInInfo/TxOut, or value/map projections (ABA-08); no iteration (ABA-13); value predicates pre-lock only (ABA-20): the any-input NFT scan has an empty expressible subset.
 - No sanctioned constant-literal spelling to pin the NFT identity (ABA-16/FAM-2); cs/tn not relocated (ABA-24(3)) — relocation recovers no leg.

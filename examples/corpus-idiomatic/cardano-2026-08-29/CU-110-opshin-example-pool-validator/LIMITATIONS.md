@@ -41,10 +41,10 @@ Lane uncertainties for the reviewer: Three items await the senior review: (1) th
 
 ## adabasic
 
-- find_own_output needs output iteration/access (:51-56, :73) — no loop or output projection on the locked surface (ABA-08/ABA-13); 'Missing own output' unenforceable.
+- find_own_output needs output iteration/access (:51-56, :73) — general output iteration refuses (probe ABA-13-foreach.abas) and output projection refuses (probe ABA-08-ctx-outputs.abas), while the bounded paid-to+SUM scan spells (probe ABA-13-foreach-ok.abas) but cannot find own output; 'Missing own output' unenforceable.
 - Output inline datum read (SomeOutputDatum, 6-field out_* unpack, :82-96) inexpressible — no output-datum access. (probe ABA-08-ctx-outputs.abas)
-- Value quantity lookups quantity_of_asset/quantity_of on input and output values (:18-26, :76-80) inexpressible - exact quantity read-backs, not per-asset predicates (probe ABA-20-value-predicate.abas).
-- Mint LP delta quantity_of(tx.mint, lp_token, pool_nft.name) (:74) inexpressible - no mint census beyond per-asset exact pins (probe ABA-20-spend-mint-watch.abas).
+- Value quantity lookups quantity_of_asset/quantity_of on input and output values (:18-26, :76-80) inexpressible - exact quantity read-backs, not the per-asset predicates that spell per probe ABA-20-value-predicate.abas.
+- Mint LP delta quantity_of(tx.mint, lp_token, pool_nft.name) (:74) inexpressible - no mint census beyond the per-asset exact pins that spell per probe ABA-20-spend-mint-watch.abas.
 - Own-input holds-exactly-1-pool-NFT assert (:98) inexpressible (per-asset at-least predicates spell per probe ABA-20-value-predicate.abas; exact-1 plus own-input scoping do not).
 - NoScriptHash reference-script assert on own output (:99-100) inexpressible — no reference-script projection. (probe ABA-08-ctx-outputs.abas)
 - Five unchanged-field datum equalities token_a/token_b/pool_nft/lp_token/swap_fee (:101-105) inexpressible — need output datum plus datum equality. (probe ABA-08-ctx-outputs.abas)

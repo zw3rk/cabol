@@ -56,8 +56,8 @@
 ' weakening over the signer list cannot be spelled (bare signer gates spell per probe ABA-20-keyhash-eq.abas); continuation output, inline-datum
 ' equality, mint, value, and token-quantity inspection are not
 ' exposed (the context offers only Ctx.Signers and
-' Ctx.ValidityStart), and the script's own policy id has no (probe ABA-20-keyhash-eq.abas)
-' spelling. Accepting on a partial check would authorize unverified
+' Ctx.ValidityStart), and the script's own policy id has no locked-surface spelling (scalar key-hash equality spells per probe ABA-20-keyhash-eq.abas)
+' for the policy id. Accepting on a partial check would authorize unverified
 ' spends and state rotations, so every leg rejects. Net relation:
 ' strictly stronger than the source -- it accepts nothing -- while
 ' the source accepts the init/end mints and the sign/update/remove

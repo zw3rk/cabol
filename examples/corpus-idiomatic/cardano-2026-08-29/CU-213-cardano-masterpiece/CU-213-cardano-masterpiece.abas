@@ -88,8 +88,8 @@
 '   output remains (lines 380-390).
 '
 ' Expressibility: none of this policy is expressible on the
-' locked AdaBasic surface. Only SPENDING CONTEXT is sanctioned
-' (LD-A3), so the minting init leg has no boundary here beyond the attested MINTING CONTEXT inspection (ABA-20-minting-own.abas) --
+' locked AdaBasic surface. Only the SPENDING vehicle is rendered here
+' (LD-A3), so the minting init leg has no boundary here beyond the attested MINTING CONTEXT inspection that spells per probe ABA-20-minting-own.abas --
 ' re-heading it as a spending validator would swap its purpose --
 ' and it is carried by this header. The three spending legs
 ' render as one validator whose SELECT CASE mirrors the source
@@ -100,8 +100,8 @@
 ' (RootNft, LeafNode, Nursery); in-file type declarations are a
 ' locked-surface gap and no single campaign datum module can
 ' stand for all three, so no USES/DIM is declared and the datum
-' decode is recorded as a gap. The parameters have no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok.abas)
-' construct and no decoded datum to relocate into (ABA-24(3)),
+' decode is recorded as a gap. The parameters have no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas
+' and no decoded datum to relocate into (ABA-24(3)),
 ' and this surface fixes no constant-literal spelling (ABA-16,
 ' FAM-2), so stewardshipContractHash, genesisUtxo, and bmpHeader
 ' are recorded here -- not instantiated, no policy id or key hash

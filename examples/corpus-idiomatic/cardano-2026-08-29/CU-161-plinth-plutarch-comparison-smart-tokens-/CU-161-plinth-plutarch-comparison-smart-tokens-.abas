@@ -14,7 +14,7 @@
 '
 ' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
 ' and `adabasic compile` (default and -O 1) refuse this file with
-' [ABAS-E2279] at line 174 (`DIM RewardInputs AS Integer = Ctx.Inputs`);
+' [ABAS-E2279] at line 172 (`DIM RewardInputs AS Integer = Ctx.Inputs`);
 ' the withdrawals/mint/inputs/outputs/reference-inputs legs named there
 ' are unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
 ' no acceptance is claimed here.

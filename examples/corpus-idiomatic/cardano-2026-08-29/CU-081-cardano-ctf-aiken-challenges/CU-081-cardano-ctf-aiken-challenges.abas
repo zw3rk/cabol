@@ -60,8 +60,8 @@
 ' policy-id literal spelling either (ByteString CONSTs spell per probe ABA-16-const-bytes.abas), the parameter is
 ' dropped and the loss recorded. The source constants
 ' account_token_name = "A" and config_token_name = "CONFIG"
-' (types.ak:22,25) have no expressible use and are not fabricated (probe ABA-16-const-bytes.abas)
-' into checks.
+' (types.ak:22,25) have no expressible use and are not fabricated into checks (ByteString CONST literals spell per probe ABA-16-const-bytes.abas);
+' but no check here consumes them.
 
 ' The source's checks are expect-based: they fail the transaction when
 ' any accounting invariant does not hold (recorded source policy, not

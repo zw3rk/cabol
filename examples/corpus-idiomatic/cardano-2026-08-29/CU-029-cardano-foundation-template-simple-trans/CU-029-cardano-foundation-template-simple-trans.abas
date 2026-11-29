@@ -16,7 +16,7 @@ TARGET PlutusV3
 
 ' The source bakes the receiver's payment key hash into the script
 ' hash as a validator parameter (simple-transfer.ak:8, applied with
-' PlutusTx.applyCode: one script address per receiver). PARAMETER
+' uplc_apply: one script address per receiver). PARAMETER
 ' Receiver below is the typed-parameter spelling (lane 99 r30 B3):
 ' no key hash is invented in source text; the 18-row battery applies
 ' the instance key as the leading script argument. The per-receiver

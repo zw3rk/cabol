@@ -92,7 +92,7 @@ plus the 13 hand-verified loose-spelling INs, all adjudications in the
 lane report):
 
 - adabasic #4: - SPEND leg fails closed: the non-state-UTxO token check, the reference-input datum read, and the withdrawal-from-pointed-script delegation have no locked construct (ABA-20).
-- adabasic #7: - The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact rejects every spend.
+- adabasic #7: - The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact accepts nothing.
 - cardalog #8: - SPEND leg fail-closed (CLG-17(b)): every guard inexpressible (non-state test proxy.ak:186-187; reference-input pointer decode proxy.ak:242-263; withdrawals membership proxy.ak:265-273) - spend_tag(0) kept, no clause selects it; source conditionally accepts; net relation per CLG-17 stated in the artifact header: neither weaker nor stronger overall (wider on UPDATE, narrower on SPEND and both mint legs).
 - pascard #13: - Withdrawal-based delegation — the contract's core mechanism — is wholly unmapped: the locked surface has no withdrawals or reference-input context member (capability gap beyond PAS-15(8)); recorded, never silenced.
 

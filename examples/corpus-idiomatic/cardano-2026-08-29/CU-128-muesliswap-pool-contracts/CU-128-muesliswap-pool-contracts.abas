@@ -76,8 +76,8 @@
 ' signatories (:334-336, :383) -- signer membership in
 ' Ctx.Signers is the one membership form this surface has
 ' (ABA-15), but the identity comes from the redeemer, not the
-' datum, so the leg has no expressible operand; the batcher (probe ABA-08-redeemer-key-view.abas)
-' license deadline leg like the swapper one (:338-339, :384);
+' datum, so the leg has no expressible operand (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, payload reads do not); the batcher
+' license deadline leg, like the swapper one (:338-339, :384);
 ' pool-NFT identity (:385); factory coins 1 and 1 (:386-387);
 ' the
 ' minted LP quantity equal to the total-liquidity delta

@@ -46,7 +46,7 @@ Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promo
 - Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.withdrawals + redeemer-pair lookup per the header.
 - Source is a library of three functions, not a validator: named FUNCTIONs exist, but validate_withdraw* take withdrawals/redeemer structures with no locked-surface spelling (ABA-08, no indexed access); rendered as one SPENDING validator (CU-084/CU-085/CU-087 same-repo posture) - intentional deviation.
 - validate_withdraw's redeemers lookup (list.at + expect Some at withdraw_redeemer_index; utils.ak:23, stake-validator.ak:54-55) inexpressible: no redeemers-list context projection (ABA-08) and no indexed list access.
-- ScriptPurpose equality Withdraw(Script(withdraw_script_hash)) (utils.ak:24, stake-validator.ak:57) inexpressible: no script-purpose value and no Script credential construction to compare (probe ABA-20-rewarding.abas)
+- ScriptPurpose equality Withdraw(Script(withdraw_script_hash)) (utils.ak:24, stake-validator.ak:57) inexpressible: no script-purpose value and no Script credential construction to compare (REWARDING CONTEXT spells per probe ABA-20-rewarding.abas, purpose-value comparison does not)
 (scalar = over key hashes spells, probe ABA-20-keyhash-eq.abas, but there are
 no credential operands on the locked surface).
 - validate_withdraw_with_amount's withdrawals lookup and credential equality (:59, :61) inexpressible: no withdrawals context projection, no Credential values (probe ABA-08-ctx-withdrawals.abas).

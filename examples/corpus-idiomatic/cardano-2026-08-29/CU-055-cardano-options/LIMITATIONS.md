@@ -50,7 +50,7 @@ Lane uncertainties for the reviewer: Row-subject selection is the main judgment 
 - Redeemers-map inspection (Purchase/Execute/CloseExpired beacon-execution entries) has no locked projection (ABA-08).
 - Withdrawals-dict inspection (observer_script_executed; script-credential approval arm) has no locked projection (ABA-08).
 - Value token inspection (value.tokens beacon gating in CloseOrUpdateProposal/CloseExpiredContract) inexpressible (ABA-08).
-- OptionsDatum variant discrimination (ProposalDatum | ActiveDatum per arm, else error) has no construct (ABA-20); only the typed whole-sum decode renders at the DIM.
+- OptionsDatum variant discrimination (ProposalDatum | ActiveDatum per arm, else error) has no rendered arm: SELECT CASE REDEEMER spells (probe ABA-08-redeemer-key-view.abas) but the discrimination here is on datum, which decodes whole-sum at the DIM; per-variant datum arms stay unrendered, so only the typed whole-sum decode renders.
 - Boolean conjunction of the two legs per arm (and{...}) has no locked operator (ABA-20).
 - Redeemer record payloads (desired_terms_index, new_address, deposit_increase) unreadable beyond bare SELECT CASE tags (ABA-20); matches this file's own dispatch, which ignores them — they matter only inside the delegated modules.
 - Delegated lib modules (proposal_validation, purchase_execute_or_close_expired_validation, address_update_validation, utils, data/{core,datums,redeemers}) sit outside the pinned source path; their bodies (sha2_256 beacon-name schemes, expiration enforcement, destination checks) are not translated in this unit.

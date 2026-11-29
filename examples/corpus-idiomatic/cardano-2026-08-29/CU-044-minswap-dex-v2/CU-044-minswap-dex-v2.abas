@@ -97,12 +97,12 @@
 ' reference-input or mint access, no indexed lookup or list
 ' iteration, no value or NFT quantity lookup by policy id and token
 ' name, no address, credential or datum equality, no Option
-' handling and no exact quantity arithmetic or comparison beyond minimum-amount predicates (probe ABA-20-value-predicate.abas), and no
+' handling and no exact quantity arithmetic or comparison beyond the minimum-amount predicates that spell per probe ABA-20-value-predicate.abas, and no
 ' current-time approximation: only Ctx.Signers and Ctx.ValidityStart
 ' are sanctioned context projections (ABA-08), no loop exists
 ' (ABA-13), and the gap table is ABA-20. Redeemer access is limited
 ' to bare SELECT CASE constructor selection (ABA-12, ABA-20), so
-' the UpdatePoolParameters payload (which action) cannot be read. (probe ABA-08-redeemer-key-view.abas)
+' the UpdatePoolParameters payload (which action) cannot be read (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, payload reads do not).
 ' Signer membership in Ctx.Signers is the one membership form this
 ' surface has (ABA-15), but every authorizer identity here comes
 ' from a GlobalSetting reference input, never from the datum, so

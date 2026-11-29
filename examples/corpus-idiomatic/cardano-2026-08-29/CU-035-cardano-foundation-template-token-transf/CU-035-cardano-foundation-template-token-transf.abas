@@ -23,7 +23,7 @@
 ' anchor, refused with [ABAS-E2279] at the DIM line (CU-208
 ' pattern); do not "fix" it by re-adding a USES DIM (that decodes
 ' datums the source ignores while the value legs stay
-' inexpressible; probe ABA-20-value-predicate.abas).
+' inexpressible beyond the threshold predicates that spell per probe ABA-20-value-predicate.abas).
 
 CONTRACT FamilyTokenTransfer
 TARGET PlutusV3

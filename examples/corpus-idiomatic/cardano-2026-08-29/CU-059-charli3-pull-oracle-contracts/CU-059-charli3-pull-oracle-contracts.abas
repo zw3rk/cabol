@@ -169,8 +169,8 @@
 ' The nfts_config and oracle_conf parameters (the anchor utxo_ref,
 ' the oracle script hash, the platform auth NFT, the pause and
 ' dismissing period lengths, the fee token) cannot be carried:
-' this surface has no parameter construct and no sanctioned (probe ABA-13-foreach-ok.abas)
-' constant-literal spelling (ABA-16, FAM-2, ABA-24), and
+' this surface has no parameter construct and no sanctioned constant-literal spelling (bounded-scan PARAMETERs spell per probe ABA-13-foreach-ok.abas)
+' (ABA-16, FAM-2, ABA-24), and
 ' relocating deployment-time configuration into a spender-supplied
 ' datum would move trusted protocol selection into transaction
 ' data, changing the policy -- they are recorded, not relocated
@@ -192,7 +192,7 @@
 ' accepts a spending execution exactly when the selected (redeemer,
 ' datum) leg's checks above all hold, and a minting execution exactly
 ' when the MintToken / ScaleToken / BurnToken gates hold. On any shared
-' spending input the source accepts strictly more; MINTING CONTEXT pins (probe ABA-20-minting-own.abas) cover no minting leg here, so this file has no
+' spending input the source accepts strictly more; MINTING CONTEXT pins spell per probe ABA-20-minting-own.abas but cover no minting leg here, so this file has no
 ' minting boundary at all. Nothing here may be deployed in the
 ' source's place.
 

@@ -35,7 +35,7 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids pars
 
 - RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 130 ("initialized DIM has no checked lowering for this shape").
 - Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM TrieInputs AS Integer = Ctx.Inputs); the gap is the proof walks (hash/bytestring ops, equality, recursion) per the line-1 header guard.
-- No loop, function, or recursion on the locked surface: the proof walk (doIncluding :119-148, doCombined :201-268) is untranslatable (ABA-13, ABA-20); trip count is data-derived so no bounded unrolling applies.
+- Bounded loops and named FUNCTIONs spell (probes ABA-13-foreach-ok.abas, ABA-20-function-ok.abas) but cannot carry the proof walk (doIncluding :119-148, doCombined :201-268); general iteration and recursion refuse (refusing probes ABA-13-foreach.abas, ABA-20-recursion.abas); trip count is data-derived so no bounded unrolling applies.
 - No hash or bytestring builtin spelling: blake2b_256, lengthOfByteString, sliceByteString, appendByteString, consByteString unspellable (ABA-20; the CU-086 record).
 - No constant-literal spelling for bytestrings: NullHash, roots, and neighbor hashes cannot be carried (FAM-2, ABA-16).
 - No in-file types: Neighbor record, ProofStep enum, and List.Nil/List.Cons destructuring unspellable (ABA-20; SELECT CASE covers only the bare REDEEMER, ABA-12).

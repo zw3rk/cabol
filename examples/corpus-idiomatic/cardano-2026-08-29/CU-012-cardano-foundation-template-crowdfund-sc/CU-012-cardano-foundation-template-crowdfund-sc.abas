@@ -131,7 +131,9 @@ VALIDATOR Crowdfunding
             REQUIRE CampaignState.Recipient IN Ctx.Signers
             ' Not enforceable here: campaign-NFT presence
             ' (:296-307, :612-618), the strictly-ascending
-            ' donationInputIndices (:461; no iteration, ABA-13), the
+            ' donationInputIndices (:461; general iteration refuses per probe
+' ABA-13-foreach.abas while the bounded paid-to+SUM scan spells per
+' probe ABA-13-foreach-ok.abas but cannot carry the index walk), the
             ' lovelace fold over donation inputs (:464-467), the
             ' recipient payout output (:470-478), the donation-token
             ' burns (:481, :652-672) and the full-versus-partial

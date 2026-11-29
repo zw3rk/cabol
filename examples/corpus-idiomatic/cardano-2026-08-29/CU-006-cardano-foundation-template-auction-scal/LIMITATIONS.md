@@ -6,17 +6,17 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Minting arm not rendered (Start-mint + burn, Auction.scala:367-466): only SPENDING CONTEXT is sanctioned (ABA-20); the 'purpose: spending' header reflects the rendered arm only.
+- Minting arm not rendered (Start-mint + burn, Auction.scala:367-466): MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas); this file renders no minting arm and the 'purpose: spending' header reflects the rendered arm only.
 - Redeemer payload binding unattested (ABA-20): Action.Bid amount/bidder/indices (:77-83) unreadable, so the whole Bid leg fails closed (REJECT, ABA-22 rung b) — source accepts formed bids, artifact accepts none.
 - Bid time fence isEntirelyBefore (:175-178) spells as a ValidityEnd fence (probe ABA-21-validity-end-fence.abas); the Bid leg stays untranslated on its redeemer-payload and continuing-output co-legs (probes ABA-08-redeemer-key-view.abas, ABA-08-ctx-outputs.abas) — recorded gap.
-- Input-index self-guard input.outRef === txOutRef (:120) inexpressible (redeemer indices unreadable). (probe ABA-08-redeemer-key-view.abas)
-- Bidder-signature (:181-184) and seller-cannot-bid (:187-190) checks inexpressible (bidder unreadable). (probe ABA-08-redeemer-key-view.abas)
-- Bid amount-raise check (:193-196) inexpressible (amount unreadable). (probe ABA-08-redeemer-key-view.abas)
+- Input-index self-guard input.outRef === txOutRef (:120) inexpressible (redeemer indices unreadable: the scalar key view spells per probe ABA-08-redeemer-key-view.abas, indexed reads do not).
+- Bidder-signature (:181-184) and seller-cannot-bid (:187-190) checks inexpressible (bidder unreadable: the scalar key view spells per probe ABA-08-redeemer-key-view.abas, bidder field reads do not).
+- Bid amount-raise check (:193-196) inexpressible (amount unreadable: the scalar key view spells per probe ABA-08-redeemer-key-view.abas, amount field reads do not).
 - Continuing-output legs (:199-234: address pin, datum equality, NFT preserved, lovelace >= bid) inexpressible — no output/value access on surface (ABA-08).
 - Refund-to-previous-bidder legs (:237-252) inexpressible (outputs unreadable). (probe ABA-08-ctx-outputs.abas)
-- One-auction-NFT-per-tx fold (:273-284) inexpressible (no loop, ABA-13; no input access).
+- One-auction-NFT-per-tx fold (:273-284) inexpressible: the input walk/count operands refuse (refusing probe ABA-08-ctx-inputs.abas); bounded FOR EACH loops spell (probe ABA-13-foreach-ok.abas) but cannot carry the one-NFT-per-tx count.
 - HighestBidder Option field uninspectable: seller-signature leg (:345-348) tightened to always-required — a strengthening vs source, which requires it only when no bids exist.
-- Winner != seller check (:289-292) inexpressible (field-to-field equality unattested). (probe ABA-20-keyhash-eq.abas)
+- Winner != seller check (:289-292) inexpressible (field-to-field equality unattested: scalar key-hash equality spells per probe ABA-20-keyhash-eq.abas, field-to-field comparison does not).
 - Winner output legs (:295-315) and no-bid NFT-reclaim outputs (:350-365) inexpressible (no output/value access). (probe ABA-08-ctx-outputs.abas)
 - Seller payout legs (:318-340), including the scriptHash tag-datum requirement, inexpressible. (probe ABA-08-ctx-outputs.abas)
 - One-shot TxOutRef validator parameter not relocated: spend() binds it unused (:109-114); it is consumed only by the mint arm (:392-396), which the record leaves unwritten — no datum relocation needed.

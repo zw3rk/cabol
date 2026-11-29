@@ -59,7 +59,7 @@ VALIDATOR MintHelloToken
 ' bound this surface exposes, and no sanctioned constant-literal spelling beyond legacy-body integer literals (ABA-20-let-arith.abas, FAM-2)
     ' exists for 1893456000000 either (FAM-2). MintingConfig is a
     ' deployment-time parameter, not a datum: the locked surface
-' has no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok.abas), and relocating it into a
+' has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas, and relocating it into a
     ' spender-supplied datum would move baked-in configuration into
     ' transaction data, changing the policy (ABA-24), so it is not
     ' relocated and no USES/DIM appears; with the admin key thus

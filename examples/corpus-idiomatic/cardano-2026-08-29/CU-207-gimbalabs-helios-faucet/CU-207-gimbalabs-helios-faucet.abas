@@ -42,7 +42,7 @@
 ' enforced;
 ' every leg that cannot be fully enforced is written REJECT below.
 ' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
-' compile (default and -O1) refuse with [ABAS-E2279] at line 77
+' compile (default and -O1) refuse with [ABAS-E2279] at line 79
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.TxOutputs projection (DIM FaucetOutputs AS Integer =
 ' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard, (probe ABA-08-ctx-outputs.abas)
@@ -54,7 +54,7 @@
 ' Datum wire shape (lane 99 r29 B3): the source struct Datum
 ' (contracts/faucet.hl:3-6) decodes on-chain as a List
 ' [withdrawalAmount, faucetTokenName] (Helios unListData field
-' getters); the refused DIM at line 77 declares a Constr-0 record, so a
+' getters); the refused DIM at line 79 declares a Constr-0 record, so a
 ' List datum would reject there too -- and the unreached line-78
 ' TxOutputs projection is a second gap leg. Do not "fix" this unit
 ' by re-adding a

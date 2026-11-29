@@ -61,8 +61,8 @@
 ' between input and output; and no address-credential projection for
 ' the signer legs -- the owner field is an Address and the source
 ' matches PPubKeyCredential over it, failing PScriptCredential
-' (:133, :150-152), so even the membership half has no expressible (probe ABA-20-keyhash-eq.abas)
-' operand; the field is kept Address-typed rather than flattened to
+' (:133, :150-152), so even the membership half has no expressible operand beyond the scalar key-hash equality that spells per probe ABA-20-keyhash-eq.abas;
+' the field is kept Address-typed rather than flattened to
 ' a key hash. The redeemer's ownIndex/authIndex payload fields have
 ' no binding beyond bare variant selection (ABA-20). The validator
 ' parameters batcherCS and batcherTN spell only as inert ByteString CONSTs

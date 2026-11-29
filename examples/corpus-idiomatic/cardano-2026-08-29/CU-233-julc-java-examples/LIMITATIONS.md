@@ -26,7 +26,7 @@ Lane uncertainties for the reviewer: 1) Typing seam, disclosed in header: the pi
 
 ## adabasic
 
-- No SELECT CASE: the source redeemer is an ignored parameter (VestingValidator.java:12) — precedent-sanctioned; no arm dropped.
+- SELECT CASE REDEEMER spells but the source redeemer is an ignored parameter (VestingValidator.java:12) with no variants to select, so none is rendered; no arm dropped.
 - Deadline field is decoded but never read — faithful to the source, whose validate never reads it and whose isPastDeadline helper (:7-9) is dead code; the artifact deliberately adds no deadline REQUIRE (would strengthen the source); no ABA-21 boundary reading applies since no policy time fence exists.
 - Net acceptance relation (stated in artifact): on stand-in-decodable data neither weaker nor stronger than the source; on data whose deadline field fails PosixTime decoding the artifact is stronger (rejects at the DIM).
 - 32-byte beneficiary width (DECIDED ledger-impossible): the source compares raw bytes and accepts a 32-byte beneficiary signed by the same 32 bytes; the locked surface offers no 32-byte signer width beyond the attested 28-byte PaymentKeyHash CONSTs (ABA-20-keyhash-eq.abas) -- the disclosed row rejects here.

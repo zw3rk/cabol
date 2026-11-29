@@ -42,7 +42,7 @@
 ' none of those types has a locked-surface spelling, in-file type
 ' declarations are pre-lock only (ABA-20), no schema module for MSState
 ' resolves at this base, and the state datum sits in the generic runner
-' State wrapper -- so the artifact has no USES and no DIM and the (probe ABA-03-zero-field-datum.abas)
+' State wrapper -- so the artifact has no USES and no DIM for this wrapper state (nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas), and the
 ' Holding / CollectingSignatures / Finished discrimination that selects
 ' the source's legs is unobservable (CU-142 same-repo precedent).
 ' Redeemer payload binding (the Payment of ProposePayment, the key
@@ -83,7 +83,7 @@
 ' - Pay from CollectingSignatures (:222-237) is guarded by
 '   proposalAccepted (:223; :176-179), exactly the n-of-m
 '   count-of-signatories >= requiredSigs rule CU-144 found
-'   inexpressible; its constraints pair a validity upper bound (probe ABA-21-validity-end-fence.abas)
+'   inexpressible; its constraints pair a validity upper bound (spelled as a fence per probe ABA-21-validity-end-fence.abas) with
 '   lessThan (deadline - 1) (:225) with mustPayToAddress recipient
 '   amount (:228) -- output payment predicates are pre-lock only
 '   (ABA-20) -- and the step subtracts the amount from the locked value

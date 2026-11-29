@@ -97,7 +97,7 @@ VALIDATOR Identity
             ' ABA-13/ABA-20).
             ' Current-owner signature, in source order (:280-283).
             REQUIRE IdentityRecord.OwnerPkh IN Ctx.Signers
-            ' The remaining legs are inexpressible: the new-owner (probe ABA-08-redeemer-key-view.abas)
+            ' The remaining legs are inexpressible: the new-owner (probe ABA-20-redeemer-payload.abas)
             ' signature (:285-289; redeemer payload binding, ABA-20),
             ' the identity output at index (:292), its own-address
             ' check (:293-296), the returned-token quantity (:298-301),

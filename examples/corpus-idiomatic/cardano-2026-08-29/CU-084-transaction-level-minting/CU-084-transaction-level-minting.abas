@@ -45,12 +45,12 @@ VALIDATOR ValidateMint
     ' ABA-20-function-ok.abas, but none take per-policy logic), so the
     ' arbitrary mint logic the
     ' pattern delegates to cannot be represented. The minting half of the
-    ' coupling has no boundary either (probe ABA-20-minting-own.abas): a MINTING CONTEXT endpoint exists
+    ' coupling has no boundary either (probe ABA-20-minting-own.abas; a MINTING CONTEXT endpoint spells, but the coupled dispatch has no boundary):
     ' (probe ABA-20-minting-own.abas compiles MINTING CONTEXT with
     ' MINTS_OWN_* inspection), but the pattern's mint half needs arbitrary
     ' per-policy callback logic, which no endpoint shape carries, so the
-    ' mint policy endpoint itself cannot be written here (probe ABA-20-minting-own.abas pins
-    ' the MINTING boundary). The source
+    ' mint policy endpoint itself cannot be written here (probe ABA-20-minting-own.abas pins the spelled MINTING boundary, but the arbitrary per-policy logic it needs has none).
+    ' The source
     ' carries no datum schema, and the pattern is datum-agnostic.
     '
     ' The source's spend-side checks are expect-based: they fail the

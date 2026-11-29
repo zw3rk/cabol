@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Whole policy inexpressible: locked context exposes no tx input/output/value/own-input resolution (ABA-08, ABA-20) - validator fails closed with one REJECT (ABA-22 reject-all); net acceptance relation: artifact accepts strictly fewer spends than the source (it accepts none).
+- Whole policy inexpressible: locked context exposes no tx input/output/value/own-input resolution (refusing probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas) - validator fails closed with one REJECT (ABA-22 reject-all); net acceptance relation: artifact accepts strictly fewer spends than the source (it accepts none).
 - No iteration/map/sum on locked surface (ABA-13/ABA-20): input fold (Scala:56-77), output fold with per-payee AssocMap sums (79-92), and payee fold (94-109) are untranslated.
 - ADA-only contract-input rule (63-71), exact-split rule (102-106), all-payees-paid rule (109), and 0 <= remainder < nPayed (116-119) are unenforced; stated in the narrative only.
 - Validator parameter payeesData relocated into the decoded datum (ABA-24(3), CU-029 pattern): payee selection moves to output-datum configuration - recorded trust-model change.

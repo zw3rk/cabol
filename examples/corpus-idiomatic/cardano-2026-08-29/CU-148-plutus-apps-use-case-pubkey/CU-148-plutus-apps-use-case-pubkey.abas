@@ -1,4 +1,4 @@
-' PARTIAL (lane 99 r33 B3, ADDENDUM 16 CONST-key rewrite): the source is a pay-to-pubkey validator parameterized by the key over a unit datum and unit redeemer; this file renders the applied instance for the battery key as a CONST (the applied script argument, mirroring the source's applied instance mkValidator K), decodes the unit datum through the mined USES module PingPongStateV1 (nullary tag-0 Constr, probe ABA-03-zero-field-datum.abas), and dispatches the unit redeemer strictly (CONSTR 0 tag; anything else rejects).
+' PARTIAL (lane 99 r34 B2, CONST-key rewrite): the source is a pay-to-pubkey validator parameterized by the key over a unit datum and unit redeemer; this file renders the applied instance for the battery key as a CONST (the applied script argument, mirroring the source's applied instance mkValidator K), decodes the unit datum through the mined USES module PingPongStateV1 (nullary tag-0 Constr, probe ABA-03-zero-field-datum.abas), and dispatches on the unit redeemer tag (CONSTR 0 tag runs the signer check; anything else rejects).
 ' unit-id: CU-148-plutus-apps-use-case-pubkey
 ' corpus-row: CC-0148
 ' source-repo: IntersectMBO/plutus-apps
@@ -29,16 +29,21 @@
 ' confirmation, and the chain-index sync loop) is client code with
 ' no on-chain counterpart on this surface.
 '
-' The source decodes its unit redeemer strictly (mkUntypedValidator
-' applies unsafeFromBuiltinData: a non-Constr or a Constr with a
-' non-zero tag fails), so the unit dispatches on the redeemer tag
-' (lane 99 r27 B3): tag 0 runs the signer check (fields unread, as
-' the source leaves nullary () args unread), anything else rejects.
-' Redeemer-shape strictness is an allowed parity rule (ADDENDUM 3).
+' The source decodes its unit datum and redeemer through
+' mkUntypedValidator (PubKey.hs:52), which applies
+' unsafeFromBuiltinData: the TH unsafeReconstructCase tests only the
+' constructor index for nullary constructors, so Constr 0 [B ...]
+' still decodes to () (fields unread, as the source leaves nullary ()
+' args unread). The unit therefore dispatches on the redeemer tag
+' (lane 99 r27 B3): tag 0 runs the signer check, anything else
+' rejects — matching the source on every redeemer shape. The DIM only
+' decodes the nullary tag-0 datum, so datum Constr 0 [B] is the one
+' stricter row: the source accepts it, this file rejects (disclosed).
 '
 ' Battery: test/adabasic/corpus_batteries/CU-148-plutus-apps-use-case-pubkey_battery.py
-' (16 original-shaped rows; 15 agree, 1 decided malformed-redeemer row:
-' redeemer Constr 0 [B] accepted, source rejects on strict arity).
+' (16 original-shaped rows; 15 agree, 1 disclosed stricter-datum row:
+' datum Constr 0 [B] accepted by the source's index-only () decode,
+' rejected by the DIM).
 CONTRACT PlutusAppsPubKey
 TARGET PlutusV3
 USES PingPongStateV1

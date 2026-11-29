@@ -25,12 +25,12 @@
 ' input may share a continuing output (double-satisfaction guard,
 ' counted by payment credential).
 '
-' The locked AdaBasic surface exposes no redeemer access beyond (scalar key views attest per ABA-08-redeemer-key-view.abas)
+' The locked AdaBasic surface exposes no redeemer access beyond the scalar key views that spell per probe ABA-08-redeemer-key-view.abas
 ' bare SELECT CASE variant selection (the claim amount rides in
 ' the redeemer), no transaction input/output inspection (ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas) (the
 ' own-input lookup, the payment-credential script-input count, the
 ' continuation-output search and its exactly-one count), no value
-' or lovelace predicates beyond the attested threshold shapes (ABA-20-value-predicate.abas), no integer arithmetic beyond legacy SELECT bodies (ABA-20-let-arith.abas), or clamped
+' or lovelace predicates beyond the attested threshold shapes that spell per probe ABA-20-value-predicate.abas, no integer arithmetic beyond the legacy SELECT bodies that spell per probe ABA-20-let-arith.abas, or clamped
 ' division for vested(t), and no inline-datum decode of a
 ' continuation output. The entitlement and re-lock legs are the
 ' contract's whole point; a signature-only claim would let the

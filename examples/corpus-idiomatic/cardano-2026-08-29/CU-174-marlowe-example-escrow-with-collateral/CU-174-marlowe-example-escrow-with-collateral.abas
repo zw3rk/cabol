@@ -91,7 +91,7 @@
 ' (both 10000000 collaterals and the 50000000 price), the 50000000
 ' price refund, and both 10000000 pays to the mediator -- needs
 ' value predicates (ABA-20 gap). The redeemer's list-and-
-' merkleization wrapper (MarloweInput, MerkleizedTxInput, beyond the scalar key view (ABA-08-redeemer-key-view.abas)) has no
+' merkleization wrapper (MarloweInput, MerkleizedTxInput, beyond the scalar key view that spells per probe ABA-08-redeemer-key-view.abas) has no
 ' spelling here; the arms below discriminate the InputContent
 ' algebra, the level the contract's own case arms match.
 '

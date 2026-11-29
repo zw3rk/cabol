@@ -70,14 +70,14 @@ VALIDATOR VerifyAccumulator
     ' disjointSet are lists and their elements are big integers, but
     ' the surface attests comparison and membership only (the
     ' fixture's >= and IN; the CU-085 record) -- no index-0 head
-' access, no element arithmetic beyond legacy SELECT-body Int ops (ABA-20-let-arith.abas), and no equality is attested in
+' access, no element arithmetic beyond the legacy SELECT-body Int ops that spell per probe ABA-20-let-arith.abas, and no equality is attested in
     ' code across the accepted artifacts. The commitment needs
     ' integer polynomial arithmetic and a fold; functions,
     ' higher-order callbacks and loops do not exist (ABA-20, ABA-13).
     ' The non-membership proof is a (G2, G1) pair; there is no pair
     ' or record value and no field projection. The KZG setup itself
     ' is caller-supplied ceremony data, not validator configuration:
-' this surface has no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok.abas), and relocating it --
+' this surface has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas, and relocating it --
     ' with the accumulator, the proved set and the proofs -- into a
     ' spender-supplied datum would move verification trust into
     ' transaction data, a trust-model change (ABA-24), so it is

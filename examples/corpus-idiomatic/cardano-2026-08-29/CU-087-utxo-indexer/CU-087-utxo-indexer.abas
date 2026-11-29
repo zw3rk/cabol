@@ -61,11 +61,14 @@ VALIDATOR OneToOne
     ' fails "Too many indices specified" (:109) and unconsumed
     ' redeemers fail the spend (:130).
     '
-    ' None of that is expressible on this surface. There is no
-    ' iteration or fold (ABA-13), no list values, indexed lookup or
-    ' list destructuring, no pairs, no generic types, no functions or
-    ' higher-order callbacks to carry validation_logic or the redeemer
-    ' coercer (ABA-20), no context projection for inputs, outputs,
+    ' None of that is rendered by this file. General iteration and
+    ' folds refuse (probes ABA-13-foreach.abas, ABA-20-recursion.abas)
+    ' while the bounded paid-to+SUM scan spells (probe
+    ' ABA-13-foreach-ok.abas); no list values, indexed lookup or
+    ' list destructuring, no pairs, no generic types. Named FUNCTIONs
+    ' spell (probe ABA-20-function-ok.abas) but cannot carry
+    ' validation_logic, the redeemer coercer, or higher-order
+    ' callbacks; no context projection for inputs, outputs,
     ' addresses, credentials, script purposes or redeemers - only
     ' Ctx.Signers and Ctx.ValidityStart are sanctioned (ABA-08) - no
     ' ScriptHash values or Script credential construction, and no

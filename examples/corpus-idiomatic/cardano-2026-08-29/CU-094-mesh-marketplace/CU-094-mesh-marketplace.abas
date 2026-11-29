@@ -41,7 +41,7 @@
 ' asset-name/address decomposition and quantity pins do not (the CU-047
 ' gap family). An unverified buy
 ' must not accept (it could pay no seller), so Buy fails closed: one
-' REJECT arm (disclosed gap, value legs inexpressible; probe ABA-20-value-predicate.abas).
+' REJECT arm (disclosed gap, value legs inexpressible beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas).
 '
 ' Close was restored in r24 (RECORDED GAP FIX): the mined datum
 ' narrowed the Address-typed seller to a PaymentKeyHash in a relocated
@@ -89,7 +89,7 @@ USES MarketplaceDatumV1
 ' Redeemer tags mined from the CABOL translation of this CU
 ' (Buy = Constr 0 [], Close = Constr 1 []). Arm bodies kept as the
 ' unreached policy attempt: Buy fails closed (value legs
-' inexpressible, probe ABA-20-value-predicate.abas), Close owes the seller signature.
+' inexpressible beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas); Close owes the seller signature.
 TYPE Buy AS CONSTR 0 ()
 TYPE Close AS CONSTR 1 ()
 
@@ -111,14 +111,14 @@ VALIDATOR Marketplace
         CASE Buy
             ' Every check the source Buy arm owes (see header: the
             ' single-script-input guard, the seller proceeds, the
-            ' owner fee) is inexpressible on this surface (probe ABA-20-value-predicate.abas); fail
+            ' owner fee) is inexpressible on this surface beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas; fail
             ' closed rather than authorize an unverified sale.
             REJECT "buy cannot be verified"
         CASE Close
             ' Seller-signed close (marketplace.ak:53-56), unreached
             ' (the datum declaration above refuses): the seller owes
             ' the Address-typed datum field. Buy stays REJECT (value
-            ' legs inexpressible; probe ABA-20-value-predicate.abas).
+            ' legs inexpressible beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas).
             REQUIRE Listing.Seller IN Ctx.Signers
             ACCEPT
         CASE ELSE

@@ -27,7 +27,7 @@ Lane uncertainties for the reviewer: License recorded `unknown` exactly as the w
 
 ## adabasic
 
-- No in-file datum declaration and no CONSTR_ID spelling on the locked surface (ABA-20): CancelDatum's record and its CONSTR_ID-0 tag are carried by the stand-in schema module CancelDatumV1, not spelled in the artifact.
+- No in-file datum declaration: in-file datum declarations cannot feed a DIM (probe ABA-03-constr-tag.abas → [ABAS-E2279]); CancelDatum's record and its CONSTR_ID-0 tag are carried by the stand-in schema module CancelDatumV1, not spelled in the artifact.
 - Redeemer tag fidelity not a gap: the artifact constrains no redeemer shape, matching the source — the policy never inspects the redeemer (real_sc.py:13-14 checks only the signer), so the source accepts any redeemer shape (battery rows 4-5 annotate source-ACCEPT: `I 0` annotation-only, `Constr 1` intent with no dynamic check); the decided unread-data allowance is disclosed here — on redeemer shape the two sides agree (both accept any shape).
 - Datum tag/arity fidelity not spellable (DECIDED ADDENDUM 2): a Constr-1 datum or a two-field Constr-0 datum the source intent accepts rejects at the DIM here -- the two disclosed shape rows.
 - Non-spend (minting) purpose: the source's datum-bearing signature is the spending-validator shape; minting-purpose inputs reject at the SPENDING CONTEXT boundary (LD-A3).

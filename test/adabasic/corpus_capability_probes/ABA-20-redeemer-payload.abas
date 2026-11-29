@@ -1,0 +1,29 @@
+' Capability probe ABA-20/redeemer-payload (lane 99 r34): a
+' field-equality REQUIRE between a bound redeemer field and a datum
+' field has no lowering in the CONTEXT form. The scalar redeemer
+' view (probe ABA-08-redeemer-key-view.abas) and record-field signer
+' reads (probe ABA-08-redeemer-field.abas) spell; field-to-field
+' equality does not. Must refuse; if it ever compiles, every
+' redeemer-payload gap claim is false.
+CONTRACT ProbeRedeemerPayload
+TARGET PlutusV3
+TYPE SpendRedeemer AS CONSTR 0 (provided AS PaymentKeyHash)
+TYPE Owned AS RECORD
+  owner AS PaymentKeyHash
+END TYPE
+VALIDATOR V
+    SPENDING CONTEXT Ctx
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS Owned
+            MATCH Ctx.REDEEMER
+              WHEN AS SpendRedeemer
+                REQUIRE provided = owner
+                REQUIRE TRANSACTION_SIGNED_BY(owner)
+                ACCEPT
+              WHEN OTHER
+                REJECT "no"
+            END MATCH
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

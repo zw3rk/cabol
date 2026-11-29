@@ -120,7 +120,7 @@
 ' mapping is spelled.
 '
 ' The script parameter bootUtxo (:408-409) is recorded, not
-' relocated: there is no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok.abas), no decoded datum
+' relocated: there is no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas; no decoded datum
 ' position to receive it (no USES/DIM below), no sanctioned
 ' constant-literal spelling (ABA-16, FAM-2), and its only consumer
 ' sits in the minting arm unrendered beyond MINTING CONTEXT inspection (ABA-20-minting-own.abas) (CU-161, CU-150, CU-062

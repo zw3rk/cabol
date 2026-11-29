@@ -44,11 +44,11 @@ Lane uncertainties for the reviewer: License: the corpus row's license record is
 
 ## adabasic
 
-- Owner and Deadline are typed PARAMETERs (lane 99 r30 B3 rewrite of the r27 datum relocation): the instance keys travel in the --params deployment sidecar, never in source text and never in the datum. The r27 four-field datum relocation is withdrawn: the datum is ignored again, as the source ignores it (swap.ak:20). The hashed password, external chain pubkey, and fifth parameter travel nowhere: they are consumed only by the inexpressible Claim arm. (probe ABA-13-foreach-ok.abas)
+- Owner and Deadline are typed PARAMETERs (lane 99 r30 B3 rewrite of the r27 datum relocation): the instance keys travel in the --params deployment sidecar, never in source text and never in the datum. The r27 four-field datum relocation is withdrawn: the datum is ignored again, as the source ignores it (swap.ak:20). The hashed password, external chain pubkey, and fifth parameter travel nowhere: they are consumed only by the inexpressible Claim arm (bounded scans spell per probe ABA-13-foreach-ok.abas, but the digest/framing algebra does not).
 - The WITH DATUM nest is a surface formality over a single-bytes record the arms never read. Datum-less spends reject here while the source accepts (decided datum-absent difference, disclosed); non-bytes datums reject (strictness, disclosed).
 - Tag 0 (Claim) is deliberately unrouted to WHEN OTHER: the digest/framing algebra, byte equality, ECDSA verification and boolean-or are unsanctioned, and MATCH arms must end with ACCEPT, so no honest WHEN AS Claim arm exists (ABA-22 rung b). Do not add one.
 - Net acceptance relation: PARTIAL. Cancel matches the source wherever a datum is present (owner signature plus the strictly-past-deadline fence, swap.ak:45-48,59-60, incl. the open-bound corners). Claim always rejects. Fields on nullary redeemer arms reject (Aiken-strict arity, proven by battery). Cancel accepts the open-bound-at-deadline tick the source rejects (decided LD-A3 corner, disclosed).
-- 21-row dual-verdict battery all PASS at default and -O1 (approved pluc): 4/4 accepts + 11/11 rejects match; 6 disclosed. dflt/o1 agree, 0 UNKNOWN.
+- 23-row dual-verdict battery all PASS at default and -O1 (approved pluc): 4/4 accepts + 13/13 rejects match; 6 disclosed. dflt/o1 agree, 0 UNKNOWN.
 - The file's trailing test fixture (swap.ak:103-130) is an off-chain Aiken property test; not translated.
 ## karda
 

@@ -49,8 +49,8 @@ Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the as
 - Expressible shell only: SPENDING boundary + typed PoolDatum DIM + ApplyPool/DirectSwap SELECT CASE; every policy leg fails closed (ABA-22 rung b) -- this validator accepts nothing (net relation: strictly stronger than the source).
 - DirectPool pool-value shape (assertPoolValue entry count 4/5/6, Utils/OnChainUtils.hs:29-43) inexpressible -- exact value-shape reads exceed the at-least predicates (ABA-20-value-predicate.abas).
 - DirectSwap pool-NFT continuity between spent input and the unique NFT-carrying output at the own address (OnChain.hs:171-193, :230) inexpressible -- no output access/iteration/value lookup. (probe ABA-08-ctx-outputs.abas)
-- DirectSwap factory-coin ==1 on both sides (:231-232) inexpressible -- no value lookup. (probe ABA-20-value-predicate.abas)
-- DirectSwap LP continuity, LP token name taken from the pool NFT (:195, :233) inexpressible -- no value lookup. (probe ABA-20-value-predicate.abas)
+- DirectSwap factory-coin ==1 on both sides (:231-232) inexpressible -- no exact value lookup beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas.
+- DirectSwap LP continuity, LP token name taken from the pool NFT (:195, :233) inexpressible -- no exact value lookup beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas.
 - DirectSwap empty-mint check (:234) inexpressible -- whole-map emptiness exceeds own-policy at-least inspection (ABA-20-minting-own.abas).
 - DirectSwap fee-adjusted constant-product invariant, feeNum=swapFee feeDen=10000, Uniswap Eq (11) (:207-227) inexpressible -- operands unreadable and value-typed division unspellable (integer arithmetic spells per ABA-20-let-arith.abas but has no readable operands).
 - DirectSwap datum-equality leg (:190, :236) inexpressible -- no output-datum resolution or datum equality; source PoolDatum Eq compares coinA/coinB/totalLiquidity but not swapFee (Types.hs:34-39). (probe ABA-08-ctx-outputs.abas)

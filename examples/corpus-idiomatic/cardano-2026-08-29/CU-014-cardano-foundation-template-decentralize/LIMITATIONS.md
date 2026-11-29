@@ -42,7 +42,7 @@ Lane uncertainties for the reviewer: Parse gate not executed: the ask forbids pa
 
 ## adabasic
 
-- Mint entry unrenderable (ABA-20: only SPENDING CONTEXT sanctioned): mint() (:84-253) with CreateIdentity (:87-116), AddDelegate (:118-171), PublishAttribute (:173-244) and Burn (:246-251) has no artifact.
+- Mint entry unrendered (MINTING CONTEXT validators spell and evaluate on this surface, probe ABA-20-minting-own.abas): mint() (:84-253) with CreateIdentity (:87-116), AddDelegate (:118-171), PublishAttribute (:173-244) and Burn (:246-251) has no artifact in this file.
 - PublishAttribute's delegation window (:204-211) also needs the finite validity upper bound (:208-210); full-interval access has no locked spelling (ABA-20) — doubly inexpressible beyond the purpose gap.
 - Token-name construction "i"/"d"/"a" ++ blake2b_224 (:68-80) needs bytestring concatenation and a crypto builtin — both unattested (ABA-20).
 - TransferOwnership new-owner signature (:285-289) inexpressible: redeemer payload binding beyond LD-A4 constructor selection is unattested (ABA-20).
@@ -111,7 +111,7 @@ lane report):
 - cabol #7: - RevokeAttribute fail-closed (CBL-28b): same reference-input authority and burn -1 (source 333-344) inexpressible; arm rejects all — stronger than source.
 - pascard #7: - RevokeDelegate/RevokeAttribute branches are bare accept, documented fail-open: identity-owner signature located via reference inputs (findIdentityOwner) and the exact -1 burn are both inexpressible; a revoke spend need not burn, so the delegation/attribute token survives and the UTXO moves freely
 - adabasic #6: - RevokeDelegate legs — token lookup (:311), reference-input owner scan (:315, :370-384), owner signature (:317-320), exact -1 burn (:323-326) — all inexpressible; REJECT fail-closed.
-- adabasic #11: - Net acceptance relation: the artifact rejects every spend; the source accepts well-formed owner+new-owner-signed transfers and owner-signed revocations with reference inputs and exact burns — the artifact is strictly stronger (fail-closed).
+- adabasic #11: - Net acceptance relation: the artifact accepts no spends; the source accepts well-formed owner+new-owner-signed transfers and owner-signed revocations with reference inputs and exact burns — the artifact is strictly stronger (fail-closed).
 - karda #7: - findIdentityOwner reference-input owner lookup (:370-384) inexpressible: no referenceInputs view (KRD-15(6)).
 - cardalog #4: - AddDelegate owner signature (source 126-129) reads a reference-input datum — no reference-input relation; leg fail-closed.
 - cardalog #6: - PublishAttribute delegate signature and delegation-token-holding check (source 175-202) — reference-input/value gapped; leg fail-closed.

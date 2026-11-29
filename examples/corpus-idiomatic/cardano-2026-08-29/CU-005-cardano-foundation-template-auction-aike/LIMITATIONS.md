@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 29 (`DIM AuctionInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
-- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the output-scan, refund/value-leg and validity-upper-bound projection per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the output-scan and refund/value-leg per the line-1 comment (the upper-bound fence spells in isolation per probe ABA-21-validity-end-fence.abas but is unreached below the DIM refusal).
 - Minting arm (auction START, auction.ak:43-83) not representable: non-spending purposes are unsanctioned (ABA-20 row 1); all its guards (single script output, inline datum, seller sign, no-bidder, bid >= 0, valid_before expiration, asset present) dropped with the arm.
 - BID branch has no expressible guard (REJECT statement kept below the check refusal, unreached): its guards need output iteration, continuing-output datum comparison, value/policy inspection, lovelace accounting, validity upper bound — none expressible (ABA-13, ABA-08, ABA-20); the unit ships nothing, so the REJECT deploys no fail-closed posture.
 - valid_before(validity_range, expiration) checks (mint and BID arms) unexpressible: no validity upper-bound spelling on the locked surface (ABA-20 full-interval row).

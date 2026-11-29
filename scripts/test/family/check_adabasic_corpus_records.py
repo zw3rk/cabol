@@ -141,7 +141,14 @@ FORBIDDEN = ("the artifact accepts", "fails OPEN", "accepts exactly",
               # source-behavior descriptions like "the source accepts every"
               # do not contain these phrases).
               "admits every", "admits any spend", "exactly like the source",
-              "lets the owner spend", "executes the source")
+              "lets the owner spend", "executes the source",
+              # r34 B3: arm-level present-tense acceptance claims
+              # ("the arm accepts", "this validator accepts exactly",
+              # "it accepts exactly" — zero hits over all gap abas +
+              # adabasic sections + ledger disclosure/notes at add time;
+              # fail-closed "accepts nothing/no spends" stays legal).
+              "the arm accepts", "this validator accepts exactly",
+              "it accepts exactly")
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 REFUSAL_RE_FMT = (r"%s\.abas:\d+:\d+: error: \[ABAS-[A-Z0-9-]+\]")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -1202,7 +1209,8 @@ def check_faithful_partial(root, row, u, hdr, orig, am, rm, rt, batteries):
         lim_sec = ""
     m_sec = re.search(r"## adabasic(.*?)(?=\n## |\Z)", lim_sec, re.S)
     if m_sec:
-        check_claim_backing(u, "limitations-adabasic", m_sec.group(1))
+        check_claim_backing(u, "limitations-adabasic", m_sec.group(1),
+                            root)
     check_dual_verdict_rows(u, row.get("class"), txt, row)
     wire = parse_wire(txt, u, orig)
     batteries.append((u, bpath, wire))
@@ -1225,9 +1233,79 @@ CLAIM_NOUN_RES = (
     r"primitive", r"builtin", r"operator", r"slot",
 )
 CLAIM_NEGATION_RES = r"not\s+(?:a\s+)?missing"
+# r34 B3: refusing-probe construct pins. Each refusing manifest entry
+# pins one construct (transcribed here from the entry's refusal
+# detail + probe filename); a denial claim that cites a probe FILE
+# must cite a refusing entry whose pinned construct is named in the
+# claim. A denial that cites an exercising (must-compile) probe file
+# without a balancing "spells" clause is mislabeled or false.
+# Bare tags (ABA-20) keep the old pass. Tokens are plural-folded
+# (inputs/input) before comparison.
+CLAIM_BALANCE_RES = r"spell\w*|exceed\w*|in isolation"
+REFUSING_CONSTRUCTS = {
+    "ABA-08-ctx-inputs.abas": ("input", "txinputs", "spendsoutput",
+                                "projection", "reference"),
+    "ABA-08-ctx-outputs.abas": ("output", "txoutputs", "datum",
+                                 "projection", "address"),
+    "ABA-08-ctx-withdrawals.abas": ("withdrawal", "projection"),
+    "ABA-13-foreach.abas": ("iteration", "loop", "foreach", "walk",
+                             "scan"),
+    "ABA-13-foreach-inputs.abas": ("input", "outputs", "expected",
+                                    "projection"),
+    "ABA-13-foreach-count.abas": ("count", "counting", "threshold"),
+    "ABA-20-recursion.abas": ("recursion", "recursive", "recurse"),
+    "ABA-20-param-select.abas": ("parameter",),
+    "ABA-20-let.abas": ("require", "legs", "context"),
+    "ABA-20-crypto-sha3.abas": ("sha3", "crypto"),
+    "ABA-20-blake2b-256.abas": ("blake2b", "crypto"),
+    "ABA-20-bls-pairing.abas": ("bls", "pairing", "crypto"),
+    "ABA-20-rational.abas": ("rational",),
+    "ABA-20-redeemer-payload.abas": ("redeemer", "payload"),
+    "ABA-21-bound-value.abas": ("validityend", "validity", "fence",
+                                "bound"),
+    "ABA-03-bare-datum.abas": ("datum", "dim"),
+    "ABA-03-constr-tag.abas": ("datum", "dim", "constr", "tag"),
+    "ABA-03-nested-datum.abas": ("datum", "dim", "nested"),
+    "ABA-03-flat-record.abas": ("datum", "dim", "record", "flat"),
+    "ABA-03-address-field.abas": ("address",),
+    "ABA-03-option-field.abas": ("option", "record", "field"),
+    "ABA-16-const-key.abas": ("const", "key", "bytestring", "pin",
+                              "datum", "field"),
+}
+_REFUSING_FILES = None
+_POSITIVE_FILES = None
 
 
-def check_claim_backing(u, name, text):
+def _probe_direction_maps(root):
+    """(refusing files, positive files) from the two manifests."""
+    global _REFUSING_FILES, _POSITIVE_FILES
+    if _REFUSING_FILES is None or _POSITIVE_FILES is None:
+        _REFUSING_FILES, _POSITIVE_FILES = set(), set()
+        for rel, store in ((CAPABILITY_MANIFEST, _REFUSING_FILES),
+                           (POSITIVE_MANIFEST, _POSITIVE_FILES)):
+            try:
+                for line in open(os.path.join(
+                        root, CAPABILITY_PROBES_REL, rel),
+                        encoding="utf-8"):
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        e = json.loads(line)
+                    except ValueError:
+                        continue
+                    if e.get("probe"):
+                        store.add(e["probe"])
+            except OSError:
+                pass
+    return _REFUSING_FILES, _POSITIVE_FILES
+
+
+def _fold_tok(s):
+    return re.sub(r"s$", "", s)
+
+
+def check_claim_backing(u, name, text, root=None):
     """r33 B2: every missing-capability claim in the record must cite
     the capability probe that the checker runs. A compiling probe for
     a "missing" feature fails the gate (reverify_capability_probes),
@@ -1244,15 +1322,43 @@ def check_claim_backing(u, name, text):
                 r"\bno\b\s+(?:[A-Za-z0-9_+/-]+\s+){0,4}?(?:%s)\b"
                 % "|".join(CLAIM_NOUN_RES), unquoted)))
         if not missing:
-            continue
+            # r34 B3: a bare "X refuses (probe F.abas)" still pins a
+            # construct: the cited refusing probe must name it.
+            if not (re.search(r"refus\w*", unquoted)
+                    and re.search(r"ABA-[A-Za-z0-9-]+\.abas", line)):
+                continue
         if re.search(CLAIM_NEGATION_RES, unquoted):
             continue
-        if re.search(r"ABA-\d+", line) or re.search(
-                r"ABA-[A-Za-z0-9-]+\.abas", line):
+        files = re.findall(r"ABA-[A-Za-z0-9-]+\.abas", line)
+        if not files:
+            if re.search(r"ABA-\d+", line):
+                continue
+            fail(u, "claim-backing",
+                 "%s capability claim cites no probe: %.120s"
+                 % (name, line.strip()))
             continue
-        fail(u, "claim-backing",
-             "%s capability claim cites no probe: %.120s"
-             % (name, line.strip()))
+        refusing, positives = _probe_direction_maps(
+            root if root is not None else REPO)
+        if re.search(CLAIM_BALANCE_RES, line, re.I):
+            continue
+        toks = set(_fold_tok(t) for t in
+                   re.findall(r"[A-Za-z0-9]+", line.lower()))
+        for f in files:
+            if f in positives:
+                fail(u, "claim-backing",
+                     "%s denial cites exercising probe %s with no "
+                     "balancing spelling clause: %.120s"
+                     % (name, f, line.strip()))
+            elif f in refusing:
+                want = REFUSING_CONSTRUCTS.get(f, ())
+                if want and not (set(_fold_tok(w) for w in want)
+                                 & toks):
+                    fail(u, "claim-backing",
+                         "%s cites refusing probe %s but names none of "
+                         "its pinned constructs %s: %.120s"
+                         % (name, f, "/".join(want), line.strip()))
+            # Unknown probe files are probe-coverage's failure, not
+            # this rule's: a phantom pin fails the gate exactly once.
 
 
 def ledger_diag_codes(diag):
@@ -1350,7 +1456,7 @@ def check_gap(root, row, u, udir):
                 i = text.index(pat)
                 fail(u, "gap-text", "%s contains %r (...%s...)"
                      % (name, pat, text[max(0, i - 60):i + 60].replace("\n", " / ")))
-        check_claim_backing(u, name, text)
+        check_claim_backing(u, name, text, root)
     base = os.path.basename((row.get("original") or {}).get("path") or "")
     if base:
         check_cite_spans(u, base, "\n".join(texts.values()),
@@ -1374,7 +1480,7 @@ def render_status_block(rows):
     short = lambda u: u.split("-", 2)[1]
     lines = []
     lines.append(STATUS_BEGIN)
-    lines.append("## Lane 99 r32 — AdaBasic mechanically checked corpus records")
+    lines.append("## Lane 99 r34 — AdaBasic mechanically checked corpus records")
     lines.append("")
     lines.append("Value-battery classification of all %d AdaBasic corpus units," % len(rows))
     lines.append("checked by `scripts/test/family/check_adabasic_corpus_records.py`")
@@ -1411,7 +1517,7 @@ def render_notes_table(rows):
     lines.append("")
     lines.append("Tallies: %d FAITHFUL / %d PARTIAL / %d RECORDED-GAP"
                  % (n.get("FAITHFUL", 0), n.get("PARTIAL", 0), n.get("RECORDED-GAP", 0)))
-    lines.append("(AdaBasic records, lane 99 r32.)")
+    lines.append("(AdaBasic records, lane 99 r34.)")
     lines.append("")
     lines.append("Original accepts = battery rows the original accepts; "
                  "Artifact accepts = rows the artifact accepts; "
