@@ -1343,6 +1343,13 @@ TIE_KIND_WORDS = {
     "wait_time": "I", "waittime": "I",
     "list": "List", "map": "Map", "constr": "Constr",
 }
+TIE_WORD_FIELD_NUMS = {
+    "zero": 0, "one": 1, "single": 1, "two": 2, "three": 3, "four": 4,
+    "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+    "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+    "nineteen": 19, "twenty": 20,
+}
 TIE_MATCH_RES = (
     re.compile(r"\bmatch\b|\bmatches\b|\bboth\b|verdict matches", re.I),
 )
@@ -1358,11 +1365,14 @@ TIE_ACCEPT_RES = (
 def tie_shape_mentions(block):
     """Shape mentions in a disclosure block: (tag, arity, kinds|None).
 
-    Sources: `tag-N`, slash-listed `tag 0/1/2`, `CONSTR_ID N`, `N-field`,
+    Sources: `tag-N`, slash-listed `tag 0/1/2`, `CONSTR_ID N`, `N-field`
+    (digits or words: `three-field`, `two-field`, `single-field`),
     `Constr T [w1, w2, ...]` (kind words mapped, unmapped words keep the
     arity but drop the kinds), bare `[K, K, ...]` kind lists, and
     `bare <kind>` degenerate datums. Every source is tag- or shape-exact;
-    a kind-less tag mention ties any kinds at that tag.
+    a kind-less tag mention ties any kinds at that tag. Word-form arity
+    mentions state no kinds, so they tie loosely only and never exempt
+    a row from the kind-prefix reason check.
     """
     out = []
     for m in re.finditer(r"\btag-(\d+)\b", block):
@@ -1374,6 +1384,11 @@ def tie_shape_mentions(block):
         out.append((int(m.group(1)), None, None))
     for m in re.finditer(r"\b(\d+)-field\b", block):
         out.append((None, int(m.group(1)), None))
+    for m in re.finditer(
+            r"\b(zero|one|single|two|three|four|five|six|seven|eight|"
+            r"nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|"
+            r"seventeen|eighteen|nineteen|twenty)-field\b", block, re.I):
+        out.append((None, TIE_WORD_FIELD_NUMS[m.group(1).lower()], None))
     for m in re.finditer(r"Constr\s+(\d+)\s*\[([^\]]*)\]", block):
         words = [w.strip().strip(",").strip("'\"").lower()
                  for w in m.group(2).split()]
