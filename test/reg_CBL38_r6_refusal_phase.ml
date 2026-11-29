@@ -36,10 +36,10 @@ let head_exe =
   | Some exe -> exe
   | None -> failwith "reg_CBL38_r6_refusal_phase requires CABOL_REVIEW_CLI"
 
-let base_exe =
-  match Sys.getenv_opt "CABOL_L38_BASE" with
-  | Some exe -> exe
-  | None -> failwith "reg_CBL38_r6_refusal_phase requires CABOL_L38_BASE"
+(** Base exe: the lane-36 final compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_L38_BASE override, else the `make
+    reference-exes` cache); a missing BASE FAILS. *)
+let base_exe = Ref_exe.resolve Ref_exe.L38_base
 
 type outcome =
   | Compiled of string
