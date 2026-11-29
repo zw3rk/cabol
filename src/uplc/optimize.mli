@@ -246,10 +246,12 @@ val term_nesting_depth : Uplc_ast.term -> int
     its type-tree node count (atoms: 1, the node itself; list/pair
     constants count type nesting as the pinned evaluator does, lane 91
     r10 ruling 1; lane 91 r12 N2 made the var/builtin/error leaves
-    exact), and a left-nested [Apply] spine, which counts 1 for the
-    whole spine (lane 91 r14: pluc counts each flat [...] application
-    bracket once however wide, and the printer spells a spine as one
-    bracket). *)
+    exact), and every [Apply] node, which counts 1 with no spine
+    collapsing (lane 91 r31 per-Apply ruling: the r14 spine-collapse
+    assumption is refuted at the encode stage — a 1022-wide flat
+    application bracket loads and a 1023-wide one fails, i.e. each
+    application argument adds one nesting level; the printer's
+    one-bracket spelling does not survive into the encoded AST). *)
 
 val program_nesting_depth : Uplc_ast.term -> int
 (** Nesting depth of a program with the given body: 1 (the program
