@@ -1,0 +1,12 @@
+% Sibling schema module on the ORIGINAL wire shape (nebula types.ak:16-25,57-74).
+% TradeDatum = Listing(ListingDetails) Constr 0 [ListingDetails] | Bid(BiddingDetails) Constr 1 [BiddingDetails];
+% ListingDetails = Constr 0 [Address, Int, Option<Address>]; BiddingDetails = Constr 0 [Address, BidOption];
+% BidOption = SpecificValue(Value) Constr 0 | SpecificPolicyIdWithConstraints(PolicyId, List<ByteArray>, Option<List<TraitOption>>) Constr 1.
+:- constructor(trade_datum, 0, listing(listing_details)).
+:- constructor(trade_datum, 1, bid(bidding_details)).
+:- constructor(listing_details, 0, listing_details(address, integer, maybe(address))).
+:- constructor(bidding_details, 0, bidding_details(address, bid_option)).
+:- constructor(bid_option, 0, specific_value(map(currency_symbol, map(token_name, integer)))).
+:- constructor(bid_option, 1, specific_policy_id_with_constraints(currency_symbol, list(bytes), maybe(list(trait_option)))).
+:- constructor(trait_option, 0, included(bytes)).
+:- constructor(trait_option, 1, excluded(bytes)).

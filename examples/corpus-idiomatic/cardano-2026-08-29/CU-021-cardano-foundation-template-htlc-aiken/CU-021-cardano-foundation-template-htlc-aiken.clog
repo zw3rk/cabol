@@ -48,42 +48,48 @@
 % relation (CLG-06). The source imports valid_before (line 4) but states
 % no upper-bound constraint in either arm; none is added.
 %
-% Parameter relocation (CLG-19.3): the locked surface has no
-% validator-parameter construct, so secret, expiration, owner relocate to
-% the decoded spending datum in application order secret -> expiration ->
-% owner (pycardano/htlc.py:264-265), carried by cu021_htlc_datum_v1 as
-% htlc_datum(SecretDigest, Expiration, Owner). Disclosed instance/trust
-% -model change: the source ignores its _datum entirely (Option<Data>,
-% pycardano/htlc.py:402) so that each HTLC instance has its own script
-% hash (source lines 8-10); here one script address can host many
-% instances and parameter selection moves to output-datum configuration.
-% The WITHDRAW clause consults only Expiration and Owner; the commitment
-% digest stays a named schema-checked ignore in its head (CLG-04, CLG-05).
+% Parameters (CLG-19.3, ADDENDUM 16 rewrite r32): the source validator is
+% parameterised over secret (ByteArray commitment digest), expiration
+% (Int) and owner (VerificationKeyHash), baked into the script hash per
+% instance (source lines 8-10; htlc/offchain/pycardano/htlc.py:8-11). The
+% r31 datum relocation is retired: secret, expiration, owner are `:- param`
+% deployment relations bound from the battery sidecar (SUB-PARAM-1;
+% deployment configuration, never source literals), so the artifact judges
+% every spend under the deployed instance exactly as the applied script
+% does. The spent datum is the named ignore _Datum in both clause heads:
+% the source ignores its _datum entirely (Option<Data>, htlc.ak:19; the
+% driver locks/refunds with no datum, pycardano/htlc.py:402,510), so no
+% datum shape flips any verdict on either side.
 %
-% Net acceptance relation (CLG-17, r31 rewrite): WITHDRAW and GUESS are
-% exact on well-formed relocated datums - every row the source accepts with
-% a decodable htlc_datum is accepted, every row the source rejects
-% (strict-cast redeemer shapes, wrong preimages, boundary ticks, wrong
-% signers, non-spending purposes) is rejected. Two disclosed deltas remain:
-% (a) the datum is REQUIRED (narrowing): the source ignores its _datum
-% (htlc.ak:19; the driver locks/refunds with no datum,
-% pycardano/htlc.py:402,510), so datum-less or non-Constr-datum spends the
-% source judges on the redeemer alone reject here; (b) parameter relocation
-% (widening): instance values ride the datum, so a spend carrying another
-% instance's values is judged under those values here and under the applied
-% script parameters there. Non-spending purposes reject in both.
-% Tag dispatch over
-% tx_redeemer_constr follows the FC05/FC06 idiom (CLG-08, CLG-09) and is
-% pending-route on the locked surface, as are the imported schema modules
-% (accepted-pending-route, A6, CLG-15).
+% Net acceptance relation (CLG-17, r32 rewrite): WITHDRAW and GUESS are
+% exact - every row the source accepts is accepted, every row the source
+% rejects (strict-cast redeemer shapes, wrong preimages, boundary ticks,
+% wrong signers, non-spending purposes, other-instance values) is
+% rejected. No disclosed deltas remain: datum-less, non-Constr-datum and
+% other-instance-datum spends are judged on the redeemer and the deployed
+% parameters alone, as the source judges them. Non-spending purposes
+% reject in both. Tag dispatch over tx_redeemer_constr follows the
+% FC05/FC06 idiom (CLG-08, CLG-09) and is pending-route on the locked
+% surface (accepted-pending-route, A6, CLG-15).
 
 :- module(cu021_cardano_foundation_template_htlc_aiken, [htlc_redeem/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(cu021_htlc_datum_v1).
 
 :- plutus(v3).
 :- export_validator(htlc_redeem/1).
 :- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Instance parameters (CLG-19.3): value producers bound from the
+% deployment sidecar (out - the clauses bind and consume them; no source
+% literals, SUB-PARAM-1). htlc_secret is the sha2_256 commitment digest
+% (ByteArray, string-typed for sha256_eq), htlc_expiration the POSIX
+% deadline, htlc_owner the reclaim key.
+:- param(htlc_secret/1).
+:- argument(htlc_secret/1, 1, string, out).
+:- param(htlc_expiration/1).
+:- argument(htlc_expiration/1, 1, integer, out).
+:- param(htlc_owner/1).
+:- argument(htlc_owner/1, 1, payment_key_hash, out).
 
 % Tag facts for both Htlc constructors in source declaration order: GUESS =
 % Constr 0, WITHDRAW = Constr 1. guess_tag/1 is kept for the fail-closed
@@ -116,8 +122,8 @@ selected_guess(Action) :-
 
 % WITHDRAW - owner reclaim strictly after expiry (source lines 30-36).
 % The head exposes the complete outer V3 path used by this validator; the
-% relocated parameters ride in the spent datum, and the commitment digest
-% is a named ignore this clause does not consult (CLG-04, CLG-05).
+% spent datum is a named ignore (the source ignores it, htlc.ak:19) and
+% the instance values come from the `:- param` deployment relations.
 % Strict redeemer shape (r31 rewrite): the source casts the redeemer to
 % Htlc (htlc.ak:12-15), so WITHDRAW carries no fields - Constr 1 [I 5]
 % fails in the source. The arity gate not(redeemer_field_value(Redeemer,
@@ -127,12 +133,14 @@ htlc_redeem(
         TxInfo,
         Redeemer,
         spending_script(_TxOutRef,
-                        just(htlc_datum(_SecretDigest, Expiration, Owner)))
+                        _Datum)
     )
 ) :-
     selected_withdraw(Action),
     not(redeemer_field_value(Redeemer, 0, _)),
+    htlc_owner(Owner),
     tx_signer(TxInfo, Owner),
+    htlc_expiration(Expiration),
     tx_validity_start(TxInfo, From),
     From > Expiration.
 
@@ -143,21 +151,18 @@ htlc_redeem(
 % selected_guess pins tag 0 and not(redeemer_field_value(Redeemer, 1, _))
 % pins the redeemer to exactly Constr 0 [answer] (B1 exact-arity idiom,
 % test_locked_claim_preimage). The datum rides opaque: the source ignores
-% it on this leg (htlc.ak:19), so only field 0 (the relocated commitment
-% digest position) is read, as a string via datum_field_bytes/3 (the
-% attested test_locked_sha256 idiom - the schema's bytes typing would
-% clash with sha256_eq's string inputs, CLOG-E3010). A wrong preimage, a
-% non-bytes field, a missing field or an extra field fails fail-closed.
+% it on this leg too (htlc.ak:19). A wrong preimage, a non-bytes field,
+% a missing field or an extra field fails fail-closed.
 htlc_redeem(
     script_context(
         _TxInfo,
         Redeemer,
         spending_script(_TxOutRef,
-                        just(Datum))
+                        _Datum)
     )
 ) :-
     selected_guess(Action),
     not(redeemer_field_value(Redeemer, 1, _)),
     redeemer_field_bytes(Redeemer, 0, Answer),
-    datum_field_bytes(Datum, 0, Secret),
+    htlc_secret(Secret),
     sha256_eq(Answer, Secret).

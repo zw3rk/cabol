@@ -75,6 +75,12 @@
 :- module(cu105_opshin_example_marketplace, [marketplace/1]).
 :- use_module(cardano_plutus_v3).
 :- use_module(listing_datum_v1).
+% r32 (review r31 B2): the payment check and single-UTxO precondition (output enumeration) leg is inexpressible - cu105_marketplace_checks_v1 is the
+% unwritten schema module for that leg (no file and no embedded
+% copy exist), so `check` accepts the import by inference and
+% `compile` refuses (CLOG-E3102, route compile) at default and -O1.
+% No artifact ships; nothing here accepts what the original rejects.
+:- use_module(cu105_marketplace_checks_v1).
 
 :- plutus(v3).
 :- export_validator(marketplace/1).

@@ -34,6 +34,9 @@ Lane uncertainties for the reviewer: Parse-pending: the ask forbids running the 
 
 ## cardalog
 
+- r32 rewrite (see ## r32 history): the relocation/REQUIRED-datum/fail-closed-GUESS bullets
+  below are superseded — the artifact now carries secret/expiration/owner as `:- param`
+  deployment relations, both legs are live, the datum is ignored, and the class is FAITHFUL.
 - GUESS leg fail-closed (CLG-17b): source conditionally accepts on sha2_256(answer)==secret
   (htlc.ak:29); this program rejects every GUESS redeemer. Net acceptance relation: STRICTLY
   STRONGER than the source (narrowing only) - in the campaign's pinned vocabulary "weaker"
@@ -114,3 +117,13 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids pars
   accept exactly) and WITHDRAW carries the `not(redeemer_field_value)` arity gate
   (r30 row 19 closed). The r30 row-19 over-accept (WITHDRAW on GUESS-shaped
   redeemer) is gone.
+
+## r32 (lane 94, review r31 B2/ADDENDUM 16)
+- Class: FAITHFUL, rows=23 accepts=8/8 rejects=15/15 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-021-cardano-foundation-template-htlc-aiken_battery.py
+  + CU-021-cardano-foundation-template-htlc-aiken.params.json sidecar (secret, expiration 100, owner).
+- Rewrite: the r31 datum relocation is retired; secret/expiration/owner are `:- param`
+  deployment relations bound from the sidecar (SUB-PARAM-1), and both clause heads
+  ignore the spent datum exactly as the source ignores Option<Data> (htlc.ak:19).
+  The r31 over-accepts (other-instance datum values judged under carried values) and
+  under-accepts (datum-required narrowing) are all closed; zero disclosed deltas remain.

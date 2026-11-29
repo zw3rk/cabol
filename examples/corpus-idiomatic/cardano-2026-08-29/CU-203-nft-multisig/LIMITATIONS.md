@@ -88,3 +88,16 @@ Lane uncertainties for the reviewer: Two judgment calls for the senior reviewer:
 - Class: PARTIAL, rows=6 accepts=1/1 rejects=1/5 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-203-nft-multisig_battery.py.
 - Disclosure: Sidecar buyer/seller + enrolled admin fact disclosed; signature-only mint gate discloses value/outputId/purpose looseness (4 rows), 1 reject matched.
+
+## r32 (lane 94, review r31 B2/ADDENDUM 16)
+- Class: FAITHFUL, rows=6 accepts=1/1 rejects=5/5 dflt_o1_agree=True.
+- Rewrite: the r29 purpose/value/input-identity gaps are closed — the head is the
+  minting head minting_script/1, tx_info_mint/2 + mints_exactly_one/2 +
+  tx_mint_asset/3 + the count(tx_mint/3) <= 1 census pin the exact-one
+  (own policy, deployed name) NFT1 check, and tx_info_inputs/2 +
+  input_authority_spent/3 pin the own-outputId NFT2 check. The token name and
+  the own outref ride `:- param` deployment relations bound from the sidecar
+  (SUB-PARAM-1). All four r31 over-accept rows (2 NFTs, spending purpose,
+  nothing minted, foreign input) now reject on both sides; zero disclosed
+  deltas remain. Residual: exactly-one-match builtin semantics (ledger-impossible
+  double-spend would under-accept); exact on every reachable context.

@@ -145,3 +145,14 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## r32 (lane 94, review r31 B3/ADDENDUM 16)
+- Class: PARTIAL, rows=15 accepts=5/5 rejects=10/10 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-048-nebula_battery.py (new).
+- Rewrite: the r31 lane-flat datum ABI is retired; the sibling schema module
+  trade_datum_v1.clog mirrors TradeDatum on the ORIGINAL wire shape
+  (types.ak:16-25,57-74) and resolves as a unit-dir file. Cancel matches the
+  source on both credential arms (tx_signer/2 + same-script input scan);
+  Sell/Buy keep no clause (fail-closed, CLG-17(b)) — the fee-trail legs are
+  inexpressible, so source-accepting paid trades are disclosed under-accepts,
+  not rows. Zero over-accepts.

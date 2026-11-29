@@ -91,3 +91,15 @@ Lane uncertainties for the reviewer: Program name NftMint derived from the unit 
 - Battery: test/cardalog/corpus_batteries/CU-201-nft-mint_battery.py (rewritten: reviewer 13-row table verbatim).
 - Change: count(tx_mint/3) total census added — foreign-policy entries now reject exactly as the source's whole-Value == rejects them (reviewer probe.log: row 8 closed). The r29 foreign-entry accept-more is RETIRED.
 - Disclosure: 3-byte authority-input leg still dropped (unspellable 3-byte txid; no reachable transaction carries it) — rows 2-3 disclosed accept-more. All other rows match.
+
+## r32 (lane 94, review r31 B2/ADDENDUM 16)
+- Class: FAITHFUL, rows=13 accepts=2/2 rejects=11/11 dflt_o1_agree=True.
+- Rewrite: the dropped authority leg is spelled — TX_ID/TX_IDX ride `:- param`
+  relations bound from the CU-201-nft-mint.params.json sidecar (SUB-PARAM-1; the
+  source's own 3-byte #abc123 placeholder as deployment configuration, never a
+  source literal, satisfying the ADDENDUM 12(8) txid-literal rule) and
+  input_authority_spent/3 over tx_info_inputs/2 pins the outref. Rows 2-3 now
+  reject on both sides; zero disclosed deltas remain. Residual: the builtin
+  succeeds on exactly one matching input while the source asks for some input
+  (ledger-impossible double-spend would under-accept); exact on every reachable
+  context.

@@ -104,3 +104,13 @@ Controller unit-level reconciliation (T-31 final review, 2026-09-30 — discharg
   (`tx_info_outputs/2` + `count(outputs_member/2) <= 1`), which script-credential
   outputs cannot escape; the per-output-existential count is unchanged. All four
   script-output rows now reject at both levels.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=18 accepts=3/4 rejects=14/14 dflt_o1_agree=True.
+- Rewrite: the rewardVote leg is dropped (no tag-0 clause) — the votes-present check
+  (index.pebble:14-15) is inexpressible (no locked-surface relation reads tx.votes;
+  CAP-TX-VOTES, E3008) and the r31 subset clause accepted 3 rows the source rejects.
+  Row 1 (source ACCEPT) is a disclosed under-accept; rows 2-5 reject on both sides.
+- The recoverExpired clock is exact via the recover_lower_bound/2 raw-bound helper
+  (finite raw bound, open or closed; non-finite fails fail-closed as .finite() aborts),
+  closing the r31 open-lower-at-expiry disclosed tick (row 8 now rejects on both sides).

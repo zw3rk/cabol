@@ -123,6 +123,12 @@
 
 :- module(cu111_opshin_example_simple_script, [validate_script/1]).
 :- use_module(cardano_plutus_v3).
+% r32 (review r31 B2): the dead-key idle-Sig leg plus 1ms open-bound slack leg is inexpressible - cu111_form_discipline_v1 is the
+% unwritten schema module for that leg (no file and no embedded
+% copy exist), so `check` accepts the import by inference and
+% `compile` refuses (CLOG-E3102, route compile) at default and -O1.
+% No artifact ships; nothing here accepts what the original rejects.
+:- use_module(cu111_form_discipline_v1).
 
 :- plutus(v3).
 :- export_validator(validate_script/1).

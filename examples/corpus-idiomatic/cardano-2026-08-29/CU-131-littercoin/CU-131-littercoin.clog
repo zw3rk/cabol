@@ -61,6 +61,11 @@
 % The AddAda leg never reads lcAmount, so it is a named ignore there
 % (CLG-05). Datum schema modules are not yet resolvable route products
 % at the base commit (accepted-pending-route, A6, CLG-15).
+% Wire-shape note (r32 B1 sweep): the source Datum is a 2-field Helios
+% 0.12.x struct, so the true on-chain shape is List [I adaAmount,
+% I lcAmount], not Constr; the datum_constr_tag(D, 0) checks below encode
+% the r31 Constr assumption and fail on the true wire, keeping every leg
+% fail-closed (this unit is REJECT-ALL either way).
 %
 % Redeemer (lines 12-19): Helios enum constructor indices follow
 % declaration order - the campaign's recorded compiler finding (CU-210

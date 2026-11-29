@@ -164,3 +164,11 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
 - Battery: test/cardalog/corpus_batteries/CU-014-cardano-foundation-template-decentralize_battery.py (verify 10-row table).
 - Change: sibling identity/delegation/attribute datum modules installed (E3102 retired); honest TransferOwnership leg exact; Revoke + all mint legs fail-closed.
 - Disclosure: 4 over-accepts (countersig, token-carry, datum-update, payload-blind tag). CAP-DATUM-SCHEMA-MODULE + CAP-SIGNER-TYPED-DATUM-FIELD retired.
+
+## r32 (lane 94, review r31 B2/B5)
+- Class: RECORDED-GAP (was PARTIAL), rows=0, refusal CLOG-E3102 (route compile).
+- The r31 "honest TransferOwnership leg exact" claim (line 165, r31 history) is
+  WITHDRAWN: the reviewer's 22-row probe shows 12 over-accept rows (only 4 were
+  disclosed) across the TransferOwnership continuing-cell, token-carried,
+  datum-update and new-owner-countersign legs. No artifact ships; nothing here
+  accepts what the original rejects. The r31 battery is retired.

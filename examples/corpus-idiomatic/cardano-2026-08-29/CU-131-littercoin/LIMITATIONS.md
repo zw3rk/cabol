@@ -128,3 +128,10 @@ posture: concrete first-order instances, per-language spellings above.
 ## r31 (lane 94 r31, B5)
 - Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
 - Re-verified on the locked compiler (agent-verify-w1w3 8-row table): value-flow/output-shape/value-math unspellable; merchant key in redeemer payload; no output index.
+
+## r32 (lane 94, review r31 B1 sweep)
+- Gapdemo wire fix: the fed datum is now List [adaAmount, lcAmount], the true
+  Helios 0.12.x multi-field struct encoding (lley154/littercoin pins
+  @hyperionbt/helios 0.12.12; 2022/11/25 changelog). The r31 Constr-0
+  declaration and fed rows were the same B1 class as CU-208/CU-204.
+  REJECT-ALL preserved (5 rows, disclosed=3).

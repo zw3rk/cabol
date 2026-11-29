@@ -77,7 +77,12 @@
 % field access on an absent datum. Datum schema modules are not yet
 % resolvable products at the base commit (accepted-pending-route, A6,
 % CLG-15), as are the imported relations tx_redeemer_constr/1 and
-% tx_output/2 used here.
+% tx_output/2 used here. Wire-shape note (r32 B1 sweep): the source Datum
+% is a 3-field Helios 0.11.2 struct (donation.hl:3-7; app pins
+% @hyperionbt/helios 0.11.2), so the true on-chain shape is List
+% [I orderAmount, B orderId, B adaUsdPrce], not Constr; the constructor
+% schema above is dormant (this unit never compiles) and must be
+% re-expressed as a list-datum destructure when the surface gains one.
 %
 % Constants (CLG-10, LD-D4): the four source key hashes (source lines
 % 15-27) become pkh/1 facts with their exact 56-hex bytes. merchant_key/1

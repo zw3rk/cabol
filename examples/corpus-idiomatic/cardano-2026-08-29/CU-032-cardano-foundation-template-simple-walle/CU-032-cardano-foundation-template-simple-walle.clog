@@ -37,10 +37,14 @@
 % instantiates its own owners/required. Placeholders are pairwise
 % distinct so the count tracks owner facts the way MOf counts sub-scripts.
 %
-% The redeemer, output reference and datum slot are named ignores: a
-% native-script witness carries no redeemer and no datum, and the schema
-% still checks each position (LD-D1, CLG-05). No datum module is
-% imported: the source defines no datum schema.
+% The redeemer and output reference are named ignores and the datum slot
+% is the `nothing` head pattern: a native-script witness carries no
+% redeemer and no datum (source lines 11-13, "No Plutus contract is
+% required"), so a datum-carrying context fails the head match exactly
+% as the source has no datum slot to carry it (CLG-03; r32 rewrite of
+% the r31 datum-slot looseness over-accept). The schema still checks
+% each position (LD-D1, CLG-05). No datum module is imported: the
+% source defines no datum schema.
 
 :- module(cu032_cardano_foundation_template_simple_walle, [multisig_wallet_spend/1]).
 :- use_module(cardano_plutus_v3).
@@ -84,6 +88,6 @@ signature_threshold_met(TxInfo) :-
 multisig_wallet_spend(
     script_context(TxInfo,
                    _Redeemer,
-                   spending_script(_TxOutRef, _DatumOpt))
+                   spending_script(_TxOutRef, nothing))
 ) :-
     signature_threshold_met(TxInfo).
