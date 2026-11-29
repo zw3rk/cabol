@@ -21,12 +21,12 @@
 
 <main class="container">
   <section class="disclaimer-banner" role="note">
-    <strong>Prototype → product residual.</strong> Examples from <code>test/adabasic</code> (surface suite). No FE LSP. <code>examples/adabasic/</code> still thin — backlog DEF-021.
+    <strong>Locked surface: canonical CONTRACT.</strong> Product samples in <code>examples/adabasic/</code>; parameterized validators via the enrolled <code>adabasic contract compile --validator …</code> route. Older routes refuse with <code>ABAS-SURFACE-RETIRED</code>. No FE LSP.
   </section>
 
   <section class="page-hero">
     <h1>AdaBasic <span class="badge proto">Prototype→product</span></h1>
-    <p class="tagline">BASIC/COBOL-flavored teaching dialect with real residual lowers: MAP sum, SC outputs FOR EACH sugar, C01 SC residual, CIP-57 blueprint when pluc is on PATH.</p>
+    <p class="tagline">Ada-inspired bounded teaching dialect: canonical <code>CONTRACT … END CONTRACT</code> sources, enrolled contract compile for parameterized validators, CIP-57 blueprint when pluc is on PATH.</p>
     <nav class="lang-subnav">
       <a href="pascard.html">PasCard</a>
       <a href="adabasic.html" class="active">AdaBasic</a>
@@ -53,12 +53,12 @@
   <section class="section">
     <h2>Surface highlights</h2>
     <ul class="fact-list">
-      <li>✅ PROGRAM / DIM / REQUIRE / ACCEPT / REJECT · multi-line IF / EVALUATE</li>
-      <li>✅ MAP OF STRING TO INT · MAP_SUM · MAP_LOOKUP</li>
-      <li>✅ REQUIRE SC_OUTPUTS_SUM · FOR EACH RESIDUAL o IN SC.OUTPUTS (alias)</li>
-      <li>✅ residual sum over closed lists · C01 SC residual BE-009</li>
+      <li>✅ canonical <code>CONTRACT … END CONTRACT</code> route (<code>Syntax_parser</code> + <code>Basic_check</code>)</li>
+      <li>✅ enrolled <code>adabasic contract compile --validator …</code> for parameterized validators (FC ports under <code>identity/</code>)</li>
+      <li>✅ six purposes (<code>SPENDING</code> | <code>MINTING</code> | <code>CERTIFYING</code> | <code>REWARDING</code> | <code>VOTING</code> | <code>PROPOSING</code>); FAM-2 key discipline</li>
+      <li>✅ older routes refuse located (<code>ABAS-SURFACE-RETIRED</code>): narrowing, <code>WITH</code> record, legs, bare <code>PROGRAM</code></li>
       <li>🟡 blueprint non-stub when pluc present; stub when absent</li>
-      <li>⬜ FE LSP · thin examples/ directory</li>
+      <li>⬜ FE LSP</li>
     </ul>
   </section>
 
@@ -105,7 +105,7 @@ PARAMETER Beneficiary AS PaymentKeyHash
 PARAMETER Deadline AS PosixTime
 PARAMETER MinimumPaid AS Lovelace
 DIM Paid AS Lovelace
-FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
+FOR EACH Output IN TRANSACTION OUTPUTS
   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
     SUM Output.Lovelace INTO Paid
   END IF
@@ -127,7 +127,7 @@ END CONTRACT</code></pre>
 
   <section class="section">
     <h2>Honesty</h2>
-    <p class="tagline">FOR EACH is residual sugar (on-chain list fold), not host iteration. SC.OUTPUTS uses ScriptContext fixtures under BE-009 — not a full commercial multi-asset Map Value product alone (Map_ada exists on kernel).</p>
+    <p class="tagline">The forward surface is the canonical <code>CONTRACT</code> route plus the enrolled <code>adabasic contract compile</code> route; older routes refuse located before any lowering. Bodies own the semantics: filenames never claim a policy the validator does not enforce.</p>
     <p><a class="button" href="matrix.html">Feature matrix →</a></p>
   </section>
 </main>

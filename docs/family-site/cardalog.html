@@ -38,8 +38,11 @@
   <section class="section">
     <h2>CLI</h2>
     <div class="cli-box">
-      cardalog explain FILE<br>
+      cardalog check FILE<br>
       cardalog compile FILE [-o OUT.uplc] [--source-map]<br>
+      cardalog eval FILE --tx-signer 'alice_______________________'<br>
+      cardalog cost FILE --tx-signer 'alice_______________________'<br>
+      cardalog map FILE<br>
       cardalog version
     </div>
     <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
@@ -89,6 +92,13 @@
       the rendered plan carries only artifact metadata (route, stamp, byte sizes,
       fingerprint) and never atoms.
     </p>
+    <p>
+      The three samples embedded below are the older <code>pred … is …</code>
+      idiom (family-port fallthrough, not the locked surface), kept for
+      coverage comparison. The locked <code>:- module</code> programs live
+      under <code>examples/cardalog/</code> and the FC ports under
+      <code>examples/family/contracts/*/cardalog/</code>.
+    </p>
   </section>
 
   <section class="section">
@@ -100,9 +110,15 @@
 pred authorized_signer(payment_key_hash::in) is semidet.
 pred present(payment_key_hash::out) is nondet.
 pred threshold_met(integer::out) is semidet.
-authorized_signer(alice).
-authorized_signer(bob).
-authorized_signer(carol).
+authorized_signer(
+alice
+).
+authorized_signer(
+bob
+).
+authorized_signer(
+carol
+).
 present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
 threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
       </div>
@@ -113,7 +129,8 @@ threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
 pred tx_validity_lower(integer::out) is semidet.
 pred tx_output(payment_key_hash::out, integer::out) is nondet.
 pred fc01_vested(integer::out, integer::out) is semidet.
-fc01_vested(Paid, Lower) :- sum(tx_output(ben, Amount), Amount, Paid), Paid &gt;= 5, tx_validity_lower(Lower), Lower &gt;= 100.</code></pre>
+fc01_vested(Paid, Lower) :- sum(tx_output(&quot;
+&quot;, Amount), Amount, Paid), Paid &gt;= 5, tx_validity_lower(Lower), Lower &gt;= 100.</code></pre>
       </div>
 
       <div>

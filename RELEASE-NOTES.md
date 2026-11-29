@@ -1,0 +1,176 @@
+# Release notes — v0.1.0 (draft)
+
+> Status: **draft for v0.1.0**. Verified base: `53da77f9c` (lane 94 r17
+> merge HEAD). Final 3-class corpus tallies and final integrated gate
+> results land with Lanes 86, 88, 99, 90, 94 and are marked
+> `[PENDING FINAL LANDING]` below. Per-language generated corpus tables
+> land with their lanes; this file carries only the locked forward
+> surface, never interim lane numbers.
+
+Scope: all five languages — CABOL, PasCard, AdaBasic, Karda, CardaLog —
+**locked forward surfaces only**. Retired routes (legacy line DSLs,
+older typed/narrowing/canonical routes) are not release surface and
+are documented in the per-language READMEs, not here.
+
+## Global boundaries
+
+- **The OCaml libraries are internal; use the CLI.** No library API is
+  a release guarantee. Every build/run claim below names a CLI
+  command; program against the CLI and the UPLC artifacts it writes.
+- **formal proofs: none current.** Blaster product-closed count is 0/24
+  at the verified base; prior receipts are stale historical evidence
+  (see `lode/BLASTER_STATUS.json`, machine-derived via
+  `make blaster-status`). Only a fresh stamped proof run can create a
+  current receipt.
+- Compiler defaults (all five languages): optimize at O3 unless
+  `-O LEVEL` / `--no-optimize` is given; Plutus V3 at protocol
+  version 11; every check class on by default (`--unchecked=` /
+  `--checked=` opt out on the locked route only).
+
+## CABOL
+
+Locked surface: the single lowering path source → parser/AST → CPS →
+`compile_from_cps` → UPLC + `uplc.map` sourcemap. All six Plutus V3
+script purposes are wired end-to-end (registers CBL-39 minting
+boundary, CBL-40 remaining purposes; R4 census CBL-42–CBL-47).
+
+```bash
+cabol compile contract.cabol
+cabol compile -o myvalidator.uplc contract.cabol
+cabol compile --source-map contract.cabol
+```
+
+| Purpose | Evidence at verified base | Status |
+|---------|---------------------------|--------|
+| SPENDING | End-to-end wiring + FC00/FC01/FC02/FC03/FC05/FC06/FC07 `cabol/` ports under `examples/family/contracts/` | implemented |
+| MINTING | CBL-39 boundary + FC04 `cabol/` port | implemented |
+| CERTIFYING | CBL-40 (R3 sanctioned + implemented, all five languages) | implemented |
+| REWARDING | CBL-40 (R3 sanctioned + implemented, all five languages) | implemented |
+| VOTING | CBL-40 (R3 sanctioned + implemented, all five languages) | implemented |
+| PROPOSING | CBL-40 (R3 sanctioned + implemented, all five languages) | implemented |
+
+Corpus tally (measure: fidelity on source-shaped data):
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+(CABOL per-purpose battery + red-pins land with Lane 86.)
+
+## PasCard
+
+Locked surface: the `ep_*` surface (`uses PlutusV3`, `plutus v3`,
+`params ctx`, checked `as` casts); `pascard compile | check | parse`.
+Canonical v2 older route is disarmed (twin-reference only); legacy
+line DSL is retired (`PASC-CLI-LEGACY-RETIRED`). Register PAS-25
+(R3 purposes); route-sweep baseline 775 HOLD at the verified base.
+
+```bash
+pascard compile FILE.pascard [-o OUT.uplc]
+```
+
+| Purpose | Evidence at verified base | Status |
+|---------|---------------------------|--------|
+| SPENDING | Locked `ep_*` ports (FC00/FC01/FC03/FC05-cancel/FC07) + shared examples under `examples/pascard/` | implemented |
+| MINTING | PAS-25 (R3 sanctioned + implemented) + FC04 `pascard/` port | implemented |
+| CERTIFYING | PAS-25 (R3 sanctioned + implemented) | implemented |
+| REWARDING | PAS-25 (R3 sanctioned + implemented) | implemented |
+| VOTING | PAS-25 (R3 sanctioned + implemented) | implemented |
+| PROPOSING | PAS-25 (R3 sanctioned + implemented) | implemented |
+
+Corpus tally (measure: fidelity on source-shaped data):
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+(final bite/cite pass lands with Lane 88 r35.)
+
+## AdaBasic
+
+Locked surface: canonical `CONTRACT … END CONTRACT` sources;
+enrolled `adabasic contract compile --validator …` route for
+parameterized validators. Older routes (narrowing, `WITH` record,
+legs, bare `PROGRAM`) refuse with `ABAS-SURFACE-RETIRED`. Registers
+ABA-34 (R3 purposes), ABA-35 parameters, ABA-37–ABA-39 (R4 census).
+
+```bash
+adabasic compile FILE.abas [-o OUT.uplc]
+dune exec -- adabasic contract compile \
+  examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas \
+  --validator Claim -o /tmp/Claim.uplc
+```
+
+| Purpose | Evidence at verified base | Status |
+|---------|---------------------------|--------|
+| SPENDING | `CONTRACT` samples + `identity/` FC ports (`adabasic contract compile`) | implemented |
+| MINTING | ABA-34 (R3 sanctioned + implemented) + FC04 `adabasic/` port | implemented |
+| CERTIFYING | ABA-34 (R3 sanctioned + implemented) | implemented |
+| REWARDING | ABA-34 (R3 sanctioned + implemented) | implemented |
+| VOTING | ABA-34 (R3 sanctioned + implemented) | implemented |
+| PROPOSING | ABA-34 (R3 sanctioned + implemented) | implemented |
+
+Corpus tally (measure: fidelity on source-shaped data):
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+(PARTIAL rewrites land with Lane 99 r33.)
+
+## Karda
+
+Locked surface: the FAM-1 locked module form (`imports:` header,
+policy lambda, purpose combinator, `PlutusV3.exportValidator` entry).
+Every other route is retired (`KARD-SURFACE-RETIRED`, no artifact).
+Registers KRD-28 (R3 purposes), KRD-29 parameters, KRD-30–KRD-34
+(R4 census). Purpose comes from the combinator
+(`spendingValidator` / `mintingValidator` / `certifyingValidator` /
+`rewardingValidator` / `votingValidator` / `proposingValidator`).
+
+```bash
+karda compile FILE.karda [-o OUT.uplc]
+```
+
+| Purpose | Evidence at verified base | Status |
+|---------|---------------------------|--------|
+| SPENDING | Locked ports (FC00/FC01/FC03/FC05/FC06/FC07 `karda/`), CU-129 accepts 39/40 (40th on-chain-unreachable) | implemented |
+| MINTING | KRD-27/KRD-28 (R3) + FC04 `karda/` port | implemented |
+| CERTIFYING | KRD-28 (R3 sanctioned + implemented) | implemented |
+| REWARDING | KRD-28 (R3 sanctioned + implemented) | implemented |
+| VOTING | KRD-28 (R3 sanctioned + implemented) | implemented |
+| PROPOSING | KRD-28 (R3 sanctioned + implemented) | implemented |
+
+Corpus tally (measure: fidelity on source-shaped data):
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+(battery fixes land with Lane 90 r39–r40.)
+
+## CardaLog
+
+Locked surface: bounded typed policy Horn modules (`:- module`,
+`:- use_module(cardano_plutus_v3)`, `:- plutus(v3)`,
+`:- export_validator/1`, schema-scoped heads, `:- argument/4` modes,
+`:- determinism/2`, `:- traversal_bound/2`, fail-closed rejection).
+The locked route is `check`, `compile`, `cost`, `map` (`plan` refuses
+with CLOG-LOCKED-ROUTE). Registers CLG-27 (R3 purposes), CLG-28
+parameters, CLG-29–CLG-31 (R4 census); G4–G9b library primitives.
+
+```bash
+cardalog compile FILE.clog [-o OUT.uplc]
+cardalog eval FILE.clog --tx-signer 'alice_______________________'
+```
+
+| Purpose | Evidence at verified base | Status |
+|---------|---------------------------|--------|
+| SPENDING | Locked modules (`line_always_accept`, `shared_signer`, `shared_valid_from` under `examples/cardalog/`; FC00–FC03/FC05–FC07 `cardalog/` ports) | implemented |
+| MINTING | FC04 locked module: explicit `minting_script` purpose, `authority_spent/2` (G4) + `mints_exactly_one/2` (G8) legs | implemented |
+| CERTIFYING | CLG-27 (R3 sanctioned + implemented) | implemented |
+| REWARDING | CLG-27 (R3 sanctioned + implemented) | implemented |
+| VOTING | CLG-27 (R3 sanctioned + implemented) | implemented |
+| PROPOSING | CLG-27 (R3 sanctioned + implemented) | implemented |
+
+Corpus tally (measure: fidelity on source-shaped data):
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+(older-route retirement + locked rewrites land with Lane 94 r25.)
+
+## Integrated gate results
+
+`[PENDING FINAL LANDING]` — final full-suite gates are recorded here
+once Lanes 86, 88, 99, 90, 94 land and the integration head runs.
+Interim reference only: 775-row boundary sweep HOLD at the verified
+base (Lane 88 r19); Blaster registry 0/24 product-closed
+(`formal proofs: none current`, `lode/BLASTER_STATUS.json` generated
+2026-09-30); gate timing characterized controller-internally at MAIN
+(`.controller/timing/MEASUREMENTS.md`: whole-tree wall 9208 s under
+load, 10.2x the 900 s gate; standalone bottleneck reruns killed by
+timeout bounds under load; no idle-machine baseline). Doc/register audits:
+`make test-register-numbers` green at the verified base;
+`make test-language-sample-parity-audit` re-run at landing.

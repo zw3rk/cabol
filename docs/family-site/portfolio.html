@@ -419,7 +419,7 @@
         <p class="lead">Switch between CABOL, PasCard, AdaBasic, Karda, and CardaLog. The panels reproduce the tracked FC00–FC07 family sources, byte for byte.</p>
       </div>
       <aside class="snapshot-note">
-        <strong>Repository snapshot · 2026-08-21</strong>
+        <strong>Repository snapshot · 2026-11-29</strong>
         Sources come from <code>examples/family/contracts/</code>. This page compares human source coverage. It does not claim that a source has passed the stricter L4 public-example receipt gate.
       </aside>
     </section>
@@ -429,7 +429,7 @@
             <div class="coverage-strip">
         <div class="coverage-stat"><strong>8</strong><span>canonical contract families, FC00 through FC07</span></div>
         <div class="coverage-stat"><strong>8 / 8</strong><span>families with a checked-in CABOL seed and four frontend ports</span></div>
-        <div class="coverage-stat"><strong>62</strong><span>tracked sample files embedded from the repository, byte for byte</span></div>
+        <div class="coverage-stat"><strong>70</strong><span>tracked sample files embedded from the repository, byte for byte</span></div>
         <div class="coverage-stat"><strong>0 / 8</strong><span>partial policy ports; 0 / 8 missing frontend ports</span></div>
       </div>
       <p class="honesty-note"><strong>Coverage is not qualification.</strong> Every FC00–FC07 family now has a CABOL seed and four frontend ports in-tree. This page compares human source. It does not claim that a source has passed the stricter L4 public-example receipt gate.</p>
@@ -484,35 +484,30 @@
       ],
       "pascard": [
         {
-          "label": "Native",
-          "path": "examples/pascard/wirth_begin_end.pascard",
-          "code": "# W6-010: real Wirth `program P; begin accept end.` dual-parse.\n# Same accept AST as always_accept; the surface uses the Pascal\n# `program …; begin … end.` delimiter (`;`/`begin`/`end.`) instead of the\n# line-oriented form. Both Menhir and the recursive-descent fallback parse\n# this to Ast Accept.\nprogram WirthBeginEnd;\nbegin\n  accept\nend.\n"
-        },
-        {
-          "label": "Residual port",
+          "label": "Port",
           "path": "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
-          "code": "# FC00 always accept — a genuine unit residual.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n#\n# require-always-accept states that the program imposes no condition of its\n# own. It lowers to a residual that binds the context, adds no guard of its\n# own, and halts on unit. It is not unconditional: the shared S-02 purpose\n# gate still refuses any ScriptContext that is not Spending.\n#\n# This replaces the bare line-oriented `accept`, which took the host path and\n# never produced a residual ScriptContext program at all (W10-D007).\nprogram FamilyAlwaysAccept\nrequire-always-accept\naccept\n"
+          "code": "program FamilyAlwaysAccept;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  accept\nend.\n"
         }
       ],
       "adabasic": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
-          "code": "' FC00 always accept — a genuine unit residual.\n'\n' REQUIRE ALWAYS_ACCEPT states that the program imposes no condition of its\n' own. The shared S-02 purpose gate still refuses any ScriptContext that is\n' not Spending. It lowers to a residual that binds the context and halts\n' on unit.\n'\n' This replaces the bare ACCEPT, which took the host path and produced no\n' residual ScriptContext program at all — the same defect W10-D007 closed for\n' PasCard, found still live here by independent review.\nPROGRAM FamilyAlwaysAccept\nREQUIRE ALWAYS_ACCEPT\nACCEPT\n"
+          "code": "CONTRACT FamilyAlwaysAccept\nTARGET Cardano.PlutusV3\nVALIDATOR Port SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC00-always-accept/karda/port.karda",
-          "code": "% FC00 always accept — canonical Karda array syntax.\n%\n% Policy: no condition of its own. The program still reads the ScriptContext\n% and still decides on-chain; it simply imposes nothing.\n%\n% Written as a 0-of-1 threshold, which is how this array language says \"no\n% condition\" while remaining a genuine residual: it projects tx.signatories,\n% tests membership, counts the hits and compares. `count >= 0` is vacuously\n% true, but the comparison is performed on-chain over real context data.\n%\n% The obvious spellings are unavailable, and that is why this form was chosen:\n% `&/ ()` is not canonical (a statement is `name: expr`, and `()` is not an\n% expression), and `&/ []` is refused because array literals must be nonempty\n% -- a deliberate rule. `&/ ()` survives only as a vector-leg form.\n%\n% It is not unconditional: the shared S-02 purpose gate still refuses any\n% ScriptContext that is not Spending.\n\nauthorized: [\"ben\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nok: count >= 0\nrequire[\"always accept\"] ok\n"
+          "code": "/ FC00 always accept — locked rewrite (lane 90 r2 item 4).\n/\n/ Policy: no condition of its own. The Spending narrow keeps the S-02\n/ purpose gate (a non-Spending ScriptInfo rejects); every Spending\n/ context is accepted unconditionally.\nimports:`PlutusV3;\np:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  require[\"always accept\"; 1b];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[p];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
-          "code": "% FC00 always accept — a genuine unit residual.\n%\n% always_accept states that the program imposes no condition of its own. It\n% lowers to a residual that binds the context, adds no guard of its own, and\n% halts on unit. It is not unconditional: the shared S-02 purpose gate still\n% refuses any ScriptContext that is not Spending.\n%\n% This replaces the earlier FACT payment(0). THRESHOLD 0. form, which reached\n% \"accept\" by folding a single zero payment and comparing it against a zero\n% threshold. That decided the right answer for the wrong reason: it dressed an\n% unconditional accept up as a sum, and a reader could not tell the two apart\n% (W10-D005).\nalways_accept.\n:- residual_sc.\n"
+          "code": "% FC00 always accept — locked module (FAM-1 rewrite of the residual\n% line-oriented source). Accepts every spending context; a foreign script\n% purpose still refuses at the purpose gate (S-02).\n:- module(fc00_always_accept, [main/1]).\n:- use_module(cardano_plutus_v3).\n\n:- plutus(v3).\n:- export_validator(main/1).\n\nmain(\n    script_context(\n        _TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, _Datum)\n    )\n).\n"
         }
       ]
     }
@@ -539,22 +534,22 @@
         {
           "label": "Native claim",
           "path": "examples/pascard/canonical_claim_v2.pascard",
-          "code": "program CanonicalClaimV2;\nparams Context\nbegin\n  require Context.Tx.SignedBy(ben);\n  require Context.Validity.StartsAtOrAfter(1000);\n  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n  accept\nend.\n"
+          "code": "# canonical_claim_v2: ben is the family's frozen ben credential\n# (test/family/test_portfolio.ml frozen_ben), declared per FAM-2\n# (user decision 2026-11-03) and PAS-08.\n# r2 locked-surface rewrite (lane 88, item 4): same checks, locked\n# spelling (uses PlutusV3, SpendingScript cast).\nprogram CanonicalClaimV2;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\nconst\n  ben: PaymentKeyHash =\n    PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');\nvar\n  Spend: PlutusV3.SpendingScript;\nbegin\n  Spend :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n  require(SignedBy(ctx.TxInfo, ben));\n  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));\n  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));\n  accept;\nend.\n"
         },
         {
           "label": "Residual claim",
           "path": "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
-          "code": "# FC01 vesting claim residual SC\nprogram FamilyVestingClaim\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\naccept\n"
+          "code": "program FamilyVestingClaim;\nuses PlutusV3, VestingDatumV1;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n  ClaimDatum: VestingDatumV1.VestingDatum;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  ClaimDatum :=\n    SpendScript.Datum as VestingDatumV1.VestingDatum;\n\n  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));\n  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));\n  accept\nend.\n"
         },
         {
           "label": "Residual refund",
           "path": "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
-          "code": "# FC01 vesting refund residual SC\nprogram FamilyVestingRefund\nrequire-tx-signed-by cust\naccept\n"
+          "code": "program FamilyVestingRefund;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nconst\n  cust: PaymentKeyHash =\n    PaymentKeyHash('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4');\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  require(SignedBy(ctx.TxInfo, cust));\n  accept\nend.\n"
         },
         {
           "label": "Residual port",
           "path": "examples/family/contracts/FC01-vesting/pascard/port.pascard",
-          "code": "# FC01 vesting residual SC — the deadline comes from the datum.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n# W10-D008: replaces the source constant, so the same compiled program\n# enforces whatever deadline the locked output actually carries.\nprogram FamilyVesting\nrequire-tx-signed-by ben\nrequire-tx-lower-bound datum-deadline\naccept\n"
+          "code": "program FamilyVesting;\nuses PlutusV3, VestingDatumV1;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n  ClaimDatum: VestingDatumV1.VestingDatum;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  ClaimDatum :=\n    SpendScript.Datum as VestingDatumV1.VestingDatum;\n\n  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));\n  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));\n  accept\nend.\n"
         }
       ],
       "adabasic": [
@@ -566,56 +561,56 @@
         {
           "label": "Residual claim",
           "path": "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
-          "code": "' FC01 vesting claim residual SC\nPROGRAM FamilyVestingClaim\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nACCEPT\n"
+          "code": "CONTRACT FamilyVestingClaim\nTARGET Cardano.PlutusV3\nTYPE VestingDatum AS RECORD\n  beneficiary AS PaymentKeyHash\n  deadline AS PosixTime\nEND TYPE\nVALIDATOR Claim SPENDING\nCONTEXT Ctx AS SCRIPTCONTEXT\nWITH Ctx.SCRIPT AS SPENDING\n  WITH DATUM AS VestingDatum\n    REQUIRE TRANSACTION_SIGNED_BY(beneficiary)\n    REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(deadline)\n    ACCEPT\n  END WITH\nEND WITH\nEND VALIDATOR\nEND CONTRACT\n"
         },
         {
           "label": "Residual refund",
           "path": "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
-          "code": "' FC01 vesting refund residual SC\nPROGRAM FamilyVestingRefund\nREQUIRE HAS_SIGNER cust\nACCEPT\n"
+          "code": "CONTRACT FamilyVestingRefund\nTARGET Cardano.PlutusV3\nVALIDATOR Refund SPENDING\nCONST Custodian AS PaymentKeyHash = PaymentKeyHash(\"08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4\")\nREQUIRE TRANSACTION_SIGNED_BY(Custodian)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
         },
         {
           "label": "Residual port",
           "path": "examples/family/contracts/FC01-vesting/adabasic/port.abas",
-          "code": "' FC01 vesting residual SC — the deadline comes from the datum.\n' W10-D008: replaces the source constant, so the same compiled program\n' enforces whatever deadline the locked output actually carries.\nPROGRAM FamilyVesting\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= DATUM_DEADLINE\nACCEPT\n"
+          "code": "CONTRACT FamilyVesting\nTARGET Cardano.PlutusV3\nTYPE VestingDatum AS RECORD\n  beneficiary AS PaymentKeyHash\n  deadline AS PosixTime\nEND TYPE\nVALIDATOR Port SPENDING\nCONTEXT Ctx AS SCRIPTCONTEXT\nWITH Ctx.SCRIPT AS SPENDING\n  WITH DATUM AS VestingDatum\n    REQUIRE TRANSACTION_SIGNED_BY(beneficiary)\n    REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(deadline)\n    ACCEPT\n  END WITH\nEND WITH\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
           "label": "Claim",
           "path": "examples/family/contracts/FC01-vesting/karda/claim.karda",
-          "code": "% FC01 vesting claim — canonical Karda array syntax.\n%\n% Policy: the beneficiary \"ben\" must have signed AND the validity range must\n% start at or after slot 1000.\n%\n% Traverses the real route: Syntax.parse, the typed check under\n% Typed.family_policy_schema, Family_policy.recognise, then the shared\n% Residual_sc_pred leg builder -- the same builder the line scanner uses, so\n% the artifact is byte-identical to the other three languages.\n%\n% `tx.validity.from >= 1000` compares a PosixTime projection against an\n% integer literal. That is allowed because Lovelace and PosixTime are units\n% rather than widths: every integer here is arbitrary precision, so a literal\n% carries no unit and may take the other operand's. Two projections of\n% different units still do not compare.\n\nauthorized: [\"ben\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nsigner_ok: count >= 1\nunlocked: tx.validity.from >= 1000\nok: signer_ok & unlocked\nrequire[\"vesting claim failed\"] ok\n"
+          "code": "/ FC01 vesting claim — locked rewrite (lane 90 r2 item 4, subset read).\n/\n/ Policy: the spending datum's beneficiary must have signed AND the\n/ validity range must start at or after the datum deadline. One\n/ artifact serves every agreement. There is no paid leg (the battery\n/ pins \"unpaid accepts\"; the frozen corpus pins payment\n/ noninterference).\n/ The retired legs (quoted verbatim from the array route):\n/   signed: datum`beneficiary in tx`signatories\n/   unlocked: tx`validity`from >= datum`deadline\n/   ok: signed & unlocked\n/   require[\"vesting claim failed\"] ok\n/ The locked form spells the same legs with shipped prims plus the 3G\n/ subset projection. The retired ambient reads take field 0 and field\n/ 1 of the datum Constr of any tag and any arity >= 2 (measured: tag-1\n/ accepts, one-field faults, three-field accepts); the locked form\n/ spells exactly that read with the shipped Maybe unwrap (Just tag 0,\n/ arity 1, named checks) plus `field[datum; 0]`/`field[datum; 1]`\n/ (positional, any tag, faulting out-of-range exactly like the older\n/ route's per-field reads). An exact whole-datum cast cannot serve\n/ here: it pins tag 0 and 28-byte key width, rejecting the short\n/ teaching labels the retired route accepts.\nimports:`PlutusV3;\nclaimLogic:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  rawDatum: s`datum;\n  require[\"datum must be present\"; 0 = constrTag[rawDatum]];\n  maybeFields: constrFields[rawDatum];\n  require[\"datum must be present\"; 1 = count[maybeFields]];\n  datum: first[maybeFields];\n  beneficiary: field[datum; 0];\n  deadline: field[datum; 1];\n  signed: beneficiary in ctx`tx`signatories;\n  unlocked: ctx`tx[`validity;`from] >= deadline;\n  ok: signed & unlocked;\n  require[\"vesting claim failed\"; ok];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[claimLogic];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         },
         {
           "label": "Refund",
           "path": "examples/family/contracts/FC01-vesting/karda/refund.karda",
-          "code": "% FC01 vesting refund residual SC\nASSERT \"cust\" IN SIGNERS\n"
+          "code": "/ FC01 vesting refund — locked Karda module form (FAM-1 forward surface).\n/ (Lane 90 r2 item 4 rewrite of the retired refund leg, fixed lane 90 r4\n/ relay B7: the refund is a datum ignorer.)\n/ The custodian key must have signed. The retired legs (quoted verbatim\n/ from the array route):\n/   require[\"vesting refund failed\"] custodian in tx`signatories\n/ The retired refund never read the datum — a datum-less spend accepts —\n/ so the twin keeps only the Spending $ purpose gate (a non-Spending\n/ ScriptInfo rejects, as on the older envelope) with no datum cast: the\n/ unread Maybe node is still validated by the narrow (ruling 18\n/ ledger-context class; a well-formed Nothing accepts). Three\n/ malformed-Maybe rows are stricter by ruling 18 (BASE accept, HEAD\n/ named reject default and -O1): Constr 2 [] datum node, Just []\n/ (arity 0), and non-constructor Maybe (I 0). The r2 form used\n/ spendingValidator[VestingDatumV1.VestingDatum; ...], whose Just unwrap\n/ rejected every datum-less spend the retired route accepted.\n/ Pure business logic receives checked TxInfo; there is no datum value.\nimports:`PlutusV3;\nrefundLogic:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  require[\"vesting refund failed\";0x08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4 in ctx`tx`signatories];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[refundLogic];\n/ Entry selection is explicit; the binding name has no special meaning.\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         },
         {
           "label": "Port",
           "path": "examples/family/contracts/FC01-vesting/karda/port.karda",
-          "code": "% FC01 vesting residual SC — the deadline comes from the datum.\n%\n%   ASSERT \"ben\" IN SIGNERS         the beneficiary signed\n%   VALID-LOWER >= DATUM-DEADLINE   the validity lower bound is at least the\n%                                   deadline stored in the Spending datum\n%\n% W10-D008: this replaces `VALID-LOWER >= 1000`, which froze the deadline into\n% the source. The same compiled program now enforces whatever deadline the\n% locked output actually carries, so changing the datum changes the decision.\n\nASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= DATUM-DEADLINE\n"
+          "code": "/ FC01 vesting port — locked rewrite (lane 90 r2 item 4, subset read).\n/\n/ Datum-bound beneficiary and deadline (W10-D008): the same two legs\n/ as the claim (signed + unlocked, no paid leg). The retired legs\n/ (quoted verbatim from the array route):\n/   signed: datum`beneficiary in tx`signatories\n/   unlocked: tx`validity`from >= datum`deadline\n/   ok: signed & unlocked\n/   require[\"vesting port failed\"] ok\n/ The locked form spells the same legs with shipped prims plus the 3G\n/ subset projection: the shipped Maybe unwrap (Just tag 0, arity 1,\n/ named checks) plus `field[datum; 0]`/`field[datum; 1]` (positional,\n/ any tag, faulting out-of-range exactly like the older route's\n/ per-field reads; measured old discipline: tag-1 accepts, one-field\n/ faults, three-field accepts). An exact whole-datum cast cannot\n/ serve here: it pins tag 0 and 28-byte key width, rejecting the\n/ short teaching labels the retired route accepts.\nimports:`PlutusV3;\nportLogic:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  rawDatum: s`datum;\n  require[\"datum must be present\"; 0 = constrTag[rawDatum]];\n  maybeFields: constrFields[rawDatum];\n  require[\"datum must be present\"; 1 = count[maybeFields]];\n  datum: first[maybeFields];\n  beneficiary: field[datum; 0];\n  deadline: field[datum; 1];\n  signed: beneficiary in ctx`tx`signatories;\n  unlocked: ctx`tx[`validity;`from] >= deadline;\n  ok: signed & unlocked;\n  require[\"vesting port failed\"; ok];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[portLogic];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
         {
           "label": "Grammar (live)",
           "path": "src/cardalog/fc01_live_plan.ml",
-          "code": "pred tx_signatory(payment_key_hash::out) is nondet.\npred tx_validity_lower(integer::out) is semidet.\npred tx_output(payment_key_hash::out, integer::out) is nondet.\npred fc01_vested(integer::out, integer::out) is semidet.\nfc01_vested(Paid, Lower) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= 5, tx_validity_lower(Lower), Lower >= 100.\n"
+          "code": "pred tx_signatory(payment_key_hash::out) is nondet.\npred tx_validity_lower(integer::out) is semidet.\npred tx_output(payment_key_hash::out, integer::out) is nondet.\npred fc01_vested(integer::out, integer::out) is semidet.\nfc01_vested(Paid, Lower) :- sum(tx_output(\"\n\", Amount), Amount, Paid), Paid >= 5, tx_validity_lower(Lower), Lower >= 100.\n"
         },
         {
           "label": "Residual claim",
           "path": "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
-          "code": "% FC01 vesting claim residual SC\ntx_signed_by(ben).\ntx_lower_bound(1000).\n:- residual_sc.\n"
+          "code": "% FC01 claim — locked module (FAM-1 rewrite of the m8 narrowing source).\n% spending just-datum, vesting_datum fields; the datum beneficiary signs;\n% the validity lower bound clears the datum deadline.\n:- module(fc01_vesting_claim, [claim/1]).\n:- use_module(cardano_plutus_v3).\n:- use_module(vesting_datum_v1).\n\n:- plutus(v3).\n:- export_validator(claim/1).\n:- traversal_bound(tx_signer/2, signatories_of(1)).\n\n% The head exposes the complete outer V3 path used by this validator.\nclaim(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef,\n                        just(vesting_datum(Beneficiary, Deadline)))\n    )\n) :-\n    tx_signer(TxInfo, Beneficiary),\n    tx_validity_start(TxInfo, From),\n    From >= Deadline.\n"
         },
         {
           "label": "Residual refund",
           "path": "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
-          "code": "% FC01 vesting refund residual SC\ntx_signed_by(cust).\n:- residual_sc.\n"
+          "code": "% FC01 refund — locked module (FAM-1 rewrite of the Mercury typed source).\n% The custodian key is enrolled (frozen c32.credential:cust); refund accepts\n% iff the custodian signed. No datum or validity check, as in the original:\n% the head binds any spending datum.\n:- module(fc01_vesting_refund, [refund/1]).\n:- use_module(cardano_plutus_v3).\n\n:- plutus(v3).\n:- export_validator(refund/1).\n:- traversal_bound(tx_signer/2, signatories_of(1)).\n:- predicate(custodian/1).\n:- argument(custodian/1, 1, payment_key_hash, out).\n:- determinism(custodian/1, semidet).\n\ncustodian(pkh('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4')).\n\nrefund(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, _Datum)\n    )\n) :-\n    custodian(Key),\n    tx_signer(TxInfo, Key).\n"
         },
         {
           "label": "Residual port",
           "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
-          "code": "% FC01 vesting residual SC — the deadline comes from the datum.\n% W10-D008: replaces the source constant, so the same compiled program\n% enforces whatever deadline the locked output actually carries.\ntx_signed_by(ben).\ntx_lower_bound(datum_deadline).\n:- residual_sc.\n"
+          "code": "% FC01 port — locked module (FAM-1 rewrite of the m8 narrowing source).\n% spending just-datum, vesting_datum fields; the datum beneficiary signs;\n% the validity lower bound clears the datum deadline.\n:- module(fc01_vesting_port, [claim/1]).\n:- use_module(cardano_plutus_v3).\n:- use_module(vesting_datum_v1).\n\n:- plutus(v3).\n:- export_validator(claim/1).\n:- traversal_bound(tx_signer/2, signatories_of(1)).\n\n% The head exposes the complete outer V3 path used by this validator.\nclaim(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef,\n                        just(vesting_datum(Beneficiary, Deadline)))\n    )\n) :-\n    tx_signer(TxInfo, Beneficiary),\n    tx_validity_start(TxInfo, From),\n    From >= Deadline.\n"
         }
       ]
     }
@@ -642,28 +637,28 @@
         {
           "label": "Port",
           "path": "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
-          "code": "# FC02 hello-owner — redeemer message is exactly \"Hello, World!\" AND owner signed.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n# Both conjuncts are in one residual, so either failing rejects on chain.\n# Supersedes port_signer_only.pascard, which proved only half the policy.\nprogram FamilyHelloOwner\nrequire-tx-redeemer-message \"Hello, World!\"\nrequire-tx-signed-by owner\naccept\n"
+          "code": "program FamilyHelloOwner;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nconst\n  owner: PaymentKeyHash = PaymentKeyHash('0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898');\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  require(ctx.Redeemer = 'Hello, World!');\n  require(SignedBy(ctx.TxInfo, owner));\n  accept\nend.\n"
         }
       ],
       "adabasic": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
-          "code": "' FC02 hello-owner — redeemer message is exactly \"Hello, World!\" AND owner signed.\n' Both conjuncts are in one residual, so either failing rejects on chain.\n' Supersedes port_signer_only.abas, which proved only half the policy.\nPROGRAM FamilyHelloOwner\nREQUIRE REDEEMER_MESSAGE \"Hello, World!\"\nREQUIRE HAS_SIGNER owner\nACCEPT\n"
+          "code": "CONTRACT FamilyHelloOwner\nTARGET Cardano.PlutusV3\nVALIDATOR HelloOwner SPENDING\nCONST Owner AS PaymentKeyHash = PaymentKeyHash(\"0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898\")\nREQUIRE TRANSACTION_REDEEMER_MESSAGE(\"Hello, World!\")\nREQUIRE TRANSACTION_SIGNED_BY(Owner)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC02-hello-owner/karda/port.karda",
-          "code": "% FC02 hello owner — canonical Karda array syntax.\n%\n% Policy: the redeemer must be exactly \"Hello, World!\" AND \"owner\" must have\n% signed.\n%\n% redeemer.message is the redeemer as an opaque payload, deliberately distinct\n% from FC05's redeemer.action dispatch selector: sharing that name would make\n% `redeemer.action = \"Hello, World!\"` read as a nonsense action.\n\nauthorized: [\"owner\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nsigner_ok: count >= 1\nmessage_ok: redeemer.message = \"Hello, World!\"\nok: signer_ok & message_ok\nrequire[\"hello owner\"] ok\n"
+          "code": "/ FC02 hello owner — locked rewrite (lane 90 r2 item 4).\n/\n/ Policy: the redeemer must be exactly \"Hello, World!\" AND \"owner\" must\n/ have signed. The owner key is a 0x payment-key literal (FAM-2); the\n/ redeemer meets the raw redeemer cell bytewise (a non-bytes redeemer\n/ rejects, as on the older route).\nimports:`PlutusV3;\np:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  owner: 0x0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898;\n  authorized: [owner];\n  signed: authorized in ctx`tx`signatories;\n  flags: int[signed];\n  count: +/ flags;\n  signer_ok: count >= 1;\n  message_ok: ctx`redeemer = \"Hello, World!\";\n  ok: signer_ok & message_ok;\n  require[\"hello owner\"; ok];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[p];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
-          "code": "% FC02 hello-owner — redeemer message is exactly \"Hello, World!\" AND owner signed.\n% Both conjuncts are in one residual, so either failing rejects on chain.\n% Supersedes port_signer_only.clog, which proved only half the policy.\ntx_redeemer_message(\"Hello, World!\").\ntx_signed_by(owner).\n:- residual_sc.\n"
+          "code": "% FC02 hello-owner — locked module (FAM-1 rewrite of the typed port source).\n% The owner key is a validated pkh fact; the redeemer must be the exact\n% \"Hello, World!\" message and the owner must sign. Shape (fee-hunt r4):\n% the message is read explicitly with redeemer_as_bytes/2 and compared\n% as a string (G1+G6) rather than head-spelled (G2): the explicit form\n% lowers leaner under -O1 and keeps the older route's rejection kinds\n% on non-bytes redeemers (evaluator failure, as on the typed route).\n% The spending datum stays a wildcard, faithful to the typed source.\n:- module(fc02_hello_owner_port, [hello_owner/1]).\n:- use_module(cardano_plutus_v3).\n\n:- plutus(v3).\n:- export_validator(hello_owner/1).\n\nhello_owner(\n    script_context(\n        TxInfo,\n        Redeemer,\n        spending_script(_TxOutRef, _)\n    )\n) :-\n    redeemer_as_bytes(Redeemer, Msg),\n    Msg = \"Hello, World!\",\n    tx_signer(TxInfo, pkh('0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898')).\n"
         }
       ]
     }
@@ -676,7 +671,7 @@
     "purpose": "SPENDING",
     "status": "ported",
     "description": "A bounded N-of-M authorization validator. It requires at least two of three authorized keys.",
-    "policy": "Accept iff at least two of the three authorized signers (`a1`, `a2`, `a3`) appear in `txInfo.signatories`.",
+    "policy": "Accept iff at least two of the three authorized signers appear in `txInfo.signatories`, counting each authorized key at most once, and the signatory list length is at most eight.",
     "caveat": "The four residual programs have positive 2-of-3 and negative 1-of-3 portfolio observations. This is not full general N-of-M language completeness.",
     "languages": {
       "cabol": [
@@ -690,12 +685,12 @@
         {
           "label": "Native",
           "path": "examples/pascard/canonical_threshold_v2.pascard",
-          "code": "program CanonicalThresholdV2;\nparams Context\ntype AuthorizerSet = set of PaymentKeyHash max 3;\nconst Authorizers: AuthorizerSet = set(a1, a2, a3);\nbegin\n  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;\n  accept\nend.\n"
+          "code": "# canonical_threshold_v2: a1/a2/a3 are the family's frozen FC03\n# authorizer credentials (test/family/test_portfolio.ml fc03_a1/a2/a3,\n# the FC03 port's quoted set members), declared per FAM-2\n# (user decision 2026-11-03) and PAS-08.\nprogram CanonicalThresholdV2;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nconst\n  a1: PaymentKeyHash =\n    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');\n  a2: PaymentKeyHash =\n    PaymentKeyHash('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15');\n  a3: PaymentKeyHash =\n    PaymentKeyHash('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb');\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  require((SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a2))\n       or (SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a3))\n       or (SignedBy(ctx.TxInfo, a2) and SignedBy(ctx.TxInfo, a3)));\n  accept\nend.\n"
         },
         {
           "label": "Residual port",
           "path": "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
-          "code": "# FC03 multisig threshold residual SC\nprogram FamilyMultisigThreshold\nrequire-tx-signer-count 2 a1 a2 a3\naccept\n"
+          "code": "program FamilyMultisigThreshold;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nconst\n  a1: PaymentKeyHash =\n    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');\n  a2: PaymentKeyHash =\n    PaymentKeyHash('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15');\n  a3: PaymentKeyHash =\n    PaymentKeyHash('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb');\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  require((SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a2))\n       or (SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a3))\n       or (SignedBy(ctx.TxInfo, a2) and SignedBy(ctx.TxInfo, a3)));\n  accept\nend.\n"
         }
       ],
       "adabasic": [
@@ -707,26 +702,26 @@
         {
           "label": "Residual port",
           "path": "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
-          "code": "' FC03 multisig threshold residual SC\nPROGRAM FamilyMultisigThreshold\nREQUIRE SIGNER_COUNT 2 OF a1 a2 a3\nACCEPT\n"
+          "code": "CONTRACT FamilyMultisigThreshold\nTARGET Cardano.PlutusV3\nVALIDATOR Authorize SPENDING\nCONST SignerA AS PaymentKeyHash = PaymentKeyHash(\"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\")\nCONST SignerB AS PaymentKeyHash = PaymentKeyHash(\"36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15\")\nCONST SignerC AS PaymentKeyHash = PaymentKeyHash(\"92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb\")\nREQUIRE (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerB)) _\n  OR (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC)) _\n  OR (TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC))\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
-          "code": "% FC03 multisig threshold — canonical Karda array syntax.\n%\n% Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.\n%\n% This port is written in canonical Karda rather than the vector-leg form\n% `SIGNER-COUNT 2 OF \"a1\" \"a2\" \"a3\"`, and the difference matters for\n% qualification, not for taste. The vector-leg form is recognised by a line\n% scanner; this one goes through the real route -- `Syntax.parse`, the typed\n% check, `Semantic_specialization.classify`, the FC03 typed plan, and the\n% shared backend. That is what L2 asks for (\"the exact source bytes pass\n% through the public located parser, checker, typed/domain IR, lowering, and\n% shared backend\"), and a line scanner is explicitly not allowed to stand in\n% for it.\n%\n% It also lowers INDEPENDENTLY: the artifact differs from the other three\n% languages, which all share the same residual builder. Cross-language\n% agreement on this contract is therefore a real result rather than one\n% program evaluated four times.\n%\n% The cost is honest and worth stating: 61,848 bytes against 5,722 for the\n% vector-leg form, about 10.8x. The canonical array route is not yet\n% optimised the way the residual leg builder is. The goal puts qualification\n% before optimisation, so the route is chosen first and the size recorded.\n\nauthorized: [\"a1\"; \"a2\"; \"a3\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nenough: count >= 2\nrequire[\"at least two of the three authorized signers\"] enough\n"
+          "code": "/ FC03 multisig threshold — locked rewrite (lane 90 r2 item 4).\n/\n/ Policy: at least 2 of the three authorized keys must have signed.\n/ Exact 56-hex payment-key-hash literals decode to 28 bytes (FAM-2\n/ key discipline: no label hashing, no ASCII teaching constants as\n/ qualifying keys).\nimports:`PlutusV3;\np:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  authorized: [0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3; 0x36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15; 0x92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb];\n  signed: authorized in ctx`tx`signatories;\n  flags: int[signed];\n  count: +/ flags;\n  enough: count >= 2;\n  require[\"at least two of the three authorized signers\"; enough];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[p];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
         {
           "label": "Grammar (live)",
           "path": "src/cardalog/fc03_live_plan.ml",
-          "code": "pred tx_signatory(payment_key_hash::out) is nondet.\npred authorized_signer(payment_key_hash::in) is semidet.\npred present(payment_key_hash::out) is nondet.\npred threshold_met(integer::out) is semidet.\nauthorized_signer(alice).\nauthorized_signer(bob).\nauthorized_signer(carol).\npresent(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\nthreshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
+          "code": "pred tx_signatory(payment_key_hash::out) is nondet.\npred authorized_signer(payment_key_hash::in) is semidet.\npred present(payment_key_hash::out) is nondet.\npred threshold_met(integer::out) is semidet.\nauthorized_signer(\nalice\n).\nauthorized_signer(\nbob\n).\nauthorized_signer(\ncarol\n).\npresent(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\nthreshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
         },
         {
           "label": "Residual port",
           "path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
-          "code": "% FC03 multisig threshold residual SC\ntx_signer_count(2, a1, a2, a3).\n:- residual_sc.\n"
+          "code": "% FC03 threshold — locked module (FAM-1 rewrite of the Mercury typed\n% source). Three enrolled authorized signers (frozen c32.credentials\n% a1/a2/a3, no teaching atoms); threshold_met accepts iff at least two\n% of the enrolled signers signed.\n% NOTE (lane 91): count over a fact/imported join mis-counts on the\n% locked route, so the threshold is a disjunction of ground pairs.\n:- module(fc03_multisig_threshold, [threshold_met/1]).\n:- use_module(cardano_plutus_v3).\n\n:- plutus(v3).\n:- export_validator(threshold_met/1).\n\nthreshold_met(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, _Datum)\n    )\n) :-\n    tx_signer(TxInfo, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),\n    tx_signer(TxInfo, pkh('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15')).\n\nthreshold_met(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, _Datum)\n    )\n) :-\n    tx_signer(TxInfo, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),\n    tx_signer(TxInfo, pkh('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb')).\n\nthreshold_met(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, _Datum)\n    )\n) :-\n    tx_signer(TxInfo, pkh('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15')),\n    tx_signer(TxInfo, pkh('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb')).\n"
         }
       ]
     }
@@ -739,7 +734,7 @@
     "purpose": "MINTING",
     "status": "ported",
     "description": "A minting policy that consumes one authority reference exactly once and mints exactly one asset at quantity one.",
-    "policy": "Minting policy for one-shot NFT (see CABOL seed).",
+    "policy": "A minting policy that consumes one authority reference exactly once and mints exactly one asset at quantity one.",
     "caveat": "The authority input uses the teaching DEF-011 encoding, not ledger TxInInfo/TxOutRef. Unrelated policies in the same transaction are skipped.",
     "languages": {
       "cabol": [
@@ -753,28 +748,28 @@
         {
           "label": "Port",
           "path": "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
-          "code": "# FC04 one-shot NFT mint — Minting purpose residual SC.\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\n#\n# require-authority auth-tx 1  the authority reference is among TxInfo.inputs\n#                              exactly once, so it can be consumed only once\n#                              and the mint cannot be repeated\n# require-mints-one            exactly one TokenName under this script's own\n#                              CurrencySymbol, taken from ScriptInfo rather\n#                              than from the source, at quantity exactly one\n#\n# Unrelated policies in the same transaction are allowed and skipped. Both\n# legs are bounded at eight entries; exceeding the bound rejects.\n#\n# Minting purpose: a Spending ScriptContext cannot satisfy this program.\nprogram FamilyOneShotMint\nrequire-authority auth-tx 1\nrequire-mints-one\naccept\n"
+          "code": "# FC04 one-shot mint (r2 capability 4): the locked surface reads the\n# authority TxId as a quoted 64-hex literal (decoded to 32 bytes, like\n# the older route) and the mint through the shared exactly-one walk.\nprogram FamilyOneShotMint;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\nvar\n  Mint: PlutusV3.MintingScript;\nbegin\n  Mint :=\n    ctx.ScriptInfo as PlutusV3.MintingScript;\n  require(AuthoritySpent(ctx.TxInfo, '1111111111111111111111111111111111111111111111111111111111111111', 0));\n  require(MintsExactlyOne(ctx.TxInfo));\n  accept\nend.\n"
         }
       ],
       "adabasic": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
-          "code": "' FC04 one-shot NFT mint — Minting purpose residual SC.\n'\n' REQUIRE AUTHORITY auth-tx 1  the authority reference is among TxInfo.inputs\n'                              exactly once, so it can be consumed only once\n'                              and the mint cannot be repeated\n' REQUIRE MINTS_ONE            exactly one TokenName under this script's own\n'                              CurrencySymbol, taken from ScriptInfo rather\n'                              than from the source, at quantity exactly one\n'\n' Unrelated policies in the same transaction are allowed and skipped. Both\n' clauses are bounded at eight entries; exceeding the bound rejects.\n'\n' Minting purpose: a Spending ScriptContext cannot satisfy this program.\nPROGRAM FamilyOneShotMint\nREQUIRE AUTHORITY auth-tx 1\nREQUIRE MINTS_ONE\nACCEPT\n"
+          "code": "CONTRACT FamilyOneShotMint\nTARGET Cardano.PlutusV3\nVALIDATOR MintOneShot MINTING\nCONTEXT Ctx AS SCRIPTCONTEXT\nWITH Ctx.SCRIPT AS MINTING\n  CONST AuthorityTxId AS TxId = \"1111111111111111111111111111111111111111111111111111111111111111\"\n  CONST AuthorityIndex AS Integer = 0\n  REQUIRE TRANSACTION_AUTHORITY_SPENT(AuthorityTxId, AuthorityIndex)\n  REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()\n  ACCEPT\nEND WITH\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
-          "code": "% FC04 one-shot NFT mint — canonical Karda array syntax.\n%\n% Policy: exactly one token is minted under the policy, AND the authority\n% reference (auth-tx, 1) is spent — which is what makes the mint one-shot.\n%\n% The authority check is ONE element-wise conjunction reduced with |/, not two\n% separate matches: `tx.inputs.txid = \"auth-tx\"` and `tx.inputs.index = 1`\n% matched independently would be satisfied by two different inputs, which is\n% weaker than the leg this compiles to. A source must not say less than its\n% artifact enforces.\n%\n% Inputs are split into txid and index components, mirroring how tx.outputs is\n% split into address and value: filter on one, read the other. A TxOutRef is a\n% pair, so two parallel vectors rather than a stringly-typed \"txid#index\".\n%\n% This is a MINTING validator, so it carries the Minting purpose gate rather\n% than the Spending one.\n\nby_txid: tx.inputs.txid = \"auth-tx\"\nby_index: tx.inputs.index = 1\nauthority: by_txid & by_index\nspent: |/ authority\nminted: +/ tx.mint.quantity\none: minted = 1\nok: one & spent\nrequire[\"one-shot mint\"] ok\n"
+          "code": "/ FC04 one-shot NFT mint — locked rewrite (lane 90 r2 item 4).\n/\n/ Authority TxOutRef (64x'1' hex, index 0) must occur exactly once among\n/ inputs. Under the Minting ScriptInfo current policy, exactly one\n/ asset row must be minted with quantity 1. Unrelated policies are\n/ ignored by the masked-quantity leg; an extra zero-quantity token\n/ under the current policy rejects. Inputs and mint rows walk in\n/ ledger order (walk-order invariant, so the where mask aligns on\n/ multi-row mints).\nimports:`PlutusV3;\np:{[ctx]\n  m: Minting $ ctx`scriptInfo;\n  by_txid: ctx`tx[`inputs;`txid] = \"1111111111111111111111111111111111111111111111111111111111111111\";\n  by_index: ctx`tx[`inputs;`index] = 0;\n  authority_matches: by_txid & by_index;\n  authority_once: (+/ int[authority_matches]) = 1;\n  under_current: ctx`tx[`mint;`policy] = m`currencySymbol;\n  current_asset_count: (+/ int[under_current]) = 1;\n  selected_qty: ctx`tx[`mint;`quantity] where under_current;\n  current_quantity: +/ selected_qty;\n  mint_exactly_one: current_asset_count & (current_quantity = 1);\n  ok: authority_once & mint_exactly_one;\n  require[\"one-shot mint\"; ok];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[p];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
-          "code": "% FC04 one-shot NFT mint — Minting purpose residual SC.\n%\n% authority_spent(auth-tx, 1)  the authority reference is among TxInfo.inputs\n%                              exactly once, so it can be consumed only once\n%                              and the mint cannot be repeated\n% mints_exactly_one            exactly one TokenName under this script's own\n%                              CurrencySymbol, taken from ScriptInfo rather\n%                              than from the source, at quantity exactly one\n%\n% Unrelated policies in the same transaction are allowed and skipped. Both\n% facts are bounded at eight entries; exceeding the bound rejects.\n%\n% Minting purpose: a Spending ScriptContext cannot satisfy this program.\nauthority_spent(auth-tx, 1).\nmints_exactly_one.\n:- residual_sc.\n"
+          "code": "% FC04 one-shot mint — locked module (FAM-1 rewrite of the residual port).\n% The authority outref is the exact 64-hex TxId (32 bytes of 0x11) at\n% index 0 (G3 literal, G4 exactly-once check); the mint leg checks the\n% policy mints exactly one token (G8: policy from the minting head,\n% mint from tx_info_mint — there is no nullary clause since import\n% resolution is by name). Minting purpose is explicit in the head — no\n% implied-purpose boundary remains.\n:- module(fc04_nft_mint_one_shot_port, [nft_mint_one_shot/1]).\n:- use_module(cardano_plutus_v3).\n\n:- plutus(v3).\n:- export_validator(nft_mint_one_shot/1).\n\nnft_mint_one_shot(script_context(Tx, _, minting_script(Policy))) :-\n    authority_spent(\"1111111111111111111111111111111111111111111111111111111111111111\", 0),\n    tx_info_mint(Tx, Mint),\n    mints_exactly_one(Policy, Mint).\n"
         }
       ]
     }
@@ -787,7 +782,7 @@
     "purpose": "SPENDING",
     "status": "ported",
     "description": "A two-path vault. The beneficiary claims after a deadline and minimum payment; the custodian can cancel with a signature.",
-    "policy": "Claim: beneficiary signed ∧ validity ≥ deadline ∧ valuePaidTo(ben) ≥ min. Cancel: custodian signed.",
+    "policy": "Claim: beneficiary signed ∧ validity ≥ deadline ∧ valuePaidTo(ben) ≥ min, where valuePaidTo sums every output to the beneficiary — one row per transaction output, so two outputs paying the same amount (including byte-identical outputs) both count; outputs form a list, not a set (user decision 2026-11-14: \"every output counts\"). `ben` is the frozen family credential `82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b` (FAM-2: the CardaLog claim enrolls it literally, PasCard as `const ben`). Cancel: custodian signed.",
     "caveat": "Claim and cancel are separate checked-in programs in all four languages. Source presence is not L4 public-example qualification.",
     "languages": {
       "cabol": [
@@ -801,46 +796,61 @@
         {
           "label": "Native",
           "path": "examples/pascard/canonical_recovery_vault.pascard",
-          "code": "program CanonicalRecoveryVault;\nparams Context\npurpose spending\ntype RecoveryAction = (Claim, Cancel);\nbegin\n  case Context.Redeemer of\n    Claim: begin\n      require Context.Tx.SignedBy(beneficiary);\n      require Context.Validity.StartsAtOrAfter(1000);\n      require Context.Tx.ValuePaidToAtLeast(beneficiary, 40);\n      accept\n    end;\n    Cancel: begin\n      require Context.Tx.SignedBy(custodian);\n      accept\n    end\n  end\nend.\n"
+          "code": "# canonical_recovery_vault: beneficiary/custodian are the family's\n# frozen ben/cust credentials (test/family/test_portfolio.ml\n# frozen_ben/frozen_cust), declared per FAM-2 (user decision\n# 2026-11-03) and PAS-08.\n#\n# r4 locked-surface rewrite (lane 88, cap-12): the older route's\n# integer-tag Claim/Cancel dispatch (Claim=0, Cancel=1, frozen FC05\n# path) is now expressible as locked integer-tag case arms\n# (capability 12); legs are the same checks with the same operands\n# (beneficiary/custodian consts, deadline 1000, minimum 40).\nprogram CanonicalRecoveryVaultV2;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\nconst\n  beneficiary: PaymentKeyHash = PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');\n  custodian: PaymentKeyHash = PaymentKeyHash('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4');\nvar\n  Spend: PlutusV3.SpendingScript;\nbegin\n  Spend :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n  case ctx.Redeemer of\n    0:\n      require(SignedBy(ctx.TxInfo, beneficiary));\n      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));\n      require(ValuePaidToAtLeast(ctx.TxInfo, beneficiary, 40));\n      accept;\n    1:\n      require(SignedBy(ctx.TxInfo, custodian));\n      accept;\n  end;\nend.\n"
         },
         {
           "label": "Residual claim",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
-          "code": "# W9-002 vault Stage S3 residual SC composite claim (product residual).\n# Multi-leg: signer + validity lower + valuePaidTo → ONE residual UPLC\n# (compile_vault_s3_claim). Stamp: [RESIDUAL-SC]\n\nprogram VaultS3ResidualSc\nrequire-tx-signed-by ben\nrequire-tx-lower-bound 1000\nrequire-tx-value-paid-to ben 40\naccept\n"
+          "code": "# FC05 claim stem (r13: Spending cast per ADDENDUM 8(1); ben is the\n# family's frozen ben\n# credential (test/family/test_portfolio.ml frozen_ben), declared per\n# FAM-2 (user decision 2026-11-03) — corpus artifacts name every signer\n# via a declared const (PAS-08).\nprogram VaultS3ResidualSc;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nconst\n  ben: PaymentKeyHash = PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');\n\nvar\n  Spend: PlutusV3.SpendingScript;\n\nbegin\n  Spend :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  require(SignedBy(ctx.TxInfo, ben));\n  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));\n  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));\n  accept\nend.\n"
         },
         {
           "label": "Residual cancel",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
-          "code": "# W9-003 vault Stage S3 residual SC cancel path.\n# Custodian signature membership; stamp [RESIDUAL-SC]\nprogram VaultS3Cancel\nrequire-tx-signed-by cust\naccept\n"
+          "code": "# FC05 cancel stem (stage-3 residual): cust is the family's frozen cust\n# credential (test/family/test_portfolio.ml frozen_cust), declared per\n# FAM-2 (user decision 2026-11-03) — corpus artifacts name every signer\n# via a declared const (PAS-08).\nprogram VaultS3Cancel;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\nconst\n  cust: PaymentKeyHash =\n    PaymentKeyHash('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4');\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  require(SignedBy(ctx.TxInfo, cust));\n  accept\nend.\n"
+        },
+        {
+          "label": "Vault",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
+          "code": "(** Family FC05 vault: one artifact, Constr Claim/Cancel redeemer dispatch,\n    operands read from the Spending Just-datum\n    [Constr 0 [beneficiary, custodian, deadline, minimum]].\n\n    r2 locked-surface rewrite (lane 88, item 4): the body is the locked\n    spelling of the same checks (uses PlutusV3, params ctx:\n    PlutusV3.ScriptContext, checked as-casts, Claim/Cancel as constr 0/1\n    in source arm order). Checks unchanged; the family fc05-dispatch and\n    datum-field-names cells agree BASE-vs-HEAD (pinned pluc). *)\n\nprogram VaultClaimCancelV2;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\ntype\n  VaultDatum = record\n    beneficiary: PaymentKeyHash;\n    custodian: PaymentKeyHash;\n    deadline: Integer;\n    minimum: Integer;\n  end;\nvar\n  Spend: PlutusV3.SpendingScript;\n  D: VaultDatum;\nbegin\n  Spend :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n  D :=\n    Spend.Datum as VaultDatum;\n  case ctx.Redeemer of\n    constr 0:\n      require(SignedBy(ctx.TxInfo, D.beneficiary));\n      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));\n      require(ValuePaidToAtLeast(ctx.TxInfo, D.beneficiary, D.minimum));\n      accept;\n    constr 1:\n      require(SignedBy(ctx.TxInfo, D.custodian));\n      accept;\n  end;\nend.\n"
         }
       ],
       "adabasic": [
         {
           "label": "Native",
           "path": "examples/adabasic/identity/recovery_vault_fc05.abas",
-          "code": "CONTRACT RecoveryVault\nTARGET Cardano.PlutusV3\nVALIDATOR Claim SPENDING\nPARAMETER Beneficiary AS PaymentKeyHash\nPARAMETER Deadline AS PosixTime\nPARAMETER MinimumPaid AS Lovelace\nDIM Paid AS Lovelace\nFOR EACH Output IN TRANSACTION OUTPUTS UP TO 8\n  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN\n    SUM Output.Lovelace INTO Paid\n  ELSE\n    REQUIRE TRUE\n  END IF\nNEXT Output\nREQUIRE TRANSACTION_SIGNED_BY(Beneficiary)\nREQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)\nREQUIRE Paid >= MinimumPaid\nACCEPT\nEND VALIDATOR\nVALIDATOR Cancel SPENDING\nPARAMETER Custodian AS PaymentKeyHash\nREQUIRE TRANSACTION_SIGNED_BY(Custodian)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+          "code": "CONTRACT RecoveryVault\nTARGET Cardano.PlutusV3\nVALIDATOR Claim SPENDING\nPARAMETER Beneficiary AS PaymentKeyHash\nPARAMETER Deadline AS PosixTime\nPARAMETER MinimumPaid AS Lovelace\nDIM Paid AS Lovelace\nFOR EACH Output IN TRANSACTION OUTPUTS\n  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN\n    SUM Output.Lovelace INTO Paid\n  END IF\nNEXT Output\nREQUIRE TRANSACTION_SIGNED_BY(Beneficiary)\nREQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)\nREQUIRE Paid >= MinimumPaid\nACCEPT\nEND VALIDATOR\nVALIDATOR Cancel SPENDING\nPARAMETER Custodian AS PaymentKeyHash\nREQUIRE TRANSACTION_SIGNED_BY(Custodian)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
         },
         {
           "label": "Residual claim",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
-          "code": "' W9-002 vault Stage S3 residual SC composite claim (product residual).\n' Multi-leg: HAS_SIGNER + TX_LOWER_BOUND + VALUE_PAID_TO → ONE residual UPLC.\n' CLI stamp: [RESIDUAL-SC]\n\nPROGRAM VaultS3ResidualSc\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n"
+          "code": "CONTRACT FamilyVaultClaim\nTARGET Cardano.PlutusV3\nVALIDATOR Claim SPENDING\nPARAMETER Beneficiary AS PaymentKeyHash\nPARAMETER Deadline AS PosixTime\nPARAMETER MinimumPaid AS Lovelace\nDIM Paid AS Lovelace\nFOR EACH Output IN TRANSACTION OUTPUTS\n  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN\n    SUM Output.Lovelace INTO Paid\n  END IF\nNEXT Output\nREQUIRE TRANSACTION_SIGNED_BY(Beneficiary)\nREQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)\nREQUIRE Paid >= MinimumPaid\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
         },
         {
           "label": "Residual cancel",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas",
-          "code": "' W9-003 vault Stage S3 residual SC cancel path.\n' Custodian HAS_SIGNER; stamp [RESIDUAL-SC]\nPROGRAM VaultS3Cancel\nREQUIRE HAS_SIGNER cust\nACCEPT\n"
+          "code": "CONTRACT FamilyVaultCancel\nTARGET Cardano.PlutusV3\nVALIDATOR Cancel SPENDING\nPARAMETER Custodian AS PaymentKeyHash\nREQUIRE TRANSACTION_SIGNED_BY(Custodian)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+        },
+        {
+          "label": "Residual port",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas",
+          "code": "CONTRACT FamilyVaultPort\nTARGET Cardano.PlutusV3\nTYPE Claim AS CONSTR 0 ()\nTYPE Cancel AS CONSTR 1 ()\nTYPE VaultDatum AS RECORD\n  beneficiary AS PaymentKeyHash\n  custodian AS PaymentKeyHash\n  deadline AS PosixTime\n  minimum AS Lovelace\nEND TYPE\nVALIDATOR Vault SPENDING\nCONTEXT Ctx AS SCRIPTCONTEXT\nWITH Ctx.SCRIPT AS SPENDING\n  WITH DATUM AS VaultDatum\n    MATCH Ctx.REDEEMER\n      WHEN AS Claim\n        REQUIRE TRANSACTION_SIGNED_BY(beneficiary)\n        REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(deadline)\n        REQUIRE VALUE_PAID_TO_AT_LEAST(beneficiary, minimum)\n        ACCEPT\n      WHEN AS Cancel\n        REQUIRE TRANSACTION_SIGNED_BY(custodian)\n        ACCEPT\n      WHEN OTHER\n        REJECT \"unknown vault action\"\n    END MATCH\n  END WITH\nEND WITH\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
           "label": "Claim",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
-          "code": "% W9-002/003 vault Stage S3 residual SC — multi-leg K/APL vector identity.\n% Compiles via Surface.compile_auto → compile_residual_sc_legs (ONE residual UPLC).\n% Array-only route; the tabular dialect is retired. Stamp: [RESIDUAL-SC]\n\nASSERT \"ben\" IN SIGNERS\nVALID-LOWER >= 1000\nPAID-TO \"ben\" >= 40\n"
+          "code": "/ FC05 vault claim — locked rewrite (lane 90 r2 item 4).\n/\n/ Teaching fragment, kept exactly: beneficiary \"ben\" signed, validity\n/ lower bound 1000, at least 40 lovelace paid to \"ben\". The retired legs\n/ (quoted verbatim from the array route):\n/   authorized: [\"ben\"]\n/   signed: authorized in tx`signatories\n/   flags: int' signed\n/   count: +/ flags\n/   signer_ok: count >= 1\n/   unlocked: tx`validity`from >= 1000\n/   credentials: credential' tx`outputs`address\n/   matches: credentials = \"ben\"\n/   selected: tx`outputs`value where matches\n/   paid: +/ selected\n/   paid_lovelace: lovelace' paid\n/   paid_ok: paid_lovelace >= 40\n/   ok: signer_ok & unlocked & paid_ok\n/   require[\"FC05 claim\"] ok\n/ The locked form spells the same legs with shipped prims: the \"ben\"\n/ string list stays bytes (FAM-2: never a key), the paid leg is the\n/ paid_to view with the quoted \"ben\" filter (bytewise, as the older\n/ route's credentials equality), bounds stay literal. No datum read:\n/ every leg reads the transaction, and the Spending narrow keeps the\n/ retired envelope's S-02 purpose gate (a non-Spending context rejects).\nimports:`PlutusV3;\nclaimLogic:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  authorized: [\"ben\"];\n  signed: authorized in ctx`tx`signatories;\n  flags: int[signed];\n  count: +/ flags;\n  signer_ok: count >= 1;\n  unlocked: ctx`tx[`validity;`from] >= 1000;\n  paid: ctx`tx[`outputs;`paid_to(\"ben\")];\n  paid_ok: paid >= 40;\n  ok: signer_ok & unlocked & paid_ok;\n  require[\"FC05 claim\"; ok];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[claimLogic];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         },
         {
           "label": "Cancel",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
-          "code": "% FC05 vault cancel — canonical Karda array syntax.\n%\n% Policy: the custodian \"cust\" must have signed. The cancel path imposes\n% nothing else.\n%\n% Stated as a 1-of-1 threshold, which is how this array language says \"this\n% key must be among the signatories\": build the authorized vector, test\n% membership against tx.signatories, count the hits, require at least one.\n% Traverses Syntax.parse, the typed check, Semantic_specialization.classify\n% and the FC03 typed plan rather than a line scanner.\n\nauthorized: [\"cust\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nenough: count >= 1\nrequire[\"the custodian must sign\"] enough\n"
+          "code": "/ FC05 vault cancel — locked rewrite (lane 90 r2 item 4).\n/\n/ Teaching fragment, kept exactly: the custodian \"cust\" must have signed;\n/ nothing else is required. The retired legs (quoted verbatim):\n/   authorized: [\"cust\"]\n/   signed: authorized in tx`signatories\n/   flags: int' signed\n/   count: +/ flags\n/   enough: count >= 1\n/   require[\"the custodian must sign\"] enough\n/ The locked form spells the same legs with shipped prims: the \"cust\"\n/ string list stays bytes (FAM-2: never a key). No datum read: the\n/ leg reads the transaction, and the Spending narrow keeps the retired\n/ envelope's S-02 purpose gate (a non-Spending context rejects).\nimports:`PlutusV3;\ncancelLogic:{[ctx]\n  s: Spending $ ctx`scriptInfo;\n  authorized: [\"cust\"];\n  signed: authorized in ctx`tx`signatories;\n  flags: int[signed];\n  count: +/ flags;\n  enough: count >= 1;\n  require[\"the custodian must sign\"; enough];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[cancelLogic];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+        },
+        {
+          "label": "Port",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+          "code": "/ FC05 vault claim/cancel — locked rewrite (lane 90 r2 item 4).\n/\n/ One Constr-dispatch program: Claim checks beneficiary signature,\n/ deadline and minimum payment; Cancel checks custodian signature.\n/ Unknown actions reject. The envelope is strict exactly like the\n/ retired route: the Spending narrow gates the purpose, the Maybe\n/ unwrap requires Just tag 0 arity 1, and the inner datum requires tag\n/ 0 arity 4 (named checks, same rejection kinds as the retired\n/ declared-shape checks). Datum reads are then per-arm positional\n/ subset projections (`field`), so each arm ignores the other arm's\n/ malformed fields exactly like the retired constr-case route did (an\n/ exact whole-datum cast would reject malformed other-arm fields).\n/ Redeemer tags are declared.\nimports:`PlutusV3;\np:{[ctx]\n  Claim: Constr 0 [];\n  Cancel: Constr 1 [];\n  s: Spending $ ctx`scriptInfo;\n  rawDatum: s`datum;\n  require[\"datum must be present\"; 0 = constrTag[rawDatum]];\n  maybeFields: constrFields[rawDatum];\n  require[\"datum must be present\"; 1 = count[maybeFields]];\n  datum: first[maybeFields];\n  require[\"vault datum shape\"; 0 = constrTag[datum]];\n  require[\"vault datum shape\"; 4 = count[constrFields[datum]]];\n  on[ctx`redeemer;\n     Claim: [beneficiary: field[datum; 0];\n             deadline: field[datum; 2];\n             minimum: field[datum; 3];\n             signed: beneficiary in ctx`tx`signatories;\n             unlocked: ctx`tx[`validity;`from] >= deadline;\n             paid: ctx`tx[`outputs;`paid_to(beneficiary)];\n             paid_ok: paid >= minimum;\n             ok: signed & unlocked & paid_ok;\n             require[\"claim unauthorized\"; ok];];\n     Cancel: [custodian: field[datum; 1];\n              signed: custodian in ctx`tx`signatories;\n              require[\"cancel unauthorized\"; signed];];\n     other: reject \"unknown vault action\"];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[p];\n/ Entry selection is explicit; the binding name has no special meaning.\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
@@ -852,12 +862,17 @@
         {
           "label": "Residual claim",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
-          "code": "% W9-002 vault Stage S3 residual SC composite claim (product residual).\n% Multi-leg residual SC facts → ONE residual UPLC (compile_vault_s3_claim).\n% CLI stamp: [RESIDUAL-SC]\n\ntx_signed_by(ben).\ntx_lower_bound(1000).\ntx_paid_to(ben, 40).\n:- residual_sc.\n"
+          "code": "% FC05 claim — typed family port (marker: fc05_claim).\npred tx_signatory(payment_key_hash::out) is nondet.\npred beneficiary(payment_key_hash::in) is semidet.\npred tx_validity_lower(integer::out) is semidet.\npred tx_output(payment_key_hash::out, integer::out) is nondet.\npred fc05_claim(integer::out, integer::out) is semidet.\n\nbeneficiary(\"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\").\n\nfc05_claim(Paid, Lower) :-\n  beneficiary(Ben),\n  tx_signatory(Ben),\n  sum(tx_output(Ben, Amount), Amount, Paid),\n  Paid >= 40,\n  tx_validity_lower(Lower),\n  Lower >= 1000.\n"
         },
         {
           "label": "Residual cancel",
           "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
-          "code": "% W9-003 vault Stage S3 residual SC cancel path.\n% Custodian tx_signed_by; stamp [RESIDUAL-SC]\ntx_signed_by(cust).\n:- residual_sc.\n"
+          "code": "% FC05 cancel — locked module (FAM-1 rewrite of the Mercury typed\n% source). The custodian key is enrolled (frozen c32.credential:cust);\n% cancel accepts iff the custodian signed. No datum or amount check, as\n% in the original: the head binds any spending datum.\n:- module(fc05_vault_cancel, [cancel/1]).\n:- use_module(cardano_plutus_v3).\n\n:- plutus(v3).\n:- export_validator(cancel/1).\n:- traversal_bound(tx_signer/2, signatories_of(1)).\n:- predicate(custodian/1).\n:- argument(custodian/1, 1, payment_key_hash, out).\n:- determinism(custodian/1, semidet).\n\ncustodian(pkh('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4')).\n\ncancel(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, _Datum)\n    )\n) :-\n    custodian(Key),\n    tx_signer(TxInfo, Key).\n"
+        },
+        {
+          "label": "Dispatch",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
+          "code": "% FC05 vault — one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:\n% Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int].\n% Claim reads beneficiary/deadline/minimum; Cancel reads custodian only.\npred tx_signatory(payment_key_hash::out) is nondet.\npred tx_redeemer_constr(integer::out) is semidet.\npred claim_tag(integer::in) is semidet.\npred cancel_tag(integer::in) is semidet.\npred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, integer::out) is semidet.\npred tx_validity_lower(integer::out) is semidet.\npred tx_output(payment_key_hash::out, integer::out) is nondet.\npred selected_claim(integer::out) is semidet.\npred selected_cancel(integer::out) is semidet.\npred fc05_claim(integer::out, integer::out) is semidet.\npred fc05_cancel(payment_key_hash::out) is semidet.\n\nclaim_tag(0).\ncancel_tag(1).\n\nselected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\nselected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).\nfc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.\nfc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
         }
       ]
     }
@@ -870,7 +885,7 @@
     "purpose": "SPENDING",
     "status": "ported",
     "description": "A hashed timelock claim path. The buyer opens the lock with a SHA-256 preimage and a signature.",
-    "policy": "Hash preimage / time-lock swap (see CABOL seed).",
+    "policy": "One Spending validator owns both actions through a redeemer constructor: - `Claim(preimage)` succeeds only when `sha2_256(preimage)` equals the datum hashlock and the datum buyer signed the transaction. - `Refund` succeeds only when the transaction validity lower bound is strictly after the datum deadline and the datum seller signed the transaction. - Unknown constructors, wrong constructor arities, malformed datum/context shapes, and non-Spending contexts fail. The datum is `HtlcDatum(seller, buyer, hashlock, deadline)`. Buyer and seller are distinct `PaymentKeyHash` values. The hashlock is 32 bytes. The deadline is a `PosixTime` integer.",
     "caveat": "This is the claim path: sha256(preimage) must open the frozen hashlock and the buyer must have signed. Supplying the digest itself is a rejection vector.",
     "languages": {
       "cabol": [
@@ -884,28 +899,53 @@
         {
           "label": "Port",
           "path": "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
-          "code": "# FC06 HTLC hashlock — claim path: sha256(preimage) matches the frozen\n# hashlock AND the buyer signed. Digest is sha256(\"open-sesame\").\n# residual_mode: Residual  stamp=[RESIDUAL-SC]\nprogram FamilyHashlock\nrequire-tx-redeemer-sha256 d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\nrequire-tx-signed-by buyer\naccept\n"
+          "code": "(** Family FC06 HTLC, locked port: one artifact, Constr Claim(preimage) /\n    Refund redeemer dispatch, operands from Spending Just-datum\n    Constr 0 [seller, buyer, hashlock, deadline]. Claim binds the\n    32-byte preimage (redeemer field 0) and checks\n    sha256(preimage) against the raw 32-byte datum hashlock\n    (F_rawbytes) with the explicit preimage (Sha256Of), plus the buyer\n    signature — the same shared bounded sha256 walk the older route's\n    family plan uses. Refund requires validity lower strictly after\n    the datum deadline plus the seller signature. Both arms keep the\n    exact constructor arities (Claim 1, Refund 0); anything else\n    rejects at dispatch. Verdicts preserved against the older-route\n    original (see test_ep_sha256of). *)\n\nprogram FamilyHashlockPort;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\ntype\n  HashlockDatum = record\n    seller: PaymentKeyHash;\n    buyer: PaymentKeyHash;\n    hashlock: Bytes;\n    deadline: Integer;\n  end;\nvar\n  Spend: PlutusV3.SpendingScript;\n  R: HashlockDatum;\nbegin\n  Spend :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n  R :=\n    Spend.Datum as HashlockDatum;\n  case ctx.Redeemer of\n    constr 0 (preimage: Bytes):\n      require(Sha256Of(ctx.TxInfo, preimage, R.hashlock));\n      require(SignedBy(ctx.TxInfo, R.buyer));\n      accept;\n    constr 1:\n      require(StartsAfter(ctx.TxInfo.Validity, R.deadline));\n      require(SignedBy(ctx.TxInfo, R.seller));\n      accept;\n  end;\nend.\n"
         }
       ],
       "adabasic": [
         {
+          "label": "Refund",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas",
+          "code": "CONTRACT FamilyHashlockRefund\nTARGET Cardano.PlutusV3\nVALIDATOR Refund SPENDING\nPARAMETER Seller AS PaymentKeyHash\nPARAMETER Deadline AS PosixTime\nREQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)\nREQUIRE TRANSACTION_SIGNED_BY(Seller)\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+        },
+        {
           "label": "Port",
           "path": "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
-          "code": "' FC06 HTLC hashlock — claim path: sha256(preimage) matches the frozen\n' hashlock AND the buyer signed. Digest is sha256(\"open-sesame\").\nPROGRAM FamilyHashlock\nREQUIRE REDEEMER_SHA256 d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\nREQUIRE HAS_SIGNER buyer\nACCEPT\n"
+          "code": "CONTRACT FamilyHashlockPort\nTARGET Cardano.PlutusV3\nTYPE Claim AS CONSTR 0 (preimage AS ByteString)\nTYPE Refund AS CONSTR 1 ()\nTYPE HtlcDatum AS RECORD\n  seller AS PaymentKeyHash\n  buyer AS PaymentKeyHash\n  hashlock AS ByteString\n  deadline AS PosixTime\nEND TYPE\nVALIDATOR Htlc SPENDING\nCONTEXT Ctx AS SCRIPTCONTEXT\nWITH Ctx.SCRIPT AS SPENDING\n  WITH DATUM AS HtlcDatum\n    MATCH Ctx.REDEEMER\n      WHEN AS Claim\n        REQUIRE SHA2_256_EQ(preimage, hashlock)\n        REQUIRE TRANSACTION_SIGNED_BY(buyer)\n        ACCEPT\n      WHEN AS Refund\n        REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(deadline)\n        REQUIRE TRANSACTION_SIGNED_BY(seller)\n        ACCEPT\n      WHEN OTHER\n        REJECT \"unknown htlc action\"\n    END MATCH\n  END WITH\nEND WITH\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
+          "label": "Refund",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda",
+          "code": "/ FC06 HTLC refund — locked rewrite (lane 90 r2 item 4, subset read).\n/\n/ Teaching fragment, kept exactly: the \"seller\" label signed, and the\n/ validity lower bound reached the datum deadline (`>=`: equal accepts).\n/ The retired legs (quoted verbatim from the array route):\n/   authorized: [\"seller\"]\n/   signed: authorized in tx`signatories\n/   flags: int' signed\n/   count: +/ flags\n/   signer_ok: count >= 1\n/   unlocked: tx`validity`from >= datum`deadline\n/   ok: signer_ok & unlocked\n/   require[\"refund\"] ok\n/ The locked form spells the same legs with shipped prims plus the 3G\n/ subset projection. The \"seller\" string list stays bytes (FAM-2: never\n/ a key). The retired ambient `datum`deadline` reads field 1 of the\n/ datum Constr (any tag, arity >= 2); the locked form spells that read\n/ with the shipped Maybe unwrap (Just tag 0, arity 1, named checks\n/ matching the retired envelope strictness) plus `field[datum; 1]`\n/ (positional, any tag, arity at least 2, faulting out-of-range exactly\n/ like the older route's per-field read). An exact whole-datum cast\n/ cannot serve here: it pins tag 0 and 28-byte key width, rejecting the\n/ short teaching labels and tag-1 datums the retired route accepts.\n/ The port's Refund arm is a different program (real datum seller key,\n/ strict `>` bound).\nimports:`PlutusV3;\nrefundLogic:{[ctx]\n  authorized: [\"seller\"];\n  signed: authorized in ctx`tx`signatories;\n  flags: int[signed];\n  hits: +/ flags;\n  signer_ok: hits >= 1;\n  s: Spending $ ctx`scriptInfo;\n  rawDatum: s`datum;\n  require[\"datum must be present\"; 0 = constrTag[rawDatum]];\n  maybeFields: constrFields[rawDatum];\n  require[\"datum must be present\"; 1 = count[maybeFields]];\n  datum: first[maybeFields];\n  deadline: field[datum; 1];\n  unlocked: ctx`tx[`validity;`from] >= deadline;\n  ok: signer_ok & unlocked;\n  require[\"refund\"; ok];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[refundLogic];\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
+        },
+        {
           "label": "Port",
           "path": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
-          "code": "% FC06 HTLC hashlock — canonical Karda array syntax.\n%\n% Policy: the redeemer must be a preimage of the fixed digest AND \"buyer\" must\n% have signed.\n%\n% sha256' is an operator rather than a redeemer.sha256 projection because\n% hashing is a computation over a value, not a field of the context. String in,\n% String out -- the digest is hex-encoded and compared against a hex literal,\n% String being the only text element.\n\nauthorized: [\"buyer\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nsigner_ok: count >= 1\ndigest_ok: sha256' redeemer.message = \"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\"\nok: signer_ok & digest_ok\nrequire[\"hashlock\"] ok\n"
+          "code": "/ FC06 HTLC hashlock — locked rewrite (lane 90 r2 item 4).\n/\n/ One Constr-dispatch program: Claim checks the preimage digests to the\n/ datum hashlock and the buyer signed; Refund checks the validity lower\n/ bound passed the datum deadline and the seller signed. Unknown actions\n/ reject. The envelope is strict exactly like the retired route: the\n/ Spending narrow gates the purpose, the Maybe unwrap requires Just\n/ tag 0 arity 1, and the inner datum requires tag 0 arity 4 (named\n/ checks, same rejection kinds as the retired declared-shape checks).\n/ Datum reads are then per-arm positional subset projections\n/ (`field`), so each arm ignores the other arm's malformed fields\n/ exactly like the retired constr-case route did. Redeemer tags and\n/ arity are declared.\nimports:`PlutusV3;\np:{[ctx]\n  Claim: Constr 0 [preimage: ByteString];\n  Refund: Constr 1 [];\n  s: Spending $ ctx`scriptInfo;\n  rawDatum: s`datum;\n  require[\"datum must be present\"; 0 = constrTag[rawDatum]];\n  maybeFields: constrFields[rawDatum];\n  require[\"datum must be present\"; 1 = count[maybeFields]];\n  datum: first[maybeFields];\n  require[\"htlc datum shape\"; 0 = constrTag[datum]];\n  require[\"htlc datum shape\"; 4 = count[constrFields[datum]]];\n  on[ctx`redeemer;\n     Claim: [digest_ok: sha256[preimage] = field[datum; 2];\n             buyer: field[datum; 1];\n             signed: buyer in ctx`tx`signatories;\n             ok: digest_ok & signed;\n             require[\"hashlock claim unauthorized\"; ok];];\n     Refund: [seller: field[datum; 0];\n              deadline: field[datum; 3];\n              unlocked: ctx`tx[`validity;`from] > deadline;\n              signed: seller in ctx`tx`signatories;\n              ok: unlocked & signed;\n              require[\"hashlock refund unauthorized\"; ok];];\n     other: reject \"unknown htlc action\"];\n  1b\n };\ncompiledValidator:PlutusV3.anyValidator[p];\n/ Entry selection is explicit; the binding name has no special meaning.\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
         {
+          "label": "Claim",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog",
+          "code": "% FC06 HTLC claim — hashlock preimage + buyer signed (marker: fc06_claim).\n% The hashlock fact freezes the sha256 digest; the residual recomputes\n% sha256 over the live redeemer bytes on chain, so the spender must\n% supply the preimage (supplying the digest itself rejects).\npred tx_signatory(payment_key_hash::out) is nondet.\npred buyer(payment_key_hash::in) is semidet.\npred hashlock(string::in) is semidet.\npred fc06_claim(payment_key_hash::out) is semidet.\n\nbuyer(\"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\").\nhashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\nfc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
+        },
+        {
+          "label": "Refund",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog",
+          "code": "% FC06 refund — locked module (FAM-1 rewrite of the Mercury typed source).\n% The seller key is enrolled (frozen c32.credential:seller); refund accepts\n% iff the seller signed and the validity lower bound clears the 2000\n% deadline, as in the original. No datum or hashlock check.\n:- module(fc06_htlc_refund, [refund/1]).\n:- use_module(cardano_plutus_v3).\n\n:- plutus(v3).\n:- export_validator(refund/1).\n:- traversal_bound(tx_signer/2, signatories_of(1)).\n:- predicate(seller/1).\n:- argument(seller/1, 1, payment_key_hash, out).\n:- determinism(seller/1, semidet).\n\nseller(pkh('a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6')).\n\nrefund(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef, _Datum)\n    )\n) :-\n    seller(Key),\n    tx_signer(TxInfo, Key),\n    tx_validity_start(TxInfo, From),\n    From >= 2000.\n"
+        },
+        {
           "label": "Port",
           "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog",
-          "code": "% FC06 HTLC hashlock — claim path: sha256(preimage) matches the frozen\n% hashlock AND the buyer signed. Digest is sha256(\"open-sesame\").\ntx_redeemer_sha256(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\ntx_signed_by(buyer).\n:- residual_sc.\n"
+          "code": "% FC06 hashlock — residual legs (sha256 preimage + buyer signed).\ntx_redeemer_sha256(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\ntx_signed_by(buyer).\n"
+        },
+        {
+          "label": "Dispatch",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+          "code": "% FC06 HTLC — one Constr claim/refund program as a locked module\n% (FAM-1 forward surface; FAM-1 rewrite of the enrolled typed dispatch).\n% One Spending Just-datum program over htlc_datum_v1:\n% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].\n% Redeemer Constr 0 [preimage] is the claim leg (G9b preimage read +\n% G5 sha256 against the datum hashlock, then the buyer signs);\n% redeemer Constr 1 is the refund leg (the seller signs and the\n% validity lower bound is strictly after the datum deadline, as on the\n% older route's tx_validity_strict_after). Keys come from the datum:\n% no enrolled keys, no baked key bytes.\n% Shape (fee-hunt r4): the script context and datum are destructured\n% ONCE in the entry head; the redeemer tag is read explicitly with\n% redeemer_constr_tag/2 and the legs are a semidet dispatch/7 over\n% disjoint literal tag heads (0 claim, 1 refund). The tag tests are\n% load-bearing, and each leg enforces its exact redeemer arity through\n% redeemer_field_value/3 (phase-8 ADDENDUM 3): the claim leg takes\n% exactly one field, the refund leg none — tag-blind payloads are\n% rejected exactly as the older route's claim_tag/refund_tag facts\n% rejected them. Verdict-identical to the two-clause form; the single\n% destructure keeps the witness bytes down.\n:- module(fc06_htlc_dispatch, [htlc/1]).\n:- use_module(cardano_plutus_v3).\n:- use_module(htlc_datum_v1).\n\n:- plutus(v3).\n:- export_validator(htlc/1).\n:- traversal_bound(tx_signer/2, signatories_of(1)).\n:- predicate(has_claim_extra_field/1).\n:- argument(has_claim_extra_field/1, 1, redeemer, in).\n:- determinism(has_claim_extra_field/1, semidet).\n:- predicate(has_refund_field/1).\n:- argument(has_refund_field/1, 1, redeemer, in).\n:- determinism(has_refund_field/1, semidet).\n:- predicate(dispatch/7).\n:- argument(dispatch/7, 1, tx_info, in).\n:- argument(dispatch/7, 2, redeemer, in).\n:- argument(dispatch/7, 3, payment_key_hash, in).\n:- argument(dispatch/7, 4, payment_key_hash, in).\n:- argument(dispatch/7, 5, string, in).\n:- argument(dispatch/7, 6, integer, in).\n:- argument(dispatch/7, 7, integer, in).\n:- determinism(dispatch/7, semidet).\n\nhtlc(\n    script_context(\n        TxInfo,\n        Redeemer,\n        spending_script(_TxOutRef, just(htlc_datum(Seller, Buyer, Hashlock, Deadline)))\n    )\n) :-\n    redeemer_constr_tag(Redeemer, Action),\n    dispatch(TxInfo, Redeemer, Seller, Buyer, Hashlock, Deadline, Action).\n\nhas_claim_extra_field(Redeemer) :-\n    redeemer_field_value(Redeemer, 1, _).\n\nhas_refund_field(Redeemer) :-\n    redeemer_field_value(Redeemer, 0, _).\n\ndispatch(TxInfo, Redeemer, _Seller, Buyer, Hashlock, _Deadline, 0) :-\n    not(has_claim_extra_field(Redeemer)),\n    redeemer_field_bytes(Redeemer, 0, Preimage),\n    sha256_eq(Preimage, Hashlock),\n    tx_signer(TxInfo, Buyer).\n\ndispatch(TxInfo, Redeemer, Seller, _Buyer, _Hashlock, Deadline, 1) :-\n    not(has_refund_field(Redeemer)),\n    tx_signer(TxInfo, Seller),\n    tx_validity_start(TxInfo, From),\n    From > Deadline.\n"
         }
       ]
     }
@@ -932,28 +972,28 @@
         {
           "label": "Port",
           "path": "examples/family/contracts/FC07-gift-simple/pascard/port.pascard",
-          "code": "# FC07 gift residual SC\nprogram FamilyGift\nrequire-tx-signed-by ben\naccept\n"
+          "code": "program FamilyGiftSimple;\nuses PlutusV3;\nplutus v3;\nparams ctx: PlutusV3.ScriptContext;\n\ntype\n  GiftDatum = record\n    beneficiary: PaymentKeyHash;\n  end;\n\nvar\n  SpendScript: PlutusV3.SpendingScript;\n  D: GiftDatum;\n\nbegin\n  SpendScript :=\n    ctx.ScriptInfo as PlutusV3.SpendingScript;\n\n  D :=\n    SpendScript.Datum as GiftDatum;\n\n  require(SignedBy(ctx.TxInfo, D.beneficiary));\n  accept\nend.\n"
         }
       ],
       "adabasic": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
-          "code": "PROGRAM FamilyGift\nREQUIRE HAS_SIGNER ben\nACCEPT\n"
+          "code": "CONTRACT FamilyGiftSimple\nTARGET Cardano.PlutusV3\nTYPE GiftDatum AS RECORD\n  beneficiary AS PaymentKeyHash\nEND TYPE\nVALIDATOR Gift SPENDING\nCONTEXT Ctx AS SCRIPTCONTEXT\nWITH Ctx.SCRIPT AS SPENDING\n  WITH DATUM AS GiftDatum\n    REQUIRE TRANSACTION_SIGNED_BY(beneficiary)\n    ACCEPT\n  END WITH\nEND WITH\nEND VALIDATOR\nEND CONTRACT\n"
         }
       ],
       "karda": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC07-gift-simple/karda/port.karda",
-          "code": "% FC07 gift simple — canonical Karda array syntax.\n%\n% Policy: the beneficiary \"ben\" must have signed. Nothing else is required.\n%\n% Written in canonical Karda rather than the vector-leg `SIGNER \"ben\"` form so\n% the source traverses the real route -- Syntax.parse, the typed check,\n% Semantic_specialization.classify, the FC03 typed plan and the shared backend\n% -- which is what L2 asks for and what a line scanner may not stand in for.\n%\n% Stated as a 1-of-1 threshold because that is how this array language says\n% \"this key must be among the signatories\": build the authorized vector, test\n% membership against tx.signatories, count the hits, require at least one.\n% Semantically identical to signer membership, and the shared vectors check\n% exactly that.\n\nauthorized: [\"ben\"]\nsigned: authorized in tx.signatories\nflags: int' signed\ncount: +/ flags\nenough: count >= 1\nrequire[\"the beneficiary must sign\"] enough\n"
+          "code": "/ FC07 simple gift — locked Karda module form (FAM-1 forward surface).\n/ Policy: the gift datum's beneficiary must have signed. The gift datum\n/ is a one-field record (GiftDatumV1); no deadline applies.\n/ Pure business logic receives checked TxInfo and GiftDatum values.\nimports:`PlutusV3`GiftDatumV1;\ngiftLogic:{[tx;datum]\n  require[\"gift failed\";(datum`beneficiary) in tx`signatories];\n  1b\n };\ncompiledValidator:PlutusV3.spendingValidator[\n  GiftDatumV1.GiftDatum;\n  giftLogic\n ];\n/ Entry selection is explicit; the binding name has no special meaning.\nPlutusV3.exportValidator[`compiledValidator;compiledValidator];\n"
         }
       ],
       "cardalog": [
         {
           "label": "Port",
           "path": "examples/family/contracts/FC07-gift-simple/cardalog/port.clog",
-          "code": "tx_signed_by(ben).\n:- residual_sc.\n"
+          "code": "% FC07 gift — locked module (FAM-1 rewrite of the m8 narrowing source).\n% spending just-datum, one-field gift_datum; the datum beneficiary signs.\n:- module(fc07_gift_simple, [gift/1]).\n:- use_module(cardano_plutus_v3).\n:- use_module(gift_datum_v1).\n\n:- plutus(v3).\n:- export_validator(gift/1).\n:- traversal_bound(tx_signer/2, signatories_of(1)).\n\ngift(\n    script_context(\n        TxInfo,\n        _Redeemer,\n        spending_script(_TxOutRef,\n                        just(gift_datum(Beneficiary)))\n    )\n) :-\n    tx_signer(TxInfo, Beneficiary).\n"
         }
       ]
     }
