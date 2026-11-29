@@ -52,10 +52,11 @@ row reject-minting-purpose  expect=reject artifact=reject
   default=reject o1=reject OK
   encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20); def: validator vesting spend path (vesting.ak:29-39)
 row reject-two-field-datum  expect=reject artifact=reject
-  why: artifact 2-field Constr 0 [I T, B ben] datum: a kind-compatible prefix subset of VestingDatum (field0 Int, missing beneficiary); both reject; vesting.ak:13-20,24,29
-  arg-sha: 4a085260fba220a30723fc4d2290a2a4cce64b9536efd3cdf2d8b85b00e815f5
+  why: artifact 2-field Constr 0 [B ben, I T] datum: not a VestingDatum (field0 must be Int, 3 fields); vesting.ak:13-20,24,29
+  arg-sha: 2596b1fa71dda8c1e3e9f2bef3a21c3dbe587e6d501706b153d74b7c4c39806c
   default=reject o1=reject OK
-  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:13-20; this row uses Constr 0 [I 0, B 0x11..] (prefix subset, missing beneficiary); def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
+  note: note-Type_mismatch:_unIData((B_#a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: VestingDatum{lock_until:Int POSIX-ms, owner:ByteArray, beneficiary:ByteArray} = Constr 0 [I,B,B], vesting.ak:13-20; this row uses Constr 0 [I 1672843961000, B O, B A]; def: pub type VestingDatum { lock_until: Int, owner: ByteArray, beneficiary: ByteArray } (vesting.ak:13-20)
 row extra-datum-tag1-owner-signs  expect=accept artifact=reject
   why: owner arm reads only field 1 (owner B O): tag-1 datum accepted on the owner arm, executed (vesting.ak:33); artifact 3-field tag-0 decode rejects (allowed datum-shape strictness, 2026-11-13 rule, listed here)
   arg-sha: 27688ad2b8ed5598e42b4868f2be40e590f4806b88115ae9cf042fb0b462cecb

@@ -54,7 +54,7 @@ Lane uncertainties for the reviewer: Senior review is queued (reviewer token `qu
 - `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 Lane uncertainties for the reviewer: 1) goal and wallets are declared in the CrowdfundDatumV1 module record for datum-shape fidelity although no in-policy leg can read them; a reviewer may prefer a minimal record (beneficiary, deadline only) — I followed the adjudicated CU-019/CU-144 record-owns-unattested-spellings convention (CU-144:44-53, CU-039:69-74). 2) Guard order mirrors the source WITHDRAW conjunct order (time, [goal dropped in comment], signer); sibling artifacts (CU-041, CU-007) wrote the signer leg first — cosmetic. 3) `dune exec karda -- check` was NOT run (plan L-4: lanes do not run builds; the controller verifies); the style-guide verification note records that the base-commit route rejects locked forms anyway, so this artifact stands accepted-pending-route per A6 for the wave integration gate re-verification.
-
+- Relocation probe shape Constr 0 [bytes, int, int, map] rejects on both sides (battery row RELOC/withdraw-below-goal; fail-closed on the strict decode).
 ## pascard
 
 - Per-donor ledger datum CrowdfundDatum.wallets: Pairs<VerificationKeyHash, Int> (crowdfund.ak:23-25) has no surface type (no map/list-of-pairs; PAS-15(9), PAS-04 field types) — no datum record declared and no artifact arm reads the datum.

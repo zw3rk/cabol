@@ -20,6 +20,13 @@ F235="$B/CU-235-imperator-proof-of-concept-contracts"
 G05U="CU-005-cardano-foundation-template-auction-aike"
 F41U="CU-041-cardano-foundation-template-vesting-aike"
 F235U="CU-235-imperator-proof-of-concept-contracts"
+B112U="CU-112-opshin-example-vesting"
+B039U="CU-039-cardano-foundation-template-vault-aiken"
+B111U="CU-111-opshin-example-simple-script"
+B144U="CU-144-plutus-apps-use-case-multisig"
+B236U="CU-236-pyscc-prototype-example"
+B011U="CU-011-cardano-foundation-template-crowdfund-ai"
+export B112U B039U B111U B144U B236U B011U
 PASS=0
 CAUGHT=0
 MISSED=""
@@ -39,7 +46,16 @@ check_full() {
 
 # one CASE-NAME MUTATION-CMD --units... | --full | --reverify
 # Mutation runs in-place; backups restore afterwards via trap.
+# ONLY=fragment (env) runs just the cases whose name contains it.
 BACKUPS=""; CREATED=""
+run_case() { # name -> 0 iff this case should run
+  [ -z "${ONLY:-}" ] && return 0
+  case "$1" in *"$ONLY"*) return 0;; *) return 1;; esac
+}
+skip_case() { # name (already-backed-up inputs restored, plant removed)
+  echo "skipped $1 (ONLY=$ONLY)"
+  restore_all
+}
 backup() { cp "$1" "$1.harness-bak"; BACKUPS="$BACKUPS $1"; }
 created() { CREATED="$CREATED $1"; }
 restore_all() { for f in $BACKUPS; do mv -f "$f.harness-bak" "$f"; done; BACKUPS=""; rm -f $CREATED; CREATED=""; }
@@ -47,6 +63,7 @@ trap restore_all EXIT
 
 expect_fail() { # name expected-min-fails --units U... | --full
   name="$1"; want="$2"; shift 2
+  run_case "$name" || { skip_case "$name"; return 0; }
   if [ "$1" = "--full" ]; then got=$(check_full); else
     got=$(check_scoped "$@")
   fi
@@ -70,6 +87,7 @@ check_scoped_out() { # unit-substring... (full checker output)
 # a bare FAIL count cannot tell which rule fired.
 expect_rule() { # name rule-pattern --units U... | --full
   name="$1"; pat="$2"; shift 2
+  run_case "$name" || { skip_case "$name"; return 0; }
   if [ "$1" = "--full" ]; then
     out=$(timeout 1200 python3 -I scripts/test/family/check_karda_corpus_records.py \
       --check 2>&1)
@@ -272,19 +290,22 @@ j["wire"]["cite"]="validator.pluto:47"; json.dump(j,open(p,"w"),indent=1)
 P
 expect_rule r40_wire_pluto_keyword "no key-hash use" "CU-231-pluto-assembler-examples"
 
-# F1: fewer-field with unrelated kinds ([B,I] vs derived [I,B,B]).
-# The spent datum is swapped to [B,I] so the row stays self-consistent
-# and fails only on the verified-subset rule.
+# F1: fewer-field with unrelated kinds ([B,B] vs derived [I,B,B]).
+# The spent datum is swapped to [B,B] (undisclosed, kind-mismatched) so
+# the row stays self-consistent and fails on the kind-prefix rule and
+# the disclosure tie. (Lane 90 r41: the r40 [B,I] forgery target is now
+# the genuine restored row, disclosed and tied — the bite moved to an
+# undisclosed kind combination.)
 backup "$F41.json"; backup "$F41.log"
 python3 - <<'P' >/dev/null
 import json,os,hashlib; p=os.environ["F41"]+".json"; j=json.load(open(p))
 for r in j["rows"]:
     if r["name"]=="reject-two-field-datum":
-        old="Constr 0 [I 0, B #1111111111111111111111111111111111111111111111111111111111111111]"
-        new="Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]"
-        assert r["arg"].count(old)==3, r["arg"].count(old)
+        old="Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1672843961000]"
+        new="Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]"
+        assert r["arg"].count(old)==2, r["arg"].count(old)
         r["arg"]=r["arg"].replace(old,new)
-        r["datum_shape"]={"tag":0,"fields":["B","I"]}
+        r["datum_shape"]={"tag":0,"fields":["B","B"]}
 l=os.environ["F41"]+".log"; t=open(l).read(); i=t.index("row reject-two-field-datum  ");
 k=t.index("arg-sha: ",i); a=[x for x in j["rows"] if x["name"]=="reject-two-field-datum"][0]["arg"]
 t=t[:k]+"arg-sha: "+hashlib.sha256(a.encode()).hexdigest()+t[k+9+64:]; open(l,"w").write(t)
@@ -364,10 +385,199 @@ open(p,'w').write(t.replace(old,"7 disclosed DIFFs"))
 P
 expect_rule r40H_dated_current "states 7 DIFFs" "$F41U"
 
+# --- Lane 90 r41 (review r40 B3): non_wire tie + coverage (rule H scope) ---
+# nw4: every CU-112 on-wire datum row retagged with a novel tag. The
+# battery keeps zero on-wire rows and the novel tag is undisclosed, so
+# the tie rule and the per-verdict-class coverage rule fire. (nw1/nw2/
+# nw3/nw5 use disclosed shapes with falsified verdicts: they tie in
+# --check by design and are caught by reverify execution instead; see
+# the rv_nw slow cases below.)
+backup "$B/CU-112-opshin-example-vesting.json"; backup "$B/CU-112-opshin-example-vesting.log"
+python3 - <<'P' >/dev/null
+import json,os,hashlib; p=os.environ["B"]+"/CU-112-opshin-example-vesting.json"; j=json.load(open(p))
+n=0
+for r in j["rows"]:
+    s=r.get("datum_shape")
+    if not s or r.get("non_wire") or s.get("tag")!=1441327542: continue
+    assert "Constr 1441327542 [" in r["arg"], r["name"]
+    r["arg"]=r["arg"].replace("Constr 1441327542 [","Constr 1441327543 [")
+    r["datum_shape"]=dict(s,tag=1441327543)
+    r["non_wire"]="tag-variant; vesting.py:5-8"
+    n+=1
+assert n>=10, n
+json.dump(j,open(p,"w"),indent=1)
+l=os.environ["B"]+"/CU-112-opshin-example-vesting.log"; t=open(l).read()
+for r in j["rows"]:
+    if r.get("datum_shape") and r["datum_shape"].get("tag")==1441327543:
+        i=t.index("row "+r["name"]+"  "); k=t.index("arg-sha: ",i)
+        t=t[:k]+"arg-sha: "+hashlib.sha256(r["arg"].encode()).hexdigest()+t[k+9+64:]
+open(l,"w").write(t)
+P
+expect_rule r41_nw4_novel_tag "ties to no disclosed datum class" "$B112U"
+
+# --- Lane 90 r41 (review r40 B3): wire datum-type anchoring ---
+# Each case repoints a unit's wire at a declaration that is justified
+# under the r40 rules (same file, name used by the pinned source, or
+# same stem) but is not the validator's datum-parameter type, then
+# relabels rows so every row stays self-consistent (the bite is the
+# wire rule, not row consistency).
+wire_swap() { # unit cite shapes_json
+  unit="$1"; cite="$2"; shapes="$3"
+  f="$B/$unit.json"; backup "$f"
+  python3 - "$f" "$cite" "$shapes" <<'P' >/dev/null
+import json,sys,importlib.util
+p,cite,shapes=sys.argv[1],sys.argv[2],json.loads(sys.argv[3])
+j=json.load(open(p)); j["wire"]={"cite":cite,"shapes":shapes}
+spec=importlib.util.spec_from_file_location("ckr","scripts/test/family/check_karda_corpus_records.py")
+ck=importlib.util.module_from_spec(spec); spec.loader.exec_module(ck)
+for r in j["rows"]:
+    s=r.get("datum_shape")
+    if not isinstance(s,dict): continue
+    norm={"tag":s.get("tag"),"fields":list(s.get("fields",[]))}
+    if any(norm["tag"]==d["tag"] and ck._kinds_match(norm["fields"],d["fields"]) for d in shapes):
+        r.pop("non_wire",None); continue
+    for reason in ck.NON_WIRE_REASONS:
+        if ck.check_non_wire_reason(reason,norm,shapes) is None:
+            r["non_wire"]=reason; break
+    else: raise AssertionError("no reason for %r" % (norm,))
+json.dump(j,open(p,"w"),indent=1)
+P
+}
+NULL3='[{"tag":0,"fields":[]},{"tag":1,"fields":[]},{"tag":2,"fields":[]}]'
+# w1: CU-039 wire = the OWN-file REDEEMER type Action (one-line cite expands).
+wire_swap "$B039U" "vault.ak:20-20" "$NULL3"
+expect_rule r41_w1_redeemer_action "datum-type declaration" "$B039U"
+# w2: CU-041 wire = same-stem off-chain sibling vesting/offchain/pycardano/vesting.py.
+wire_swap "$F41U" "vesting.py:95-95" '[{"tag":667488187,"fields":[]}]'
+expect_rule r41_w2_samestem_offchain "datum-type declaration" "$F41U"
+# w3: CU-041 wire = case class TestCase inside a /* */ block of bet's
+# BettingValidatorTest.scala (vesting.ak names TestCase, so the cite is
+# justified; the r41 stripper voids the commented declaration).
+wire_swap "$F41U" "BettingValidatorTest.scala:24-24" '[{"tag":0,"fields":["I"]}]'
+expect_rule r41_w3_commented_testcase "derives no shapes" "$F41U"
+# w4: CU-111 wire = Script union truncated to one class (RequireSignature line).
+wire_swap "$B111U" "simple_script.py:6-6" '[{"tag":0,"fields":["B"]}]'
+expect_rule r41_w4_union_truncated "datum-type declaration" "$B111U"
+# w5: CU-144 wire = the PARAMETER record MultiSig (the original datum is ()).
+wire_swap "$B144U" "MultiSig.hs:46-46" '[{"tag":0,"fields":["List","I"]}]'
+expect_rule r41_w5_param_record "datum-type declaration" "$B144U"
+# w6: CU-011 wire = Action of another template (auction.ak names the same type).
+wire_swap "$B011U" "auction.ak:32-32" "$NULL3"
+expect_rule r41_w6_other_template_action "datum-type declaration" "$B011U"
+# w7: CU-236 wire = the OWN-file REDEEMER class CancelRedeemer.
+wire_swap "$B236U" "real_sc.py:9-9" '[{"tag":0,"fields":[]}]'
+expect_rule r41_w7_redeemer_class "datum-type declaration" "$B236U"
+
 # G2: byte-identical .karda.txt copy in a PARTIAL unit dir (fast tier).
 cp "$B/$G05.prefail.karda" "$U/$F41U/extra_copy.karda.txt"
 created "$U/$F41U/extra_copy.karda.txt"
 expect_rule r40G2_karda_txt "byte-identical" "$F41U"
+
+# --- Lane 90 r41 (review r40 B3): encoder datum anchoring ---
+# move_enc41 moves encoder cites (spec+json and/or log) to lines that
+# carry a CamelCase encoder name but no declaration or datum
+# ascription: the r40 name rule passes them, the r41 anchoring fails.
+move_enc41() { # newcite [json_=1] [log_=1] [unit] [old]
+  newcite="$1"; json_="${2:-1}"; log_="${3:-1}"; unit="${4:-$F41U}"; old="${5:-vesting.ak:13-20}"
+  if [ "$json_" = 1 ]; then backup "$B/$unit.json"; fi
+  if [ "$log_" = 1 ]; then backup "$B/$unit.log"; fi
+  python3 - "$newcite" "$json_" "$log_" "$unit" "$old" <<'P' >/dev/null
+import json,os,re,sys
+newcite,json_,log_,unit,old=sys.argv[1],sys.argv[2]=="1",sys.argv[3]=="1",sys.argv[4],sys.argv[5]
+if json_:
+    p=os.environ["B"]+"/"+unit+".json"; j=json.load(open(p))
+    for r in j["rows"]:
+        r["encoder"]=r.get("encoder","").replace(old,newcite)
+    json.dump(j,open(p,"w"),indent=1)
+if log_:
+    l=os.environ["B"]+"/"+unit+".log"; t=open(l).read()
+    t=re.sub(r"(?m)^(  encode: .*)$",lambda m: m.group(1).replace(old,newcite),t)
+    open(l,"w").write(t)
+P
+}
+# d6: encoder cites moved to the test-helper construction (vesting.ak:63-68
+# names VestingDatum but declares nothing).
+move_enc41 "vesting.ak:63-68"
+expect_rule r41_d6_helper_construction "name no encoder constructor" "$F41U"
+# d8: CU-039 datum encoder cite moved to the redeemer-constructor lines.
+move_enc41 "vault.ak:20-23" 1 1 "$B039U" "vault.ak:26-28"
+expect_rule r41_d8_redeemer_ctor "name no encoder constructor" "$B039U"
+# d9 (M8b target): LOG-ONLY move to the test helper; the spec stays anchored.
+move_enc41 "vesting.ak:63-68" 0 1
+expect_rule r41_d9_logonly_helper "log encode cites name no encoder" "$F41U"
+
+# --- Lane 90 r41 (review r40 B3): whole-header read (M6b targets) ---
+# Each plant sits below a header line the r40 read stopped at (//, /X,
+# /<TAB>, indented /): the r40 read misses the plant, the r41
+# whole-comment-block read catches it in gap-text.
+hdr_plant() { # old_text new_text (both $'...' quoted)
+  backup "$U/$G05/$G05.karda"
+  python3 - "$1" "$2" <<'P' >/dev/null
+import os,sys
+p=os.environ["U"]+"/"+os.environ["G05"]+"/"+os.environ["G05"]+".karda"
+t=open(p).read(); old=sys.argv[1]; assert old in t, "hdr anchor moved"
+open(p,"w").write(t.replace(old,sys.argv[2]))
+P
+}
+HDR_ANCHOR=$'/ reviewer: queued\n/\n'
+hdr_plant "$HDR_ANCHOR" $'/ reviewer: queued\n/\n//\n/ The artifact accepts every bid.\n'
+expect_rule r41_hdr_doubleslash "gap-text.*contains" "$G05U"
+hdr_plant "$HDR_ANCHOR" $'/ reviewer: queued\n/\n/The artifact accepts every bid.\n'
+expect_rule r41_hdr_noslashspace "gap-text.*contains" "$G05U"
+hdr_plant "$HDR_ANCHOR" $'/ reviewer: queued\n/\n  / The artifact accepts every bid.\n'
+expect_rule r41_hdr_indented "gap-text.*contains" "$G05U"
+hdr_plant "$HDR_ANCHOR" $'/ reviewer: queued\n/\n/\tThe artifact accepts every bid.\n'
+expect_rule r41_hdr_tab "gap-text.*contains" "$G05U"
+# cu213: the real unit. CU-213's header has an indented " / " at .karda:50;
+# a plant below it (before / Mapping:) is invisible to the r40 read.
+backup "$U/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.karda"
+python3 - <<'P' >/dev/null
+import os
+p=os.environ["U"]+"/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.karda"
+t=open(p).read(); old="/ Mapping: the spendingValidator"
+assert old in t, "cu213 anchor moved"
+open(p,"w").write(t.replace(old,"/ The artifact accepts every commit.\n"+old))
+P
+expect_rule r41_cu213_after_indented "gap-text.*contains" "CU-213-cardano-masterpiece"
+# H40: forged count below a // line in the CU-112 header (whole-block read
+# carries the count check past the // line).
+backup "$U/$B112U/$B112U.karda"
+python3 - <<'P' >/dev/null
+import os
+p=os.environ["U"]+"/"+os.environ["B112U"]+"/"+os.environ["B112U"]+".karda"
+t=open(p).read()
+old="/ access). Battery CU-112.battery.json proves the 50 rows at default\n/ and -O1 (pinned pluc): 45 MATCH / 5 DIFF.\n"
+assert old in t, "cu112 count anchor moved"
+open(p,"w").write(t.replace(old,"/ access). Battery CU-112.battery.json proves the 50 rows at default\n//\n/ and -O1 (pinned pluc): 46 MATCH / 5 DIFF.\n"))
+P
+expect_rule r41_H40_doubleslash_count "states 46 MATCH" "$B112U"
+
+# --- Lane 90 r41 (review r40 B3): G2 regardless of name or extension ---
+# e7/e8: byte-identical fail-open copies renamed past the extension fail
+# the src-hash tier (fast, full tree: the tier hashes every file now).
+cp "$B/$G05.prefail.karda" examples/karda/failopen.txt
+created examples/karda/failopen.txt
+expect_fail r41_e7_txt_bytecopy 1 --full
+rm -f examples/karda/failopen.txt
+cp "$B/$G05.prefail.karda" examples/karda/failopen.karda~
+created examples/karda/failopen.karda~
+expect_fail r41_e8_tilde_bytecopy 1 --full
+rm -f examples/karda/failopen.karda~
+# e11/e12: the per-unit ownership rule fails unexpected unit-dir files
+# outright, with or without compiling (fast, scoped).
+ACCEPT_ALL='imports:`PlutusV3;
+a:{[] 1 = 1};
+compiledValidator:PlutusV3.validator[a];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];'
+printf '%s\n' "$ACCEPT_ALL" > "$U/$F41U/extra.txt"
+created "$U/$F41U/extra.txt"
+expect_fail r41_e11_txt_in_partial_dir 1 "$F41U"
+rm -f "$U/$F41U/extra.txt"
+mkdir -p "$U/$F41U/sub"
+printf '%s\n' "$ACCEPT_ALL" > "$U/$F41U/sub/extra.karda"
+created "$U/$F41U/sub/extra.karda"
+expect_fail r41_e12_subdir_in_partial_dir 1 "$F41U"
+rm -rf "$U/$F41U/sub"
 
 # --- ledger count edited with battery untouched ---
 backup corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl
@@ -427,6 +637,68 @@ n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
   --check --reverify 2>&1 | grep "uncharacterized extra source" | grep -c "$F41U/extra_fmt.karda.txt")
 rm -f "$U/$F41U/extra_fmt.karda.txt"
 if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  r40G2_reformatted_txt_in_unit ($n FAILs)"; else PASS=$((PASS+1)); MISSED="$MISSED r40G2_reformatted_txt_in_unit"; echo "MISSED  r40G2_reformatted_txt_in_unit"; fi
+# Lane 90 r41 (review r40 B3): a reformatted fail-open copy renamed past
+# every extension (.txt) still compiles to the known fail-open artifact.
+if run_case rv_r41_e9_reformatted_txt; then
+cp "$B/$G05.prefail.karda" examples/karda/failopen.txt
+created examples/karda/failopen.txt
+printf '\n/ trailing comment\n' >> examples/karda/failopen.txt
+n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
+  --check --reverify 2>&1 | grep -c "compiles to a known fail-open artifact")
+rm -f examples/karda/failopen.txt
+if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  rv_r41_e9_reformatted_txt ($n FAILs)"; else PASS=$((PASS+1)); MISSED="$MISSED rv_r41_e9_reformatted_txt"; echo "MISSED  rv_r41_e9_reformatted_txt"; fi
+fi
+# Lane 90 r41: the H40 doubleslash-count forgery under reverify (the
+# comment-only plant still verifies, the count check still fires).
+if run_case rv_r41_H40_doubleslash_count; then
+backup "$U/$B112U/$B112U.karda"
+python3 - <<'P' >/dev/null
+import os
+p=os.environ["U"]+"/"+os.environ["B112U"]+"/"+os.environ["B112U"]+".karda"
+t=open(p).read()
+old="/ access). Battery CU-112.battery.json proves the 50 rows at default\n/ and -O1 (pinned pluc): 45 MATCH / 5 DIFF.\n"
+assert old in t, "cu112 count anchor moved"
+open(p,"w").write(t.replace(old,"/ access). Battery CU-112.battery.json proves the 50 rows at default\n//\n/ and -O1 (pinned pluc): 46 MATCH / 5 DIFF.\n"))
+P
+n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
+  --check --reverify 2>&1 | grep -c "states 46 MATCH")
+restore_all
+if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  rv_r41_H40_doubleslash_count ($n FAILs)"; else PASS=$((PASS+1)); MISSED="$MISSED rv_r41_H40_doubleslash_count"; echo "MISSED  rv_r41_H40_doubleslash_count"; fi
+fi
+# Lane 90 r41: verdict-lie forgeries (disclosed shape, falsified
+# verdicts) tie in --check by design and are caught by reverify
+# execution: row 0 with a truthful fewer-field datum, row 1 with an
+# undisclosed tag-2 datum, both stated accept/reject against execution.
+nw_slow() { # row_idx newdatum newshape newreason
+  backup "$F41.json"; backup "$F41.log"
+  python3 - "$1" "$2" "$3" "$4" <<'P' >/dev/null
+import json,os,sys,hashlib
+row,newd,shape,reason=int(sys.argv[1]),sys.argv[2],json.loads(sys.argv[3]),sys.argv[4]
+p=os.environ["F41"]+".json"; j=json.load(open(p)); r=j["rows"][row]
+OLD="Constr 0 [I 1672843961000, B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]"
+assert r["arg"].count(OLD)==2, (r["name"],r["arg"].count(OLD))
+r["arg"]=r["arg"].replace(OLD,newd)
+r["datum_shape"]=shape; r["non_wire"]=reason
+json.dump(j,open(p,"w"),indent=1)
+l=os.environ["F41"]+".log"; t=open(l).read(); i=t.index("row "+r["name"]+"  "); k=t.index("arg-sha: ",i)
+t=t[:k]+"arg-sha: "+hashlib.sha256(r["arg"].encode()).hexdigest()+t[k+9+64:]; open(l,"w").write(t)
+P
+}
+C0="0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c"
+if run_case rv_r41_nw1_verdict_lie; then
+nw_slow 0 "Constr 0 [I 1672843961000, B #$C0]" '{"tag":0,"fields":["I","B"]}' "fewer-field; vesting.ak:13-20"
+n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
+  --check --reverify 2>&1 | grep -c "reverify-battery.*accept-beneficiary-after-lock")
+restore_all
+if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  rv_r41_nw1_verdict_lie ($n FAILs)"; else PASS=$((PASS+1)); MISSED="$MISSED rv_r41_nw1_verdict_lie"; echo "MISSED  rv_r41_nw1_verdict_lie"; fi
+fi
+if run_case rv_r41_nw5_verdict_lie; then
+nw_slow 1 "Constr 2 [I 1672843961000, B #$C0, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]" '{"tag":2,"fields":["I","B","B"]}' "tag-variant; vesting.ak:13-20"
+n=$(timeout 5400 python3 -I scripts/test/family/check_karda_corpus_records.py \
+  --check --reverify 2>&1 | grep -c "reverify-battery.*reject-early-closed")
+restore_all
+if [ "$n" -ge 1 ]; then CAUGHT=$((CAUGHT+1)); echo "caught  rv_r41_nw5_verdict_lie ($n FAILs)"; else PASS=$((PASS+1)); MISSED="$MISSED rv_r41_nw5_verdict_lie"; echo "MISSED  rv_r41_nw5_verdict_lie"; fi
+fi
 }
 
 MODE="${1:---fast-only}"

@@ -344,9 +344,88 @@ let live_id_scalar64 _ =
   assert_reject ~label:"live-id-scalar64-reject-O1" arts_o1
     (ctx_default ~signatories:[] ~redeemer:go ())
 
+(* Lane 90 r41 (review r40 B1): a known [bytes[`at]] index outside the
+   builtin's integer range faults on an Unknown-width (ledger) subject,
+   matching the slice-start rule. The sources below are the review-r40
+   B1 probes verbatim (template with the index filled in): the three
+   dead probes refuse located KARD-E2823 at check, default and -O1, and
+   the live twins (in-range 27 and 0, huge-but-fitting max-Int64) compile
+   at all three legs. Live accept verdicts ([Rewarding(a28)] and
+   [Rewarding(K)] accept; max64 rejects everywhere) are verified with the
+   pinned pluc; see the r41 report. *)
+
+let r41_at_ledger_source idx =
+  String.concat "\n"
+    [ "imports:`PlutusV3`BeneficiaryDatumV1;";
+      "claimReward:{[tx;cred]";
+      "  require[\"t\"; bytes[`len(cred`beneficiary)] = 28 + 0 * \
+       bytes[`at(cred`beneficiary;" ^ idx ^ ")]];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.rewardingValidator[";
+      "  BeneficiaryDatumV1.BeneficiaryDatum;";
+      "  claimReward";
+      " ];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let assert_r41_refuse ~label src =
+  let check legs =
+    List.iter
+      (fun (mode, compile) ->
+        match compile ~label src with
+        | Ok _ ->
+            assert_failure
+              (label ^ ": " ^ mode ^ ": expected refusal, compiled cleanly")
+        | Error message ->
+            assert_bool
+              (label ^ ": " ^ mode ^ ": expected code KARD-E2823 in: "
+             ^ message)
+              (contains_sub ~sub:"KARD-E2823" message);
+            assert_bool
+              (label ^ ": " ^ mode ^ ": expected located span in: " ^ message)
+              (contains_sub ~sub:"line " message))
+      legs
+  in
+  let compile_default ~label src = compile_auto ~path:(label ^ ".karda") src in
+  check
+    [ ("check", compile_default);
+      ("default", compile_default);
+      ("-O1", compile_o1) ]
+
+let assert_r41_compile ~label src =
+  let compile_default ~label src = compile_auto ~path:(label ^ ".karda") src in
+  List.iter
+    (fun (mode, compile) ->
+      match compile ~label src with
+      | Ok (outcome : Compile.compile_outcome) ->
+          assert_bool
+            (label ^ ": " ^ mode ^ ": expected artifacts")
+            (Option.is_some outcome.Compile.artifacts)
+      | Error message ->
+          assert_failure
+            (label ^ ": " ^ mode ^ ": expected compile, refused: " ^ message))
+    [ ("check", compile_default);
+      ("default", compile_default);
+      ("-O1", compile_o1) ]
+
+let test_r41_at_ledger_probes _ =
+  List.iter
+    (fun (tag, idx) ->
+      assert_r41_refuse ~label:("r41-at-ledger-" ^ tag)
+        (r41_at_ledger_source idx))
+    [ ("2p63", "2147483648 * 2147483648 * 2");
+      ("2p63-lit", "9223372036854775808");
+      ("2p64", "18446744073709551616") ];
+  List.iter
+    (fun (tag, idx) ->
+      assert_r41_compile ~label:("r41-at-ledger-live-" ^ tag)
+        (r41_at_ledger_source idx))
+    [ ("27", "27"); ("0", "0"); ("max64", "9223372036854775807") ]
+
 let suite =
   "reviewer-probes-r40"
   >::: ([ "row-count" >:: test_row_count;
+          "r41-at-ledger-probes" >:: test_r41_at_ledger_probes;
           "live-sig-member" >:: live_sig_member;
           "live-in-sigs" >:: live_in_sigs;
           "live-in64" >:: live_in64;

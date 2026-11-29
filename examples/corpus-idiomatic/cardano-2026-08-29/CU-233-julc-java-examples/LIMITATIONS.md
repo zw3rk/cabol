@@ -44,7 +44,7 @@ Lane uncertainties for the reviewer: The parse route (dune exec adabasic -- pars
 - Off-chain halves of the julc playground (julc-examples tests, e.g. VestingValidatorTest.java's own inline simplified validators) have no on-chain locked-surface representation and are not translated.
 
 Lane uncertainties for the reviewer: 1) require message "unauthorized" is adopted from the locked fixture (fixture:4) since the Java source states no failure message; a reviewer may prefer a vesting-specific string. 2) Route check NOT run (ask forbids parsers/builds; controller verifies) — locked-form artifact is accepted-pending-route per the style-guide verification note (base-commit route rejects the locked fixture, evidence 2026-09-22). 3) Raw-PlutusData → PubKeyHash/POSIXTime field typing is the role reading (ContextsLib.java:107-117; README.md:212; authority's own datum example lines 947-953); unverifiable until schema products exist. 4) Source-side behavior on malformed signatory elements is the JuLC runtime's decode concern, not pinned by the example — the artifact's net-relation sentence scopes malformed-input strictness accordingly.
-
+- Datum probe shapes Constr 1 [bytes, int] (tag-1) and Constr 0 [bytes, int, int] (three-field) reject on both sides (battery rows datum-tag-1, datum-three-fields; fail-closed on the strict decode).
 ## cardalog
 
 - Dead source helper isPastDeadline (src:7-9, never invoked by validate) untranslated as policy; wiring it in would strengthen acceptance (source admits any beneficiary-signed spend regardless of deadline); its strict comparison is recorded in the artifact header only.

@@ -4258,6 +4258,40 @@ let test_diag_slice_fault_r40 _ =
   assert_check_positive_aux "slice-fault-r40-live-at" live_at;
   ignore (compile_o1 ~label:"slice-fault-r40-live-at" live_at)
 
+(** Lane 90 r41 (review r40 B1): a known [bytes[`at]] index outside the
+    builtin's integer range is a fault on an Unknown-width (ledger)
+    subject too, matching the slice-start rule. The three dead probes
+    below refuse located (KARD-E2823) at default and -O1 (the check leg
+    drives the same [Surface.compile_auto] route as default); the live
+    twins — in-range indices 27 and 0, and the huge-but-fitting max-Int64
+    index — still compile at both levels. The live twins' accept verdicts
+    ([Rewarding(a28)] and [Rewarding(K)]) and the max64 reject-everywhere
+    verdict are verified with the pinned pluc (see the r41 report). *)
+let test_diag_slice_fault_r41 _ =
+  let at_len idx =
+    w32_rewarding_source
+      ("require[\"t\"; bytes[`len(cred`beneficiary)] = 28 + 0 * \
+        bytes[`at(cred`beneficiary;" ^ idx ^ ")]];")
+  in
+  let refuse_both ~label src =
+    assert_txid_refusal_at ~label ~line:4 ~expect:"faults at runtime" src;
+    assert_txid_o1_refusal ~label ~line:4 ~expect:"faults at runtime" src
+  in
+  (* Dead: known index >= 2^63 as an expression, as a literal, and 2^64. *)
+  refuse_both ~label:"slice-fault-r41-at-ledger-2p63"
+    (at_len "2147483648 * 2147483648 * 2");
+  refuse_both ~label:"slice-fault-r41-at-ledger-2p63-lit"
+    (at_len "9223372036854775808");
+  refuse_both ~label:"slice-fault-r41-at-ledger-2p64"
+    (at_len "18446744073709551616");
+  (* Live: in-range indices and the max-Int64 index still compile. *)
+  List.iter
+    (fun (tag, idx) ->
+      let src = at_len idx in
+      assert_check_positive_aux ("slice-fault-r41-live-at-" ^ tag) src;
+      ignore (compile_o1 ~label:("slice-fault-r41-live-at-" ^ tag) src))
+    [ ("27", "27"); ("0", "0"); ("max64", "9223372036854775807") ]
+
 (** Lane 90 r38 (review r37 B1): the R1 folder rows — faulting slices
     fold silent and reject under pluc; shadowing lambdas fold as the
     program defines them. *)
@@ -7423,6 +7457,7 @@ let () =
              "slice-overflow-r38" >:: test_diag_slice_overflow_r38;
              "slice-nested-fault-r39" >:: test_diag_slice_nested_fault_r39;
              "slice-fault-r40" >:: test_diag_slice_fault_r40;
+             "slice-fault-r41" >:: test_diag_slice_fault_r41;
              "r1-slice-fault-and-shadow-r38"
              >:: test_r1_slice_fault_and_shadow_r38;
              "token-name-cap" >:: test_diag_token_name_cap;

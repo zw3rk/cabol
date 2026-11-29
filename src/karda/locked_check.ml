@@ -458,7 +458,9 @@ type known_int =
     views stay [IUnknown]. Lane 90 r40 (review r39 B1): a known
     out-of-range [LByteAt] index is [IFault] too (indexByteString
     faults: a known negative index whatever the subject, a known index
-    at or past a known-width subject's end). *)
+    at or past a known-width subject's end). Lane 90 r41 (review r40
+    B1): a known index outside the builtin's integer range is [IFault]
+    on an Unknown-width subject as well. *)
 let rec known_int_of ~env ~(prefix : checked_stmt list ref)
     (seen : string list) ((e', _) : lexpr * ty) : known_int =
   match resolve_origin_typed ~env ~prefix seen (e', TInt) with
@@ -492,8 +494,14 @@ let rec known_int_of ~env ~(prefix : checked_stmt list ref)
          operator — a faulting input faults the view before any other
          judgement. indexByteString faults on an out-of-range index, so
          a known negative index faults whatever the subject, and a known
-         index at or past a known-width subject's end is [IFault]. *)
+         index at or past a known-width subject's end is [IFault].
+         Lane 90 r41 (review r40 B1): the index itself reaches the
+         builtin, so a known index outside the builtin's integer range
+         is [IFault] on an Unknown-width subject too (matching the
+         slice-start rule) — the dead check refuses instead of
+         compiling. *)
       | _, IKnown j when Z.lt j Z.zero -> IFault
+      | _, IKnown j when not (fits_builtin_int j) -> IFault
       | Known n, IKnown j when Z.geq j n -> IFault
       | _ -> IUnknown)
   | LByteInt s, _ -> (
@@ -1082,8 +1090,8 @@ let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
     | IFault ->
         refuse code_cmp_types span
           "this compile-time-known length faults at runtime (a slice \
-           start or length outside the builtin's integer range), so the \
-           check can never match"
+           bound or `at` index outside the builtin's integer range), so \
+           the check can never match"
     | _ -> ()
   in
   (* Lane 90 r38 (review r37 B1): a [bytes[`len]]] view over a faulting

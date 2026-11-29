@@ -53,6 +53,8 @@ Lane uncertainties for the reviewer: The datum-variant union (Listing|Bid) canno
 
 ## karda
 
+
+- Single-field record probe shape Constr 0 [bytes] rejects on both sides (battery rows reject-artifact-single-field-cancel, reject-artifact-single-field-sell, reject-artifact-single-field-int-redeemer; fail-closed on the strict tag-0 gate).
 ## karda
 
 - PARTIAL (lane 90 r36): the Cancel decision path on the source's true wire shape with explicit redeemer

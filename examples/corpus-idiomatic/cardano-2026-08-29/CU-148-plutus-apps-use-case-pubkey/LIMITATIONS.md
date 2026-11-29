@@ -46,7 +46,7 @@ Lane uncertainties for the reviewer: Two disposition choices rest on sibling pre
 - Lane 90 r39: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 20-row original-shaped battery via pluc: 8 original accepts, 12 original rejects, 20 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at both levels.
 
 Lane uncertainties for the reviewer: the exact-match reading of the derived () decoder was not re-derived from plutus-tx sources in this lane (see r36 verdict). Controller owns accepted-pending-route per A5/A6.
-
+- Tag-0 extra-field probe shapes Constr 0 [int], Constr 0 [int, int], and Constr 0 [list] match their stated verdicts (battery rows datum-Constr0-extra-field, r37-datum-extra-field-stranger, r37-both-extra-fields-owner, r37-datum-Constr0-list-field-owner).
 ## pascard
 
 - Validator parameter PaymentPubKeyHash (typedValidator, PubKey.hs:47-52) has no script-parameter form on the locked surface: it became the sole datum field PubKeyDatum.owner (intentional deviation, CU-032 precedent).

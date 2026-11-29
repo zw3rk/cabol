@@ -55,7 +55,7 @@ Lane uncertainties for the reviewer: License recorded exactly as given: 'unknown
 - V1-in-V3 stance: the source is a Plutus V1 validator; battery rows carry the V3 ScriptContext encoding (own input inline datum read as Just, OrderValidator.hs:124-129); the fullmatch-proper verdict is V1-reasoned, marked as such.
 - The r36 gap record below is superseded by this PARTIAL form except the prefail triple, which is kept as history of the pre-gap flat form (still listed in NOT-FOR-RELEASE.md). The r36 refusal stub (KARD-E2905) is replaced by the shipping artifact; the ledger KARD-E2826 cite is corrected to KARD-E2905 for the historical refusal.
 - Net acceptance relation: PARTIAL. Claim: PARTIAL.
-
+- Nested/flat probe shapes Constr 0 [Constr, int], Constr 1 [Constr], and Constr 0 [bytes, bytes, bytes, int] match their stated verdicts (battery rows nested-cancel-od-extra-field, nested-od-tag1, flat-cancel-creator-signs, flat-cancel-other-signs).
 ## cardalog
 
 - FullMatch leg fail-closed (CLG-17 rung b, CU-017 RecipientDeposit mechanism): full_match_tag(1) fact kept, no clause selects it — net acceptance strictly stronger than source; the order book's match liveness is unreachable while cancels work exactly as the source states.

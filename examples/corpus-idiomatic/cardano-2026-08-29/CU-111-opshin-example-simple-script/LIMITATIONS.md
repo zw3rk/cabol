@@ -54,6 +54,8 @@ Lane uncertainties for the reviewer: Purpose token: I record 'any' from __main__
 
 ## karda
 
+
+- Extra-field probe shapes Constr 0 [bytes, int] and Constr 5 [int, int] reject fail-closed (battery rows reject-extra-field, extra-after-extra-field; the artifact’s strict decode rejects, source accepts).
 ## karda
 
 - PARTIAL (lane 90 r36): the RequireSignature leaf (simple_script.py:60-61) and the RequireAfter fence
