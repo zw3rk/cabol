@@ -1300,6 +1300,36 @@ Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Fixed-width ledger slots reject wrong-width comparisons (CBL-88)
+
+On the Cardano target, a comparison of a fixed-width ledger slot
+against compile-time-known bytes of another width can never match,
+so it is a located compile error (user decision 2026-11-23:
+ADDENDUM 12(8) txid rule and ADDENDUM 12(1) fixed-width ledger
+fields). Covered slots: `TX-ID` linkage leaves (the 32-byte
+transaction id), `SIGNATORIES` leaves (28-byte payment key hashes),
+`SELECT` hash/asset slots versus `SELECT` counterparts, and every
+hash/policy/name operand position (`ASSERT ... AT SCRIPT-HASH`,
+`VALIDATE SIGNATURES`, `COUNT`/`SUM` helpers, reference-input
+filters, continuing-asset clauses, asset builtins):
+
+```
+prog.cabol:15:15: error: [CBL-88] cannot compare TXID (32-byte transaction id) with the "abcde" literal (5 bytes): TXID (32-byte transaction id) is 32 bytes, so this check can never match
+hint: a transaction id is 64 hexadecimal characters (32 bytes), a 64-character x"..." hex literal, a txid-typed constant or parameter, or a value read from the ledger
+```
+
+The refusal is located at the known-width side (a literal-side
+refusal points at the literal's closing quote). Valid widths,
+txid-typed constants/parameters, and unknown-width ledger values
+lower exactly as before. Precedence: CBL-88 records during lowering
+and the final phase raises the smallest source-order refusal;
+lane 38's CBL-67 kind gate fires first wherever a kind mismatch
+coincides, and whole-`TxOutRef` slots stay kind-gated. Only
+`Equal`/`NotEqual` are gated; ordering stays lexicographic.
+Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
+Register entry: CBL-88 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## EVALUATE subject WHEN value compares by value
 
 On the Cardano target, `EVALUATE <subject> WHEN <value>` compares the
