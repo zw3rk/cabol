@@ -66,7 +66,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT ORACLE-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafe66666666".
+               "ababababababababababababababababababababababcafe66666666".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

@@ -162,7 +162,7 @@ _FAMILY_CASES: tuple[Case, ...] = (
     _case("examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog", case_id="fc03-cardalog-port", accepting=("multisig_two",), rejecting=("multisig_one",)),
     _case("examples/family/contracts/FC03-multisig-threshold/karda/port.karda", case_id="fc03-karda-port", accepting=("multisig_two",), rejecting=("multisig_one",)),
     _case("examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard", case_id="fc03-pascard-port", accepting=("multisig_two",), rejecting=("multisig_one",)),
-    # FC04. CABOL's reference spends its own 28-byte authority id.
+    # FC04. CABOL's reference spends its own 32-byte authority TxId (CBL-88 repair).
     _case("examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas", case_id="fc04-adabasic-port", accepting=("mint_one",), rejecting=("mint_no_input", "mint_zero")),
     _case("examples/family/contracts/FC04-nft-mint-one-shot/cabol/ref.cabol", case_id="fc04-cabol-ref", accepting=("mint_cabol_auth",), rejecting=("mint_no_input", "mint_zero")),
     _case("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", case_id="fc04-cardalog-port", accepting=("mint_one",), rejecting=("mint_no_input", "mint_zero")),

@@ -45,7 +45,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT MARKET-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababababcafe1111".
+               "ababababababababababababababababababababababababcafe1111".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

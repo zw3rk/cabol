@@ -22,7 +22,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT POSITION-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafe55555555".
+               "ababababababababababababababababababababababcafe55555555".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

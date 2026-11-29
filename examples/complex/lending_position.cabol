@@ -70,7 +70,7 @@
       *    Hash of THIS lending validator (gates continuing output).
            SELECT POOL-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafe22222222".
+               "ababababababababababababababababababababababcafe22222222".
       *    Hash of the oracle script — the validator reads the
       *    first reference input at this address to fetch PRICE.
            SELECT ORACLE-SCRIPT ASSIGN TO

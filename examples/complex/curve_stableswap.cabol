@@ -67,7 +67,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT POOL-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafe44444444".
+               "ababababababababababababababababababababababcafe44444444".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

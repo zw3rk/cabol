@@ -56,7 +56,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT REGISTRY-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafe11111111".
+               "ababababababababababababababababababababababcafe11111111".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

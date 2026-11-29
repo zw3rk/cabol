@@ -36,7 +36,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT REFERENCE-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafeaaaaaaaa".
+               "ababababababababababababababababababababababcafeaaaaaaaa".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
