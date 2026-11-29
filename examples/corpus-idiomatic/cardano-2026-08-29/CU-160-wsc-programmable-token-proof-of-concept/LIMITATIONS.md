@@ -39,7 +39,7 @@ Lane uncertainties for the reviewer: Unit is a W7 user-ruling promotion; the cor
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-160-wsc-programmable-token-proof-of-concept.abas` with [ABAS-E2279] at line 147 (the `DIM DelegationInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
+- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-160-wsc-programmable-token-proof-of-concept.abas` with [ABAS-E2279] at line 146 (the `DIM DelegationInputs AS Integer = Ctx.Inputs` projection); the refusal line is kept (ledger pins it).
 - Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the withdrawal-index delegation (withdrawals map plus credential legs) per the line-1 header guard, which the DIM line itself names.
 - Purpose gap: the two REWARDING validators (mkProgrammableLogicGlobal :1283-1389, mkProgrammableSeize :1405-1446) are not rendered in this file (REWARDING CONTEXT twins spell per probe ABA-20-rewarding.abas); carried unrendered in the header, no purpose swap performed.
 - Base-spend delegation leg inexpressible: no withdrawals context projection (ABA-08); each redeemer arm below is an unconditional REJECT (ABA-22 rung b intended record; the file does not check).

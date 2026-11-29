@@ -79,8 +79,8 @@
 '
 ' The datum is not decoded. UniswapDatum is a two-constructor sum
 ' whose Factory arm carries a list of pools; no schema module for it
-' resolves at this base, in-file type declarations are pre-lock only
-' (ABA-20), a stand-in record cannot carry the Factory/Pool
+' resolves at this base (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no stand-in module is carried),
+' so a stand-in record cannot carry the Factory/Pool
 ' discrimination (CU-141/CU-142/CU-146 same-repo precedent), and
 ' since every leg below is an unshipped REJECT record (record only)
 ' nothing reads the datum as a typed record either. The file therefore
@@ -109,9 +109,9 @@
 ' square-root and ratio rounds of Pool.hs (:23, :38, :62), and
 ' tx-constraint checks binding the continuing outputs' values and
 ' datums (:106-110, :117-121, :144-149); none is exposed on the
-' locked surface. There is no loop for the mint-symbol scan of
-' :78-84 or the input filter of :308-311 (ABA-13), and crypto
-' hashing for lpTicker (Pool.hs:92-108) is pre-lock only (ABA-20).
+' locked surface. The mint-symbol scan of :78-84 and the input filter of :308-311 need a general traversal that refuses
+' (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry these filters), and crypto
+' hashing for lpTicker (Pool.hs:92-108) exceeds the sha2 pin that spells (probe ABA-20-sha2-ok.abas).
 '
 ' No signer or time constraint exists anywhere in OnChain.hs, so
 ' none is added -- a fabricated Ctx.Signers or Ctx.ValidityStart

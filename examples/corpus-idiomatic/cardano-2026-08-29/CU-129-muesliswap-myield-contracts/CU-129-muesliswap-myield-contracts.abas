@@ -44,8 +44,8 @@
 '   2022-08-27T15:00:00Z -- while burning stays open (README item 2).
 '
 ' Expressibility. None of this is expressible on this surface. The
-' minting purpose is the first gap: only SPENDING CONTEXT is sanctioned
-' (ABA-20), so the boundary below is a spending stand-in and this
+' minting purpose is the first gap: MINTING CONTEXT shells spell (probe ABA-20-minting-own.abas),
+' but the owed mint legs exceed those pins, so the boundary below is a spending stand-in and this
 ' file is an unreached record of the owed policy, not a rewrite of
 ' it; it must not be deployed as either kind of script in the source's
 ' place (CU-108 posture). The gate needs the mint value, the own policy

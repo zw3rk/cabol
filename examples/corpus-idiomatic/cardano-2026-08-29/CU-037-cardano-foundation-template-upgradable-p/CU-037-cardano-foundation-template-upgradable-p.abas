@@ -26,9 +26,9 @@
 ' tokens (MINT: never re-minting the state token, withdrawal from
 ' the pointed logic script required).
 '
-' Only the spending half has a boundary on this surface: the
-' locked grammar sanctions SPENDING CONTEXT alone, so the
-' INIT/MINT policy is not expressible as a full leg here (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas; the seed-consumption leg needs ABA-08-ctx-inputs.abas access). The seed
+' Only the spending half has a boundary on this surface: SPENDING CONTEXT stands alongside the other purpose shells
+' (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the
+' INIT/MINT policy is not expressible as a full leg here (the seed-consumption leg needs ABA-08-ctx-inputs.abas access). The seed
 ' parameter needs seed-UTxO consumption and sha3_256 derivation (probes ABA-08-ctx-inputs.abas, ABA-20-crypto-sha3.abas), and relocating it into
 ' the datum would let the datum holder redefine the state-token
 ' identity, so the derivation is recorded as a gap, not moved.

@@ -79,8 +79,8 @@
 ' sanctioned constant-literal spelling exists to carry a root, a
 ' neighbor hash, or the all-zero NullHash itself (FAM-2, ABA-16). The
 ' proof walk is recursion over the proof list (doIncluding :119-148,
-' doCombined :201-268): no function form exists (ABA-20) and no loop
-' exists (ABA-13), and the walk's trip count is data-derived -- the
+' doCombined :201-268): named non-recursive FUNCTIONs spell (probes ABA-20-function-ok.abas, ABA-20-function-ctx.abas) but recursion refuses
+' (probe ABA-20-recursion.abas), and general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas), and the walk's trip count is data-derived -- the
 ' proof's own length -- so no constant-bound unrolling spells it
 ' either. The integer cursor arithmetic (cursor + 1 + skip, :131,:136,
 ' :141) has no expression home in CONTEXT-arm position (Int arithmetic spells only in legacy SELECT bodies per probe ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas): the surface attests comparison and

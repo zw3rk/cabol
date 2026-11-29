@@ -24,8 +24,8 @@
 ' attribute tokens are non-transferable -- they must stay at the
 ' script address or burn (:58-60).
 '
-' Only the spending purpose is expressible on this surface (ABA-20:
-' only SPENDING CONTEXT is sanctioned), so the artifact renders
+' Spending is not the only purpose shell on this surface (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas),
+' but the whole mint entry exceeds those pins, so the artifact renders
 ' spend() alone; the whole mint entry is a recorded capability gap:
 ' CreateIdentity's one-shot parameterized-seed spend, inline-datum and
 ' own-address legs and exactly-one/only-token mint checks (:87-116),

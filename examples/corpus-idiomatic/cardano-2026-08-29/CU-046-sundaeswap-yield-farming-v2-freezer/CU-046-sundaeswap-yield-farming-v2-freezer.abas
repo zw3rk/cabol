@@ -38,10 +38,10 @@
 ' type, no traversal of a carried script tree, and no destructuring of (probe ABA-20-recursion.abas)
 ' an opaque datum field to reach an operand (ABA-20); only Ctx.Signers
 ' and Ctx.ValidityStart are sanctioned context projections (ABA-08),
-' and there is no AND/OR or threshold combination to reassemble the
+' and boolean AND/OR spells (probe ABA-20-or-and.abas), but no threshold combination over the unreadable script-tree operands exists to reassemble the
 ' tree's decision (ABA-20). The source also hands the whole validity
 ' range to the evaluation -- timelock arms range over both bounds --
-' while this surface spells only the effective lower bound
+' while both validity bounds spell on this surface (probes ABA-21-validity-start-fence.abas, ABA-21-validity-end-fence.abas), the fenced rendering covers only the effective lower bound
 ' Ctx.ValidityStart; full interval access is a recorded gap (ABA-08,
 ' ABA-20). The degenerate single-signature subset (one datum key hash
 ' checked against Ctx.Signers) is not rendered either: the owner field

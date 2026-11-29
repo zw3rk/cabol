@@ -61,7 +61,7 @@
 ' and the embedded verification key would need a byte-array
 ' constant-literal spelling (ByteString CONSTs spell per probe ABA-16-const-bytes.abas) - no Groth16 verifier spelling
 ' exists at all (FAM-2, ABA-16). There is no list head or iteration
-' (ABA-13) and no functions to carry zk_verify_or_fail (ABA-20).
+' (ABA-13); named non-recursive FUNCTIONs spell (probe ABA-20-function-ok.abas) but recursion refuses (probe ABA-20-recursion.abas), and zk_verify_or_fail has no carrier FUNCTION here (no Groth16 verifier spelling exists at all, FAM-2, ABA-16).
 '
 ' zk_login_id is deployment-time configuration: part of the script
 ' hash and a bound Groth16 public input. The locked surface has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas;

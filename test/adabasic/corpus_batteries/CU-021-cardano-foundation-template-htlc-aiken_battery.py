@@ -2,7 +2,7 @@
 #   unit: CU-021-cardano-foundation-template-htlc-aiken
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : htlc/onchain/aiken/validators/htlc.ak
 #   fetched blob sha: afd432fa42b9b01d26f6078507d25f4a024ee38a (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 5068f8f728037e0958c3b1fdf20f51e2a55a771f33e8ab46acce4ab2f74ca (== SOURCE.md / .abas header)
+#   source sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca (== SOURCE.md / .abas header)
 # WIRE SHAPE (verified row-by-row against the fetched original
 # htlc.ak; one cite per battery row, file order):
 # ENCODER (original type definitions fixing tag/arity/field order; lane 99 r29 ADDENDUM 16):

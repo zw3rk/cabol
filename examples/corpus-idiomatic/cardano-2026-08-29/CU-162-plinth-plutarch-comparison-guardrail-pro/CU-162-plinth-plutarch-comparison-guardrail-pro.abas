@@ -55,10 +55,9 @@
 '   nothing on withdrawals -- and every other action index errors
 '   (:265).
 '
-' None of that is expressible on this surface. Only
-' SPENDING CONTEXT is sanctioned and the source's purpose lies outside
-' spending (ABA-20), so this file records the owed policy as unshipped
-' REJECT records -- record only; nothing ships (see the
+' None of that is expressible on this surface. The source's purpose is proposing, not spending:
+' PROPOSING CONTEXT shells spell (probe ABA-20-proposing.abas), but the proposing envelope and governance-action dispatch exceed those pins (the script-info projection is unexposed, ABA-08),
+' so this file records the owed policy as unshipped REJECT records -- record only; nothing ships (see the
 ' lane-99-r27 note above).
 ' The script-info projection that carries the proposing envelope
 ' and the governance action is unexposed (ABA-08), so the action

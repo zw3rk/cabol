@@ -42,7 +42,7 @@ Lane uncertainties for the reviewer: Row-subject selection is the main judgment 
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 143 (`DIM OptionsInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 142 (`DIM OptionsInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
 - Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the spent-input-lookup, redeemers-map and withdrawals-proof projection per the line-1 comment.
 - Only the spending endpoint renders: address_observer_script (REWARDING/CERTIFYING), active_beacon_script (MINTING), proposal_beacon_script (MINTING/REWARDING/CERTIFYING) have no sanctioned boundary (ABA-20); carried in header, never re-headed as spending.
 - Recorded gap (ABA-22 rung b): no spending arm is expressible; the unit ships nothing, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source accepts properly composed, writer-approved spends).

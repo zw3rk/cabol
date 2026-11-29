@@ -119,7 +119,8 @@
 ' projection; no list indexing or iteration (ABA-13); no value
 ' predicates (ABA-20); no crypto -- sha2_256, BIP-322 keypath
 ' verification, or the bitcoin double-SHA and merkle helpers; no
-' merkle-patricia-forestry has/miss/insert; no functions; and no
+' merkle-patricia-forestry has/miss/insert; named non-recursive FUNCTIONs spell (probe ABA-20-function-ok.abas) but recursion refuses
+' (probe ABA-20-recursion.abas), and the data-derived proof walk cannot be carried; and no
 ' constant-literal spelling for mint_tag, the 30-day timeout, or
 ' the validator parameters (FAM-2 open decision; ABA-24(3)
 ' relocation does not apply -- the parameters would change policy
@@ -136,7 +137,7 @@
 ' mint, an fBTC mint, or a PIR burn) whose entire witness is
 ' off-surface.
 ' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
-' compile (default and -O1) refuse with [ABAS-E2279] at line 167
+' compile (default and -O1) refuse with [ABAS-E2279] at line 168
 ' ("initialized DIM has no checked lowering for this shape"): the
 ' Ctx.Mint projection (DIM BridgedMint AS Integer = Ctx.Mint) has
 ' no checked lowering. Per the line-1 guard, the mint endpoint

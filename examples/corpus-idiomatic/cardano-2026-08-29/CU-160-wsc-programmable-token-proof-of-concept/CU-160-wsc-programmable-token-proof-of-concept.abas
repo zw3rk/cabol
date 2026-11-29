@@ -93,15 +93,14 @@
 ' :1208-1237) with no policy of their own; they are accounted for
 ' inside the walks above.
 '
-' Expressibility: only the base spend's purpose exists on this
-' surface (only SPENDING CONTEXT is sanctioned, ABA-20); the two
-' rewarding validators stay unrendered in this spending shell (a REWARDING CONTEXT
-' twin spells per ABA-20-rewarding.abas); re-heading them as spending validators
-' would swap their purposes (CU-055 precedent). The base
+' Expressibility: the base spend is not the only purpose shell on this
+' surface (REWARDING CONTEXT twins spell per probe ABA-20-rewarding.abas); the two
+' rewarding validators stay unrendered in this spending shell (their legs exceed those pins);
+' re-heading them as spending validators would swap their purposes (CU-055 precedent). The base
 ' spend's single delegation leg is inexpressible: the locked (probe ABA-08-ctx-inputs.abas)
 ' context exposes only Ctx.Signers and Ctx.ValidityStart (ABA-08),
-' so there is no withdrawals projection; there is no indexed list
-' lookup and no iteration at all (ABA-13, ABA-20); redeemer access
+' so the withdrawals projection is unexposed (probe ABA-08-ctx-withdrawals.abas); indexed list
+' lookup is unattested and general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas); redeemer access
 ' beyond bare SELECT CASE tag selection is unattested (ABA-20), so
 ' the witnessed index payload is unreadable; and there is no
 ' spelling for a credential or script-hash value, or its equality

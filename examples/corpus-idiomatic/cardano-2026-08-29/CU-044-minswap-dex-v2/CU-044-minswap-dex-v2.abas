@@ -19,8 +19,8 @@
 ' by the authentication minting policy id, and a withdrawal
 ' (WithdrawFrom) batching validator (:141-391) over
 ' PoolBatchingRedeemer (types.ak:64-75), additionally parameterized
-' by the pool payment credential. Only the spending boundary can be
-' built here (ABA-20: only SPENDING CONTEXT is sanctioned); the
+' by the pool payment credential. Spending is not the only purpose shell here
+' (MINTING/REWARDING CONTEXT shells spell, probes ABA-20-minting-own.abas, ABA-20-rewarding.abas); the
 ' rewarding validator has only a shell boundary (REWARDING CONTEXT plus payload and key pins spell, probe ABA-20-rewarding.abas); the batching policy legs need withdrawals projection and are a recorded
 ' purpose gap.
 '
@@ -99,8 +99,8 @@
 ' name, no address, credential or datum equality, no Option
 ' handling and no exact quantity arithmetic or comparison beyond the minimum-amount predicates that spell per probe ABA-20-value-predicate.abas, and no
 ' current-time approximation: only Ctx.Signers and Ctx.ValidityStart
-' are sanctioned context projections (ABA-08), no loop exists
-' (ABA-13), and the gap table is ABA-20. Redeemer access is limited
+' are sanctioned context projections (ABA-08); general iteration refuses
+' (probe ABA-13-foreach.abas) while bounded scans spell (probe ABA-13-foreach-ok.abas), and the gap table is ABA-20. Redeemer access is limited
 ' to bare SELECT CASE constructor selection (ABA-12, ABA-20), so
 ' the UpdatePoolParameters payload (which action) cannot be read (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, payload reads do not).
 ' Signer membership in Ctx.Signers is the one membership form this

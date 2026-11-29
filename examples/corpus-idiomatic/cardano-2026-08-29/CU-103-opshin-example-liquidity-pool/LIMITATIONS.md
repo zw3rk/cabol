@@ -58,7 +58,7 @@ Lane uncertainties for the reviewer: Posture: same-day W4 siblings (CU-056 swaps
 
 Lane uncertainties for the reviewer: Parse route not run: the work order forbids running parsers/compilers; conformance was checked manually against the style guide (ABA-01..ABA-24), the locked fixture test/family/locked_fc01/family_vesting_claim.abas, and Phase 8 LD-A3/LD-A4; per the guide's verification protocol it awaits controller parse verification (accepted-pending-route convention). Checks I ran: shasum -a 256 of the source (matched 5cb8cace...), header-token order (sed -n 1,12p), word-bounded forbidden-construct grep (clean), tab scan (clean), single-file scope (git status porcelain shows only the new dir). Source quirks noted, non-rendering: :593-595 attaches its message outside the assert call (bare assert, no effect); winning_tally_result (:203-221) is the source's own dummy, so the source's upgrade leg cannot truly verify tallies either; the leg is fail-closed here regardless. Reviewer left 'queued' per ABA-24; senior review pending.
 
-- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-103-opshin-example-liquidity-pool.abas:93:6 (ledger diagnostic; r29 B4 record).
+- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-103-opshin-example-liquidity-pool.abas:94:6 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

@@ -41,7 +41,7 @@
 ' The datum is unreadable on this surface. VoteStatus is a
 ' three-constructor sum whose payloads are a payment key hash and a
 ' commitment byte string; no schema module for VoteDatum resolves at
-' this base, in-file type declarations are pre-lock only (ABA-20), and
+' this base (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this datum), and
 ' constructor payloads cannot be carried by a stand-in record (CU-142/
 ' CU-145 precedent), so the file carries no USES module (schema unresolvable at this base; USES decodes attest only for known schemas per ABA-03-zero-field-datum.abas) and its only DIM is the
 ' refused Ctx.Inputs projection below. Since every leg below is a

@@ -95,7 +95,7 @@
 ' only), value-dictionary arithmetic with an ada-increase exception,
 ' auth-NFT mint/burn scans, address comparison, and the
 ' skip-holder-weighted list splicing of the holder registrations
-' (ABA-13: no loop; ABA-20: no value predicates), plus sha2_256 block
+' (ABA-13: general iteration refuses while bounded scans spell per probe ABA-13-foreach-ok.abas; ABA-20: per-asset exact pins spell per probe ABA-20-value-predicate.abas but this ladder exceeds them), plus sha2_256 block
 ' hashing and byte concatenation, the committed-signature reveal, and
 ' the weighted-sample leader election (ABA-20: no crypto predicates;
 ' weighted sums over unreadable holder weights (operators spell per probe ABA-20-let-arith.abas). Accepting on the decode alone would authorize

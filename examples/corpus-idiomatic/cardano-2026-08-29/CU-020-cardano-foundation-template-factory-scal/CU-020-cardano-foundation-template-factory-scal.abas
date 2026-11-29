@@ -37,8 +37,8 @@
 ' (:131-138).
 '
 ' Only the spending entry (validateSpend, Factory.scala:172-191) has
-' a boundary on this surface: the locked grammar sanctions
-' SPENDING CONTEXT alone (ABA-20), so the minting policy cannot be
+' a boundary on this surface: MINTING CONTEXT shells spell alongside it (probe ABA-20-minting-own.abas),
+' but the minting policy exceeds those pins, so it cannot be
 ' written here at all and stays a recorded capability gap. The
 ' spending entry takes no redeemer in the source, so no redeemer
 ' selection appears below.

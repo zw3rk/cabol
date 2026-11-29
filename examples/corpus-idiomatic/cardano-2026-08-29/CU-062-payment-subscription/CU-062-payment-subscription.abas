@@ -97,11 +97,11 @@
 ' service, account and penalty tokens and of the mint), compares addresses
 ' and script credentials, and reads the mint field; no value, address or
 ' mint predicate is sanctioned (ABA-20). The installments are lists
-' folded, taken, dropped and length-counted with integer arithmetic over
-' fees and interval products; there is no loop, no list algebra and no
-' arithmetic (ABA-13, ABA-20). Each leg decodes other UTxOs' inline data
-' into ServiceDatum / PaymentDatum / PenaltyDatum records; in-file type
-' declarations are pre-lock only (ABA-20) and no schema module resolves at
+' folded, taken, dropped and length-counted with integer operators over
+' fees and interval products (integer arithmetic spells per probes ABA-20-let-arith.abas, ABA-20-int-mod.abas); general iteration refuses
+' (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas), and list algebra is unattested (ABA-13, ABA-20). Each leg decodes other UTxOs' inline data
+' into ServiceDatum / PaymentDatum / PenaltyDatum records; in-file TYPE declarations spell
+' (probe ABA-20-infile-type.abas), but no schema module resolves at
 ' this base, so as written the artifact declares neither USES nor DIM, and the
 ' Payment-vs-Penalty split across MerchantWithdraw/Unsubscribe/
 ' SubscriberWithdraw is unobservable because as written every leg ends

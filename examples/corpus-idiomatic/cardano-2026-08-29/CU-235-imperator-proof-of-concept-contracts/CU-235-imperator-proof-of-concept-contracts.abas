@@ -42,7 +42,7 @@
 ' validator.pluto:1); the locked DIM decodes only tag-0 Constr
 ' records through USES modules, so the bare positional datum has no (probe ABA-03-bare-datum.abas)
 ' checked lowering (refused at the DIM below). The counting loop
-' (validator.imp:6-12) and the four trace statements (no loop, ABA-13; trace emission is unmanifested)
+' (validator.imp:6-12) and the four trace statements (general iteration refuses, probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas, but observability mechanics drop anyway; trace emission is unmanifested)
 ' have no other locked-surface constructs (loop refused, probe ABA-13-foreach.abas);
 ' they are observational mechanics that drop without changing
 ' acceptance (expressible-subset posture, ABA-22(a)). The ignored

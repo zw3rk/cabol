@@ -25,8 +25,8 @@
 ' pkh concatenated with the nonce redeemer; the datum is ignored.
 '
 ' Only the spending (reveal) half has a boundary on this surface:
-' the locked grammar sanctions SPENDING CONTEXT alone, so the
-' mint/commit policy is not expressible as a full leg here (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas; the commit output/datum pins need ABA-08-ctx-outputs.abas access).
+' SPENDING CONTEXT is one of several sanctioned purpose shells (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the
+' mint/commit policy is not expressible as a full leg here (the commit output/datum pins need ABA-08-ctx-outputs.abas access).
 
 CONTRACT FamilyAnonymousData
 TARGET PlutusV3

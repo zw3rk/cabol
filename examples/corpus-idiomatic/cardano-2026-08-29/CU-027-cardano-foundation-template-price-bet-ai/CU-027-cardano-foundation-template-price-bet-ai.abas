@@ -51,8 +51,7 @@
 ' - Win's core condition - the oracle price clearing target_rate -
 '   needs the reference-input search by script credential
 '   (:96-106), the referenced output's inline datum decode
-'   (:108-110; no USES schema provides the oracle datum and
-'   in-file type declarations are pre-lock), the price-map read
+'   (:108-110; no USES schema provides the oracle datum -- in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no schema module carries the price map), the price-map read
 '   (lib/oracle_datum.ak:32-41), and the price >= target check
 '   (:130). Accepting a win without it would pay the whole pot on
 '   an unverified price, so Win renders its one expressible leg
@@ -125,7 +124,7 @@ VALIDATOR Bet
             REQUIRE PriceBetState.Owner IN Ctx.Signers
             ' Payout routing (pot to the owner's key address,
             ' lib/price_bet.ak:155-158) is a recorded gap; as written
-            ' (unreached — the E2288 refusal at line 99 ships
+            ' (unreached — the E2288 refusal at line 98 ships
             ' nothing) this arm is weaker than the source;
             ' intended record, unshipped.
             ACCEPT

@@ -38,7 +38,7 @@
 '
 ' Inexpressible leg (ABA-22 rung a, the expressible-subset default).
 ' The redeemer leg provided_owner_hash == owner cannot be spelled (probe ABA-08-redeemer-key-view.abas):
-' the only sanctioned redeemer access is constructor selection in
+' redeemer access beyond the scalar key view is constructor selection in
 ' SELECT CASE (ABA-12, ABA-20), SpendRedeemer is a single-constructor
 ' struct with no variants to select, so no CASE is written (the
 ' CU-063 posture), and the binding stays unspellable: scalar = over

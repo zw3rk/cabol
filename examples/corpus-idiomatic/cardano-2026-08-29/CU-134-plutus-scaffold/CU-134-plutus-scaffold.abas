@@ -38,7 +38,7 @@
 ' VALIDATOR (ABA-01) would leave the substantive policy
 ' unrendered, so it and both mint policies are recorded below as
 ' companions, not rewritten (CU-159 subject-selection precedent).
-' Only SPENDING CONTEXT is sanctioned on this surface (ABA-20), and
+' MINTING CONTEXT shells spell on this surface (probe ABA-20-minting-own.abas), but
 ' a minting policy is never purpose-swapped into a validator (the
 ' header purpose: preserves the source's own).
 '

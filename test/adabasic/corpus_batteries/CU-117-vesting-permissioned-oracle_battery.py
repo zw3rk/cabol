@@ -122,7 +122,7 @@ def validity(lo_ext, lo_closed, hi_ext=None, hi_closed=True):
 cases = [
     ("refund source-signed lower=500 (source ACCEPT)", ctx(REFUND, [SRCKEY], 500), DAT, REFUND, "accept", "accept"),  # contract.py:92-93
     ("refund source-signed lower=2000 (source ACCEPT anytime)", ctx(REFUND, [SRCKEY], 2000), DAT, REFUND, "accept", "accept"),  # contract.py:93
-    ("refund wrong-signer (source REJECT)", ctx(REFUND, [OTHER], 500), DAT_TAG1, REFUND, "reject", "reject"),  # contract.py:93
+    ("refund wrong-signer (source REJECT)", ctx(REFUND, [OTHER], 500, dat=DAT_TAG1), DAT_TAG1, REFUND, "reject", "reject"),  # contract.py:93
     ("claim beneficiary-signed no-fee-outputs (source REJECT fee leg)", ctx(CLAIM, [BEN], 1500), DAT, CLAIM, "reject", "reject"),  # contract.py:77
     ("claim wrong-signer (source REJECT)", ctx(CLAIM, [OTHER], 1500), DAT, CLAIM, "reject", "reject"),  # contract.py:61-63
     ("claim beneficiary-signed lower=deadline-1 (source REJECT deadline leg)", ctx(CLAIM, [BEN], 999), DAT, CLAIM, "reject", "reject"),  # contract.py:64-66

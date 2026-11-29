@@ -182,7 +182,7 @@
 ' RewardAccount(RewardAccountDatum) -- whose discrimination selects
 ' the source's legs and none of whose variants is record-shaped in
 ' a way a stand-in schema could carry; no schema module resolves at
-' this base, in-file type declarations are pre-lock only (ABA-20),
+' this base (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this datum),
 ' and since every arm below rejects without datum tests, the datum stays undecoded as a
 ' typed record, so a stand-in module would fabricate a construct
 ' with no source counterpart (ABA-03; CU-142/CU-060 posture).

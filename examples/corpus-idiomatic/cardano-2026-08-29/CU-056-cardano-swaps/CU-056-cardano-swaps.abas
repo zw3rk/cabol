@@ -68,8 +68,8 @@
 ' for any owed leg, so all four arms fail closed (ABA-22(b)),
 ' one REJECT per leg, the redeemer ladder form.
 '
-' beacon_script is a minting policy with no spending entry point here (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the beacon output-scan legs exceed it)
-' here: only SPENDING CONTEXT is sanctioned (ABA-20). Its policy
+' beacon_script is a minting policy with no spending entry point here (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the beacon output-scan legs exceed it;
+' re-heading it as spending would swap its purpose). Its policy
 ' is additionally an output scan (beacon_destination_check,
 ' utils.ak:322-396: outputs holding beacons must carry exactly
 ' three beacons, sit at the dapp_hash script address with a

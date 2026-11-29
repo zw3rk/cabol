@@ -32,8 +32,9 @@
 ' (address_pub_key, :54) and requires that key among the transaction
 ' signatories (key_signed, :55).
 
-' Buy owes per-output decomposition the locked surface cannot supply:
-' no input/output enumeration, no address lookup, no exact-amount pins.
+' Buy owes per-output decomposition beyond the pins that spell (asset at-least predicates per probe ABA-20-value-predicate.abas; bounded
+' output scans that spell per probe ABA-13-foreach-ok.abas): general input/output enumeration, address lookup, and exact-amount pins refuse
+' (probes ABA-13-foreach.abas, ABA-03-address-field.abas; CU-047 gap family).
 ' Asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
 ' (probe ABA-20-value-predicate.abas), bounded
 ' output scans (probe ABA-13-foreach-ok.abas) and Int arithmetic incl. MOD

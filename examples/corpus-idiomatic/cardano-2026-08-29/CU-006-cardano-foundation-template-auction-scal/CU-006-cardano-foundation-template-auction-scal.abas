@@ -19,8 +19,8 @@
 ' (:57-93) discriminates Start, Bid and End. The source validator also
 ' has a minting arm (:367-381: Start mints exactly one itemId NFT
 ' under the one-shot-parameterized policy; any other redeemer may only
-' burn). Only the spending purpose is expressible on this surface
-' (ABA-20), so the artifact renders spend alone; the minting arm is a
+' burn). Spending is not the only purpose shell on this surface
+' (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the minting arm exceeds those pins: the one-shot UTxO consumption needs input access (probe ABA-08-ctx-inputs.abas), so the artifact renders spend alone; the minting arm is a
 ' recorded capability gap. The one-shot TxOutRef parameter is consumed
 ' only by that arm (handleMint leg 1, :392-396); spend() binds it
 ' unused (:109-114), so the spending surface below needs no parameter.
@@ -61,7 +61,7 @@
 ' Option-typed HighestBidder field cannot be inspected (ABA-20), the
 ' artifact tightens it to always (the CU-005 Settle posture). The rest
 ' of END is inexpressible: the one-auction-NFT-per-tx guard needs a general input fold (only IF/SUM reduction spells, probe ABA-13-foreach.abas), over
-' all inputs (:273-284; no loop, ABA-13), and the winner legs
+' all inputs (:273-284; general iteration refuses, probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry this guard), and the winner legs
 ' (:286-315) plus the seller payout legs (:318-340, including the
 ' scriptHash tag datum) need output, value and field-equality access —
 ' none sanctioned. Neither kept leg bounds a payout: a seller-signed

@@ -15,8 +15,8 @@
 ' a multi-validator: one Aiken `validator` block with two endpoints,
 ' `spend` (spending purpose, hololocker.ak:85) for unlocking and
 ' claiming locked assets and `mint` (minting purpose, :203) used only
-' for Receipt owners. Only the spending purpose is expressible on this
-' surface (ABA-20), so the artifact renders spend alone; the mint
+' for Receipt owners. MINTING CONTEXT shells spell on this surface (probe ABA-20-minting-own.abas),
+' but the mint endpoint exceeds those pins, so the artifact renders spend alone; the mint
 ' endpoint is a recorded capability gap (header note below).
 '
 ' Datum State (:18-24) carries owner: Owner and status: Status. Owner
@@ -83,8 +83,8 @@
 ' named by LD-A3 but unspelled -- ABA-20), the + addition (:174), an
 ' output scan (iteration, ABA-13) and value-conservation equality
 ' across outputs (:309-322, :352-355); the constants minimum_lock_time,
-' ada_policy and ada_token_name have no CONST spelling either (ABA-16,
-' FAM-2). The Unlocking claim compares a slot count against a slot
+' ada_policy and ada_token_name have no key-literal spelling (FAM-2 open decision; CONST literals spell for Integer and ByteString, probes ABA-16-const-int.abas, ABA-16-const-bytes.abas; but 28-byte key hashes
+' have no literal form, probe ABA-16-const-key.abas). The Unlocking claim compares a slot count against a slot
 ' bound (:195); the surface exposes only PosixTime Ctx.ValidityStart
 ' (LD-A3; tx-end fences spell per probe ABA-21-validity-end-fence.abas, but slot-unit bounds do not), so the comparison cannot be spelled without misstating its
 ' units, on top of the variant-field decode gap. Every leg therefore

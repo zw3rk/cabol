@@ -69,8 +69,8 @@
 ' Leg records (ABA-22): every leg below is REJECT -- the CU-141/
 ' CU-146 reject-all record. The stage that selects each source leg
 ' lives in the Marlowe state datum (accounts, choices, bounds); no
-' schema module resolves for the generic Marlowe state at this base,
-' in-file type declarations are pre-lock only (ABA-20), and the
+' schema module resolves for the generic Marlowe state at this base
+' (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this state), and the
 ' artifact therefore carries neither USES nor DIM (Marlowe-state schema unresolvable; USES decodes attest only for known schemas per ABA-03-zero-field-datum.abas), so stage discrimination
 ' is unobservable (CU-141/CU-142/CU-145/CU-146 precedent). Redeemer
 ' payload binding beyond constructor selection is unattested (ABA-20;

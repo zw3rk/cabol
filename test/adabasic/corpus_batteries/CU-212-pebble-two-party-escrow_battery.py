@@ -2,7 +2,7 @@
 #   unit: CU-212-pebble-two-party-escrow
 #   original: HarmonicLabs/pebble @ 9f1ee2edb7d8a9e12093146bf0757118ac957ae1 : examples/two-party-escrow/src/index.pebble
 #   fetched blob sha: 00b80153a11b517f35549c78f89f3bbf409e65e6 (origin: github; bytes fetched at the pinned commit)
-#   source sha256: 01a193dfab103dc5a3f11e7a56fcd000136a0abc77ddb83ec99fddfada9dff (== SOURCE.md / .abas header)
+#   source sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff (== SOURCE.md / .abas header)
 # WIRE SHAPE (original-encoder shape; recomputed by review-r30 helper A):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: index.pebble:37-38 KIND Constr 0 [deadline: Int] (state Escrow { deadline })

@@ -93,7 +93,7 @@
 ' datum (pfindSettingsOutput :360-380, payload unused :372). This
 ' is the one-shot bootstrap that threads the settings NFT.
 '
-' Only SPENDING CONTEXT is sanctioned on this surface (ABA-20), so
+' MINTING CONTEXT shells spell on this surface (probe ABA-20-minting-own.abas), but the owed mint legs exceed those pins, so
 ' the artifact is built as spending and the whole minting half is a
 ' recorded capability gap, not a rewrite; this validator is not
 ' deployable as the minting policy's replacement (CU-052, CU-113,

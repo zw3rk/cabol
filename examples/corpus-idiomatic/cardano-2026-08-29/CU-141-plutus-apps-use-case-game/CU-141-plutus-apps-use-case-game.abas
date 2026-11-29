@@ -48,7 +48,7 @@
 '   precedent);
 ' - the datum is likewise a bare byte string, not a record, so no
 '   typed DIM decodes it and no USES stand-in schema can carry it
-'   (in-file type declarations are pre-lock only, ABA-20; no-USES
+'   (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no stand-in is carried; no-USES
 '   precedent CU-137).
 '
 ' GameParam (:72-77) does not relocate into the datum (ABA-24(3) not

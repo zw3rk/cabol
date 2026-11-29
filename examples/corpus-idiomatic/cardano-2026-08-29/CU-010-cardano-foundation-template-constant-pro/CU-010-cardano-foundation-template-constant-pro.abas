@@ -23,8 +23,8 @@
 ' lpSupply; the redeemer AmmRedeemer (:36-39) discriminates
 ' Deposit(x0, x1), Redeem(lp) and Swap(t0In, amountIn, minAmountOut).
 '
-' Only the spending purpose is expressible on this surface (ABA-20),
-' so the artifact renders spend alone; the minting endpoint is a
+' Spending is not the only purpose shell on this surface (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas),
+' but the minting endpoint exceeds those pins, so the artifact renders spend alone; the minting endpoint is a
 ' recorded capability gap: it needs the minting boundary, its own
 ' policy-id projection, an input scanned by script credential
 ' (:68-73), the minted value under that policy (:82-84) and the

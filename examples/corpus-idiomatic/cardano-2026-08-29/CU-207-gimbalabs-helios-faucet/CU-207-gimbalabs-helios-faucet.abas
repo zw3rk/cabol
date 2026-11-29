@@ -33,7 +33,7 @@
 ' pinned source.
 '
 ' SPV1-SPV5 need per-output decomposition, asset-class construction,
-' struct equality and joint enforcement the locked surface cannot supply:
+' struct equality and joint enforcement beyond the pins that spell:
 ' asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
 ' (probe ABA-20-value-predicate.abas), MINTING
 ' inspection (probe ABA-20-minting-own.abas), scalar redeemer views (probe

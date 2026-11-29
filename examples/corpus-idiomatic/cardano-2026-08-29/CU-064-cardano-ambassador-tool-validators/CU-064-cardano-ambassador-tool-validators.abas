@@ -43,8 +43,8 @@
 '   only aiken-lang/stdlib v2.2.0 and sidan-lab/vodka 0.1.13), so
 '   this reading is from the call site alone.
 ' - Other purposes fail in the source's else arm (spend.ak:26-28);
-'   here the SPENDING CONTEXT boundary rejects them (ABA-20: only
-'   SPENDING CONTEXT is sanctioned).
+'   here the SPENDING CONTEXT boundary rejects them (the other purpose shells spell per probes ABA-20-minting-own.abas and ABA-20-rewarding.abas,
+'   but re-heading a non-spending validator would swap its purpose).
 '
 ' None of that gate is expressible on this surface. Reference-input
 ' access, own-input value inspection and mint-field access are not

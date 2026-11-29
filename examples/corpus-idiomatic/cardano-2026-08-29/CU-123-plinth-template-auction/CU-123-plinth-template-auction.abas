@@ -33,8 +33,8 @@
 ' projection Ctx.ValidityStart (LD-A3; ABA-20 full-interval row);
 ' the refund of the outbid bidder (:138-149) and the exactly-one
 ' continuing output with its datum and value (:156-184) need output,
-' value and datum-of-output access (no loop, ABA-13; no context
-' output fields, ABA-08; no value predicates, ABA-20).
+' value and datum-of-output access beyond the pins that spell (bounded scans per probe ABA-13-foreach-ok.abas; per-asset predicates per probe ABA-20-value-predicate.abas):
+' the general output walk refuses (probe ABA-13-foreach.abas), context output fields are unexposed (probe ABA-08-ctx-outputs.abas), and the exact value pins are exceeded (probe ABA-20-value-predicate.abas).
 '
 ' PAYOUT keeps its one expressible leg on paper; its REJECT below is unreached (nothing ships, check refuses first).
 ' validPayoutTime (:185-186) is from endTime contains the validity

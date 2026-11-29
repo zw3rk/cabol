@@ -56,8 +56,8 @@ VALIDATOR Retrieve
     ' every value (pinned Value.hs:485-500 zero-padding), so these
     ' gates bound exactly the region where the source policy reduces
     ' to the owner signature. The retention leg itself -- the
-    ' valueLockedBy/ownHash projection and Value arithmetic -- has
-    ' no locked-surface spelling (ABA-08/ABA-20); outside the fully
+    ' valueLockedBy/ownHash projection and Value merge -- beyond the attested pins that spell (per-asset predicates per probe ABA-20-value-predicate.abas,
+    ' integer operators per probe ABA-20-let-arith.abas; the ownHash-locked projection and Value merge exceed them, ABA-08/ABA-20); outside the fully
     ' vested region the validator is stronger than the source: the
     ' source's partial withdrawals between the dates and pre-vest
     ' full re-locks reject here.

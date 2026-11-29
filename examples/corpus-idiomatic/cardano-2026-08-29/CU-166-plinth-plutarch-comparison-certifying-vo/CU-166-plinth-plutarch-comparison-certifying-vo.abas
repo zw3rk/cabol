@@ -66,9 +66,8 @@
 ' posture). The delegation legs additionally inspect the
 ' certificate's fields as raw Constr data (pasConstr/
 ' psndBuiltin/phead, :44-51): raw-Data unpacking and positional
-' field access have no locked-surface spelling (ABA-07) and
-' in-file constructor type declarations are pre-lock gaps
-' (ABA-20).
+' field access have no locked-surface spelling (ABA-07); in-file constructor TYPE declarations spell
+' (probe ABA-20-infile-type.abas), but the raw-Data unpacking they would annotate is unattested, so the fields stay unread here.
 '
 ' Expressible legs recorded, not rendered (CU-164 pattern): the
 ' deregistration leg's content is expressible in isolation --

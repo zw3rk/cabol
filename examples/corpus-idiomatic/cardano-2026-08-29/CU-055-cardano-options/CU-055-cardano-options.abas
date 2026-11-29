@@ -73,9 +73,8 @@
 '   (:209-222).
 '
 ' Expressibility: every leg is inexpressible on this locked surface. (probe ABA-08-ctx-inputs.abas)
-' The three non-spending validators exceed the REWARDING/MINTING pins (probes ABA-20-rewarding.abas, ABA-20-minting-own.abas) and have no rendering here -- only
-' SPENDING CONTEXT is sanctioned (ABA-20), and re-heading them as
-' spending validators would swap their purposes -- so they are carried
+' The three non-spending validators exceed the REWARDING/MINTING pins (probes ABA-20-rewarding.abas, ABA-20-minting-own.abas) and have no rendering here --
+' re-heading them as spending validators would swap their purposes (the purpose shells spell, but these legs exceed the pins) -- so they are carried
 ' by this header unrendered. The spending validator's arms need:
 ' spent-input lookup and address-credential inspection (the locked
 ' context exposes only Signers, ValidityStart, and the spent datum --
@@ -96,7 +95,7 @@
 ' Posture note: spelling an accept without a beacon-script execution or
 ' writer-approval proof would authorize an unverified close, purchase,
 ' execution, or address update, so every arm keeps its REJECT below
-' (unreached — check refuses at line 143). The unit ships nothing, so no
+' (unreached — check refuses at line 142). The unit ships nothing, so no
 ' fail-closed posture is deployed and nothing is accepted, rejected, or
 ' fail-closed by it. The source accepts properly composed and
 ' writer-approved spends of proposal and active UTxOs (including the
@@ -142,7 +141,7 @@ VALIDATOR Options
     DIM ContractDatum AS OptionsDatum = Ctx.Datum
     DIM OptionsInputs AS Integer = Ctx.Inputs
     ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 143 above;
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 142 above;
     ' the spent-input-lookup, redeemers-map and withdrawals-proof gaps need
     ' a source guard per the line-1 comment.
 

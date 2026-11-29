@@ -37,8 +37,8 @@ VALIDATOR TokenTrust
 
     ' The rest of the policy scans every transaction output
     ' (:28-48) and none of it is expressible on this surface:
-    ' there is no loop (ABA-13); no transaction-output, value, or
-    ' address access (ABA-08); no value lookup by policy id and
+    ' general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas); no transaction-output, value, or
+    ' address access beyond the sanctioned projections (probes ABA-08-ctx-outputs.abas, ABA-08-ctx-inputs.abas); no value lookup by policy id and
     ' the token name TOKENNAME = b"trusted" (:12, :32-33; no
     ' bytestring-literal spelling exists here, ABA-16); no
     ' output-datum discrimination between datum hash, inline
