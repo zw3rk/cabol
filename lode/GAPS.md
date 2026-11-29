@@ -1,3 +1,65 @@
+## 2026-11-29 v0.1.0 release audit: final landed revisions (lanes 88/91/94/99) + pending-landing pointer
+
+Audited against HEAD `001b455dc` (verified base `53da77f9c` plus the
+Phase-3/Task-1 docs commits). Containment re-verified this revision:
+every merge commit below is an ancestor of HEAD; every pending tip
+listed is not. Per-lane verified/awaits scope lives in the 2026-11-29
+status table in `lode/STATE.md`; the release surface is
+`RELEASE-NOTES.md`.
+
+- **LANDED — Lane 88 r19 (merge `ed1d2a807`, controller-verified, in
+  HEAD):** route-sweep baseline: the 3 recorded-gap rows that now parse
+  and compile (CU-201, CU-012, CU-125 — value-checked with the pinned
+  pluc on accept and reject contexts), artifact sha256 re-pinned,
+  `lode/CURRENT-LIMITATIONS.md` gap bullets retired; route sweep 775
+  HOLD. Together with lane 91 r16 (merge `a7bded156`, in HEAD: 25
+  decided CLOG-E3013 unported-check corpus rows recorded in
+  `coverage.jsonl` as recorded-gap, 6 artifact sha256 re-pinned) this
+  is the interim corpus gate cited as "775 HOLD" in `lode/STATE.md`
+  and `RELEASE-NOTES.md`.
+- **LANDED — Lane 99 r13–r14 (merges `816caaf0d`, `1d94d526b`, in
+  HEAD):** paid-walk D2 residue closed at -O1 through opt-in
+  `~d2_checks` (146 fault→named closures, 0 verdict flips, default
+  byte-identical); duplicate `range_fields` null proof removed; FC05
+  Claim -O1 ceilings re-pinned to measured values; review r13 ACCEPT
+  (Claude Fable), r14 ACCEPT (codex gpt-6-astra standing in for Claude
+  Fable: D2 named checks are ADDENDUM 5 decided-check allowance; the
+  paid -O1 residue 1.75% sits within ADDENDUM 7). The standing
+  GAPS/DEBT registration text for that residue rides unmerged lane-99
+  r15–r16 (`fd15617e8`, NOT in HEAD).
+- **LANDED — Lane 94 r13–r17 + lane 91 G_equal fixpoint (merge
+  `53da77f9c`, in HEAD):** count/sum aggregates (sorted-input fast
+  path, bottom-up sort; 0 mismatches over ~16k pluc evaluations),
+  deduplicated derived counts and per-output sums (the decided classes
+  where main's counts/sums are wrong), E3103 range restriction with
+  the user-prescribed '=' suggestion; G_equal as a producer grounded
+  to a fixpoint over all positive equalities (goal order no longer
+  changes range restriction); anonymous '_' never exempts or grounds;
+  In-declared head variables ground '='; the both-free '=' alias arm
+  and the r15/r16 positional pass removed (F16 unsafe accept, F17
+  over-refusal); F17 converts the remaining fwd-refusal cells to
+  E3103 with bound-caller matrices. Reviews r1–r10 REVISE, r11 ACCEPT
+  (Claude Fable), r12 partial (Fable), r13 REVISE (codex gpt-6-astra),
+  r15–r16 REVISE (Claude Opus), r17 reviewer-prescribed fix verified
+  by the controller. Where it differs, this supersedes the r12 E3103
+  narrative in the section below (fwd-refusal cells are E3103, and the
+  r15/r16 positional pass is gone).
+- **PENDING (unmerged lane tips; NOT landed, NOT release scope):**
+  lane 86 as a whole (CABOL per-purpose evidence, ADDENDUM 12(4); B8
+  docs; ADDENDUM 18 integer division); lane 88 r22+ (ADDENDUM 12(5)(6)
+  fee-cap ruling, ADDENDUM 12(4) purpose battery, r35 bite evidence);
+  lane 90 r22+ (retirement follow-ups; r39–r40 reviewer-probe
+  regression suite + STATUS/RELEASE-NOTES regen); lane 99 r15+
+  (ADDENDUM 16 ledger disclosures, ADDENDUM 12(1) dead-width gate,
+  ADDENDUM 15 doc truth, r33 PARTIAL rewrites per `lode/STATE.md`);
+  lane 94 r19+ (ADDENDUM 13(2) freshening, ADDENDUM 13(6) CLOG-W3105,
+  ADDENDUM 12(8)/12(1) widths, r25 older-route retirement per
+  `lode/STATE.md`, depth-rule rework). Spot-checked tips NOT-ancestor
+  of HEAD: `0a792c976f`, `bd9aa099f7`, `e6bcd0a7d9`, `2e4bc7f95`,
+  `c834b87561`, `3a05f3cfc`, `ce3ed42fd`, `dc4322269`, `39bd886938`,
+  `7ff0b3c9b1`, `3bacd5bc44`, `f0d65a468`. Nothing in this file claims
+  them as landed; `lode/STATE.md` carries the per-lane awaits.
+
 ## 2026-11-21 lane 94 r12 CardaLog locked Count/Sum review-r11 nonblocking notes (branch family/cardalog-count-20261114)
 
 - **FIXED (main value defect, verdict flip in HEAD's favour; review r11

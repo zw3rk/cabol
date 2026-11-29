@@ -1,6 +1,17 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-22
+> Last updated: 2026-07-22; v0.1.0 accuracy pointer added 2026-11-29 (note below).
+
+> **v0.1.0 release pointer (2026-11-29 audit, verified base `53da77f9c`).**
+> The release surface is `RELEASE-NOTES.md` (locked forward surfaces,
+> per-language purpose evidence, `[PENDING FINAL LANDING]` tallies/gates);
+> per-lane verified-vs-awaiting scope is the 2026-11-29 status table in
+> `lode/STATE.md`; open items live in `lode/GAPS.md` / `lode/DEBT.md`.
+> Most of the narrative below is historical (May–October) and is kept
+> verbatim for provenance: Blaster product receipts stand at 0/24
+> (`formal proofs: none current`), and the interim corpus gate is the
+> 775-row sweep HOLD (lane 88 r19), not the tallies quoted in older
+> sections.
 
 ## Status
 
@@ -8382,6 +8393,11 @@ names.
 ---
 
 ## Remaining Work
+
+> **2026-11-29 correction:** the round-V sentence below is a historical
+> 2026-05 checkpoint claim kept verbatim; it is not the current state.
+> The live open items are `lode/GAPS.md` / `lode/DEBT.md`, scoped for
+> v0.1.0 in `lode/STATE.md` (2026-11-29 status table).
 
 All issues recorded in `lode/GAPS.md` are resolved as of the round-V
 checkpoint. The remaining items below are deferred enhancements with
