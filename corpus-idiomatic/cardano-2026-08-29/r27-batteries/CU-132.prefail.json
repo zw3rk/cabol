@@ -32,7 +32,7 @@
     {
       "name": "reject-retrieve-unsigned",
       "expect": "reject",
-      "why": "source rejects when the seller key is absent from signatories (option.ak:272-273, signed_by_seller over tx.extra_signatories); artifact rejects: SignedBy fails",
+      "why": "source rejects when the seller key is absent from signatories. signed_by_seller over tx.extra_signatories (option.ak:272-273); artifact rejects: SignedBy fails",
       "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
     },
     {
