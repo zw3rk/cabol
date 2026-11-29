@@ -409,8 +409,13 @@ def c32(t):
 
 @case("CU-056", "r36 ambiguous bare basename in header (types.ak:5-20 matches 3 swap files) must fail resolution")
 def a01(t):
-    sub(pas(t, "CU-056"), "two_way_swap/types.ak:5-20",
-        "types.ak:5-20")
+    # Target the unprefixed header occurrence: the lib/-prefixed one
+    # would yield a qualified-but-nonexistent path (now itself a
+    # strict failure, but a different weakness). Repin coverage so the
+    # bite is the resolution failure alone.
+    sub(pas(t, "CU-056"), "(two_way_swap/types.ak:5-20,",
+        "(types.ak:5-20,")
+    repin(t, "CU-056")
     regen_pins(t)
 
 
@@ -673,6 +678,11 @@ def f09(t):
 # pascard section so the ABOUT rule sees the same sentence. Pins are
 # regenerated after the move, so only the linkage/behaviour rule can
 # bite. m117/m118 share one textual move (two record rows).
+# r36: B1 removed the wrong cites, so the six transpose cases carry the
+# pre-B1 bullet text verbatim (_TRANSPOSED_BULLETS, taken from the
+# r35 tree) instead of copying live text; m134 targets :31 (the
+# contract-declaration label, evidencing nothing) because the r36
+# reword dropped the state-word hit that made :37 bite.
 _R35_MOVES = [
     ("m02", "CU-053", ("batt", "r27-batteries/CU-053.prefail.json"), "blacklist_mint.ak:77-96", "blacklist_mint.ak:16"),
     ("m04", "CU-055", ("batt", "r27-batteries/CU-055.prefail.json"), "cardano-options.ak:135-142", "cardano-options.ak:111"),
@@ -706,7 +716,7 @@ _R35_MOVES = [
     ("m121", "CU-182", ("header",), "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221", "marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:708"),
     ("m129", "CU-210", ("header",), "makeRawFuncs.js:10695-10708", "makeRawFuncs.js:10602-10603"),
     ("m132", "CU-210", ("lim", "## pascard"), "makeRawFuncs.js:10695-10708, 10845-10903", "makeRawFuncs.js:10602-10603, 10845-10903"),
-    ("m134", "CU-212", ("lim", "## pascard"), "index.pebble:95", "index.pebble:37"),
+    ("m134", "CU-212", ("lim", "## pascard"), "index.pebble:95", "index.pebble:31"),
     ("m145", "CU-225", ("header",), "RuleBasedTreasuryScript.scala:135", "RuleBasedTreasuryScript.scala:297"),
     ("m146", "CU-225", ("transpose", "## karda"), "RuleBasedTreasuryScript.scala:297", "RuleBasedTreasuryScript.scala:297"),
     ("m147", "CU-226", ("header",), "authorizer.ak:48-89", "authorizer.ak:7"),
@@ -714,6 +724,20 @@ _R35_MOVES = [
     ("m149", "CU-233", ("header",), "ContextsLib.java:107", "ContextsLib.java:267"),
     ("m150", "CU-233", ("lim", "## pascard"), "ContextsLib.java:107", "ContextsLib.java:267"),
 ]
+
+
+# Pre-B1 (r35-tree) bullet text for the six transpose cases. r36 B1
+# removed the wrong cites from the other-language sections, so the
+# cases no longer copy live text; they insert this verbatim text,
+# which the ABOUT rule still rejects. Taken from 561960903^.
+_TRANSPOSED_BULLETS = {
+    "m77": "- script_hash_from_address / is_script_address credential inspection (pool.ak:81,139-146,152, utils.ak:65-75) inexpressible \u2014 credential views are pre-lock only (KRD-15(5)).",
+    "m78": "- script_hash_from_address / is_script_address (pool.ak:81,139-146,150-152; utils.ak:65-75) - address credentials unexposed (CU-018/CU-050).",
+    "m80": "- Spending body fail-closed (KRD-17(b), bare 0b): the burn-only condition over the mint field (oneshot.ak:30) is inexpressible (mint view KRD-15(6), value traversal KRD-15(5)); net acceptance relation: strictly stronger \u2014 rejects every spend, accepts nothing the source accepts.",
+    "m94": "- ChangeStakingPool mint check (exactly one token under head(stakeAdminPolicy), token name 746e; PPool.hs:275, :275; PConstants.hs:32-39) unexpressible: no mint or list access.",
+    "m95": "- Stake-change mint check (PPool.hs:275, 275) unexpressible: tx mint field unexposed (CU-084/CU-104/CU-108/CU-113 disposition).",
+    "m146": "- CIP-67 beacon/regime prefixes (01349900/012be4e0, RuleBasedTreasuryScript.scala:297/:138) and token-name take(4) tests (:221/:239/:475/:567) need byte literals and take - none attested (KRD-12). \u2014 R4BS fix round 2 (2026-10-13): take is spellable now (bytes[`slice(datum`asset_name; 0; 4)] = \"abcd\" checks green, KRD-34 proposal); the hex prefix bytes still have no literal (0x6e66 refuses KARD-E2801; only quoted-string text operands exist). The recorded decision stands as history (goal \u00a70.7); no artifact byte changes.",
+}
 
 
 def _r35_move(name, short, where, prev, head):
@@ -736,21 +760,8 @@ def _r35_move(name, short, where, prev, head):
                 assert m.group(1).count(prev) == 1, (name, "count")
                 p.write_text(s[:m.start(1)] + m.group(1).replace(prev, head, 1) + s[m.end(1):])
             else:
-                m = re.search(r"^%s\n(.*?)(?=^## |\Z)" % re.escape(where[1]),
-                              s, re.S | re.M)
-                assert m, (name, where[1])
-                sec = m.group(1)
-                assert sec.count(prev) == 1, (name, "count")
-                lines = sec.splitlines(keepends=True)
-                idx = next(i for i, ln in enumerate(lines) if prev in ln)
-                j = idx
-                while j > 0 and not lines[j].startswith("- "):
-                    j -= 1
-                assert lines[j].startswith("- "), (name, "bullet")
-                k = idx + 1
-                while k < len(lines) and lines[k].strip() != "" and not lines[k].startswith("- "):
-                    k += 1
-                block = "".join(lines[j:k])
+                block = _TRANSPOSED_BULLETS[name]
+                assert prev in block, (name, "bullet cite")
                 assert "\n\n" not in block, (name, "block")
                 ins = ("\n- r35 bite transposition (other-language %s move id %s re-applied here):\n"
                        % (where[1], name[1:]) + block.replace(prev, head, 1))

@@ -31,7 +31,7 @@ Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned 
   :48-63) is inexpressible — no zk/SNARK primitive or proof/vkey type
   on the surface.
 - The blake2b_224 ephemeral-key-hash derivation stays coarsened to the datum field (unchanged). blake2b_224 ephemeral hash redeemer public (ephemeral_auth.ak:7); the
-  validity == entirely_before(max_epoch) fence (:30) stays unrendered
+  validity == entirely_before(max_epoch) fence (zk_login.ak:30) stays unrendered
   (no upper-endpoint read, PAS-10 — unchanged).
 - Honest guard: require(GrothProofValid(ctx.TxInfo, D.maxEpoch,
   ctx.Redeemer)) spells the source's proof gate (:33). GrothProofValid

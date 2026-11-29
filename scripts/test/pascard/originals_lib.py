@@ -270,7 +270,9 @@ def resolve_cite(entry, cite, cache):
     Transaction.hs for Safety claims, one_way_swap for two_way_swap
     claims, role-based template swap.yaml for the inline template).
     Such cites must be path-qualified (Safety/Transaction.hs,
-    two_way_swap/utils.ak).
+    two_way_swap/utils.ak). Conversely, a directory-qualified cite
+    matching NO manifest path fails outright instead of remapping by
+    bare basename onto an unrelated file.
     """
     fn, lohi = cite_file_and_spec(cite)
     files = entry.get("files", {})
@@ -307,8 +309,13 @@ def resolve_cite(entry, cite, cache):
             return ("file", m.get("pin_repo") or entry["repo"],
                     m.get("pin_commit") or entry["commit"], p,
                     m.get("sha256"))
-        if exact:
-            cands = exact
+        if not exact:
+            # A directory-qualified cite naming no manifest path must
+            # fail instead of silently remapping by bare basename to
+            # an unrelated file (r36: lib/cardano_swaps/types.ak in
+            # CU-056, lib/types/pool.ak in CU-043).
+            return (None, "unresolved (no manifest path matches %s)" % fn)
+        cands = exact
     if len(cands) == 1:
         p = cands[0]
         m = files[p]
