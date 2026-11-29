@@ -10,7 +10,9 @@
 # Reveal leg fail-closed (sha3_256 unspellable); sentinel disclosed).
 # WIRE SHAPE (verified row-by-row against the fetched original HtlcValidator.scala):
 # WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:14-19 | none @ HtlcValidator.scala:54
-#   (rows 10/11 negative controls: wrong tag-1 datum and absent datum: both REJECT; tag-1 shape deliberately undeclared: no encoder constructor)
+#   (rows 10/11 negative controls: malformed Config-envelope datum
+#   (int committer) and absent datum: both REJECT;
+#   envelope stays Constr 0:4 per :14-19)
 # WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ HtlcValidator.scala:55 | int @ HtlcValidator.scala:55
 #   (row 15 negative control: integer redeemer: both REJECT)
 # ENCODER (original type definitions fixing tag/arity/field order):
@@ -19,7 +21,9 @@
 #   Timeout: committer signs (:60), validity from timeout (:56-60)
 #   Reveal: receiver signs (:65), sha3_256(preimage) == image (:61-66)
 # WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:14-19 | none @ HtlcValidator.scala:54
-#   (rows 10/11 negative controls: wrong tag-1 datum and absent datum: both REJECT; tag-1 shape deliberately undeclared: no encoder constructor)
+#   (rows 10/11 negative controls: malformed Config-envelope datum
+#   (int committer) and absent datum: both REJECT;
+#   envelope stays Constr 0:4 per :14-19)
 # WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) @ HtlcValidator.scala:55 | int @ HtlcValidator.scala:55
 #   (row 15 negative control: integer redeemer: both REJECT)
 #   row 1: HtlcValidator.scala:56-60 (timeout at deadline: both ACCEPT)
@@ -31,7 +35,7 @@
 #   row 7: HtlcValidator.scala:65 (reveal committer signs: both REJECT)
 #   row 8: HtlcValidator.scala:57 finite(0) (infinite lower: both REJECT)
 #   row 9: HtlcValidator.scala:57 finite(0)=0 (sentinel timeout<=0: disclosed)
-#   row 10: HtlcValidator.scala:54 (wrong datum tag: both REJECT)
+#   row 10: HtlcValidator.scala:54 (malformed datum content: both REJECT)
 #   row 11: HtlcValidator.scala:54 getOrFail (no datum: both REJECT)
 #   row 12: HtlcValidator.scala:40-43 (minting purpose: both REJECT)
 #   row 13: HtlcValidator.scala:60 (nobody signs: both REJECT)
@@ -124,9 +128,10 @@ cases = [
     ("timeout, infinite lower, timeout<=0",
      ctx([COM], config(to=0), TIMEOUT, validity=inf_lower()), config(to=0), TIMEOUT,
      "accept", "reject", "HtlcValidator.scala:57 finite(0)=0"),
-    ("wrong datum tag Constr1",
-     ctx([COM], C.Constr(1, (C.b(COM),)), TIMEOUT,
-         validity=C.interval_closed_from(1500)), C.Constr(1, (C.b(COM),)), TIMEOUT,
+    ("malformed datum content (Config envelope, int committer)",
+     ctx([COM], C.Constr(0, (C.i(0), C.b(REC), C.b(IMG), C.i(1000))), TIMEOUT,
+         validity=C.interval_closed_from(1500)),
+     C.Constr(0, (C.i(0), C.b(REC), C.b(IMG), C.i(1000))), TIMEOUT,
      "reject", "reject", "HtlcValidator.scala:54"),
     ("no datum",
      ctx([COM], None, TIMEOUT, validity=C.interval_closed_from(1500)), None, TIMEOUT,
