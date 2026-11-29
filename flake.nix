@@ -174,10 +174,50 @@
           midnightRuntime = config.packages.midnight-runtime;
         };
         packages.default = config.packages.cabol;
+        # The unified five-compiler release package: bin/ holds cabol,
+        # pascard, karda, cardalog and adabasic (all built --profile
+        # release). Only cabol carries the Midnight wrapper env.
+        packages.compilers = config.packages.cabol;
+        # Single-binary views over the unified package, so each compiler
+        # is individually installable/runnable without rebuilding. These
+        # are symlinks into packages.cabol, not separate builds.
+        packages.pascard = pkgs.runCommand "pascard-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/pascard" "$out/bin/pascard"
+        '';
+        packages.karda = pkgs.runCommand "karda-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/karda" "$out/bin/karda"
+        '';
+        packages.cardalog = pkgs.runCommand "cardalog-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/cardalog" "$out/bin/cardalog"
+        '';
+        packages.adabasic = pkgs.runCommand "adabasic-0.1.0-midnight-product" {} ''
+          mkdir -p "$out/bin"
+          ln -s "${config.packages.cabol}/bin/adabasic" "$out/bin/adabasic"
+        '';
         apps.cabol = {
           type = "app";
           program = "${config.packages.cabol}/bin/cabol";
         };
+        apps.pascard = {
+          type = "app";
+          program = "${config.packages.pascard}/bin/pascard";
+        };
+        apps.karda = {
+          type = "app";
+          program = "${config.packages.karda}/bin/karda";
+        };
+        apps.cardalog = {
+          type = "app";
+          program = "${config.packages.cardalog}/bin/cardalog";
+        };
+        apps.adabasic = {
+          type = "app";
+          program = "${config.packages.adabasic}/bin/adabasic";
+        };
+        apps.compilers = config.apps.cabol;
         apps.default = config.apps.cabol;
 
         # The proof runner also needs the SMT solvers on PATH. Keep a single

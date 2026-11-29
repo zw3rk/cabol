@@ -1,3 +1,10 @@
+(rule
+ (targets release_profile.ml)
+ (action
+  (with-stdout-to
+   %{targets}
+   (bash "if [ %{profile} = release ]; then printf 'let is_release = true\n'; else printf 'let is_release = false\n'; fi"))))
+
 (library
  (name cabol_common)
  (public_name cabol.common)
@@ -7,6 +14,8 @@
   hex
   optimization_level
   check_policy
+  debug_env
+  release_profile
   type_expansion
   plutus_v3
   purpose_payload

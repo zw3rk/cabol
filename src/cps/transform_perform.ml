@@ -841,7 +841,7 @@ let rec cps_node_count term =
    the existing traversal and the tree is built identically. *)
 
 let cont_stats_enabled () =
-  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CONT_STATS"
 
 (** Sweep phase timers (lane 42 R4 P1): accumulated [Sys.time] CPU
     seconds per [sweep_shared_continuations] invocation ([scan]:
@@ -990,7 +990,7 @@ let as_bare_exit_transfer exit_conts t =
     statement currently being transformed — the same fallback the
     halt-erase refusal uses. *)
 let refuse_exit_unthreadable ?(site = "?") term =
-  (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+  (match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_REFUSAL_SITE" with
    | Some "1" -> Printf.eprintf "REFUSAL-SITE %s\n%!" site
    | _ -> ());
   let loc =
@@ -1252,12 +1252,12 @@ and append_tracked count ?(force_gate = false) ?(exit_conts = []) term after =
     statement currently being transformed, else unlocated (still a
     refusal, via the generic unsupported-pattern rendering). *)
 let trace_drop site =
-  match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+  match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_REFUSAL_SITE" with
   | Some "1" -> Printf.eprintf "DROP-SITE %s\n%!" site
   | _ -> ()
 
 let refuse_halt_erase ?para ?(site = "?") locs =
-  (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+  (match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_REFUSAL_SITE" with
    | Some "1" -> Printf.eprintf "REFUSAL-SITE %s\n%!" site
    | _ -> ());
   let msg =
@@ -1906,7 +1906,7 @@ let sweep_note_shared n = sweep_last_shared := n
    input unchanged (and records 0 shares). Read per call like the
    other [CABOL_DEBUG_*] knobs; normal builds are unaffected. *)
 let sweep_disabled_by_env () =
-  Sys.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
+  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_NO_SWEEP"
 
 let sweep_suppressed_by_flag = ref false
 
@@ -2190,7 +2190,7 @@ let extend_body_with_recurse ?(exit_conts = []) body_term recursive_call =
           trace_drop "extend-drop-dead-rec";
           body_term
       | None ->
-          (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+          (match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_REFUSAL_SITE" with
            | Some "1" ->
                let s =
                  try Cps_pp.term_to_string body_term
@@ -5341,7 +5341,7 @@ let paragraph_stats paragraph_names raw_bodies entry_stmts =
     compiles stay silent (user ruling 25), so the shipping-budget
     fallback to pasting never leaks a diagnostic. *)
 let maybe_report_punts punts =
-  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_PUNTS" with
+  match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_PERFORM_PUNTS" with
   | Some "1" -> (
       try
         List.iter
@@ -5355,7 +5355,7 @@ let maybe_report_punts punts =
 (** Print one stderr line per paragraph when
     [CABOL_DEBUG_PERFORM_SIZES=1]. No output otherwise. *)
 let maybe_report_paragraph_sizes ~paragraph_names ~raw_bodies ~entry_stmts =
-  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_SIZES" with
+  match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_PERFORM_SIZES" with
   | Some "1" -> (
       try
         let stats, converged =
@@ -5567,7 +5567,7 @@ and stmts_bulk ss =
     (0, 0) ss
 
 let call_budget () =
-  match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
+  match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_PERFORM_CALL_BUDGET" with
   | None -> default_call_budget
   | Some s -> (
       match int_of_string_opt (String.trim s) with
@@ -7612,7 +7612,7 @@ let return_app k results =
     written-only names pass the raw chain (never consumed through a
     name, so no unwrap is needed or valid). *)
 let build_call ~ctx ?site spec rest =
-  (match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
+  (match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_PERFORM_CALLS" with
   | Some "1" ->
       Printf.eprintf "PERFORM-CALL %s params=[%s]\n%!" spec.pname
         (String.concat ";" spec.params)
@@ -7834,7 +7834,7 @@ let build_call ~ctx ?site spec rest =
           else build_args ps (fun args -> k (chain :: args))
   in
   build_args spec.params (fun arg_terms ->
-      (match Sys.getenv_opt "CABOL_DEBUG_PERFORM_CALLS" with
+      (match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_PERFORM_CALLS" with
       | Some "1" ->
           let show_arg = function
             | TVar v -> "var:" ^ v

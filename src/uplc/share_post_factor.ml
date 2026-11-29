@@ -662,7 +662,7 @@ let rec binders_along term steps acc =
 (** Default-off progress notes under the same flag as the factoring
     census ([CABOL_DEBUG_UPLC_SHARE_STATS=1]): one line per take (and,
     in round 0 only, one line per refused group). *)
-let stats_enabled () = Sys.getenv_opt "CABOL_DEBUG_UPLC_SHARE_STATS" = Some "1"
+let stats_enabled () = Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_UPLC_SHARE_STATS"
 
 (** Last bound failure, for the default-off progress notes: how many
     steps were walked and what stopped the walk. Debug-only. *)

@@ -1,4 +1,5 @@
-# The executable and its Midnight closure are usable outside a source checkout.
+# The five locked forward compiler executables and, for `cabol`, its Midnight
+# product closure. Usable outside a source checkout.
 { lib, ocamlPackages, makeWrapper, bash, python3, midnightTools, midnightRuntime }:
 ocamlPackages.buildDunePackage {
   pname = "cabol";
@@ -13,11 +14,19 @@ ocamlPackages.buildDunePackage {
     digestif zarith yojson ppx_deriving ppx_sexp_conv sexplib
     ppx_yojson_conv ppx_yojson_conv_lib
   ];
-  # Build only the public compiler executable. Other project tools have separate
-  # workflows and do not belong to the Midnight product closure.
+  # Build all five locked forward compiler executables with the release
+  # profile. Release builds ignore every CABOL_DEBUG_* diagnostic/behaviour
+  # knob (see src/common/debug_env.mli), so the installed compilers are pure
+  # functions of their inputs. Other project tools have separate workflows
+  # and do not belong to the Midnight product closure.
   buildPhase = ''
     runHook preBuild
-    dune build -j 1 src/cabol.exe
+    dune build -j 1 --profile release \
+      src/cabol.exe \
+      src/pascard/pascard_main.exe \
+      src/karda/karda_main.exe \
+      src/cardalog/cardalog_main.exe \
+      src/adabasic/adabasic_main.exe
     runHook postBuild
   '';
   doCheck = false; # Controller gates exercise the assembled installed product.
@@ -25,6 +34,10 @@ ocamlPackages.buildDunePackage {
     runHook preInstall
     mkdir -p "$out/bin"
     install -m755 _build/default/src/cabol.exe "$out/bin/cabol"
+    install -m755 _build/default/src/pascard/pascard_main.exe "$out/bin/pascard"
+    install -m755 _build/default/src/karda/karda_main.exe "$out/bin/karda"
+    install -m755 _build/default/src/cardalog/cardalog_main.exe "$out/bin/cardalog"
+    install -m755 _build/default/src/adabasic/adabasic_main.exe "$out/bin/adabasic"
     wrapProgram "$out/bin/cabol" \
       --prefix PATH : ${lib.makeBinPath [ python3 bash ]} \
       --set-default CABOL_MIDNIGHT_RUNTIME_RUNNER ${midnightRuntime}/bin/cabol-midnight-runtime \
@@ -33,7 +46,7 @@ ocamlPackages.buildDunePackage {
     runHook postInstall
   '';
   meta = {
-    description = "CABOL compiler with the pinned Midnight product runtime";
+    description = "CABOL compilers (cabol, pascard, karda, cardalog, adabasic) with the pinned Midnight product runtime";
     license = lib.licenses.mit;
     mainProgram = "cabol";
     platforms = lib.platforms.unix;
