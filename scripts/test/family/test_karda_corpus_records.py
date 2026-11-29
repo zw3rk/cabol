@@ -72,5 +72,99 @@ class FindCitedFileTest(unittest.TestCase):
             w.assert_not_called()
 
 
+class StrictTieTest(unittest.TestCase):
+    """Lane 90 r42 (review r42): only a kinds-exact tie exempts a row
+    from the kind-prefix reason check.
+
+    A loose kind-less tie (bare tag or arity mention) still satisfies
+    the tie rule itself, but the row's non_wire reason is verified.
+    These tests pin the loose/strict split on synthetic blocks.
+    """
+
+    def test_exact_kinds_tie_is_strict(self):
+        blocks = ["Constr 0 [B, I] is the disclosed datum class; "
+                  "the row verdict matches."]
+        shape = {"tag": 0, "fields": ["B", "I"]}
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+    def test_kindless_arity_tie_is_loose_only(self):
+        # "2-field" ties any 2-field shape loosely, but states no
+        # kinds, so a kind-mismatched forgery keeps facing the
+        # kind-prefix rule.
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/2-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 0, "fields": ["B", "B"]}
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+    def test_kindless_tag_tie_is_loose_only(self):
+        blocks = ["tag-1 datums are disclosed, all fail-closed; "
+                  "the row verdict matches."]
+        shape = {"tag": 1, "fields": ["B", "B"]}
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+    def test_novel_tag_ties_neither(self):
+        # "three-field" ties the novel tag-3 shape loosely (arity
+        # only), but states no kinds, so the strict tie refuses it.
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/three-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 3, "fields": ["I", "B", "B"]}
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+    def test_verdict_mismatch_ties_neither(self):
+        blocks = ["Constr 0 [B, I] is the disclosed datum class; "
+                  "all fail-closed."]
+        shape = {"tag": 0, "fields": ["B", "I"]}
+        # MATCH row (expect == artifact) needs match language.
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+
+class CommentedWireSpanTest(unittest.TestCase):
+    """Lane 90 r42 (review r42): a declaration that only exists inside
+    a comment anchors no wire span — the cite derives no shapes.
+    """
+
+    def test_commented_scala_case_class_anchors_nothing(self):
+        full = ("class BettingValidatorTest extends AnyFunSuite:\n"
+                "    /*\n"
+                "    case class TestCase(\n"
+                "        expiration: PosixTime\n"
+                "    ):\n"
+                "     */\n"
+                "    test(\"init\"):\n")
+        frag = "    case class TestCase(\n"
+        self.assertIsNone(rec.wire_decl_span(full, frag, ".scala"))
+        ok, _ = rec.derive_datum_shapes(
+            rec._strip_comments(frag, ".scala"), ".scala")
+        self.assertFalse(ok)
+
+    def test_live_scala_case_class_still_spans(self):
+        full = ("case class VestingDatum(\n"
+                "    lockUntil: PosixTime,\n"
+                "    owner: PubKeyHash,\n"
+                "    beneficiary: PubKeyHash\n"
+                ")\n")
+        frag = "    case class VestingDatum(\n"
+        span = rec.wire_decl_span(full, frag, ".scala")
+        self.assertIsNotNone(span)
+        ok, shapes = rec.derive_datum_shapes(span, ".scala")
+        self.assertTrue(ok)
+        self.assertEqual(shapes, [{"tag": 0, "fields": ["I", "B", "B"]}])
+
+
 if __name__ == "__main__":
     unittest.main()

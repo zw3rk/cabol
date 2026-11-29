@@ -991,28 +991,34 @@ def wire_decl_span(full, frag, ext):
     if ext in (".scala", ".java"):
         # Lane 90 r41: match declarations on comment-stripped text so
         # a /* */-commented test type cannot anchor a wire span.
+        # Lane 90 r42 (review r42): the full-tree lookup is stripped
+        # too — a declaration that only exists inside a comment (the
+        # commented-out TestCase) anchors nothing, so the cite
+        # derives no shapes. The span is read off stripped text;
+        # derive_datum_shapes strips again (idempotent).
         kw = r"case\s+class|record"
         m = re.search(r"(?:%s)\s+(\w+)\s*\(" % kw,
                       _strip_comments(frag, ext))
         if not m:
             return None
+        stripped = _strip_comments(full, ext)
         m2 = re.search(r"(?:%s)\s+%s\s*\(" % (kw, re.escape(m.group(1))),
-                        full)
+                        stripped)
         if not m2:
             return None
         start = m2.end() - 1
         depth = 0
-        for j, ch in enumerate(full[start:]):
+        for j, ch in enumerate(stripped[start:]):
             if ch == "(":
                 depth += 1
             elif ch == ")":
                 depth -= 1
                 if depth == 0:
-                    span = full[m2.start():start + j + 1]
+                    span = stripped[m2.start():start + j + 1]
                     if ext == ".scala":
                         aliases = "\n".join(
                             re.findall(r"^type\s+\w+\s*=\s*\w+.*$",
-                                       full, re.M))
+                                       stripped, re.M))
                         if aliases:
                             span = aliases + "\n" + span
                     return span
@@ -1462,7 +1468,7 @@ def disclosure_blocks(root, row, u):
 
 
 def row_tied_to_disclosure(blocks, shape, expect, artifact,
-                           wire_tag=None):
+                           wire_tag=None, require_kinds=False):
     """A non_wire row ties to a disclosed datum class.
 
     Lane 90 r41 (review r40 B3): every non-wire datum shape must be an
@@ -1476,6 +1482,11 @@ def row_tied_to_disclosure(blocks, shape, expect, artifact,
     Unwired-probe rows on an empty wire are exempt (the empty-wire rule
     governs them). `wire_tag` grounds `canonical-minus-1` prose to the
     derived wire tag minus one.
+    Lane 90 r42 (review r42): `require_kinds` keeps only ties through
+    a mention stating the row's exact kinds. Kind-less mentions (a
+    bare tag or arity) tie loosely — enough for the tie rule itself,
+    but not a ground for skipping the kind-prefix reason check: only
+    a disclosed exact-kinds class exempts a row from it.
     """
     tag = shape.get("tag") if isinstance(shape, dict) else None
     kinds = tuple(shape.get("fields", [])) if isinstance(shape, dict) \
@@ -1496,6 +1507,9 @@ def row_tied_to_disclosure(blocks, shape, expect, artifact,
             if marity is not None and marity != arity:
                 continue
             if mkinds is not None and tuple(mkinds) != kinds:
+                continue
+            if require_kinds and (mkinds is None or
+                                  tuple(mkinds) != kinds):
                 continue
             if is_match and not match_w:
                 continue
@@ -1910,9 +1924,11 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
         # flag fails). Lane 90 r41 (review r40 B3): every non-wire
         # datum shape must additionally tie to an actually disclosed
         # class in the unit's disclosure scope — an undisclosed shape
-        # fails even when the spec row is self-consistent. A tied row
-        # is exempt from the kind-prefix rule (the disclosure, verified
-        # against the executed original, grounds the deviation).
+        # fails even when the spec row is self-consistent. Lane 90 r42
+        # (review r42): only a kinds-exact tie (the disclosure states
+        # the row's exact kinds) exempts the row from the kind-prefix
+        # rule. A loosely tied row still satisfies the tie, but its
+        # reason faces the kind-prefix check like any untied shape.
         if derived is not None:
             norm = {"tag": shape.get("tag"),
                     "fields": list(shape.get("fields", []))}
@@ -1944,6 +1960,12 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
                 tied = exempt or row_tied_to_disclosure(
                     tie_blocks, norm, brow.get("expect"),
                     brow.get("artifact"), wire_tag)
+                # Lane 90 r42 (review r42): a loose kind-less tie does
+                # not exempt the row from the kind-prefix reason check
+                # — only a disclosed exact-kinds class does.
+                strict = exempt or (tied and row_tied_to_disclosure(
+                    tie_blocks, norm, brow.get("expect"),
+                    brow.get("artifact"), wire_tag, require_kinds=True))
                 if tied and reason != "unwired-probe":
                     tied_names.add(name)
                 if not tied and not exempt:
@@ -1954,7 +1976,7 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
                          "the derived original wire and carries no "
                          "non_wire reason from %s (got %r)"
                          % (name, norm, "/".join(NON_WIRE_REASONS), flag))
-                elif exempt or not tied:
+                elif exempt or not strict:
                     err = check_non_wire_reason(reason, norm, derived)
                     if err:
                         fail(u, "battery", "spec row %s non_wire %r: %s"
