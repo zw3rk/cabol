@@ -201,7 +201,7 @@ Interim reference only: 775-row boundary sweep HOLD at the verified
 base (Lane 88 r19); Blaster registry 0/24 product-closed
 (`formal proofs: none current`, `lode/BLASTER_STATUS.json` generated
 2026-09-30); gate timing characterized controller-internally at MAIN
-(`.controller/timing/MEASUREMENTS.md`: whole-tree wall 9208 s under
+(controller-internal timing, not a tracked repo path: whole-tree wall 9208 s under
 load, 10.2x the 900 s gate; standalone bottleneck reruns killed by
 timeout bounds under load; no idle-machine baseline). Doc/register audits:
 `make test-register-numbers` green at the verified base;

@@ -67,7 +67,7 @@ CABOL includes a full-featured Language Server that provides IDE support.
 The LSP server can be started with:
 
 ```bash
-dune exec bin/cabol-lsp
+dune exec cabol-lsp
 ```
 
 The server communicates via stdin/stdout using the Language Server Protocol.
@@ -204,7 +204,7 @@ COPY templates/datum
 Use the `-I` flag to specify copybook directories:
 
 ```bash
-dune exec bin/cabol -- compile -I copybooks contract.cabol -o contract.uplc
+dune exec cabol -- compile -I copybooks contract.cabol -o contract.uplc
 ```
 
 ### Compilation
@@ -212,19 +212,19 @@ dune exec bin/cabol -- compile -I copybooks contract.cabol -o contract.uplc
 Compile CABOL to UPLC:
 
 ```bash
-dune exec bin/cabol -- compile contract.cabol -o contract.uplc
+dune exec cabol -- compile contract.cabol -o contract.uplc
 ```
 
 With optimization:
 
 ```bash
-dune exec bin/cabol -- compile contract.cabol -o contract.uplc -O2
+dune exec cabol -- compile contract.cabol -o contract.uplc -O2
 ```
 
 With copybook paths:
 
 ```bash
-dune exec bin/cabol -- compile -I copybooks -I lib contract.cabol -o contract.uplc
+dune exec cabol -- compile -I copybooks -I lib contract.cabol -o contract.uplc
 ```
 
 ### Testing
@@ -238,22 +238,20 @@ dune test
 Run LSP tests:
 
 ```bash
-dune exec test/lsp/test_lsp_basic.exe
+make test-lsp
 ```
 
 ## Project Structure
 
 ```
 cabol/
-├── bin/                 # Executable entry points
-│   ├── cabol.ml        # Main compiler CLI
-│   └── cabol-lsp/      # LSP server executable
 ├── src/
+│   ├── cabol.ml        # Main compiler CLI (`dune exec cabol`)
+│   ├── lsp/            # LSP server (`dune exec cabol-lsp`)
 │   ├── parser/         # CABOL parser and lexer
 │   ├── common/         # AST and common types
 │   ├── cps/            # CPS transformation
-│   ├── uplc/           # UPLC code generation
-│   └── lsp/            # Language Server implementation
+│   └── uplc/           # UPLC code generation
 ├── editors/
 │   └── vscode/         # VSCode extension
 ├── examples/           # Example CABOL contracts
