@@ -2787,6 +2787,24 @@ def original_tree(cache, repo, commit):
     return dest
 
 
+# Basename index per cached tree (perf): find_cited_file runs once per
+# cited file, and a cold os.walk of a large originals tree on every call
+# pushes --check past its 300s budget. Each tree is walked once; hit
+# order matches a fresh walk, so resolution is unchanged.
+_CITED_FILE_INDEX = {}
+
+
+def _cited_file_index(treedir):
+    index = _CITED_FILE_INDEX.get(treedir)
+    if index is None:
+        index = {}
+        for dirpath, dirnames, files in os.walk(treedir):
+            for name in files:
+                index.setdefault(name, []).append(os.path.join(dirpath, name))
+        _CITED_FILE_INDEX[treedir] = index
+    return index
+
+
 def find_cited_file(treedir, base, oracle_path=None):
     """Basename lookup in the cached tree. A qualified cite
     (<dir>/<base>:<lines>) resolves under the tree directly. Otherwise
@@ -2797,10 +2815,7 @@ def find_cited_file(treedir, base, oracle_path=None):
     if "/" in base:
         cand = os.path.join(treedir, base)
         return cand if os.path.isfile(cand) else None
-    hits = []
-    for dirpath, dirnames, files in os.walk(treedir):
-        if base in files:
-            hits.append(os.path.join(dirpath, base))
+    hits = list(_cited_file_index(treedir).get(base, ()))
     if len(hits) == 1:
         return hits[0]
     if oracle_path:
