@@ -17,6 +17,19 @@ let unique xs = if List.length xs <> List.length (List.sort_uniq String.compare 
 let name s =
   if s = "" || not (String.for_all (function 'a'..'z'|'A'..'Z'|'0'..'9'|'_'|'-' -> true | _ -> false) s)
      || List.mem s ["__proto__";"constructor";"prototype"] then fail "Unsafe identifier"
+(* Wire ids may carry the stale-duplication suffix the emitter produces
+   (exec_ir_emit dup_emitted_row renders "<wire>#<n>"); that shape is
+   pinned by the stale-dup test and goldens. Wire ids travel as JSON
+   strings only and never become JS identifiers, so '#' is safe exactly
+   in the emitted "<base>#<n>" shape; every other name keeps [name]. *)
+let wire_id s =
+  match String.split_on_char '#' s with
+  | [base; suffix] when base <> "" && suffix <> "" ->
+      name base;
+      if not (String.for_all (function '0'..'9' -> true | _ -> false) suffix)
+      then fail "Unsafe wire identifier"
+  | [single] -> name single
+  | _ -> fail "Unsafe wire identifier"
 let rec json_safe = function
   | `Assoc xs -> unique (List.map fst xs); List.iter (fun (k,v) -> if List.mem k ["__proto__";"constructor";"prototype"] then fail "Unsafe object key"; json_safe v) xs
   | `List xs -> List.iter json_safe xs
@@ -136,7 +149,7 @@ let validate ~abi ~exec = try
     same(ss "returnType" entry) (ss "returnType" c);
     let wires=ls "wires" c in unique(List.map(ss "id") wires);
     let wiretypes=List.map(fun w->let id=ss "id" w and t=dtype w in
-      name id;same(ss "type" w) t;(match get "constant" w with `Null->()|j->value t j);id,t) wires in
+      wire_id id;same(ss "type" w) t;(match get "constant" w with `Null->()|j->value t j);id,t) wires in
     let wt id=match List.assoc_opt id wiretypes with Some t->t|None->fail "Unknown execution wire" in
     let ref_type j=wt(ss "wire" j) in
     let public=ls "publicInputs" c and args=ls "publicArgs" entry in

@@ -177,11 +177,11 @@
                 15 EPHEMERAL-PUBLIC-KEY PIC X(32) USAGE BYTE-STRING.
       *    proofs: a list of Proof = Constr 0 [pi_a, pi_b, pi_c]
       *    records (ByteArray x 3, unbounded on the source type).
-             10 PROOFS         OCCURS DYNAMIC.
-                15 PROOF       USAGE DATA TAG 0. *> pair-less record
-                   20 PROOF-PI-A USAGE DATA.  *> ByteArray
-                   20 PROOF-PI-B USAGE DATA.  *> ByteArray
-                   20 PROOF-PI-C USAGE DATA.  *> ByteArray
+      *    The whole list is one flat dynamic leaf (lane-64
+      *    CBL-82 refuses a subscripted descent through a DYNAMIC
+      *    group): PROOFS (1) is the head Proof record.
+             10 PROOFS         USAGE DATA
+                OCCURS DYNAMIC. *> Proof = Constr 0 [pi_a, pi_b, pi_c]
       *
       * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
           05 SPENDING-INFO     USAGE DATA TAG SPENDING.
@@ -199,13 +199,17 @@
       *    1. The proofs list must be non-empty: the source takes
       *       the head with an expect (zk_login.ak 65), which
       *       rejects the empty list. No list-length intrinsic
-      *       exists (CBL-25); the head leaf is materialized by a
-      *       self-equality probe — the subscript faults on the
-      *       empty list (the expect's rejection) and the
-      *       returned self-match is the expect's success arm
-      *       (CU-085 probe idiom).
+      *       exists (CBL-25); the head record is materialized by
+      *       a self-equality probe on the flat dynamic leaf —
+      *       the subscript faults on the empty list (the
+      *       expect's rejection) and the returned self-match is
+      *       the expect's success arm (CU-085 probe idiom, now
+      *       spelling the head Proof record instead of the
+      *       pi_a leaf: the groth16 leg below never consumes
+      *       pi_a, since verification is not verifiable on this
+      *       surface and every path reaching it rejects).
            CALL "data-equals"
-              USING PROOF-PI-A (1) PROOF-PI-A (1)
+              USING PROOFS (1) PROOFS (1)
                  RETURNING WS-HEAD-PROBE
       *
       *    2. The ephemeral key must have signed this transaction
