@@ -115,6 +115,17 @@ let eval_pluc uplc_file ctx_arg =
 
 (* ── aiken uplc eval evaluator (for Aiken contracts) ───────────────── *)
 
+(* Aiken binary under test: `aiken` from the nix devShell (see flake.nix
+ * devShells.default), overridable via the AIKEN environment variable —
+ * the same convention as scripts/compile_aiken_references.sh. Invoking
+ * `nix run nixpkgs#aiken` per evaluation is registry-dependent and slow,
+ * so the suite requires the binary directly on PATH (checked loudly in
+ * check_prerequisites below). *)
+let aiken_cmd =
+  match Sys.getenv_opt "AIKEN" with
+  | Some c when String.trim c <> "" -> String.trim c
+  | _ -> "aiken"
+
 (* Evaluate a UPLC file with aiken uplc eval, passing ScriptContext.
  * aiken uplc eval outputs JSON on success: {"result": "...", "cpu": N, "mem": N}
  * On failure: exits with code 1 and error on stderr. *)
@@ -122,7 +133,7 @@ let eval_aiken uplc_file ctx_arg =
   if not (Sys.file_exists uplc_file) then
     Error (Printf.sprintf "File not found: %s" uplc_file)
   else
-    let cmd = Printf.sprintf "nix run nixpkgs#aiken -- uplc eval %s %s"
+    let cmd = Printf.sprintf "%s uplc eval %s %s" aiken_cmd
       (Filename.quote uplc_file) (Filename.quote ctx_arg) in
     let (exit_code, stdout_s, _stderr_s) = run_command cmd in
     if exit_code = 0 then begin
@@ -752,7 +763,13 @@ let check_prerequisites _ctx =
   (* Verify pluc is available *)
   let (exit_code, _, _) = run_command "pluc --version" in
   if exit_code <> 0 then
-    assert_failure "pluc not found in PATH (enter nix develop shell)"
+    assert_failure "pluc not found in PATH (enter nix develop shell)";
+  (* Verify aiken is available: without it every eval_aiken would report
+     Reject and all accept-corner equivalences would fail opaquely. *)
+  let (aiken_code, _, _) = run_command (aiken_cmd ^ " --version") in
+  if aiken_code <> 0 then
+    assert_failure (Printf.sprintf
+      "%s not found in PATH (enter nix develop shell)" aiken_cmd)
 
 (* ── Test suite ────────────────────────────────────────────────────── *)
 

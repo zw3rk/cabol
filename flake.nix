@@ -283,6 +283,10 @@
             # Plutus VM (for testing UPLC output)
             pluc.packages.${system}.pluc
 
+            # Aiken (for cross-implementation equivalence tests in
+            # test/equivalence; pkgs.aiken is in nixos-25.05)
+            aiken
+
             # Build tools
             gnumake
             elan
