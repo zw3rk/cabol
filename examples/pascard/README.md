@@ -138,24 +138,15 @@ Historical v1 line DSL, Wirth/teaching Pascal, and residual `require-tx-*`
 samples live under [`legacy/`](legacy/README.md). They are **not** compiled
 by the Makefile or the public CLI.
 
-## Library path
+## Test suite
 
 ```bash
 make test-pascard
 ```
 
-```ocaml
-open Cabol_pascard
-
-let out =
-  Pascard.compile_file "examples/pascard/shared_signer.pascard"
-in
-match out.artifacts with
-| Some arts -> print_endline arts.uplc_text
-| None ->
-    List.iter print_endline
-      (List.map Cabol_backend.Diagnostic.to_string out.diagnostics)
-```
+The OCaml libraries are internal; use the CLI. No library API is a
+release guarantee. Program against `pascard compile|check|parse` and
+the UPLC artifacts they write (see CLI above).
 
 ## Related docs
 
