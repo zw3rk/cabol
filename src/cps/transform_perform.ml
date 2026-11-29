@@ -5965,110 +5965,17 @@ let lane76_loop_exit_writes ctx body mutated =
   List.sort_uniq String.compare
     (mutated @ collect_repr_exit_writes ctx body)
 
-(** Lane 86 r33: whether a TEST AFTER VARYING body writes the loop
-    counter through a checked arithmetic arm — ADD/SUBTRACT to the
-    counter with an ON/NOT ON SIZE ERROR clause, or a COMPUTE to
-    the counter with a clause whose expression reads the counter.
-    That shape mis-threads the counter in the arm exit pack (the
-    post-test wrapper observes the pre-body counter, so an
-    entry-true UNTIL exits after the first bodies with a spurious
-    value instead of diverging as COBOL does; open lane-86 r8 B1
-    arm-counter class). Sibling shapes are unaffected and stay
-    allowed: unchecked counter writes (diverge correctly), checked
-    writes that do not read the counter (diverge correctly), and
-    TEST BEFORE loops. Nested loops are their own scope (each
-    TEST AFTER loop checks its own body): the scan descends
-    through same-iteration control flow (IF, EVALUATE, SEARCH and
-    checked-statement arms) but stops at nested loop statements,
-    so a nested loop writing an outer counter through arms stays
-    a known gap. *)
-let lane86_test_after_arm_counter_hit varying body =
-  let is_counter id = Transform_expr.same_ident id varying in
-  let rec operand_reads = function
-    | Cabol_common.Ast.OpIdentifier id -> is_counter id
-    | Cabol_common.Ast.OpQualified (f, r) -> is_counter f || is_counter r
-    | Cabol_common.Ast.OpQualifiedMulti (f, rest) ->
-        is_counter f || List.exists is_counter rest
-    | Cabol_common.Ast.OpArrayAccess (id, subs) ->
-        is_counter id || List.exists operand_reads subs
-    | Cabol_common.Ast.OpQualifiedArray (f, r, subs) ->
-        is_counter f || is_counter r || List.exists operand_reads subs
-    | Cabol_common.Ast.OpFunctionCall (_, args) ->
-        List.exists operand_reads args
-    | Cabol_common.Ast.OpLiteral _ | Cabol_common.Ast.OpInteger _
-    | Cabol_common.Ast.OpDecimal _ | Cabol_common.Ast.OpBool _ ->
-        false
-  and expr_reads = function
-    | Cabol_common.Ast.AEOperand op -> operand_reads op
-    | Cabol_common.Ast.AEBinary (l, _, r) ->
-        expr_node_reads l || expr_node_reads r
-    | Cabol_common.Ast.AELengthOf id -> is_counter id
-  and expr_node_reads enode = expr_reads enode.node
-  and dest_is_counter = function
-    | Cabol_common.Ast.OpIdentifier id -> is_counter id
-    | Cabol_common.Ast.OpArrayAccess (id, _) -> is_counter id
-    | _ -> false
-  and arms_hit = function
-    | None -> false
-    | Some ss -> stmts_hit ss
-  and stmts_hit = function
-    | [] -> false
-    | s :: rest -> stmt_hit s || stmts_hit rest
-  and stmt_hit s =
-    match s.node with
-    | Cabol_common.Ast.PerformStmt _ -> false
-    | Cabol_common.Ast.AddStmt { dest; on_size_error; not_on_size_error; _ }
-    | Cabol_common.Ast.SubtractStmt { dest; on_size_error; not_on_size_error; _ }
-      ->
-        (dest_is_counter dest
-        && (on_size_error <> None || not_on_size_error <> None))
-        || arms_hit on_size_error
-        || arms_hit not_on_size_error
-    | Cabol_common.Ast.ComputeStmt
-        { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
-        ((is_counter dest || List.exists is_counter extra_dests)
-        && (on_size_error <> None || not_on_size_error <> None)
-        && expr_node_reads expr)
-        || arms_hit on_size_error
-        || arms_hit not_on_size_error
-    | Cabol_common.Ast.IfStmt { then_stmts; else_stmts; _ } ->
-        stmts_hit then_stmts
-        || (match else_stmts with None -> false | Some ss -> stmts_hit ss)
-    | Cabol_common.Ast.EvaluateStmt { when_clauses; when_other; _ } ->
-        List.exists (fun (_, ss) -> stmts_hit ss) when_clauses
-        || (match when_other with None -> false | Some ss -> stmts_hit ss)
-    | Cabol_common.Ast.EvaluateMatchingStmt { arms; when_other; _ } ->
-        List.exists (fun arm -> stmts_hit arm.arm_stmts) arms
-        || (match when_other with None -> false | Some ss -> stmts_hit ss)
-    | Cabol_common.Ast.SearchStmt
-        (Cabol_common.Ast.SearchBasic { at_end; when_clauses; _ }) ->
-        stmts_hit at_end
-        || List.exists (fun (_, ss) -> stmts_hit ss) when_clauses
-    | Cabol_common.Ast.SearchStmt
-        (Cabol_common.Ast.SearchAll { at_end; when_clause = (_, ss); _ }) ->
-        stmts_hit at_end || stmts_hit ss
-    | _ -> false
-  in
-  stmts_hit body
-
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option)
     ?(test_after = false)
     ctx ~rest_stmts ?cps_rest varying from by until body =
-  (* Lane 86 r33: a TEST AFTER body that writes the loop counter
-     through a checked arithmetic arm mis-threads the counter in
-     the arm exit pack (the post-test wrapper observes the
-     pre-body counter, so an entry-true UNTIL exits spuriously
-     instead of diverging as COBOL does). Refuse loudly rather
-     than silently miscompile; the open lane-86 r8 B1 arm-counter
-     class stays on the backlog. *)
-  if test_after && lane86_test_after_arm_counter_hit varying body then
-    Error.raise_located !Utils.current_stmt_loc
-      ("error: [CBL-86] WITH TEST AFTER VARYING " ^ varying
-     ^ " writes its own counter through an ON/NOT ON SIZE ERROR arm: \
-        the arm exit pack cannot thread the counter reads (open \
-        lane-86 r8 B1 arm-counter class); restructure the loop to step \
-        the counter outside checked statements");
+  (* Lane 86 r34 (review r33 B1): the r33 [CBL-86] refusal of a TEST
+     AFTER body that writes the loop counter through a checked
+     arithmetic arm is lifted (scan removed with it) — main compiles
+     these programs to the COBOL value (t06/t12 = 306), and the
+     restored body-test-step order threads the counter reads through
+     the arm exit pack. If a true soundness gap resurfaces,
+     re-verify t01..t13 + y12. *)
   let rest_stmts_fn =
     match tail_stmts with Some f -> f | None -> transform_stmts
   in
@@ -6205,15 +6112,16 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
         | None -> false)
     | _ -> false
   in
-  (* Hoist the FROM and BY conversions out of the fix spine: the
-     loop-entry application stays a bare [TApp] over trivial
-     arguments (the shape the completion-point threading analyses),
-     and the per-iteration step keeps its historical [PAdd] form
-     over a variable. Conversion binds run at most once per site,
-     and only when the operand scale differs from the counter scale
-     (or an unsigned counter needs the absolute value); a fully
-     integer loop binds nothing new. Hoisting also evaluates BY once
-     at loop entry. *)
+  (* Hoist the FROM conversion out of the fix spine: the loop-entry
+     application stays a bare [TApp] over trivial arguments (the
+     shape the completion-point threading analyses). The conversion
+     bind runs at most once per site, and only when the operand scale
+     differs from the counter scale (or an unsigned counter needs the
+     absolute value); a fully integer loop binds nothing new.
+     Lane 86 r34 (review r33 B3): BY is NOT hoisted — COBOL re-reads
+     the BY expression at every step, so the conversion runs inside
+     the per-iteration step below (a field the body writes steps with
+     its current value, not its entry value). *)
   let from_verbatim =
     from_scale = counter_slots && counter_tens = 0
     && ((not counter_unsigned) || from_nonneg)
@@ -6235,19 +6143,15 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
               t )),
         TVar from_var )
   in
-  let by_wrap, by_step =
-    if by_verbatim then ((fun t -> t), by_term)
+  (* Lane 86 r34 (review r33 B3): no entry wrap for BY — the step
+     below converts the freshly-read BY value every iteration. *)
+  let by_wrap = (fun t -> t) in
+  let by_step_per_iter k =
+    if by_verbatim then k by_term
     else
-      let by_var = fresh_var "vryby" in
       let by_inner = fresh_var "vryby_v" in
-      ( (fun t ->
-          TLet
-            ( by_var,
-              Transform_expr.lane86_convert_scale ~abs:false by_term
-                by_scale counter_slots counter_tens by_inner (fun v ->
-                  TVar v),
-              t )),
-        TVar by_var )
+      Transform_expr.lane86_convert_scale ~abs:false by_term by_scale
+        counter_slots counter_tens by_inner (fun v -> k (TVar v))
   in
 
   (* Lane 86 r3 (review r2 F3): handler-body writes are loop-carried
@@ -6479,14 +6383,14 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      forming the continue-join body. [recurse] is the self
      application inside the kernel, or the whole-loop application
      ([loop_var]) in the continue join outside the fix spine.
-     BEFORE: step then recurse. AFTER (lane 86 r33): step the
-     counter, then test the stepped value and exit-or-recurse —
-     the COBOL body-step-test order (review r30 y12: 230), so an
-     initially-false condition runs the same bodies as TEST
-     BEFORE. The lane 44 r9 shape tested the pre-step counter
-     (one body too many, and entry-true UNTILs terminated instead
-     of diverging). This one site serves both normal completion
-     and the CYCLE continue join. *)
+     BEFORE: step then recurse. AFTER (lane 86 r34): test the
+     pre-step counter, exit-or-step-and-recurse — the COBOL
+     body-test-step order (GnuCOBOL §7.8.29.3; review r30 y12: 330),
+     so an initially-true condition still runs the body once. The
+     r33 shape stepped before testing (one body too few, and
+     entry-crossing UNTILs diverged instead of terminating). This
+     one site serves both normal completion and the CYCLE continue
+     join. *)
   (* Lane 69 r13 (review r12 B1): the test-after exit arm runs
      after the loop — tag it with the body's reaching
      installations. The body is lowered after this closure is
@@ -6499,23 +6403,25 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     let inc_result = fresh_var "inc_result" in
     let step recurse =
       let t =
-        TLet (counter_var,
-          TLetCont (k_inc, [inc_result], TVar inc_result,
-            TPrimApp (PAdd, [mk_var counter_var; by_step], k_inc)),
-          recurse)
+        by_step_per_iter (fun by_v ->
+            TLet (counter_var,
+              TLetCont (k_inc, [inc_result], TVar inc_result,
+                TPrimApp (PAdd, [mk_var counter_var; by_v], k_inc)),
+              recurse))
       in
       tag_counter t;
       t
     in
     if test_after then (
-      (* Lane 86 r33 (ADDENDUM 17(1) completion): COBOL tests the
-         stepped counter — body, step, test — so the exit observes
-         the post-step value and an initially-false condition runs
-         the same bodies as TEST BEFORE (which differs only by
-         testing before the first body). The previous
-         body-test-step order ran one body too many (review r30
-         y12: 330 where COBOL gives 230). *)
-      let t = step (TIf (until_cond, !until_exit_ref, recurse)) in
+      (* Lane 86 r34 (review r33 B1): COBOL tests BEFORE stepping —
+         body, test, step-if-false (GnuCOBOL Programmer's Guide
+         §7.8.29.3, VARYING steps A–F) — so the exit observes the
+         pre-step counter, an initially-true condition still runs the
+         body once, and a condition the step would skip past still
+         terminates. The r33 body-step-test order ran one body too
+         few (review r30 y12: 230 where COBOL and main give 330) and
+         diverged where COBOL terminates. *)
+      let t = TIf (until_cond, !until_exit_ref, step recurse) in
       Utils.cbl84_record_loop_exit t !loop_exits_slot;
       t)
     else step recurse
@@ -11459,6 +11365,334 @@ let rec term_contains_phys needle hay =
   | THalt t -> term_contains_phys needle t
   | TValue _ | TVar _ | TError _ -> false
 
+(** Lane 86 r34 (review r33 B2): repair lane-86 join continuations
+    ([lane86join_k_*], built by [lane86_share_join_rest]) over a fully
+    lowered body. Extracted from [resolve_function_markers] (which keeps
+    calling it for shared-function bodies) so the main entry body — which
+    never passes through marker resolution — gets the same repair: a join
+    whose arm stores a loop-carried name the body reads must carry that
+    name as a parameter, or the store goes dead and the loop keeps stale
+    state (rational-intermediate COMPUTE and ROUNDED with division inside
+    any loop form). Joins with no dropped marker and an empty [need] keep
+    their term physically unchanged. *)
+let repair_lane86_joins (funcs : func_entry list) ?(seed = []) term =
+  let find name =
+    List.find_opt (fun e -> e.spec.pname = name) funcs
+  in
+(* Lane 86 r30: repair lane-86 join continuations ([lane86join_k_*],
+   built by [lane86_share_join_rest]) before marker resolution. A
+   paragraph marker is a static call sentinel resolved by name
+   through the shared function table, never a value — but the r28
+   join takes every free tail name as a parameter, so a marker free
+   in the tail rides as a continuation argument, which the resolver
+   walks hole-lessly ([res_nohole] on [TContApp] arguments): a
+   cycle-member marker there hits the r23 pasted-splice refusal
+   instead of becoming a call through the join body's hole
+   (onsizeerror-recursive: cycle P -> P). Drop cycle-member markers
+   from the parameters (and the corresponding jump arguments); the
+   join body resolves them through its own hole exactly as the
+   historical splice's inlined tail did. Non-cycle markers keep
+   today's shape. Dropping a parameter alone would leave the body
+   reading stale outer stores for names the arms establish after
+   the join is built (the ON arm's pasted handler stores, the
+   paragraph return's reads, all substituted later): extend the
+   parameters with body-read names that are both bound in the
+   enclosing scope (the seed and the binders above the join — the
+   same binding a jump argument would read) and rebound by an arm
+   (a name no arm rebinds carries the same value it would read
+   free). Arm rebinds are [TLet] names plus the data binders that
+   shadow them: a shared call (notably at call budget 0, where no
+   handler body is pasted) binds the paragraph's writes through
+   its return lambdas around the jump, and nested join parameters
+   ride the same way; continuation names themselves are never
+   values. (Lane 86 r32: the marker-carrying gate is gone; every
+   lane-86 join is examined, but a join with no dropped marker and
+   an empty [need] keeps its term physically unchanged, so only
+   joins whose body can read a stale store change shape and every
+   other join resolves byte-identically.) *)
+let is_lane86_join k =
+  let p = "lane86join_k" in
+  String.length k >= String.length p
+  && String.sub k 0 (String.length p) = p
+in
+let is_cycle_marker p =
+  match perform_marker_name p with
+  | Some name -> (
+      match find name with
+      | Some e -> e.spec.stag <> None
+      | None -> false)
+  | None -> false
+in
+let rec repair_joins bound t =
+  match t with
+  (* Lane 86 r32 (D9 f9): the binder here must not shadow [t] — the
+     unchanged fast path has to return the whole located node, not
+     its inner term. Returning the inner term silently dropped every
+     source-location wrapper repair_joins traversed (notably the
+     PERFORM-site wrappers on marker bounds), so shared calls
+     resolved with no site and fell back to the entry point. *)
+  | (TLocated (loc, inner) as whole) ->
+      let inner' = repair_joins bound inner in
+      if inner' == inner then whole else TLocated (loc, inner')
+  | TLet (x, e, body) ->
+      let e' = repair_joins bound e in
+      let body' = repair_joins (VarSet.add x bound) body in
+      if e' == e && body' == body then t
+      else
+        let t' = TLet (x, e', body') in
+        Utils.cbl84_carry_binder ~from:t ~to_:t';
+        t'
+  | TLetCont (k, ps, c, a) ->
+      let bound_a = VarSet.add k bound in
+      let bound_c =
+        List.fold_left (fun s p -> VarSet.add p s) bound_a ps
+      in
+      let c' = repair_joins bound_c c in
+      let a' = repair_joins bound_a a in
+      (* Lane 86 r32 (review r30 B1): repair every lane-86 join whose
+         body may read a stale outer store, not only joins that
+         carry a cycle-member marker as a parameter. A checked
+         statement inside IF/EVALUATE (or with guarded arms) whose
+         arm PERFORMs a cycle member loses the outer frame's state:
+         the arm's shared call rebinds the paragraph writes through
+         fresh return-lambda names around the jump, so a body-read
+         name that is no jump parameter keeps its pre-call value
+         while a parameterised sibling (C) threads correctly
+         (rr02b: N = 0, D = 1 instead of N = 3, D = 4). The [need]
+         computation below already restricts added parameters to
+         body-read names that are both bound above the join and
+         rebound by an arm (arm lets or any known callee's results,
+         pasted or shared); a join with no such name keeps its term
+         physically unchanged, so unaffected programs resolve
+         byte-identically. *)
+      if not (is_lane86_join k) then
+        if c' == c && a' == a then t
+        else
+          let t' = TLetCont (k, ps, c', a') in
+          Utils.cbl84_carry_binder ~from:t ~to_:t';
+          t'
+      else
+        let kept = List.filter (fun p -> not (is_cycle_marker p)) ps in
+        let rec arm_binders acc t =
+          match t with
+          | TLocated (_, t) -> arm_binders acc t
+          | TLet (x, e, b) ->
+              arm_binders (arm_binders (VarSet.add x acc) e) b
+          | TLetCont (_, ps, c, a) ->
+              let acc' =
+                List.fold_left (fun s p -> VarSet.add p s) acc ps
+              in
+              arm_binders (arm_binders acc' c) a
+          | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+              arm_binders (VarSet.add v acc) inner
+          | TApp (f, args) ->
+              List.fold_left arm_binders (arm_binders acc f) args
+          | TContApp (_, args) -> List.fold_left arm_binders acc args
+          | TPrimApp (_, args, _) -> List.fold_left arm_binders acc args
+          | TIf (c, th, el) ->
+              arm_binders (arm_binders (arm_binders acc c) th) el
+          | TSelect (e, _) -> arm_binders acc e
+          | THalt x -> arm_binders acc x
+          | TValue _ | TVar _ | TError _ -> acc
+        in
+        (* Paragraphs called from an arm bind their results around
+           the jump, whether pasted (their stores already sit in the
+           arms as lets) or shared (their call is built later, at
+           resolution — notably at call budget 0, where no handler
+           body is pasted): collect the result names of every marked
+           callee occurring in the arms. *)
+        let rec arm_callee_results acc t =
+          match t with
+          | TLocated (_, t) -> arm_callee_results acc t
+          | TVar v -> (
+              match perform_marker_name v with
+              | Some name -> (
+                  match find name with
+                  | Some e ->
+                      List.fold_left
+                        (fun s p -> VarSet.add p s)
+                        acc e.spec.results
+                  | None -> acc)
+              | None -> acc)
+          | TLet (_, e, b) ->
+              arm_callee_results (arm_callee_results acc e) b
+          | TLetCont (_, _, c, a) ->
+              arm_callee_results (arm_callee_results acc c) a
+          | TApp (f, args) ->
+              List.fold_left arm_callee_results
+                (arm_callee_results acc f)
+                args
+          | TContApp (_, args) ->
+              List.fold_left arm_callee_results acc args
+          | TPrimApp (_, args, _) ->
+              List.fold_left arm_callee_results acc args
+          | TIf (c, th, el) ->
+              arm_callee_results
+                (arm_callee_results (arm_callee_results acc c) th)
+                el
+          | TSelect (e, _) -> arm_callee_results acc e
+          | THalt x -> arm_callee_results acc x
+          | TValue _ | TError _ -> acc
+        in
+        let arm_rebound =
+          VarSet.union
+            (arm_binders VarSet.empty a')
+            (arm_callee_results VarSet.empty a')
+        in
+        let bound_here =
+          List.fold_left (fun s p -> VarSet.add p s) bound kept
+        in
+        let need =
+          List.filter
+            (fun v ->
+              (not (List.mem v kept))
+              && perform_marker_name v = None
+              && VarSet.mem v bound_here
+              && VarSet.mem v arm_rebound)
+            (VarSet.elements (free_vars VarSet.empty c'))
+        in
+        let ps' = kept @ need in
+        (* No marker dropped and nothing to add: the repair is a
+           no-op, so keep the term physically unchanged (with the
+           repaired children) to preserve byte-identity. *)
+        let noop = need = [] && List.length kept = List.length ps in
+        let rec fix_jumps t =
+          match t with
+          | TLocated (loc, inner) ->
+              let inner' = fix_jumps inner in
+              if inner' == inner then t else TLocated (loc, inner')
+          | TContApp (k', args) when k' = k ->
+              if List.length args <> List.length ps then t
+              else
+                let kept_args =
+                  List.filter_map
+                    (fun (p, a) ->
+                      if is_cycle_marker p then None else Some a)
+                    (List.combine ps args)
+                in
+                TContApp (k, kept_args @ List.map mk_var need)
+          | TLet (x, e, body) ->
+              let e' = fix_jumps e in
+              let body' = fix_jumps body in
+              if e' == e && body' == body then t
+              else
+                let t' = TLet (x, e', body') in
+                Utils.cbl84_carry_binder ~from:t ~to_:t';
+                t'
+          | TLetCont (k', qs, c, a) ->
+              let c' = fix_jumps c in
+              let a' = fix_jumps a in
+              if c' == c && a' == a then t
+              else
+                let t' = TLetCont (k', qs, c', a') in
+                Utils.cbl84_carry_binder ~from:t ~to_:t';
+                t'
+          | TApp (f, args) ->
+              let f' = fix_jumps f in
+              let args' = List.map fix_jumps args in
+              if f' == f && List.for_all2 ( == ) args args' then t
+              else
+                let t' = TApp (f', args') in
+                Utils.cbl84_carry_binder ~from:t ~to_:t';
+                t'
+          | TPrimApp (op, args, k') ->
+              let args' = List.map fix_jumps args in
+              if List.for_all2 ( == ) args args' then t
+              else TPrimApp (op, args', k')
+          | TIf (c, th, el) ->
+              let c' = fix_jumps c in
+              let th' = fix_jumps th in
+              let el' = fix_jumps el in
+              if c' == c && th' == th && el' == el then t
+              else
+                let t' = TIf (c', th', el') in
+                Utils.cbl84_carry_binder ~from:t ~to_:t';
+                t'
+          | TSelect (e, fld) ->
+              let e' = fix_jumps e in
+              if e' == e then t else TSelect (e', fld)
+          | THalt x ->
+              let x' = fix_jumps x in
+              if x' == x then t else THalt x'
+          | (TValue _ | TVar _ | TError _ | TContApp _) as t -> t
+        in
+        if noop then
+          if c' == c && a' == a then t
+          else
+            let t' = TLetCont (k, ps, c', a') in
+            Utils.cbl84_carry_binder ~from:t ~to_:t';
+            t'
+        else
+          let a'' = fix_jumps a' in
+          let t' = TLetCont (k, ps', c', a'') in
+          Utils.cbl84_carry_binder ~from:t ~to_:t';
+          t'
+  | TApp (f, args) -> (
+      (* Lane 86 r34 (review r33 B2): the loop-kernel binders are
+         lambda applications ([TApp (lambda, [param; body])]). Without
+         tracking the parameter, [bound] misses every kernel-carried
+         name, so a lane-86 join whose arm stores a loop-carried value
+         the body reads (rational-intermediate COMPUTE and ROUNDED
+         with division inside any loop) never grows the parameter and
+         the store goes dead. Mirror [res_tail]'s lambda descent. *)
+      match strip_located_term f, args with
+      | TValue (VBuiltin "lambda"), [ varg; inner ] -> (
+          match strip_located_term varg with
+          | TVar v ->
+              let f' = repair_joins bound f in
+              let varg' = repair_joins bound varg in
+              let inner' = repair_joins (VarSet.add v bound) inner in
+              if f' == f && varg' == varg && inner' == inner then t
+              else
+                let t' = TApp (f', [ varg'; inner' ]) in
+                Utils.cbl84_carry_binder ~from:t ~to_:t';
+                t'
+          | _ ->
+              let f' = repair_joins bound f in
+              let args' = List.map (repair_joins bound) args in
+              if f' == f && List.for_all2 ( == ) args args' then t
+              else
+                let t' = TApp (f', args') in
+                Utils.cbl84_carry_binder ~from:t ~to_:t';
+                t')
+      | _ ->
+          let f' = repair_joins bound f in
+          let args' = List.map (repair_joins bound) args in
+          if f' == f && List.for_all2 ( == ) args args' then t
+          else
+            let t' = TApp (f', args') in
+            Utils.cbl84_carry_binder ~from:t ~to_:t';
+            t')
+  | TContApp (k, args) ->
+      let args' = List.map (repair_joins bound) args in
+      if List.for_all2 ( == ) args args' then t
+      else TContApp (k, args')
+  | TPrimApp (op, args, k) ->
+      let args' = List.map (repair_joins bound) args in
+      if List.for_all2 ( == ) args args' then t
+      else TPrimApp (op, args', k)
+  | TIf (c, th, el) ->
+      let c' = repair_joins bound c in
+      let th' = repair_joins bound th in
+      let el' = repair_joins bound el in
+      if c' == c && th' == th && el' == el then t
+      else
+        let t' = TIf (c', th', el') in
+        Utils.cbl84_carry_binder ~from:t ~to_:t';
+        t'
+  | TSelect (e, fld) ->
+      let e' = repair_joins bound e in
+      if e' == e then t else TSelect (e', fld)
+  | THalt x ->
+      let x' = repair_joins bound x in
+      if x' == x then t else THalt x'
+  | (TValue _ | TVar _ | TError _) as t -> t
+  in
+  let bound0 =
+    List.fold_left (fun s v -> VarSet.add v s) VarSet.empty seed
+  in
+  repair_joins bound0 term
+
 (** Resolve markers targeting [funcs] to calls. Markers to pasted
     paragraphs must already be gone (Phase A); unknown markers are
     left alone (today's validator error). [seed] names the binders in
@@ -11478,6 +11712,7 @@ let rec term_contains_phys needle hay =
     is used downstream keeps the per-site pasted splice (a call never
     returns, so there is nothing to bind), with today's exact splice
     semantics. *)
+
 let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
     ?(scc_info = []) term =
   let find name =
@@ -11539,287 +11774,6 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
   in
   let rewrap locs t =
     List.fold_right (fun loc acc -> TLocated (loc, acc)) locs t
-  in
-  (* Lane 86 r30: repair lane-86 join continuations ([lane86join_k_*],
-     built by [lane86_share_join_rest]) before marker resolution. A
-     paragraph marker is a static call sentinel resolved by name
-     through the shared function table, never a value — but the r28
-     join takes every free tail name as a parameter, so a marker free
-     in the tail rides as a continuation argument, which the resolver
-     walks hole-lessly ([res_nohole] on [TContApp] arguments): a
-     cycle-member marker there hits the r23 pasted-splice refusal
-     instead of becoming a call through the join body's hole
-     (onsizeerror-recursive: cycle P -> P). Drop cycle-member markers
-     from the parameters (and the corresponding jump arguments); the
-     join body resolves them through its own hole exactly as the
-     historical splice's inlined tail did. Non-cycle markers keep
-     today's shape. Dropping a parameter alone would leave the body
-     reading stale outer stores for names the arms establish after
-     the join is built (the ON arm's pasted handler stores, the
-     paragraph return's reads, all substituted later): extend the
-     parameters with body-read names that are both bound in the
-     enclosing scope (the seed and the binders above the join — the
-     same binding a jump argument would read) and rebound by an arm
-     (a name no arm rebinds carries the same value it would read
-     free). Arm rebinds are [TLet] names plus the data binders that
-     shadow them: a shared call (notably at call budget 0, where no
-     handler body is pasted) binds the paragraph's writes through
-     its return lambdas around the jump, and nested join parameters
-     ride the same way; continuation names themselves are never
-     values. (Lane 86 r32: the marker-carrying gate is gone; every
-     lane-86 join is examined, but a join with no dropped marker and
-     an empty [need] keeps its term physically unchanged, so only
-     joins whose body can read a stale store change shape and every
-     other join resolves byte-identically.) *)
-  let is_lane86_join k =
-    let p = "lane86join_k" in
-    String.length k >= String.length p
-    && String.sub k 0 (String.length p) = p
-  in
-  let is_cycle_marker p =
-    match perform_marker_name p with
-    | Some name -> (
-        match find name with
-        | Some e -> e.spec.stag <> None
-        | None -> false)
-    | None -> false
-  in
-  let rec repair_joins bound t =
-    match t with
-    (* Lane 86 r32 (D9 f9): the binder here must not shadow [t] — the
-       unchanged fast path has to return the whole located node, not
-       its inner term. Returning the inner term silently dropped every
-       source-location wrapper repair_joins traversed (notably the
-       PERFORM-site wrappers on marker bounds), so shared calls
-       resolved with no site and fell back to the entry point. *)
-    | (TLocated (loc, inner) as whole) ->
-        let inner' = repair_joins bound inner in
-        if inner' == inner then whole else TLocated (loc, inner')
-    | TLet (x, e, body) ->
-        let e' = repair_joins bound e in
-        let body' = repair_joins (VarSet.add x bound) body in
-        if e' == e && body' == body then t
-        else
-          let t' = TLet (x, e', body') in
-          Utils.cbl84_carry_binder ~from:t ~to_:t';
-          t'
-    | TLetCont (k, ps, c, a) ->
-        let bound_a = VarSet.add k bound in
-        let bound_c =
-          List.fold_left (fun s p -> VarSet.add p s) bound_a ps
-        in
-        let c' = repair_joins bound_c c in
-        let a' = repair_joins bound_a a in
-        (* Lane 86 r32 (review r30 B1): repair every lane-86 join whose
-           body may read a stale outer store, not only joins that
-           carry a cycle-member marker as a parameter. A checked
-           statement inside IF/EVALUATE (or with guarded arms) whose
-           arm PERFORMs a cycle member loses the outer frame's state:
-           the arm's shared call rebinds the paragraph writes through
-           fresh return-lambda names around the jump, so a body-read
-           name that is no jump parameter keeps its pre-call value
-           while a parameterised sibling (C) threads correctly
-           (rr02b: N = 0, D = 1 instead of N = 3, D = 4). The [need]
-           computation below already restricts added parameters to
-           body-read names that are both bound above the join and
-           rebound by an arm (arm lets or any known callee's results,
-           pasted or shared); a join with no such name keeps its term
-           physically unchanged, so unaffected programs resolve
-           byte-identically. *)
-        if not (is_lane86_join k) then
-          if c' == c && a' == a then t
-          else
-            let t' = TLetCont (k, ps, c', a') in
-            Utils.cbl84_carry_binder ~from:t ~to_:t';
-            t'
-        else
-          let kept = List.filter (fun p -> not (is_cycle_marker p)) ps in
-          let rec arm_binders acc t =
-            match t with
-            | TLocated (_, t) -> arm_binders acc t
-            | TLet (x, e, b) ->
-                arm_binders (arm_binders (VarSet.add x acc) e) b
-            | TLetCont (_, ps, c, a) ->
-                let acc' =
-                  List.fold_left (fun s p -> VarSet.add p s) acc ps
-                in
-                arm_binders (arm_binders acc' c) a
-            | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
-                arm_binders (VarSet.add v acc) inner
-            | TApp (f, args) ->
-                List.fold_left arm_binders (arm_binders acc f) args
-            | TContApp (_, args) -> List.fold_left arm_binders acc args
-            | TPrimApp (_, args, _) -> List.fold_left arm_binders acc args
-            | TIf (c, th, el) ->
-                arm_binders (arm_binders (arm_binders acc c) th) el
-            | TSelect (e, _) -> arm_binders acc e
-            | THalt x -> arm_binders acc x
-            | TValue _ | TVar _ | TError _ -> acc
-          in
-          (* Paragraphs called from an arm bind their results around
-             the jump, whether pasted (their stores already sit in the
-             arms as lets) or shared (their call is built later, at
-             resolution — notably at call budget 0, where no handler
-             body is pasted): collect the result names of every marked
-             callee occurring in the arms. *)
-          let rec arm_callee_results acc t =
-            match t with
-            | TLocated (_, t) -> arm_callee_results acc t
-            | TVar v -> (
-                match perform_marker_name v with
-                | Some name -> (
-                    match find name with
-                    | Some e ->
-                        List.fold_left
-                          (fun s p -> VarSet.add p s)
-                          acc e.spec.results
-                    | None -> acc)
-                | None -> acc)
-            | TLet (_, e, b) ->
-                arm_callee_results (arm_callee_results acc e) b
-            | TLetCont (_, _, c, a) ->
-                arm_callee_results (arm_callee_results acc c) a
-            | TApp (f, args) ->
-                List.fold_left arm_callee_results
-                  (arm_callee_results acc f)
-                  args
-            | TContApp (_, args) ->
-                List.fold_left arm_callee_results acc args
-            | TPrimApp (_, args, _) ->
-                List.fold_left arm_callee_results acc args
-            | TIf (c, th, el) ->
-                arm_callee_results
-                  (arm_callee_results (arm_callee_results acc c) th)
-                  el
-            | TSelect (e, _) -> arm_callee_results acc e
-            | THalt x -> arm_callee_results acc x
-            | TValue _ | TError _ -> acc
-          in
-          let arm_rebound =
-            VarSet.union
-              (arm_binders VarSet.empty a')
-              (arm_callee_results VarSet.empty a')
-          in
-          let bound_here =
-            List.fold_left (fun s p -> VarSet.add p s) bound kept
-          in
-          let need =
-            List.filter
-              (fun v ->
-                (not (List.mem v kept))
-                && perform_marker_name v = None
-                && VarSet.mem v bound_here
-                && VarSet.mem v arm_rebound)
-              (VarSet.elements (free_vars VarSet.empty c'))
-          in
-          let ps' = kept @ need in
-          (* No marker dropped and nothing to add: the repair is a
-             no-op, so keep the term physically unchanged (with the
-             repaired children) to preserve byte-identity. *)
-          let noop = need = [] && List.length kept = List.length ps in
-          let rec fix_jumps t =
-            match t with
-            | TLocated (loc, inner) ->
-                let inner' = fix_jumps inner in
-                if inner' == inner then t else TLocated (loc, inner')
-            | TContApp (k', args) when k' = k ->
-                if List.length args <> List.length ps then t
-                else
-                  let kept_args =
-                    List.filter_map
-                      (fun (p, a) ->
-                        if is_cycle_marker p then None else Some a)
-                      (List.combine ps args)
-                  in
-                  TContApp (k, kept_args @ List.map mk_var need)
-            | TLet (x, e, body) ->
-                let e' = fix_jumps e in
-                let body' = fix_jumps body in
-                if e' == e && body' == body then t
-                else
-                  let t' = TLet (x, e', body') in
-                  Utils.cbl84_carry_binder ~from:t ~to_:t';
-                  t'
-            | TLetCont (k', qs, c, a) ->
-                let c' = fix_jumps c in
-                let a' = fix_jumps a in
-                if c' == c && a' == a then t
-                else
-                  let t' = TLetCont (k', qs, c', a') in
-                  Utils.cbl84_carry_binder ~from:t ~to_:t';
-                  t'
-            | TApp (f, args) ->
-                let f' = fix_jumps f in
-                let args' = List.map fix_jumps args in
-                if f' == f && List.for_all2 ( == ) args args' then t
-                else
-                  let t' = TApp (f', args') in
-                  Utils.cbl84_carry_binder ~from:t ~to_:t';
-                  t'
-            | TPrimApp (op, args, k') ->
-                let args' = List.map fix_jumps args in
-                if List.for_all2 ( == ) args args' then t
-                else TPrimApp (op, args', k')
-            | TIf (c, th, el) ->
-                let c' = fix_jumps c in
-                let th' = fix_jumps th in
-                let el' = fix_jumps el in
-                if c' == c && th' == th && el' == el then t
-                else
-                  let t' = TIf (c', th', el') in
-                  Utils.cbl84_carry_binder ~from:t ~to_:t';
-                  t'
-            | TSelect (e, fld) ->
-                let e' = fix_jumps e in
-                if e' == e then t else TSelect (e', fld)
-            | THalt x ->
-                let x' = fix_jumps x in
-                if x' == x then t else THalt x'
-            | (TValue _ | TVar _ | TError _ | TContApp _) as t -> t
-          in
-          if noop then
-            if c' == c && a' == a then t
-            else
-              let t' = TLetCont (k, ps, c', a') in
-              Utils.cbl84_carry_binder ~from:t ~to_:t';
-              t'
-          else
-            let a'' = fix_jumps a' in
-            let t' = TLetCont (k, ps', c', a'') in
-            Utils.cbl84_carry_binder ~from:t ~to_:t';
-            t'
-    | TApp (f, args) ->
-        let f' = repair_joins bound f in
-        let args' = List.map (repair_joins bound) args in
-        if f' == f && List.for_all2 ( == ) args args' then t
-        else
-          let t' = TApp (f', args') in
-          Utils.cbl84_carry_binder ~from:t ~to_:t';
-          t'
-    | TContApp (k, args) ->
-        let args' = List.map (repair_joins bound) args in
-        if List.for_all2 ( == ) args args' then t
-        else TContApp (k, args')
-    | TPrimApp (op, args, k) ->
-        let args' = List.map (repair_joins bound) args in
-        if List.for_all2 ( == ) args args' then t
-        else TPrimApp (op, args', k)
-    | TIf (c, th, el) ->
-        let c' = repair_joins bound c in
-        let th' = repair_joins bound th in
-        let el' = repair_joins bound el in
-        if c' == c && th' == th && el' == el then t
-        else
-          let t' = TIf (c', th', el') in
-          Utils.cbl84_carry_binder ~from:t ~to_:t';
-          t'
-    | TSelect (e, fld) ->
-        let e' = repair_joins bound e in
-        if e' == e then t else TSelect (e', fld)
-    | THalt x ->
-        let x' = repair_joins bound x in
-        if x' == x then t else THalt x'
-    | (TValue _ | TVar _ | TError _) as t -> t
   in
   (* [hole_used t]: true iff resolving [t] with a hole embeds that hole
       in the result, so the hole executes exactly when [t] does. A bare
@@ -13294,5 +13248,5 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
   let bound0 =
     List.fold_left (fun s v -> VarSet.add v s) VarSet.empty seed
   in
-  let term = repair_joins bound0 term in
+  let term = repair_lane86_joins funcs ~seed term in
   res_tail bound0 term top_hole None

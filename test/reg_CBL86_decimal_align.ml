@@ -117,6 +117,20 @@ let eval_uplc uplc_text arg =
 (* Spending context with an empty datum (programs ignore their arg). *)
 let spending_arg = "(con data (Constr 0 []))"
 
+(** Full spending ScriptContext whose validity lower bound is
+    [Finite lo] (lane 86 r34): CALL cells that read the context
+    (tx-valid-from) need a nonzero bound to pin the receiver
+    scale. Mirrors the review's spend123 context. *)
+let context_lower finite_lo =
+  Printf.sprintf
+    "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, \
+     Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I %d], \
+     Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], \
+     Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], \
+     I 0], Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 \
+     [Constr 0 [Constr 0 [I 42]]]]]))"
+    finite_lo
+
 let prog ws_division main_paragraphs =
   Printf.sprintf
     "       IDENTIFICATION DIVISION.\n\
@@ -131,6 +145,27 @@ let prog ws_division main_paragraphs =
      %s\n\
     \       END CONTRACT DEC86.\n"
     ws_division main_paragraphs
+
+(** Assert the evaluated value at O3 (default) and O1 with an explicit
+    script-context argument (for CALL cells that read the context). *)
+let check_value_arg ~label ~source ~arg ~expected =
+  require_pluc ();
+  List.iter
+    (fun level ->
+      let uplc = compile_source ~label ~source level in
+      let status, out = eval_uplc uplc arg in
+      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
+      let first =
+        match String.split_on_char '\n' out with
+        | h :: _ -> String.trim h
+        | [] -> ""
+      in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "%s (%s): value" label
+             (Opt.to_string level))
+        expected first)
+    [ Opt.O3; Opt.O1 ]
 
 (** Assert the evaluated value at O3 (default) and O1. *)
 let check_value ~label ~source ~expected =
@@ -644,6 +679,78 @@ let neg_rounded_compute _ =
          \           GOBACK RETURNING WS-M.")
     ~expected:(int_result "-7")
 
+(* Lane 86 r34 (review r33 B3, probe vb1): the VARYING BY field is
+   re-read at every step. S starts at 1 and the body adds 1, so the
+   steps are 2,3,4,5: bodies at I = 1,3,6,10, then I = 15 exits
+   (C = 4). The r33 hoist read BY once at loop entry (steps of 1:
+   C = 10, I = 11). COBOL 415. *)
+let varying_by_reread _ =
+  check_value ~label:"varying-by-reread"
+    ~source:
+      (prog
+         "       01 WS-I PIC 99 VALUE 0.\n\
+         \       01 WS-S PIC 9V9 VALUE 1.\n\
+         \       01 WS-C PIC 99 VALUE 0.\n\
+         \       01 WS-L PIC S9(18) VALUE 0."
+         "       MAIN.\n\
+         \           PERFORM VARYING WS-I FROM 1 BY WS-S UNTIL WS-I > 10\n\
+         \              ADD 1 TO WS-C\n\
+         \              ADD 1 TO WS-S\n\
+         \           END-PERFORM.\n\
+         \           COMPUTE WS-L = WS-C * 100 + WS-I.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "415")
+
+(* Lane 86 r34 (review r33 B3, probe ma5): MOVE from one table into
+   another across scales unwraps the Data-wrapped source element
+   before scale alignment. T(2) holds 1.5 (9V9); U(1) is 99V99, so
+   it stores 1.50 and L = 150. The r33 lowering fed Data into the
+   integer conversion and faulted with a type mismatch. *)
+let table_to_table_cross_scale _ =
+  check_value ~label:"table-to-table-cross-scale"
+    ~source:
+      (prog
+         "       01 WS-L PIC S9(18) VALUE 0.\n\
+         \       01 WS-TBL.\n\
+         \          05 WS-T PIC 9V9 OCCURS 3 TIMES.\n\
+         \       01 WS-UTBL.\n\
+         \          05 WS-U PIC 99V99 OCCURS 2 TIMES."
+         "       MAIN.\n\
+         \           MOVE 1.5 TO WS-T(2).\n\
+         \           MOVE WS-T(2) TO WS-U(1).\n\
+         \           COMPUTE WS-L = WS-U(1) * 100.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "150")
+
+(* Lane 86 r34 (review r33 B3, probe c1): a ledger CALL into a
+   V-scaled receiver aligns at the receiver's own scale. With a
+   validity lower bound of 123, tx-valid-from into 9(9)V9 stores
+   123.0, so L = M * 10 = 1230. The r33 bind kept the ledger
+   integer raw (12.3 instead of 123.0). *)
+let call_valid_from_v_receiver _ =
+  check_value_arg ~label:"call-valid-from-v-receiver"
+    ~source:
+      "       IDENTIFICATION DIVISION.\n\
+      \       CONTRACT-ID. DEC86.\n\
+      \       SCRIPT-PURPOSE. ANY.\n\
+      \       ENVIRONMENT DIVISION.\n\
+      \       CONFIGURATION SECTION.\n\
+      \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+      \       DATA DIVISION.\n\
+      \       WORKING-STORAGE SECTION.\n\
+      \       01 WS-L PIC S9(18) VALUE 0.\n\
+      \       01 WS-M PIC 9(9)V9 VALUE 0.\n\
+      \       LINKAGE SECTION.\n\
+      \       01 SCRIPT-CONTEXT.\n\
+      \          05 FILLER PIC X(1).\n\
+      \       PROCEDURE DIVISION.\n\
+      \       MAIN-LOGIC.\n\
+      \           CALL \"tx-valid-from\" RETURNING WS-M.\n\
+      \           COMPUTE WS-L = WS-M * 10.\n\
+      \           GOBACK RETURNING WS-L.\n\
+      \       END CONTRACT DEC86.\n"
+    ~arg:(context_lower 123) ~expected:(int_result "1230")
+
 let suite =
   "decimal-align"
   >::: [
@@ -688,6 +795,9 @@ let suite =
          "p-scaled-trunc" >:: p_scaled_trunc;
          "neg-signed-compute" >:: neg_signed_compute;
          "neg-rounded-compute" >:: neg_rounded_compute;
+         "varying-by-reread" >:: varying_by_reread;
+         "table-to-table-cross-scale" >:: table_to_table_cross_scale;
+         "call-valid-from-v-receiver" >:: call_valid_from_v_receiver;
        ]
 
 let _ = run_test_tt_main suite

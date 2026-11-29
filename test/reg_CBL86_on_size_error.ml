@@ -2935,6 +2935,24 @@ let f6_loop_times _ =
         (str_contains out "Type mismatch"))
     [ (Opt.O3, None); (Opt.O3, Some 0) ]
 
+(* Lane 86 r34 (review r33 B2, probe x4): a COMPUTE containing a
+   division keeps its store on every loop iteration. The r33
+   rational-intermediate route dropped the loop-carried store, so
+   PERFORM 3 TIMES COMPUTE N = N + 4 / 3 left N at 0 (33 became 3
+   on the TIMES form and the UNTIL twin diverged); the lane-86 join
+   repair threads the stored name through the arm exit pack, so each
+   iteration stores N + 1 (exact 4 / 3 truncated once at the store):
+   N = 3, C = 3. COBOL 33 at O3/O1, default and shared budgets. *)
+let f6_loop_times_div_store _ =
+  check_value_budgets ~label:"f6-loop-times-div-store"
+    ~source:(prog
+       "       01 N PIC 9 VALUE 0.\n\
+         \       01 C PIC 9 VALUE 0.\n\
+         \       01 L PIC S9(18) VALUE 0."
+       "       MAIN.\n\
+         \       PERFORM 3 TIMES COMPUTE N = N + 4 / 3 ADD 1 TO C END-PERFORM. COMPUTE L = N * 10 + C. GOBACK RETURNING L.")
+    ~expected:(int_result "33")
+
 (* Lane 86 r3: loop-varying.cabol faults like BASE (Type mismatch); asserts a
    terminating fault with that diagnostic, not a hang. *)
 let f6_loop_varying _ =
@@ -3650,6 +3668,7 @@ let suite =
          "f6-loop-nested-idata-handler" >:: f6_loop_nested_idata_handler;
          "f6-loop-nested-after-rest" >:: f6_loop_nested_after_rest;
          "f6-loop-nested-after-bc" >:: f6_loop_nested_after_bc;
+         "f6-loop-times-div-store" >:: f6_loop_times_div_store;
          "add-fit" >:: add_fit;
          "add-overflow" >:: add_overflow;
          "add-overflow-flag" >:: add_overflow_flag;
@@ -3762,4 +3781,4 @@ let suite =
 let () = run_test_tt_main suite
 
 (* TEMP r4 bisect only; WILL RESTORE: keep unregistered cells referenced. *)
-let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, unbounded_alphanumeric_receiver, unbounded_undeclared_receiver, edited_sign_minus, edited_sign_trailing, edited_sign_plus, edited_sign_cr, edited_sign_db, edited_float_minus, edited_float_dollar_fit, edited_point_overflow, edited_comma_fit, edited_trailing_sign_expr, edited_point_neg_unsigned, edited_no9_zzz_overflow, edited_no9_star_overflow, edited_no9_add_overflow, edited_no9_neg_unsigned, search_on_handler_in_loop, search_on_handler_in_varying, rounded_word_is_phrase, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_nested_div_nonzero_data, f6_b1_ta_outer_until_trail, f6_b1_ta_outer_varying_trail, f6_b2_takeless_data_recv, f6_n3_trailing_p_neg, f6_n4_literal_zero_nested, f6_n7_dangling_not, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
+let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, unbounded_alphanumeric_receiver, unbounded_undeclared_receiver, edited_sign_minus, edited_sign_trailing, edited_sign_plus, edited_sign_cr, edited_sign_db, edited_float_minus, edited_float_dollar_fit, edited_point_overflow, edited_comma_fit, edited_trailing_sign_expr, edited_point_neg_unsigned, edited_no9_zzz_overflow, edited_no9_star_overflow, edited_no9_add_overflow, edited_no9_neg_unsigned, search_on_handler_in_loop, search_on_handler_in_varying, rounded_word_is_phrase, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_nested_div_nonzero_data, f6_b1_ta_outer_until_trail, f6_b1_ta_outer_varying_trail, f6_b2_takeless_data_recv, f6_n3_trailing_p_neg, f6_n4_literal_zero_nested, f6_n7_dangling_not, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_times_div_store, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)

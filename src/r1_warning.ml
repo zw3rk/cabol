@@ -18,7 +18,8 @@
     controller ruling under ADDENDUM 15): apply the artifact to one
     representative well-formed V3 [ScriptContext] per transaction class
     (spending with/without datum, minting, rewarding, certifying,
-    voting, proposing) and require unit success on every one — so a
+    voting, proposing, plus hostile late/signed/minting members) and
+    require unit success on every one — so a
     purpose-agnostic script whose envelope reads the context but whose
     body accepts unconditionally still warns. A program that rejects on
     any context classifies [false], so purposeful scripts (whose
@@ -47,10 +48,12 @@ let rec occurs_free (name : U.name) (term : U.term) : bool =
 
 (** Lane 86 r32 (review r30 B6; controller ruling under ADDENDUM 15):
     one representative well-formed V3 [ScriptContext] per transaction
-    class. The [TxInfo] is the review's full 16-field value; the
-    redeemer is unit; each [ScriptInfo] carries a minimal payload of
-    the right constructor (Minting 0, Spending 1 with inline datum and
-    with no datum, Rewarding 2, Certifying 3, Voting 4, Proposing 5).
+    class, plus the lane 86 r34 hostile members (review r33 B4: late
+    validity, present signer, non-empty mint). The [TxInfo] is the
+    review's full 16-field value; the redeemer is unit; each
+    [ScriptInfo] carries a minimal payload of the right constructor
+    (Minting 0, Spending 1 with inline datum and with no datum,
+    Rewarding 2, Certifying 3, Voting 4, Proposing 5).
     The envelope keeps payloads raw by design, so minimal payloads
     decide exactly what the on-chain check decides. *)
 let z i = Z.of_int i
@@ -85,22 +88,102 @@ let review_txinfo : U.data =
 let script_context_of_info (info : U.data) : U.constant =
   U.Data (U.Constr (z 0, [ review_txinfo; U.Constr (z 0, []); info ]))
 
-(** Seven representative well-formed V3 contexts: spending with an
+(** Ten representative well-formed V3 contexts: spending with an
     inline datum and with no datum, minting, rewarding, certifying,
-    voting, proposing. *)
+    voting, proposing, plus three hostile members (lane 86 r34, review
+    r33 B4). The seven tame members all carry an empty signatory list,
+    an empty mint, and a validity lower bound of 0, so a deadline
+    guard, a signer blacklist, or a no-mint guard never fires on them
+    and its script is misreported as accepting every transaction. The
+    hostile members close exactly those gaps: a late spending context
+    (validity lower bound 2000000, past both the fp01 1000 and the
+    op/w2 1000000 deadline thresholds), a signed spending context
+    (signatories [0xaa * 28], the review's canonical hostile signer),
+    and a minting context carrying one asset under policy 0xbb * 28
+    (the review's canonical hostile mint). A script that rejects on
+    any context classifies [false], so deadline, blacklist, and
+    no-mint guards stay silent while a script that accepts all ten
+    still warns. *)
+let hostile_signer : bytes = Bytes.make 28 '\xaa'
+let hostile_policy : bytes = Bytes.make 28 '\xbb'
+
+let txinfo_with ?(lower = U.Constr (z 1, [ U.I (z 0) ])) ?(mint = U.Map [])
+    ?(sigs = []) () : U.data =
+  U.Constr
+    ( z 0,
+      [
+        U.DataList [];
+        U.DataList [];
+        U.DataList [];
+        U.I (z 0);
+        mint;
+        U.DataList [];
+        U.Map [];
+        U.Constr
+          ( z 0,
+            [
+              U.Constr (z 0, [ lower; U.Constr (z 1, []) ]);
+              U.Constr (z 0, [ U.Constr (z 2, []); U.Constr (z 1, []) ]);
+            ] );
+        U.DataList (List.map (fun s -> U.B s) sigs);
+        U.Map [];
+        U.Map [];
+        U.Constr (z 0, [ U.B (Bytes.make 1 '\x00') ]);
+        U.Map [];
+        U.DataList [];
+        U.Constr (z 1, []);
+        U.I (z 0);
+      ] )
+
 let representative_contexts : U.constant list =
   let outref = U.Constr (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (z 0) ]) in
+  let spend_datum =
+    U.Constr (z 1, [ outref; U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) ])
+  in
+  let spend_nodatum = U.Constr (z 1, [ outref; U.Constr (z 1, []) ]) in
   [
-    script_context_of_info
-      (U.Constr
-         (z 1, [ outref; U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) ]));
-    script_context_of_info (U.Constr (z 1, [ outref; U.Constr (z 1, []) ]));
+    script_context_of_info spend_datum;
+    script_context_of_info spend_nodatum;
     script_context_of_info (U.Constr (z 0, [ U.B (Bytes.make 1 '\xaa') ]));
     script_context_of_info
       (U.Constr (z 2, [ U.Constr (z 0, [ U.B (Bytes.make 1 '\xbb') ]) ]));
     script_context_of_info (U.Constr (z 3, []));
     script_context_of_info (U.Constr (z 4, []));
     script_context_of_info (U.Constr (z 5, []));
+    (* Hostile: late validity rejects deadline guards. *)
+    U.Data
+      (U.Constr
+         ( z 0,
+           [
+             txinfo_with ~lower:(U.Constr (z 1, [ U.I (z 2000000) ])) ();
+             U.Constr (z 0, []);
+             spend_datum;
+           ] ));
+    (* Hostile: present signer rejects signer blacklists. *)
+    U.Data
+      (U.Constr
+         ( z 0,
+           [
+             txinfo_with ~sigs:[ hostile_signer ] ();
+             U.Constr (z 0, []);
+             spend_datum;
+           ] ));
+    (* Hostile: non-empty mint rejects no-mint guards. *)
+    U.Data
+      (U.Constr
+         ( z 0,
+           [
+             txinfo_with
+               ~mint:
+                 (U.Map
+                    [
+                      ( U.B hostile_policy,
+                        U.Map [ (U.B (Bytes.make 1 '\x01'), U.I (z 1)) ] );
+                    ])
+               ();
+             U.Constr (z 0, []);
+             U.Constr (z 0, [ U.B hostile_policy ]);
+           ] ));
   ]
 
 (** True iff the artifact, applied to one representative context per
@@ -108,7 +191,7 @@ let representative_contexts : U.constant list =
     params, so exactly one argument (the context) remains; a program
     that faults on, or is not a function of, any context classifies
     false (silent). Each probe is a small envelope decode, so the
-    seven runs cost milliseconds per compile. *)
+    ten runs cost milliseconds per compile. *)
 let accepts_on_all_contexts (program : U.program) : bool =
   List.for_all
     (fun ctx ->

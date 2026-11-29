@@ -231,48 +231,6 @@ let check_value name ~source ~datum ~head ~main _ =
       check_main tag level base_present main outcome)
     levels
 
-(** Divergence cell (lane 86 r33): the program must compile and
-    then fail to terminate a value — pluc exits nonzero with the
-    resource-exhaustion head on the combined output. Used for TEST
-    AFTER loops whose entry-true UNTIL steps away before the test
-    under the ISO body-step-test order; the MAIN leg is recorded
-    as usual, never gating HEAD. *)
-let check_diverges name ~source ~datum ~main _ =
-  require_pluc ();
-  let _head = require_head () in
-  let _main = main_opt () in
-  List.iter
-    (fun (level, lname) ->
-      let tag = name ^ "-" ^ lname in
-      let path = Filename.temp_file ("cbl44_" ^ name) ".cabol" in
-      Fun.protect
-        ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
-        (fun () ->
-          let oc = open_out_bin path in
-          Fun.protect
-            ~finally:(fun () -> close_out_noerr oc)
-            (fun () -> output_string oc source);
-          let rc, _out, uplc = compile_path _head path level in
-          assert_equal ~msg:(tag ^ ": must compile") 0 rc;
-          (match uplc with
-          | None -> assert_failure (tag ^ ": emitted no UPLC")
-          | Some u ->
-              let erc, eout = eval_uplc u datum in
-              assert_bool
-                (Printf.sprintf "%s: must not evaluate (erc=%d)" tag erc)
-                (erc <> 0);
-              assert_bool
-                (Printf.sprintf "%s: fault lacks memory-exhaustion head" tag)
-                (contains eout ~sub:"Memory limit exceeded")));
-      let outcome =
-        match _main with
-        | None -> `Refuse "<no main>"
-        | Some exe -> run_exe exe ~label:(name ^ "-m") source level datum
-      in
-      let base_present = match _main with None -> None | Some _ -> Some () in
-      check_main tag level base_present main outcome)
-    levels
-
 (** Full-output refusal cell (lane 44 r3, B5): parse errors put
     the diagnostic on later lines, past the normalised first line
     [run_exe] keeps. [sub]/[mainsub] pin substrings of HEAD's/MAIN's
@@ -434,7 +392,6 @@ let int22 = "(program 1.1.0 (con integer 22))"
 let int23 = "(program 1.1.0 (con integer 23))"
 let int32 = "(program 1.1.0 (con integer 32))"
 let int33 = "(program 1.1.0 (con integer 33))"
-let int34 = "(program 1.1.0 (con integer 34))"
 let int36 = "(program 1.1.0 (con integer 36))"
 let int100 = "(program 1.1.0 (con integer 100))"
 let int102 = "(program 1.1.0 (con integer 102))"
@@ -467,6 +424,10 @@ let int603 = "(program 1.1.0 (con integer 603))"
 let int643 = "(program 1.1.0 (con integer 643))"
 let int42 = "(program 1.1.0 (con integer 42))"
 let int44 = "(program 1.1.0 (con integer 44))"
+let int40 = "(program 1.1.0 (con integer 40))"
+let int84 = "(program 1.1.0 (con integer 84))"
+let int306 = "(program 1.1.0 (con integer 306))"
+let int404 = "(program 1.1.0 (con integer 404))"
 
 (** Full script-context datum builder mirroring the lane-41
     probes. *)
@@ -1641,15 +1602,13 @@ let times_after_normal =
        GOBACK RETURNING N.
 |}
 
-(** Lane 44 r7 (G1), re-pinned lane 86 r33: EXIT PERFORM CYCLE
-    skips the rest of the iteration (I = 3 adds nothing). COBOL 4:
-    I = 1,2 add (N = 2), I = 3 cycles, I = 4,5 add (N = 4), then
-    the step to 6 passes the test and the loop ends without
-    running an I = 6 body. WITH TEST AFTER steps the counter
-    before testing (body, step, test — the ISO order, review r30
-    y12 oracle 230), so TEST AFTER agrees with TEST BEFORE here
-    (the TEST BEFORE twin gives 4 at HEAD). The r9 pin of 5
-    tested the pre-step counter. *)
+(** Lane 44 r7 (G1), re-pinned lane 86 r34: EXIT PERFORM CYCLE
+    skips the rest of the iteration (I = 3 adds nothing). COBOL 5:
+    I = 1,2 add (N = 2), I = 3 cycles, I = 4,5 add (N = 4), I = 6
+    adds (N = 5), then the test at I = 6 passes and the loop ends.
+    WITH TEST AFTER tests the pre-step counter (body, test,
+    step-if-false — GnuCOBOL §7.8.29.3, review r33 B1), so the
+    I = 6 body runs; the r33 pin of 4 stepped before testing. *)
 let cycle_test_after =
   prog
     {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 5
@@ -1731,12 +1690,12 @@ PA.
        EXIT PERFORM CYCLE.
 |}
 
-(** Lane 86 r33: WITH TEST AFTER VARYING runs body, step, test
-    (the ISO order) — three bodies at I = 1,2,3 (N = 3), stepping
-    to I = 4, which passes the test. COBOL 34; the r9 pin of 44
-    tested the pre-step counter and disagreed with TEST BEFORE
-    (review r30 y12 oracle 230; the TEST BEFORE twin gives 34 at
-    HEAD). *)
+(** Lane 86 r33, re-pinned lane 86 r34 (review r33 B1): WITH
+    TEST AFTER VARYING runs body, test, step-if-false (GnuCOBOL
+    §7.8.29.3) — four bodies at I = 1,2,3,4 (N = 4); the test at
+    I = 4 passes, so the loop exits with I = 4. COBOL 44; the r33
+    pin of 34 stepped before testing (review r30 y12 oracle 230
+    was wrong; COBOL and main give 330). *)
 let after_varying_16 =
   prog
     {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 3
@@ -1746,10 +1705,10 @@ let after_varying_16 =
        GOBACK RETURNING M.
 |}
 
-(** Lane 86 r33: the first test already holds, yet the body
-    runs once (N = 1); the counter steps to I = 2 before the
-    passing test. COBOL 12; the r9 pin of 11 read the pre-step
-    counter. *)
+(** Lane 86 r33, re-pinned lane 86 r34 (review r33 B1): the
+    first test already holds, yet the body runs once (N = 1);
+    the test at I = 1 passes, so the loop exits with I = 1.
+    COBOL 11; the r33 pin of 12 stepped before testing. *)
 let after_varying_17 =
   prog
     {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I >= 1
@@ -1759,12 +1718,12 @@ let after_varying_17 =
        GOBACK RETURNING M.
 |}
 
-(** Lane 86 r33: UNTIL I = 1 holds at entry and the body runs
-    once — then the counter steps to 2 before the test, so the
-    test never passes and the loop diverges (evaluation exhausts
-    memory), exactly as the r8 exe did (OOM) and as the ISO
-    body-step-test order mandates. The r9 pin of 1 misread the
-    order; no COBOL produces 1 here. *)
+(** Lane 86 r33, re-pinned lane 86 r34 (review r33 B1):
+    UNTIL I = 1 holds at entry and the body runs once (N = 1) —
+    then the test at I = 1 passes, so the loop exits with I = 1
+    (GnuCOBOL §7.8.29.3 body-test-step). COBOL 1; the r33
+    diverge pin stepped before testing (the t03 probe terminates
+    with 101). *)
 let after_eq_initial =
   prog
     {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I = 1
@@ -1773,10 +1732,10 @@ let after_eq_initial =
        GOBACK RETURNING N.
 |}
 
-(** Lane 86 r33: CYCLE under TEST AFTER skips the I = 2 add;
-    the stepped counter is tested (N = 4, I = 4). COBOL 44 — the
-    TEST BEFORE twin gives 44 too; the r9 pin of 84 tested the
-    pre-step counter. *)
+(** Lane 86 r33, re-pinned lane 86 r34 (review r33 B1):
+    CYCLE under TEST AFTER skips the I = 2 add; the pre-step
+    counter is tested, so the I = 4 body runs (N = 1+3+4 = 8,
+    I = 4). COBOL 84; the r33 pin of 44 stepped before testing. *)
 let cycle_after =
   prog
     {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 3
@@ -1787,10 +1746,11 @@ let cycle_after =
        GOBACK RETURNING M.
 |}
 
-(** Lane 86 r33: the CYCLE / TEST AFTER loop nested in TIMES
-    (the inner counter restarts per trip; I = 4, N = 8, M = 20 at
-    the end). COBOL 32 — the TEST BEFORE twin gives 32 too; the
-    r9 pin of 40 tested the pre-step counter. *)
+(** Lane 86 r33, re-pinned lane 86 r34 (review r33 B1): the
+    CYCLE / TEST AFTER loop nested in TIMES (the inner counter
+    restarts per trip; per trip N gains 8 with I = 4, M gains 10:
+    N = 16, M = 20 at the end). COBOL 40; the r33 pin of 32
+    stepped before testing. *)
 let cycle_after_in_times =
   prog
     {|       PERFORM 2 TIMES
@@ -1802,6 +1762,38 @@ let cycle_after_in_times =
        END-PERFORM.
        COMPUTE N = N + M + I.
        GOBACK RETURNING N.
+|}
+
+(** Lane 86 r34 (review r33 B1, probe t01): WITH TEST AFTER
+    VARYING tests the pre-step counter (GnuCOBOL §7.8.29.3
+    body-test-step) — four bodies at I = 1,2,3,4 (N = 4); the
+    test at I = 4 passes, so the loop exits with I = 4. COBOL
+    404; the r33 step-before-testing order gave 304, and review
+    r30 y12 oracle 230 was wrong (COBOL and main give 330). *)
+let after_varying_t01 =
+  prog
+    {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+       END-PERFORM.
+       COMPUTE M = N * 100 + I.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 86 r34 (review r33 B1, probe t06): a TEST AFTER body
+    that writes the loop counter through a checked ON SIZE ERROR
+    arm compiles (the r33 [CBL-86] interim refusal is lifted —
+    main gives 306) and follows the COBOL body-test-step order:
+    each iteration steps I by 1 in the body and the VARYING step
+    advances it past the body, so after three bodies I = 6 passes
+    the test and the loop exits with N = 3. COBOL 306. *)
+let after_arm_counter_value =
+  prog
+    {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 5
+         ADD 1 TO I ON SIZE ERROR MOVE 1 TO M END-ADD
+         ADD 1 TO N
+       END-PERFORM.
+       COMPUTE J = N * 100 + I.
+       GOBACK RETURNING J.
 |}
 
 (** Lane 44 r9 (review R5 B2): a negative literal count out-of-line
@@ -2297,31 +2289,40 @@ let suite =
         (* Lane 44 r7 (G1): EXIT PERFORM CYCLE value cells. *)
         "cycle_test_after"
         >:: check_value "cycle_test_after" ~source:cycle_test_after
-               ~datum:d00 ~head:int04 ~main:(`Refuse mainsub_syntax);
-        (* Lane 86 r33: TEST AFTER VARYING probes pin the ISO order
-           (body, step, test): the r8 exe values 34/12/OOM/44/32
-           were the COBOL values all along — the r9 "hand values"
-           (44/11/1/84/40/5) tested the pre-step counter and broke
-           the TEST-AFTER-agrees-with-TEST-BEFORE property (review
-           r30 y12 oracle 230; the TEST BEFORE twins give
-           34/44/32/4 at HEAD). after_eq_initial diverges (an
-           entry-true UNTIL steps away before the test). MAIN
-           cannot parse WITH TEST AFTER. *)
+               ~datum:d00 ~head:int05 ~main:(`Refuse mainsub_syntax);
+        (* Lane 86 r34 (review r33 B1): TEST AFTER VARYING probes
+           pin the COBOL order (body, test, step-if-false —
+           GnuCOBOL §7.8.29.3): the r33 pins (34/12/diverge/44/32/4)
+           stepped before testing (review r30 y12 oracle 230 was
+           wrong; COBOL and main give 330). after_eq_initial
+           terminates (an entry-true UNTIL is tested before the
+           step). MAIN cannot parse WITH TEST AFTER. *)
         "after_varying_16"
         >:: check_value "after_varying_16" ~source:after_varying_16
-               ~datum:d00 ~head:int34 ~main:(`Refuse mainsub_syntax);
+               ~datum:d00 ~head:int44 ~main:(`Refuse mainsub_syntax);
         "after_varying_17"
         >:: check_value "after_varying_17" ~source:after_varying_17
-               ~datum:d00 ~head:int12 ~main:(`Refuse mainsub_syntax);
+               ~datum:d00 ~head:int11 ~main:(`Refuse mainsub_syntax);
         "after_eq_initial"
-        >:: check_diverges "after_eq_initial" ~source:after_eq_initial
-               ~datum:d00 ~main:(`Refuse mainsub_syntax);
+        >:: check_value "after_eq_initial" ~source:after_eq_initial
+               ~datum:d00 ~head:int01 ~main:(`Refuse mainsub_syntax);
         "cycle_after"
         >:: check_value "cycle_after" ~source:cycle_after ~datum:d00
-               ~head:int44 ~main:(`Refuse mainsub_syntax);
+               ~head:int84 ~main:(`Refuse mainsub_syntax);
         "cycle_after_in_times"
         >:: check_value "cycle_after_in_times"
-               ~source:cycle_after_in_times ~datum:d00 ~head:int32
+               ~source:cycle_after_in_times ~datum:d00 ~head:int40
+               ~main:(`Refuse mainsub_syntax);
+        (* Lane 86 r34 (review r33 B1): TEST AFTER VARYING probes
+           pin the COBOL body-test-step order (t01 = 404; t06 =
+           306 with the lifted arm-counter refusal). MAIN cannot
+           parse WITH TEST AFTER. *)
+        "after_varying_t01"
+        >:: check_value "after_varying_t01" ~source:after_varying_t01
+               ~datum:d00 ~head:int404 ~main:(`Refuse mainsub_syntax);
+        "after_arm_counter_value"
+        >:: check_value "after_arm_counter_value"
+               ~source:after_arm_counter_value ~datum:d00 ~head:int306
                ~main:(`Refuse mainsub_syntax);
         (* Lane 44 r9 (review R5 B2): negative outline literal. *)
         "negative_outline"

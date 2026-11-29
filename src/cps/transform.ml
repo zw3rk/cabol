@@ -4058,8 +4058,8 @@ and transform_stmt_body ctx stmt =
                    V-scaled dynamic subscript converts to the integer
                    domain; decimal-literal subscripts keep the located
                    refusal, integer stores keep the historical terms. *)
-                let t =
-                  with_aligned_value arr src_term (fun aligned_src ->
+                let store_aligned src_value =
+                  with_aligned_value arr src_value (fun aligned_src ->
                     Transform_expr.lane86_align_subscript ctx idx idx_term
                       (fun aligned_idx ->
                         (match idx with
@@ -4075,6 +4075,24 @@ and transform_stmt_body ctx stmt =
                                ~raw:raw_store
                                arr_term
                                aligned_idx aligned_src arr (mk_value VUnit))))
+                in
+                (* Lane 86 r34 (review r33 B3): a Data-wrapped source
+                   (table element, LINKAGE field) must unwrap to its
+                   native value before scale alignment — the conversion
+                   multiplies native integers, so raw Data faults
+                   (table-to-table MOVE across V scales). The scalar
+                   destination path already unwraps ([unwrap_with]);
+                   the table path did not. USAGE DATA destinations keep
+                   the historical raw store (no conversion runs there);
+                   every other source keeps its historical term. *)
+                let t =
+                  if src_needs_unwrap && not dest_is_data_table then
+                    let unwrapped = Utils.fresh_var "muw" in
+                    let k = Utils.fresh_cont "muw" in
+                    TLetCont (k, [unwrapped],
+                      store_aligned (TVar unwrapped),
+                      TPrimApp (src_unwrap_primop, [src_term], k))
+                  else store_aligned src_term
                 in
                 (* Lane 80: record the stored element's
                    representation for the typed-FUNCTION-argument
@@ -9019,16 +9037,41 @@ and value_of_mint_asset ctx call =
         "value-of-mint-asset requires (policy, name) and a \
          RETURNING variable")
 
+(** Lane 86 r34 (review r33 B3): store a ledger integer lookup into
+    its RETURNING variable at the receiver's own decimal scale
+    (truncate toward zero, absolute value into unsigned receivers —
+    COBOL MOVE rules); integer receivers keep the historical bind
+    byte-for-byte, so only V-scaled receivers change shape. Mirrors
+    the r33 [primop_call] alignment for builtin integers. *)
+and lane86_align_call_result ctx result raw_term =
+  let result_slots_tens =
+    match Transform_expr.lane86_receiver_rounding ctx result with
+    | None -> (0, 0)
+    | Some (s, u) -> (s, u)
+  in
+  let result_unsigned =
+    match size_bound_of_dest ctx result with
+    | Some b -> not b.size_signed
+    | None -> false
+  in
+  match result_slots_tens with
+  | (0, 0) -> TLet (result, raw_term, mk_value VUnit)
+  | (slots, tens) ->
+      let rv = fresh_var "cret" in
+      Transform_expr.lane86_convert_scale ~abs:result_unsigned raw_term
+        0 slots tens rv (fun v -> TLet (result, TVar v, mk_value VUnit))
+
 (** [tx-valid-from] / [tx-valid-to] — return the tx validity
     range's lower / upper Finite bound as an integer. Take no
-    USING params; bind the integer to RETURNING. Errors at
+    USING params; bind the integer to RETURNING (at the receiver's
+    scale — lane 86 r34). Errors at
     runtime if the bound is NegInf / PosInf (caller should
     enforce Finite bounds at the wallet layer). *)
 and tx_valid_from ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.valid_from_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.valid_from_lookup ctx)
   | _ ->
       Error.raise (InvalidCallUsage
         "tx-valid-from takes no USING params and requires a \
@@ -9037,8 +9080,8 @@ and tx_valid_from ctx call =
 and tx_valid_to ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.valid_to_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.valid_to_lookup ctx)
   | _ ->
       Error.raise (InvalidCallUsage
         "tx-valid-to takes no USING params and requires a \
@@ -12922,6 +12965,13 @@ let transform_procedure ctx proc_div =
              join-safe entry fallback. *)
           let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
+          (* Lane 86 r34 (review r33 B2): the main entry body never passes
+             through marker resolution, so repair its lane-86 joins here:
+             a join whose arm stores a loop-carried name the body reads
+             must carry that name as a parameter. No shared functions are
+             in scope (all markers are substituted above), so [find] is
+             empty. *)
+          let final_body = Transform_perform.repair_lane86_joins [] final_body in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
           (* Lane 69 r7: post-splice flow-scope CBL-84 (controller

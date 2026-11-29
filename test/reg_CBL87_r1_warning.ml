@@ -288,6 +288,95 @@ let test_batch_warns _ =
       assert_equal ~msg:"one batch warning" 1
         (List.length (warning_lines err)))
 
+(** Lane 86 r34 (review r33 B4): real rejecting validators stay
+    silent. A deadline guard (rejects valid-from > 1000), a signer
+    blacklist (rejects txs signed by K), and a no-mint guard
+    (rejects txs minting under POL) each reject one hostile
+    representative context (late validity, present signer,
+    non-empty mint), so no [CBL-W87] fires — at default and -O1. *)
+
+let deadline_guard_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-DEADLINE-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-NOW PIC 9(12) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "tx-valid-from" RETURNING WS-NOW.
+           IF WS-NOW > 1000 REJECT BECAUSE "too late" END-IF.
+           ACCEPT.
+       END CONTRACT R1-DEADLINE-PROBE.
+|}
+
+let blacklist_guard_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-BLACKLIST-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 K PIC X(28) VALUE X"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TXN.
+             10 TX-SIG FIELD-INDEX SIGNATORIES PIC X(28) OCCURS 10 TIMES.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           IF TX-SIG CONTAINS K REJECT BECAUSE "blacklisted" END-IF.
+           ACCEPT.
+       END CONTRACT R1-BLACKLIST-PROBE.
+|}
+
+let no_mint_guard_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-NOMINT-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNT PIC 9(5) VALUE 0.
+       01 POL PIC X(28) VALUE X"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TXN.
+             10 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+                15 SCR-POLICY PIC X(28).
+                15 SCR-NAME PIC X(32).
+                15 SCR-QTY PIC S9(18) USAGE COMP-5.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           INSPECT SCR-MINTED TALLYING WS-COUNT FOR ANY ASSET OF POL.
+           IF WS-COUNT > 0 REJECT BECAUSE "no mint" END-IF.
+           ACCEPT.
+       END CONTRACT R1-NOMINT-PROBE.
+|}
+
+let test_guard_stays_silent name source _ =
+  let src = write_temp_source source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      List.iter
+        (fun args ->
+          let label = name ^ " " ^ String.concat " " args in
+          let code, _, err = compile_to_file args src in
+          assert_equal ~msg:("exit 0: " ^ label) 0 code;
+          assert_equal ~msg:("no CBL-W87 for " ^ label) []
+            (warning_lines err))
+        [ []; [ "-O"; "1" ] ])
+
 let suite =
   "cbl_w87_r1_warning"
   >::: [
@@ -299,6 +388,12 @@ let suite =
          "blueprint_warns" >:: test_blueprint_warns;
          "run_warns" >:: test_run_warns;
          "batch_warns" >:: test_batch_warns;
+         "deadline_guard_stays_silent"
+         >:: test_guard_stays_silent "deadline" deadline_guard_source;
+         "blacklist_guard_stays_silent"
+         >:: test_guard_stays_silent "blacklist" blacklist_guard_source;
+         "no_mint_guard_stays_silent"
+         >:: test_guard_stays_silent "no-mint" no_mint_guard_source;
        ]
 
 let () = run_test_tt_main suite

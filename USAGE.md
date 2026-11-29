@@ -1959,8 +1959,9 @@ for every cycle shape. A `GOBACK` inside a live cycle cannot abandon
 the `PERFORM` stack, so it is a located compile refusal naming the
 cycle (paragraph names and `PERFORM` spans), never an unlocated
 diagnostic. Pure-integer straight-line statements without division
-lower byte-identically to before; loop lowerings (`VARYING` hoist,
-`TEST AFTER` step-before-test order), `MOVE`-into-array alignment,
+lower byte-identically to before; loop lowerings (`VARYING` hoist
+with per-iteration `BY` re-read, `TEST AFTER` body-test-step order),
+`MOVE`-into-array alignment,
 88/`SET` scaling, and the exact intermediate for division change
 UPLC bytes where they apply (values per the COBOL oracles; every
 moved unit is listed in the lane report with its value check).

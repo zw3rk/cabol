@@ -9750,24 +9750,18 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 
 ## 2026-11-28 lane 86 r33: TEST AFTER arm-counter write refused (interim containment)
 
-- **OPEN (lane-86 r8 B1 arm-counter class): a `WITH TEST AFTER
+- **CLOSED lane 86 r34 (review r33 B1): a `WITH TEST AFTER
   VARYING` body that writes its own counter through a checked
-  arithmetic arm mis-threads the counter in the arm exit pack.**
-  `PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 ADD 1
-  TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD` exits after the
-  first bodies with `(42, 1)` (10+ probes: the post-test wrapper
-  observes the pre-body counter, so an entry-true `UNTIL` exits
-  instead of diverging as COBOL does; entry-false `UNTIL`s behave
-  correctly, as do unchecked counter writes and checked writes
-  that do not read the counter). Lane 86 r33 refuses the shape
-  loudly with a located `[CBL-86]` diagnostic (never a silent
-  wrong value) and pins six `reg_CBL85_move_data_to_group`
-  refusal cells; zero tracked corpus sources use `TEST AFTER`.
-  The deep fix (thread the counter through the arm exit pack so
-  these loops diverge observably) stays on the lane-86 r8 B1
-  backlog. Probes preserved under
-  `T/l86-sizeerr/r33/probes/repin33/` (`handler_*.cabol`,
-  `compute_incr.cabol`, `count_once.cabol`, `arm_present.cabol`).
+  arithmetic arm now threads the counter through the arm exit
+  pack.** Restoring the COBOL body-test-step order (GnuCOBOL
+  §7.8.29.3) removed the mis-threading the r33 `[CBL-86]`
+  refusal contained: the six `reg_CBL85_move_data_to_group`
+  refusal cells are re-pinned to `check_fault` (J skips past 1 /
+  oscillates, so the loops diverge observably — the COBOL
+  outcome), and the t06/t12 reproducer probes evaluate to 306.
+  Zero tracked corpus sources use `TEST AFTER`. (Historical note:
+  r33 refused the shape loudly rather than silently miscompiling;
+  probes preserved under `T/l86-sizeerr/r33/probes/repin33/`.)
 
 ## 2026-11-28 lane 86 r33: S2 provable take lapses on exact-intermediate division (lane-43 follow-up)
 

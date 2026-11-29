@@ -354,3 +354,5 @@ val resolve_function_markers :
   top_hole:Cps_ast.term option ->
   ?seed:string list ->
   ?scc_info:(string * string list) list -> Cps_ast.term -> Cps_ast.term
+val repair_lane86_joins :
+  func_entry list -> ?seed:string list -> Cps_ast.term -> Cps_ast.term

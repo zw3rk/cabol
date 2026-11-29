@@ -236,26 +236,6 @@ let count_sub needle haystack =
   in
   go 0 0
 
-(* A CBL-86 refusal cell: the compile must refuse with a located
-   [CBL-86] diagnostic containing [needle] (substring match keeps
-   the pin robust to line:col shifts; the exact text rides in the
-   failure message for re-pinning). Used for shapes the lowering
-   proves unsound (never a silent wrong value). *)
-let check_refusal86 ~label ~source ~needle ~budget =
-  require_pluc ();
-  match fork_compile ~label ~source ~budget with
-  | `Ok _ ->
-      assert_failure (label ^ ": expected CBL-86 refusal, but compiled clean")
-  | `Refused text ->
-      assert_bool
-        (label ^ ": refusal lacks " ^ needle ^ ": " ^ text)
-        (count_sub needle text > 0)
-  | `Child_failed msg -> assert_failure (label ^ ": child failed: " ^ msg)
-  | `Parse_fail msg -> assert_failure (label ^ ": parse failed: " ^ msg)
-  | `Diagnostics diags ->
-      assert_failure
-        (label ^ ": compiled without artifacts: " ^ String.concat "; " diags)
-
 (** 1-based line, 0-based column of the [needle] occurrence: the lexer
     reports a token where it starts. *)
 let line_col_of_index source idx =
@@ -11962,7 +11942,7 @@ let test_r10_comphandler_times_table _ =
   check_accept_value ~label:"r10-comphandler-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. COMPUTE J = 1 succeeds, NOT branch moves 42 to MV, so MV holds 42. The r33 diverge pin stepped before testing. *)
 let test_r10_comphandler_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11994,12 +11974,12 @@ let test_r10_comphandler_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-vary-after-direct: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-comphandler-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-comphandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-comphandler-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-comphandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. COMPUTE J = 1 succeeds, NOT branch moves 42 to MV, so MV holds 42. The r33 diverge pin stepped before testing. *)
 let test_r10_comphandler_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12032,12 +12012,12 @@ let test_r10_comphandler_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-vary-after-group: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-comphandler-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-comphandler-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-comphandler-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-comphandler-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. COMPUTE J = 1 succeeds, NOT branch moves 42 to MV, so MV holds 42. The r33 diverge pin stepped before testing. *)
 let test_r10_comphandler_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12070,10 +12050,10 @@ let test_r10_comphandler_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-vary-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-comphandler-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-comphandler-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-comphandler-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-comphandler-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r10 probe r10-handler-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r10_handler_after_direct _ =
@@ -12527,7 +12507,7 @@ let test_r10_handler_times_table _ =
   check_accept_value ~label:"r10-handler-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
+(* Lane 86 r34 (review r33 B1): a TEST AFTER body that writes the loop counter through a checked arm adds 1 to J, stepping past 1, so J never equals 1 again and the loop diverges (evaluation exhausts memory) — the COBOL outcome. The r33 [CBL-86] interim refusal is lifted: the restored body-test-step order threads the counter through the arm exit pack (t06/t12 = 306). *)
 let test_r10_handler_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12551,14 +12531,20 @@ let test_r10_handler_vary_after_direct _ =
            GOBACK RETURNING MV.
        END CONTRACT PROBE.
 |} in
-  check_refusal86 ~label:"r10-handler-vary-after-direct" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:None;
-  check_refusal86 ~label:"r10-handler-vary-after-direct-b0" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-handler-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-vary-after-direct: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-handler-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-handler-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
+(* Lane 86 r34 (review r33 B1): a TEST AFTER body that writes the loop counter through a checked arm adds 1 to J, stepping past 1, so J never equals 1 again and the loop diverges (evaluation exhausts memory) — the COBOL outcome. The r33 [CBL-86] interim refusal is lifted: the restored body-test-step order threads the counter through the arm exit pack (t06/t12 = 306). *)
 let test_r10_handler_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12583,14 +12569,20 @@ let test_r10_handler_vary_after_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal86 ~label:"r10-handler-vary-after-group" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:None;
-  check_refusal86 ~label:"r10-handler-vary-after-group-b0" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-handler-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-vary-after-group: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-handler-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-handler-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
+(* Lane 86 r34 (review r33 B1): a TEST AFTER body that writes the loop counter through a checked arm adds 1 to J, stepping past 1, so J never equals 1 again and the loop diverges (evaluation exhausts memory) — the COBOL outcome. The r33 [CBL-86] interim refusal is lifted: the restored body-test-step order threads the counter through the arm exit pack (t06/t12 = 306). *)
 let test_r10_handler_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12615,12 +12607,18 @@ let test_r10_handler_vary_after_table _ =
            GOBACK RETURNING WT(1).
        END CONTRACT PROBE.
 |} in
-  check_refusal86 ~label:"r10-handler-vary-after-table" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:None;
-  check_refusal86 ~label:"r10-handler-vary-after-table-b0" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-handler-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-vary-after-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-handler-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-handler-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
 (* Lane 76 r10 probe r10-matching-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r10_matching_after_direct _ =
@@ -13182,7 +13180,7 @@ let test_r10_matching_times_table _ =
   check_fault ~label:"r10-matching-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. EVALUATE MATCHING destructures the datum, MV holds 42, so MV holds 42. The r33 diverge pin stepped before testing. *)
 let test_r10_matching_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13223,12 +13221,12 @@ let test_r10_matching_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-vary-after-direct: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-matching-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-matching-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-matching-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-matching-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. EVALUATE MATCHING destructures the datum, MV holds 42, so MV holds 42. The r33 diverge pin stepped before testing. *)
 let test_r10_matching_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13270,12 +13268,12 @@ let test_r10_matching_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-vary-after-group: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-matching-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-matching-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-matching-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-matching-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. EVALUATE MATCHING destructures the datum, MV holds 42, so MV holds 42. The r33 diverge pin stepped before testing. *)
 let test_r10_matching_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13317,10 +13315,10 @@ let test_r10_matching_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-vary-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-matching-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-matching-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-matching-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-matching-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r10 probe r10-nested-search-after-1-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
 let test_r10_nested_search_after_1_direct _ =
@@ -14304,7 +14302,7 @@ let test_r10_search_times_table _ =
   check_accept_value ~label:"r10-search-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. SEARCH ALL finds index 1, MV holds 1, so MV holds 1. The r33 diverge pin stepped before testing. *)
 let test_r10_search_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14337,12 +14335,12 @@ let test_r10_search_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-search-vary-after-direct: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-search-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-search-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-search-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-search-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. SEARCH ALL finds index 1, MV holds 1, so MV holds 1. The r33 diverge pin stepped before testing. *)
 let test_r10_search_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14376,12 +14374,12 @@ let test_r10_search_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-search-vary-after-group: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-search-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-search-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-search-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-search-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. SEARCH ALL finds index 1, MV holds 1, so MV holds 1. The r33 diverge pin stepped before testing. *)
 let test_r10_search_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14415,10 +14413,10 @@ let test_r10_search_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-search-vary-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-search-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-search-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-search-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-search-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
 (* Lane 76 r10 probe r10-strptr-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
 let test_r10_strptr_after_direct _ =
@@ -14872,7 +14870,7 @@ let test_r10_strptr_times_table _ =
   check_accept_value ~label:"r10-strptr-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. STRING writes one char, pointer MV holds 2, so MV holds 2. The r33 diverge pin stepped before testing. *)
 let test_r10_strptr_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14904,12 +14902,12 @@ let test_r10_strptr_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-strptr-vary-after-direct: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-strptr-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-strptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-strptr-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-strptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. STRING writes one char, pointer MV holds 2, so MV holds 2. The r33 diverge pin stepped before testing. *)
 let test_r10_strptr_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14942,12 +14940,12 @@ let test_r10_strptr_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-strptr-vary-after-group: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-strptr-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-strptr-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-strptr-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-strptr-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. STRING writes one char, pointer MV holds 2, so MV holds 2. The r33 diverge pin stepped before testing. *)
 let test_r10_strptr_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14980,10 +14978,10 @@ let test_r10_strptr_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-strptr-vary-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-strptr-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-strptr-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-strptr-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-strptr-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
 
 (* Lane 76 r10 probe r10-subhandler-after-direct: BASE (program 1.1.0 (con integer 42)).
    Lane 86: SUBTRACT 1 FROM J with J PIC 9 VALUE 0 is a size error
@@ -15453,7 +15451,7 @@ let test_r10_subhandler_times_table _ =
   check_fault ~label:"r10-subhandler-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
-(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
+(* Lane 86 r34 (review r33 B1): a TEST AFTER body that writes the loop counter through a checked arm subtracts 1 from J, oscillating 1 -> 0 -> 1, so J never equals 1 again and the loop diverges (evaluation exhausts memory) — the COBOL outcome. The r33 [CBL-86] interim refusal is lifted: the restored body-test-step order threads the counter through the arm exit pack (t06/t12 = 306). *)
 let test_r10_subhandler_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15477,14 +15475,20 @@ let test_r10_subhandler_vary_after_direct _ =
            GOBACK RETURNING MV.
        END CONTRACT PROBE.
 |} in
-  check_refusal86 ~label:"r10-subhandler-vary-after-direct" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:None;
-  check_refusal86 ~label:"r10-subhandler-vary-after-direct-b0" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-vary-after-direct: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-subhandler-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-subhandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
+(* Lane 86 r34 (review r33 B1): a TEST AFTER body that writes the loop counter through a checked arm subtracts 1 from J, oscillating 1 -> 0 -> 1, so J never equals 1 again and the loop diverges (evaluation exhausts memory) — the COBOL outcome. The r33 [CBL-86] interim refusal is lifted: the restored body-test-step order threads the counter through the arm exit pack (t06/t12 = 306). *)
 let test_r10_subhandler_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15509,14 +15513,20 @@ let test_r10_subhandler_vary_after_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal86 ~label:"r10-subhandler-vary-after-group" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:None;
-  check_refusal86 ~label:"r10-subhandler-vary-after-group-b0" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-vary-after-group: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-subhandler-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-subhandler-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
+(* Lane 86 r34 (review r33 B1): a TEST AFTER body that writes the loop counter through a checked arm subtracts 1 from J, oscillating 1 -> 0 -> 1, so J never equals 1 again and the loop diverges (evaluation exhausts memory) — the COBOL outcome. The r33 [CBL-86] interim refusal is lifted: the restored body-test-step order threads the counter through the arm exit pack (t06/t12 = 306). *)
 let test_r10_subhandler_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15541,12 +15551,18 @@ let test_r10_subhandler_vary_after_table _ =
            GOBACK RETURNING WT(1).
        END CONTRACT PROBE.
 |} in
-  check_refusal86 ~label:"r10-subhandler-vary-after-table" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:None;
-  check_refusal86 ~label:"r10-subhandler-vary-after-table-b0" ~source:src
-    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-vary-after-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-subhandler-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-subhandler-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
 (* Lane 76 r10 probe r10-unsptr-after-direct: HEAD == BASE (program 1.1.0 (con integer 3)) *)
 let test_r10_unsptr_after_direct _ =
@@ -16000,7 +16016,7 @@ let test_r10_unsptr_times_table _ =
   check_accept_value ~label:"r10-unsptr-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. UNSTRING delivers X, pointer MV holds 3, so MV holds 3. The r33 diverge pin stepped before testing. *)
 let test_r10_unsptr_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16032,12 +16048,12 @@ let test_r10_unsptr_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-unsptr-vary-after-direct: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-unsptr-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-unsptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-unsptr-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))";
+  check_accept_value ~label:"r10-unsptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. UNSTRING delivers X, pointer MV holds 3, so MV holds 3. The r33 diverge pin stepped before testing. *)
 let test_r10_unsptr_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16070,12 +16086,12 @@ let test_r10_unsptr_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-unsptr-vary-after-group: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-unsptr-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-unsptr-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-unsptr-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unsptr-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. UNSTRING delivers X, pointer MV holds 3, so MV holds 3. The r33 diverge pin stepped before testing. *)
 let test_r10_unsptr_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16108,10 +16124,10 @@ let test_r10_unsptr_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-unsptr-vary-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-unsptr-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-unsptr-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-unsptr-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))";
+  check_accept_value ~label:"r10-unsptr-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))"
 
 (* Lane 76 r10 probe r10-unstal-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
 let test_r10_unstal_after_direct _ =
@@ -16565,7 +16581,7 @@ let test_r10_unstal_times_table _ =
   check_accept_value ~label:"r10-unstal-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. UNSTRING tallies two items, MV holds 2, so MV holds 2. The r33 diverge pin stepped before testing. *)
 let test_r10_unstal_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16597,12 +16613,12 @@ let test_r10_unstal_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-unstal-vary-after-direct: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-unstal-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-unstal-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-unstal-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-unstal-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. UNSTRING tallies two items, MV holds 2, so MV holds 2. The r33 diverge pin stepped before testing. *)
 let test_r10_unstal_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16635,12 +16651,12 @@ let test_r10_unstal_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-unstal-vary-after-group: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-unstal-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-unstal-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-unstal-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unstal-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
+(* Lane 86 r34 (review r33 B1): WITH TEST AFTER VARYING tests the pre-step counter (body, test, step-if-false — GnuCOBOL §7.8.29.3): the J = 1 body runs once, then the test passes and the loop exits. UNSTRING tallies two items, MV holds 2, so MV holds 2. The r33 diverge pin stepped before testing. *)
 let test_r10_unstal_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16673,10 +16689,10 @@ let test_r10_unstal_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-unstal-vary-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-unstal-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-unstal-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_accept_value ~label:"r10-unstal-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-unstal-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
 
 
 (* ==== Lane 76 r11 cells: review-r10 blocker/loop-agent/extra witnesses ====
