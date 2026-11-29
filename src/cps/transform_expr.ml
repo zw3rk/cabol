@@ -11850,6 +11850,602 @@ let check_cbl67_comparison ctx ~op left right =
                       use FUNCTION EQ-DATA" )))
     | _ -> ())
 
+(** CBL-88 (user decision 2026-11-23: ADDENDUM 12(8) txid rule and
+    ADDENDUM 12(1) non-txid fixed-width ledger fields). A comparison
+    of a fixed-width ledger slot against compile-time-known bytes of
+    a different width can never match, so it is a located compile
+    error on the Cardano target; Midnight is unaffected (same gate
+    as CBL-57/CBL-67).
+
+    Slots (width-certain ledger reads): SELECT byte bindings by kind
+    (SCRIPT-HASH / KEY-HASH / POLICY-ID are 28-byte hashes,
+    DATUM-HASH is 32 bytes, ASSET-NAME is at most 32 bytes),
+    CURRENT-POLICY-ID and the minting payload symbol (28-byte
+    currency symbols; Ada travels through the lovelace legs, which
+    take no symbol slot), and linkage leaves under a FIELD-INDEX
+    TX-ID group (the 32-byte transaction id) or a SIGNATORIES group
+    (28-byte payment key hashes). Whole-TxOutRef slots
+    (CURRENT-SPENDING-UTXO, SELECT ... UTXO-REFERENCE) stay
+    kind-gated by lane 38's CBL-67 extension — a non-UTXO
+    counterpart already refuses there while UTxO and ledger-DATA
+    counterparts keep today's lowering — so they carry no CBL-88
+    slot of their own.
+
+    Known widths: quoted and hex literals (the lexer already decoded
+    [x"..."] to bytes, so the length is exact), SELECT literals by
+    kind (hex-decoded for hashes, raw for asset names; malformed
+    literals stay silent here — the lowering's own invalid-hex
+    error still reports them), and FUNCTION results of exactly-known
+    width (APPEND-BYTESTRING sums its known arguments, SLICE-BYTES
+    with a zero start inside a known input is its length argument,
+    CONS-BYTES adds one, and the SHA-256 / SHA3-256 / BLAKE2B-256 /
+    KECCAK-256 digests are 32 bytes while BLAKE2B-224 is 28).
+    Everything else — WORKING-STORAGE and LINKAGE items (mutable or
+    decoder-unenforced widths), script parameters (sidecar values),
+    datum and ledger reads, unknown FUNCTION results — is unknown
+    and stays silent, exactly like the CBL-66/67 Unknown rule;
+    valid widths lower exactly as before (a pure check: no term
+    changes, so default and -O1 artifacts are identical).
+
+    Only Equal/NotEqual are gated: ordering on different widths is
+    lexicographic, never dead. Like lane 38, the check records
+    during lowering and the final phase raises the smallest
+    source-order refusal, so any other compile error still wins.
+    The refusal is located at the known wrong-width side. *)
+type cbl88_slot =
+  | Cbl88_fixed of int
+  | Cbl88_max of int
+
+let cbl88_violates slot k =
+  match slot with
+  | Cbl88_fixed w -> k <> w
+  | Cbl88_max m -> k > m
+
+let cbl88_is_hex_digit c =
+  (c >= '0' && c <= '9')
+  || (c >= 'a' && c <= 'f')
+  || (c >= 'A' && c <= 'F')
+
+(** Decoded byte length of a SELECT hash literal: even-length hex
+    text decodes to half its length (the empty literal binds zero
+    bytes); odd-length or non-hex text is malformed — [None], so the
+    lowering's own invalid-hex error still reports it. *)
+let cbl88_hex_len s =
+  let n = String.length s in
+  if n mod 2 <> 0 then None
+  else if String.for_all cbl88_is_hex_digit s then Some (n / 2)
+  else None
+
+let cbl88_select_entry ctx id =
+  List.find_opt (fun (n, _, _) -> same_ident n id) ctx.select_cbl88
+
+let cbl88_known_select_bytes (kind, lit) =
+  match kind with
+  | Cbl88_hash _ -> cbl88_hex_len lit
+  | Cbl88_asset -> Some (String.length lit)
+  | Cbl88_txoutref -> None
+
+let cbl88_slot_of_select kind =
+  match kind with
+  | Cbl88_hash w -> Some (Cbl88_fixed w)
+  | Cbl88_asset -> Some (Cbl88_max 32)
+  | Cbl88_txoutref -> None
+
+(** CBL-88: the description of the FIELD-INDEX group named [name],
+    searching every linkage record recursively. Role-splitting
+    ([Linkage_role.explode_field_roots]) hoists an indexed group into
+    its own record carrying only the group's subordinates — the
+    group's own description (and FIELD-INDEX) stays behind in the
+    original record — so a resolution rooted at the hoisted record
+    (param = group name, path below it) must consult the group
+    description itself. Returns the first name match carrying an
+    explicit FIELD-INDEX; [None] when no indexed group bears the
+    name. *)
+let cbl88_indexed_group_desc ctx name =
+  let rec search_entries entries =
+    match entries with
+    | [] -> None
+    | e :: rest -> (
+        match e.node with
+        | DataDescription d ->
+            if same_ident d.name name && d.field_index <> None then Some d
+            else (
+              match search_entries d.subordinates with
+              | Some _ as found -> found
+              | None -> search_entries rest)
+        | ConditionName _ -> search_entries rest)
+  in
+  let rec search_records = function
+    | [] -> None
+    | (_, _, entries) :: rest -> (
+        match search_entries entries with
+        | Some _ as found -> found
+        | None -> search_records rest)
+  in
+  search_records ctx.linkage_records
+
+(** CBL-88: the fixed byte width of a linkage leaf read whose
+    ancestor chain carries a bytes-valued txInfo FIELD-INDEX role —
+    a TX-ID group reads txInfo.id (always 32 bytes); a SIGNATORIES
+    group reads the 28-byte payment key hashes. Any other role
+    (maps, datums, lists of records) carries no CBL-88 slot. *)
+let cbl88_linkage_group_slot ctx (result : Field_resolver.resolution_result) =
+  let tx_id = Cabol_common.Plutus_v3.TxInfo.tx_id in
+  let signatories = Cabol_common.Plutus_v3.TxInfo.signatories in
+  let rec find_entries records params =
+    match records, params with
+    | (_, _, entries) :: rest_records, param_name :: rest_params ->
+        if same_ident param_name result.param_name then Some entries
+        else find_entries rest_records rest_params
+    | _ -> None
+  in
+  match find_entries ctx.linkage_records ctx.linkage_param_names with
+  | None -> None
+  | Some entries ->
+      let rec walk entries path =
+        match path with
+        | [] -> None
+        | seg :: rest -> (
+            match
+              List.find_opt
+                (fun e ->
+                  match e.node with
+                  | DataDescription d -> same_ident d.name seg
+                  | ConditionName _ -> false)
+                entries
+            with
+            | None -> None
+            | Some e -> (
+                match e.node with
+                | ConditionName _ -> None
+                | DataDescription d -> (
+                    let here =
+                      match d.field_index with
+                      | Some i when i = tx_id -> Some (Cbl88_fixed 32)
+                      | Some i when i = signatories -> Some (Cbl88_fixed 28)
+                      | _ -> None
+                    in
+                    (match here with
+                    | Some _ as found -> found
+                    | None -> walk d.subordinates rest))))
+      in
+      (match walk entries result.field_path with
+      | Some _ as found -> found
+      | None -> (
+          (* Hoisted-record fallback: the walk starts below the
+             indexed group itself, so no chain link carries the
+             FIELD-INDEX. Read it off the group description. *)
+          match cbl88_indexed_group_desc ctx result.param_name with
+          | Some d -> (
+              match d.field_index with
+              | Some i when i = tx_id -> Some (Cbl88_fixed 32)
+              | Some i when i = signatories -> Some (Cbl88_fixed 28)
+              | _ -> None)
+          | None -> None))
+
+(** CBL-88: the leaf description a linkage resolution denotes, or
+    [None] when the path leaves the declared records. Mirrors the
+    matching in [Field_resolver.find_field_hierarchical] (same
+    records, same case-insensitive descent). *)
+let cbl88_linkage_leaf_desc ctx (result : Field_resolver.resolution_result)
+    =
+  let rec find_entries records params =
+    match records, params with
+    | (_, _, entries) :: rest_records, param_name :: rest_params ->
+        if same_ident param_name result.param_name then Some entries
+        else find_entries rest_records rest_params
+    | _ -> None
+  in
+  match find_entries ctx.linkage_records ctx.linkage_param_names with
+  | None -> None
+  | Some entries ->
+      let rec walk entries path =
+        match path with
+        | [] -> None
+        | seg :: rest -> (
+            match
+              List.find_opt
+                (fun e ->
+                  match e.node with
+                  | DataDescription d -> same_ident d.name seg
+                  | ConditionName _ -> false)
+                entries
+            with
+            | None -> None
+            | Some e -> (
+                match e.node with
+                | ConditionName _ -> None
+                | DataDescription d -> (
+                    match rest with
+                    | [] -> Some d
+                    | _ -> (
+                        match walk d.subordinates rest with
+                        | Some _ as found -> found
+                        | None -> None))))
+      in
+      (match walk entries result.field_path with
+      | Some _ as found -> found
+      | None -> (
+          (* Hoisted-record fallback: the target names the indexed
+             group itself (empty path under its own record). *)
+          match cbl88_indexed_group_desc ctx result.param_name with
+          | Some _ as found -> found
+          | None -> None))
+
+(** CBL-88: true when an INSPECT target denotes a TxInInfo-row list —
+    a linkage group carrying FIELD-INDEX INPUTS or
+    REFERENCE-INPUTS. Membership over such a target meets whole
+    TxOutRef rows (projected for SELECT ... UTXO-REFERENCE names),
+    so a width-certain non-TxOutRef FOR item can never match. *)
+let cbl88_target_is_txininfo_rows ctx target =
+  match resolve_operand_decl ctx (Cabol_common.Ast.OpIdentifier target) with
+  | D_bare (R_linkage result) | D_linkage_qual result -> (
+      match cbl88_linkage_leaf_desc ctx result with
+      | Some d -> (
+          match d.field_index with
+          | Some i ->
+              i = Cabol_common.Plutus_v3.TxInfo.inputs
+              || i = Cabol_common.Plutus_v3.TxInfo.reference_inputs
+          | None -> false)
+      | None -> false)
+  | _ -> false
+
+(** CBL-88: the fixed-width ledger slot an operand denotes, with its
+    description for the diagnostic — or [None] when the operand is
+    not a width-certain slot (mutable items, parameters, unknown or
+    whole-TxOutRef reads stay silent). *)
+let cbl88_slot_of_operand ctx op =
+  let linkage_slot what resolve_op =
+    match resolve_operand_decl ctx resolve_op with
+    | D_bare (R_linkage result) | D_linkage_qual result -> (
+        match cbl88_linkage_group_slot ctx result with
+        | Some (Cbl88_fixed 32 as slot) ->
+            Some (slot, Printf.sprintf "%s (32-byte transaction id)" what)
+        | Some (Cbl88_fixed _ as slot) ->
+            (* The only other linkage-group width is the 28-byte
+               payment key hash (SIGNATORIES). *)
+            Some (slot, Printf.sprintf "%s (28-byte payment key hash)" what)
+        | Some (Cbl88_max _) | None -> None)
+    | _ -> None
+  in
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> (
+      match cbl88_select_entry ctx id with
+      | Some (_, kind, _) -> (
+          match cbl88_slot_of_select kind with
+          | Some slot ->
+              let what =
+                match kind with
+                | Cbl88_hash w ->
+                    Printf.sprintf "SELECT %s (%d-byte hash)" id w
+                | Cbl88_asset ->
+                    Printf.sprintf "SELECT %s (token name, at most 32 bytes)"
+                      id
+                | Cbl88_txoutref -> id
+              in
+              Some (slot, what)
+          | None -> None)
+      | None ->
+          if id = "CURRENT-POLICY-ID" then
+            Some
+              (Cbl88_fixed 28, "CURRENT-POLICY-ID (28-byte minting policy)")
+          else if is_minting_payload_symbol ctx id then
+            Some
+              ( Cbl88_fixed 28,
+                Printf.sprintf "%s (28-byte minting policy symbol)" id )
+          else linkage_slot id op)
+  | Cabol_common.Ast.OpQualified (field, _) -> linkage_slot field op
+  | Cabol_common.Ast.OpArrayAccess (field, _) ->
+      (* Subscripted reads resolve as [R_unknown] (no qualified path
+         to descend), so resolve the bare field name — the same leaf
+         the read denotes. *)
+      linkage_slot field (Cabol_common.Ast.OpIdentifier field)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) -> linkage_slot field op
+  | _ -> None
+
+(** CBL-88 (ADDENDUM 12(8), spent-input membership): over a
+    TxInInfo-row target, the FOR item meets whole spent-input
+    references (projected to TxOutRef for SELECT ... UTXO-REFERENCE
+    names). A width-certain non-TxOutRef FOR item — a SELECT
+    hash/asset binding of any width, CURRENT-POLICY-ID or the
+    minting payload symbol — is bytes against TxOutRef rows and can
+    never match. UTXO-REFERENCE names, the script's own TxOutRef and
+    unknown or ledger values keep today's membership. Located at the
+    FOR item's own span when recorded, else the statement span. *)
+let check_cbl88_inspect_for ctx ~target id =
+  if ctx.cbl57_active && cbl88_target_is_txininfo_rows ctx target then
+    match cbl88_slot_of_operand ctx (Cabol_common.Ast.OpIdentifier id) with
+    | Some (_, what) ->
+        let at =
+          match resolve_id_loc ctx id with
+          | Some l -> l
+          | None -> (
+              match !Utils.current_stmt_loc with
+              | Some l -> l
+              | None -> dummy_loc)
+        in
+        Utils.lane38_record at "CBL-88"
+          (Printf.sprintf
+             "cannot count %s in %s: the rows are whole spent-input \
+              references (TxOutRef: 32-byte transaction id plus index) \
+              but %s is bytes, so this tally can never match\n\
+              hint: INSPECT ... TALLYING ... FOR a SELECT ... \
+              UTXO-REFERENCE name, or a value read from the ledger (a \
+              txid slot takes a 64-hex literal (32 bytes), a \
+              txid-typed constant or parameter, or a ledger value)"
+             what target what)
+    | None -> ()
+
+(** CBL-88: the compile-time-known byte length of an operand — or
+    [None] when the width is not known at compile time (mutable
+    items, parameters, ledger reads and unknown FUNCTION results
+    stay silent). *)
+let rec cbl88_known_bytes_of_operand ctx op =
+  match op with
+  | Cabol_common.Ast.OpLiteral s -> Some (String.length s)
+  | Cabol_common.Ast.OpIdentifier id -> (
+      match cbl88_select_entry ctx id with
+      | Some (_, kind, lit) -> cbl88_known_select_bytes (kind, lit)
+      | None -> None)
+  | Cabol_common.Ast.OpFunctionCall (fname, args) -> (
+      let key = Cabol_validation.Type_checker.canonical_function_key fname in
+      let known sub = cbl88_known_bytes_of_operand ctx sub in
+      let known_int = function
+        | Cabol_common.Ast.OpInteger n -> Some n
+        | _ -> None
+      in
+      (match key, args with
+      | "APPEND-BYTESTRING", [ a; b ] -> (
+          match known a, known b with
+          | Some x, Some y -> Some (x + y)
+          | _ -> None)
+      | "CONS-BYTES", [ i; bs ] -> (
+          match known_int i, known bs with
+          | Some _, Some y -> Some (1 + y)
+          | _ -> None)
+      | "SLICE-BYTES", [ start; len; bs ] -> (
+          match known_int start, known_int len, known bs with
+          | Some 0, Some n, Some m when n >= 0 && n <= m -> Some n
+          | _ -> None)
+      | ( "SHA-256" | "SHA3-256" | "BLAKE2B-256" | "KECCAK-256" ), [ _ ] ->
+          Some 32
+      | "BLAKE2B-224", [ _ ] -> Some 28
+      | _ -> None))
+  | _ -> None
+
+(** CBL-88: describe the known wrong-width side (truncating long
+    literals so the diagnostic stays one screen line). *)
+let cbl88_describe_known ctx op k =
+  let show_lit s =
+    if String.length s <= 24 then Printf.sprintf "\"%s\"" s
+    else Printf.sprintf "\"%s...\"" (String.sub s 0 24)
+  in
+  match op with
+  | Cabol_common.Ast.OpLiteral s ->
+      Printf.sprintf "the %s literal (%d bytes)" (show_lit s) k
+  | Cabol_common.Ast.OpIdentifier id -> (
+      match cbl88_select_entry ctx id with
+      | Some _ -> Printf.sprintf "SELECT %s (%d bytes)" id k
+      | None -> Printf.sprintf "%s (%d bytes)" id k)
+  | Cabol_common.Ast.OpFunctionCall (fname, args) ->
+      Printf.sprintf "FUNCTION %s(%s) (%d bytes)" fname
+        (String.concat ", " (List.map Cabol_common.Ast_pp.show_operand args))
+        k
+  | _ -> Printf.sprintf "the value (%d bytes)" k
+
+(** CBL-88: describe what the slot accepts. *)
+let cbl88_slot_hint = function
+  | Cbl88_fixed 32 ->
+      "hint: a transaction id is 64 hexadecimal characters (32 bytes), a \
+       64-character x\"...\" hex literal, a txid-typed constant or \
+       parameter, or a value read from the ledger"
+  | Cbl88_fixed 28 ->
+      "hint: a 28-byte hash is 56 hexadecimal characters, a 56-character \
+       x\"...\" hex literal, a hash-typed constant or parameter, or a \
+       value read from the ledger"
+  | Cbl88_fixed w ->
+      Printf.sprintf
+        "hint: this ledger field is %d bytes; compare a %d-byte value, a \
+         constant or parameter of that width, or a value read from the \
+         ledger"
+        w w
+  | Cbl88_max m ->
+      Printf.sprintf
+        "hint: this ledger field is at most %d bytes; compare a value of \
+         at most %d bytes, or a value read from the ledger"
+        m m
+
+(** CBL-88: refuse one directed comparison — the slot side denotes
+    the fixed-width ledger field, [known_op] is the other side.
+    Fires only when the other side is compile-time-known bytes of a
+    violating width; located at the known side. *)
+let cbl88_refuse_directed ctx slot slot_what known_op known_loc =
+  match cbl88_known_bytes_of_operand ctx known_op with
+  | Some k when cbl88_violates slot k ->
+      let expectation =
+        match slot with
+        | Cbl88_fixed w -> Printf.sprintf "is %d bytes" w
+        | Cbl88_max m -> Printf.sprintf "is at most %d bytes" m
+      in
+      Utils.lane38_record known_loc "CBL-88"
+        (Printf.sprintf "cannot compare %s with %s: %s %s, so this check \
+                         can never match\n\
+                         %s"
+           slot_what
+           (cbl88_describe_known ctx known_op k)
+           slot_what expectation (cbl88_slot_hint slot))
+  | _ -> ()
+
+(** CBL-88 for comparisons: every Equal/NotEqual condition position
+    (IF, PERFORM UNTIL, EVALUATE WHEN, AND/OR/NOT — all funnel
+    through the CondCompare arm) shares this gate. No-op when
+    CBL-57 is inactive (non-Cardano target). *)
+let check_cbl88_comparison ctx ~op left right =
+  if ctx.cbl57_active then
+    match op with
+    | Equal | NotEqual -> (
+        let left_op =
+          match left.node with
+          | AEOperand lop -> Some lop
+          | _ -> None
+        in
+        let right_op =
+          match right.node with
+          | AEOperand lop -> Some lop
+          | _ -> None
+        in
+        match left_op, right_op with
+        | Some lop, Some rop -> (
+            (match cbl88_slot_of_operand ctx lop with
+            | Some (slot, what) ->
+                cbl88_refuse_directed ctx slot what rop right.loc
+            | None -> ());
+            match cbl88_slot_of_operand ctx rop with
+            | Some (slot, what) ->
+                cbl88_refuse_directed ctx slot what lop left.loc
+            | None -> ())
+        | _ -> ())
+    | _ -> ()
+
+(** CBL-88 for hash-operand positions (ASSERT ... AT SCRIPT-HASH,
+    VALIDATE SIGNATURES, COUNT/SUM helpers, reference-input filters,
+    continuing-asset clauses): the operand must not be
+    compile-time-known bytes of a width the slot cannot hold.
+    Unknown widths (items, parameters, ledger reads) stay silent.
+    Located at the operand's own span when recorded, else the
+    statement span. *)
+let check_cbl88_hash_operand ctx ~slot ~what op =
+  if ctx.cbl57_active then
+    let at =
+      match resolve_operand_loc ctx op with
+      | Some l -> l
+      | None -> (
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc)
+    in
+    match cbl88_known_bytes_of_operand ctx op with
+    | Some k when cbl88_violates slot k ->
+        let expectation =
+          match slot with
+          | Cbl88_fixed w -> Printf.sprintf "is %d bytes" w
+          | Cbl88_max m -> Printf.sprintf "is at most %d bytes" m
+        in
+        Utils.lane38_record at "CBL-88"
+          (Printf.sprintf "cannot compare %s with %s: %s %s, so this check \
+                           can never match\n\
+                           %s"
+             what
+             (cbl88_describe_known ctx op k)
+             what expectation (cbl88_slot_hint slot))
+    | _ -> ()
+
+(** CBL-88 for raw hex literal text (SELECT ... UTXO-REFERENCE
+    and REFERENCE-INPUT hash spellings, resolved before the
+    preamble): the decoded width must fit the slot. Malformed text
+    stays silent here — the binding's own invalid-hex error still
+    reports it. Located under the current statement span (the SELECT
+    clauses carry no per-clause span; the lowering tags them with
+    the ENVIRONMENT DIVISION location). *)
+let check_cbl88_hex_literal ctx ~slot ~what lit =
+  if ctx.cbl57_active then
+    match cbl88_hex_len lit with
+    | Some k when cbl88_violates slot k ->
+        let at =
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc
+        in
+        let show =
+          if String.length lit <= 30 then Printf.sprintf "\"%s\"" lit
+          else Printf.sprintf "\"%s...\"" (String.sub lit 0 30)
+        in
+        let expectation =
+          match slot with
+          | Cbl88_fixed w -> Printf.sprintf "is %d bytes" w
+          | Cbl88_max m -> Printf.sprintf "is at most %d bytes" m
+        in
+        Utils.lane38_record at "CBL-88"
+          (Printf.sprintf "cannot use %s for %s: it decodes to %d bytes but \
+                           %s %s, so this check can never match\n%s"
+             show what k what expectation (cbl88_slot_hint slot))
+    | _ -> ()
+
+(** CBL-88 for currency-symbol / token-name operand pairs (asset
+    lookups, continuing-asset clauses, reference-input filters):
+    the policy slot is 28 bytes, the token-name slot is at most 32
+    bytes. Both empty is the Ada lovelace leg (no symbol slot), so
+    it stays silent; a single empty side is still a dead check. *)
+let check_cbl88_policy_name_operands ctx ~what policy_op name_op =
+  if is_empty_literal_operand policy_op && is_empty_literal_operand name_op
+  then ()
+  else (
+    check_cbl88_hash_operand ctx
+      ~slot:(Cbl88_fixed 28)
+      ~what:(what ^ " currency symbol (28-byte policy id)")
+      policy_op;
+    check_cbl88_hash_operand ctx
+      ~slot:(Cbl88_max 32)
+      ~what:(what ^ " token name (at most 32 bytes)")
+      name_op)
+
+(** CBL-88: builtin hash/policy/name operand widths, shared by the
+    FUNCTION surface (called at the dispatch head below) and the
+    statement-CALL surface ([Transform.check_cbl88_call_operands]
+    delegates here). [surface] is ["FUNCTION"] or ["CALL"]. [name]
+    matches case-insensitively with underscores read as hyphens, and
+    only the exact USING shapes the builders accept are gated — any
+    other shape keeps the dispatcher's own arity error (a recorded
+    refusal is discarded when the lowering raises). Whole-address
+    operands (AT-ADDRESS legs) carry no CBL-88 slot: an address is
+    not bare bytes. *)
+let check_cbl88_builtin_operands ctx ~surface name args =
+  let norm =
+    String.map
+      (fun c -> if c = '_' then '-' else c)
+      (String.uppercase_ascii name)
+  in
+  let hash what op = check_cbl88_hash_operand ctx ~slot:(Cbl88_fixed 28) ~what op
+  in
+  let pair what p n = check_cbl88_policy_name_operands ctx ~what p n in
+  let tag rest = Printf.sprintf "%s \"%s\"%s" surface norm rest in
+  match norm, args with
+  | ( "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT-TX-OUTPUTS-AT-SCRIPT"
+    | "COUNT-TX-REFERENCE-INPUTS-AT-SCRIPT" ),
+    [ h ] ->
+      hash (tag " script hash (28 bytes)") h
+  | ( "READ-INPUT-DATUM-FIELD-INT" | "READ-INPUT-DATUM-FIELD-BYTES"
+    | "READ-INPUT-DATUM-FIELD-DATA" | "READ-OUTPUT-DATUM-FIELD-INT"
+    | "READ-OUTPUT-DATUM-FIELD-BYTES" | "READ-OUTPUT-DATUM-FIELD-DATA"
+    | "READ-REFERENCE-INPUT-DATUM-FIELD-INT"
+    | "READ-REFERENCE-INPUT-DATUM-FIELD-BYTES"
+    | "READ-REFERENCE-INPUT-DATUM-FIELD-DATA" ),
+    [ h; _ ] ->
+      hash (tag " script hash (28 bytes)") h
+  | ( "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM-OUTPUT-VALUE-AT-SCRIPT"
+    | "COUNT-TX-INPUTS-AT-SCRIPT-WITH-ASSET"
+    | "COUNT-TX-OUTPUTS-AT-SCRIPT-WITH-ASSET" ),
+    [ h; p; n ] ->
+      hash (tag " script hash (28 bytes)") h;
+      pair (tag "") p n
+  | ( "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM-INPUT-VALUE-AT-ADDRESS" ),
+    [ _; p; n ] ->
+      pair (tag "") p n
+  | ( "VALUE-OF-INPUT-ASSET" | "VALUE-OF-OUTPUT-ASSET"
+    | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-OUTPUT-ASSET" ),
+    [ _; p; n ] ->
+      pair (tag "") p n
+  | ( "VALUE-OF-MINT-ASSET" | "VALUE-SPENT-OF-ASSET"
+    | "SUM-OUTPUT-VALUE-OF-ASSET" | "SUM-REFERENCE-INPUT-VALUE-OF-ASSET" ),
+    [ p; n ] ->
+      pair (tag "") p n
+  | "VALUE-PAID-TO-PUBKEY", [ k; p; n ] ->
+      hash (tag " payment key hash (28 bytes)") k;
+      pair (tag "") p n
+  | "COUNT-MINT-ASSETS-UNDER-POLICY", [ p ] ->
+      hash (tag " policy (28 bytes)") p
+  | _ -> ()
+
 (** CBL-67 for condition names (lane 36 R7, controller decision M1,
     user decision D2 "every comparison position"): a condition name is
     an implicit comparison of its parent with its VALUE — the same
@@ -13845,6 +14441,10 @@ and transform_operand ?(whole = None) ?loc ctx op =
                "FUNCTION %s is not the canonical spelling; use FUNCTION %s"
                fname canonical)
       | _ -> ());
+      (* CBL-88 (ADDENDUM 12(8) + 12(1)): builtin hash/policy/name
+         operand widths. Records during lowering; the final phase
+         raises the smallest source-order refusal. *)
+      check_cbl88_builtin_operands ctx ~surface:"FUNCTION" fname args;
       let call_term =
         (match fn_upper with
        (* Cryptographic hashes. *)
@@ -16049,6 +16649,11 @@ and transform_condition_body ~position ctx cond =
          alphanumeric-with-numeric comparison before the type dispatch
          below (which would otherwise emit an ill-typed builtin). *)
       check_cbl67_comparison ctx ~op left right;
+      (* CBL-88 (ADDENDUM 12(8) + 12(1)): a fixed-width ledger slot
+         against compile-time-known bytes of a different width can
+         never match. Records during lowering; the final phase raises
+         the smallest source-order refusal. *)
+      check_cbl88_comparison ctx ~op left right;
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
       let wrap_operands body_fn =

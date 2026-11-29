@@ -109,6 +109,18 @@ type lane76_value_repr =
 (** Uppercase user-name spelling used as a [lane76_value_repr] key. *)
 type lane76_repr_key = string
 
+(** CBL-88 (ADDENDUM 12(8) txid rule + ADDENDUM 12(1) fixed-width
+    ledger fields): the byte-slot kind of a SELECT binding.
+    [Cbl88_hash w] is a hex-decoded fixed-width hash ([w] is 28 or
+    32 bytes); [Cbl88_asset] is a raw token-name literal (at most 32
+    bytes); [Cbl88_txoutref] is a whole-TxOutRef term (never bare
+    bytes — its comparisons stay kind-gated by lane 38). DATUM,
+    ADDRESS and REFERENCE-INPUT bindings carry no CBL-88 slot. *)
+type cbl88_select_kind =
+  | Cbl88_hash of int
+  | Cbl88_asset
+  | Cbl88_txoutref
+
 type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
@@ -140,6 +152,11 @@ type context = {
       (** CBL-77 candidacy snapshot: every denotable DATA DIVISION
           declaration, taken before the linkage role explosion. *)
   select_utxo_names : string list;
+  select_cbl88 : (string * cbl88_select_kind * string) list;
+      (** CBL-88 SELECT byte slots: authored name, slot kind, literal
+          text — populated from the ENVIRONMENT DIVISION SELECT
+          clauses in [Transform.transform_program_unlocked]; empty on
+          hand-built lowering-API contexts. *)
   select_script_names : string list;
   select_env_loc : Cabol_common.Ast.loc;
       (** ENVIRONMENT DIVISION span for the CBL-84 "declared at" of a

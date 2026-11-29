@@ -276,6 +276,16 @@ let transform_validate ctx = function
         | _ -> threshold_raw
       in
       let signature_present_lookup signer =
+        (* CBL-88 (ADDENDUM 12(1)): a signatory is a 28-byte payment
+           key hash; a compile-time-known value of another width can
+           never match. *)
+        Transform_expr.check_cbl88_hash_operand ctx
+          ~slot:(Transform_expr.Cbl88_fixed 28)
+          ~what:
+            (Printf.sprintf
+               "VALIDATE SIGNATURES signer %s (28-byte payment key hash)"
+               signer)
+          (OpIdentifier signer);
         let pkh_to_check =
           Transform_expr.lift_operand_to_data ctx (OpIdentifier signer)
         in
@@ -922,6 +932,14 @@ let transform_assert ctx atype =
         | _ -> TLet (fresh_var "assert_unit", check, next)
       in
       let script_hash_term =
+        (* CBL-88 (ADDENDUM 12(1)): the script hash is 28 bytes. *)
+        Transform_expr.check_cbl88_hash_operand ctx
+          ~slot:(Transform_expr.Cbl88_fixed 28)
+          ~what:
+            (Printf.sprintf
+               "ASSERT CONTINUING OUTPUT %d AT SCRIPT-HASH %s (28-byte hash)"
+               n id)
+          (OpIdentifier id);
         Transform_expr.lift_operand_to_data ctx (OpIdentifier id)
       in
       let clause_check clause next =
@@ -945,6 +963,13 @@ let transform_assert ctx atype =
                 (AssertOutputDatumFrom (n, source, replacements)))
               next
         | ContinuingValue (policy, name, expected) ->
+            (* CBL-88 (ADDENDUM 12(1)): the asset's currency symbol is
+               28 bytes, its token name at most 32; both empty is the
+               Ada lovelace leg. *)
+            Transform_expr.check_cbl88_policy_name_operands ctx
+              ~what:
+                (Printf.sprintf "ASSERT CONTINUING OUTPUT %d HAS-VALUE" n)
+              policy name;
             let lookup =
               if
                 is_empty_literal_operand policy
@@ -1284,6 +1309,13 @@ let transform_assert ctx atype =
          For "is this output at our script address?" we check
          payment_credential is Constr 1 AND its hash equals the
          SELECT-SCRIPT-HASH-bound Data ByteString. *)
+      (* CBL-88 (ADDENDUM 12(1)): the script hash is 28 bytes. *)
+      Transform_expr.check_cbl88_hash_operand ctx
+        ~slot:(Transform_expr.Cbl88_fixed 28)
+        ~what:
+          (Printf.sprintf "ASSERT OUTPUT %d AT SCRIPT-HASH %s (28-byte hash)"
+             n id)
+        (OpIdentifier id);
       if output_script_hash_already_proven ctx n id then
         mk_value VUnit
       else
@@ -1365,6 +1397,13 @@ let transform_assert ctx atype =
          Used by Phase 3 order-matching to assert "the tx is also
          consuming a UTxO at the pool script" without binding the
          pool's datum — pure existence check. *)
+      (* CBL-88 (ADDENDUM 12(1)): the script hash is 28 bytes. *)
+      Transform_expr.check_cbl88_hash_operand ctx
+        ~slot:(Transform_expr.Cbl88_fixed 28)
+        ~what:
+          (Printf.sprintf "ASSERT TX-INPUT AT SCRIPT-HASH %s (28-byte hash)"
+             id)
+        (OpIdentifier id);
       let target_hash_var = fresh_var "atin_target"  in
       let txinfo          = find_txinfo_var ctx in
       let inputs_data     = fresh_var "atin_ins_d"   in
@@ -1663,7 +1702,10 @@ let transform_inspect ctx target tallying for_what =
               list iterations of an OCCURS group, that CABOL extension \
               isn't yet implemented — see lode/GAPS.md."
              target id id))
-      else
+      else (
+      (* CBL-88 (ADDENDUM 12(8)): over a spent-input row target, a
+         width-certain non-TxOutRef FOR item can never match. *)
+      Transform_expr.check_cbl88_inspect_for ctx ~target id;
       let item_var = lookup_var ctx id in
       let project_input_ref = List.mem id ctx.select_utxo_names in
       let count_fn = fresh_var "count_items" in
@@ -1758,13 +1800,22 @@ let count_body =
           TLet (tally_var,
             TApp (TApp (TVar count_fn, [TVar list_var]),
               [mk_value (VInt 0)]),
-            mk_value VUnit)))
+            mk_value VUnit))))
 
   | InspectAnyAsset id ->
       (* INSPECT target TALLYING counter FOR ANY ASSET OF policy_id:
          Extract mint Value from txInfo (field 4), iterate entries comparing
          fstPair against policy ID using EqualsData. For matching policies,
          count inner map entries (each = one distinct asset). *)
+      (* CBL-88 (ADDENDUM 12(1)): a mint currency symbol is 28 bytes;
+         a compile-time-known value of another width can never
+         match. *)
+      Transform_expr.check_cbl88_hash_operand ctx
+        ~slot:(Transform_expr.Cbl88_fixed 28)
+        ~what:
+          (Printf.sprintf "INSPECT ... FOR ANY ASSET OF %s (28-byte policy)"
+             id)
+        (OpIdentifier id);
       let policy_id_var = lookup_var ctx id in
       let txinfo = find_txinfo_var ctx in
       let mint_data = fresh_var "mint" in

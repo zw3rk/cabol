@@ -1380,6 +1380,18 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+(test
+ (name reg_CBL88_txid_width)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL88_txid_width)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Lane 38 round 2 (S4): homonym, precedence, Unknown-leniency and
 ; hook-agreement cells for CBL-74/75 and the CBL-67 extension.
 ; Lane 86 r31: no hand-set env (CABOL_REVIEW_CLI from the stanza,

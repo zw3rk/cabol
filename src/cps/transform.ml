@@ -502,6 +502,10 @@ let integer_equals_literal_term actual expected =
       TPrimApp (PEq, [ actual; mk_value (VInt expected) ], k_eq) )
 
 let indexed_asset_value_lookup ctx txinfo_idx n policy_op name_op =
+  (* CBL-88 (ADDENDUM 12(1)): the currency symbol is 28 bytes, the
+     token name at most 32; both empty is the Ada lovelace leg. *)
+  Transform_expr.check_cbl88_policy_name_operands ctx
+    ~what:"asset value lookup" policy_op name_op;
   let lovelace_lookup =
     is_empty_literal_operand policy_op && is_empty_literal_operand name_op
   in
@@ -571,6 +575,14 @@ let bounded_asset_lookup_call_spec ctx = function
       match indexed_value_source_of_name name with
       | None -> None
       | Some txinfo_idx -> (
+          (* CBL-88 (ADDENDUM 12(1)): the cached path bypasses the
+             CALL builder (hence the central CALL gate), so it
+             carries its own funnel gate. Only identifiers reach
+             here ([operand_data_var] below); SELECT names resolve
+             to their literal widths, everything else stays
+             silent. *)
+          Transform_expr.check_cbl88_policy_name_operands ctx
+            ~what:("CALL \"" ^ name ^ "\"") policy_op name_op;
           match
             ( indexed_value_bounds_for_source ctx txinfo_idx,
               operand_data_var ctx policy_op,
@@ -589,6 +601,10 @@ let bounded_asset_lookup_call_spec ctx = function
       match indexed_value_source_of_name name with
       | None -> None
       | Some txinfo_idx -> (
+          (* CBL-88: same funnel gate as the CallStmt arm above, for
+             the COMPUTE/FUNCTION spelling of the cached lookup. *)
+          Transform_expr.check_cbl88_policy_name_operands ctx
+            ~what:("FUNCTION " ^ name) policy_op name_op;
           match
             ( indexed_value_bounds_for_source ctx txinfo_idx,
               operand_data_var ctx policy_op,
@@ -1126,6 +1142,10 @@ let dedup_linkage_leaf_candidates candidates =
   go [] [] candidates
 
 let mint_asset_value_lookup ctx policy_op name_op =
+  (* CBL-88 (ADDENDUM 12(1)): the currency symbol is 28 bytes, the
+     token name at most 32; both empty is the Ada lovelace leg. *)
+  Transform_expr.check_cbl88_policy_name_operands ctx
+    ~what:"mint asset value lookup" policy_op name_op;
   let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
   let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
   Transform_v3_helpers.mint_asset_value_lookup ctx
@@ -1397,6 +1417,15 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
            in
            let bounded_script_sum_guard txinfo_idx hash_op policy_op name_op
                build_lovelace build_asset =
+             (* CBL-88 (ADDENDUM 12(1)): the script hash is 28 bytes;
+                the currency symbol is 28 bytes, the token name at
+                most 32; both empty is the Ada lovelace leg. *)
+             Transform_expr.check_cbl88_hash_operand ctx
+               ~slot:(Transform_expr.Cbl88_fixed 28)
+               ~what:"value sum at script (28-byte script hash)"
+               hash_op;
+             Transform_expr.check_cbl88_policy_name_operands ctx
+               ~what:"value sum at script" policy_op name_op;
              bounded_sum_guard txinfo_idx (fun limit ->
                let hash_data_term =
                  Transform_expr.lift_operand_to_data ctx hash_op
@@ -1429,6 +1458,14 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                       (fun limit expected ->
                         let check =
                           Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                            (* CBL-88 (ADDENDUM 12(1)): the script hash
+                               is 28 bytes. *)
+                            Transform_expr.check_cbl88_hash_operand ctx
+                              ~slot:(Transform_expr.Cbl88_fixed 28)
+                              ~what:
+                                "COUNT-TX-INPUTS-AT-SCRIPT (28-byte script \
+                                 hash)"
+                              hash_op;
                             let hash_data_term =
                               Transform_expr.lift_operand_to_data ctx hash_op
                             in
@@ -1489,6 +1526,14 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                       (fun limit expected ->
                         let check =
                           Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                            (* CBL-88 (ADDENDUM 12(1)): the script hash
+                               is 28 bytes. *)
+                            Transform_expr.check_cbl88_hash_operand ctx
+                              ~slot:(Transform_expr.Cbl88_fixed 28)
+                              ~what:
+                                "COUNT-TX-OUTPUTS-AT-SCRIPT (28-byte script \
+                                 hash)"
+                              hash_op;
                             let hash_data_term =
                               Transform_expr.lift_operand_to_data ctx hash_op
                             in
@@ -1740,6 +1785,19 @@ let try_output_script_count_one_value_guard_fusion ctx
              && not (stmts_mention count_result
                        (sum_stmt :: sum_if_stmt :: rest_after))
              && not (stmts_mention sum_result rest_after) -> (
+          (* CBL-88 (ADDENDUM 12(1)): the script hash is 28 bytes;
+             the currency symbol is 28 bytes, the token name at most
+             32. Runs under the count statement span. *)
+          Utils.with_stmt_loc count_stmt.loc (fun () ->
+              Transform_expr.check_cbl88_hash_operand ctx
+                ~slot:(Transform_expr.Cbl88_fixed 28)
+                ~what:
+                  "CALL \"count-tx-outputs-at-script\" script hash (28 \
+                   bytes)"
+                count_hash_op;
+              Transform_expr.check_cbl88_policy_name_operands ctx
+                ~what:"CALL \"sum-output-value-at-script\"" policy_op
+                name_op);
           match
             ( exact_count_reject_value count_result count_condition,
               exact_count_reject_value sum_result sum_condition,
@@ -1827,6 +1885,21 @@ let try_input_script_two_count_one_guard_fusion ctx
                 ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.inputs )
           with
           | Some 1, Some 1, Some 2 ->
+              (* CBL-88 (ADDENDUM 12(1)): each script hash is 28
+                 bytes. Runs under the first statement span. *)
+              Utils.with_stmt_loc first_stmt.loc (fun () ->
+                  Transform_expr.check_cbl88_hash_operand ctx
+                    ~slot:(Transform_expr.Cbl88_fixed 28)
+                    ~what:
+                      "CALL \"count-tx-inputs-at-script\" script hash \
+                       (28 bytes)"
+                    first_hash_op;
+                  Transform_expr.check_cbl88_hash_operand ctx
+                    ~slot:(Transform_expr.Cbl88_fixed 28)
+                    ~what:
+                      "CALL \"count-tx-inputs-at-script\" script hash \
+                       (28 bytes)"
+                    second_hash_op);
               let status =
                 Utils.with_stmt_loc first_stmt.loc (fun () ->
                   let first_hash_data_term =
@@ -1955,6 +2028,33 @@ let try_input_script_two_count_output_value_guard_fusion ctx
                 let value_for_first =
                   match value_for_first with Some v -> v | None -> false
                 in
+                (* CBL-88 (ADDENDUM 12(1)): each script hash is 28
+                   bytes; the currency symbol is 28 bytes, the token
+                   name at most 32. Runs under the first statement
+                   span. *)
+                Utils.with_stmt_loc first_stmt.loc (fun () ->
+                    Transform_expr.check_cbl88_hash_operand ctx
+                      ~slot:(Transform_expr.Cbl88_fixed 28)
+                      ~what:
+                        "CALL \"count-tx-inputs-at-script\" script hash \
+                         (28 bytes)"
+                      first_hash_op;
+                    Transform_expr.check_cbl88_hash_operand ctx
+                      ~slot:(Transform_expr.Cbl88_fixed 28)
+                      ~what:
+                        "CALL \"count-tx-inputs-at-script\" script hash \
+                         (28 bytes)"
+                      second_hash_op;
+                    Transform_expr.check_cbl88_policy_name_operands ctx
+                      ~what:"CALL \"sum-input-value-at-script\"" policy_op
+                      name_op);
+                Utils.with_stmt_loc output_stmt.loc (fun () ->
+                    Transform_expr.check_cbl88_hash_operand ctx
+                      ~slot:(Transform_expr.Cbl88_fixed 28)
+                      ~what:
+                        "CALL \"count-tx-outputs-at-script\" script hash \
+                         (28 bytes)"
+                      output_hash_op);
                 let status =
                   Utils.with_stmt_loc first_stmt.loc (fun () ->
                     let first_hash_data_term =
@@ -9008,6 +9108,9 @@ and value_of_input_asset ctx call =
 and value_of_mint_asset ctx call =
   match call.using_params, call.returning with
   | [policy_op; name_op], Some result ->
+      (* CBL-88 widths ride the central CALL gate
+         ([check_cbl88_call_operands]); the builder stays a pure
+         lowering. *)
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
       TLet (result,
@@ -10597,6 +10700,18 @@ and value_of_nth_output_asset ctx call =
     term implementing the call. Adding a new builtin is one row;
     both the static [CallLiteral] and dynamic [CallIdentifier] paths
     pick it up automatically. *)
+(* CBL-88 (ADDENDUM 12(8) + 12(1)): statement-CALL operand width
+   gate. Runs on the static CALL path before the builder, delegating
+   to [Transform_expr.check_cbl88_builtin_operands] with the
+   canonical name and exact USING shape. Dynamic CALL targets keep
+   the builder's behavior (a runtime-valued target: widths
+   unknown). The COMPUTE-fused asset paths, the reject-guard fusion
+   path and the bounded-lookup cache path carry their own funnel
+   gates, so each shape records at most once. *)
+and check_cbl88_call_operands ctx name using_params =
+  Transform_expr.check_cbl88_builtin_operands ctx ~surface:"CALL" name
+    using_params
+
 and transform_call_stmt ctx call =
   (* CBL-57 first (rule order): refuse the RETURNING name before
      dispatch (write_spans order: [returning?]). The validator used to
@@ -10848,7 +10963,12 @@ and transform_call_stmt ctx call =
                name canonical)
       | None -> (
           match resolve_name name with
-          | Some builder -> builder ctx call
+          | Some builder ->
+              (* CBL-88 (ADDENDUM 12(8) + 12(1)): builtin hash/policy
+                 operand widths. Records during lowering; the final
+                 phase raises the smallest source-order refusal. *)
+              check_cbl88_call_operands ctx name call.using_params;
+              builder ctx call
        | None -> (
            (* D-S (gap-closure 2026-10-03): the datum-schema product
               family rides the CALL surface. A "datum-schema-<module>"
@@ -13588,11 +13708,22 @@ let hex_to_bytes hex_str =
     → constrData 0 fields → var_name.
 
     Plutus V3 TxOutRef = Constr 0 [B txid_bytes, I output_index] *)
-let bind_utxo_reference var_name utxo_ref_str body =
+let bind_utxo_reference ctx var_name utxo_ref_str body =
   (* Parse "hash#index" format *)
   let parts = String.split_on_char '#' utxo_ref_str in
   match parts with
   | [hash_hex; idx_str] ->
+      (* CBL-88 (ADDENDUM 12(8)): a spent-input/authority reference
+         carries a 32-byte transaction id; a compile-time-known hash
+         of another width can never match a real TxOutRef. Malformed
+         text stays silent here — the binding's own format error
+         still reports it. *)
+      Transform_expr.check_cbl88_hex_literal ctx
+        ~slot:(Transform_expr.Cbl88_fixed 32)
+        ~what:
+          (Printf.sprintf "SELECT %s ASSIGN TO UTXO-REFERENCE (32-byte \
+                           transaction id)" var_name)
+        hash_hex;
       let hash_bytes = hex_to_bytes hash_hex in
       let output_idx =
         match int_of_string_opt idx_str with
@@ -13700,6 +13831,16 @@ let bind_selected_address var_name kind hash_hex body =
     ]} *)
 let bind_reference_input_lookup ctx ~txinfo_fields_var ~name ~hash_hex ~filters body =
   let module H = Transform_v3_helpers in
+  (* CBL-88 (ADDENDUM 12(1)): the reference-input lookup key is a
+     28-byte script hash; a compile-time-known value of another
+     width can never match. Malformed text stays silent here — the
+     binding's own invalid-hex error still reports it. *)
+  Transform_expr.check_cbl88_hex_literal ctx
+    ~slot:(Transform_expr.Cbl88_fixed 28)
+    ~what:
+      (Printf.sprintf "SELECT %s ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \
+                       (28-byte hash)" name)
+    hash_hex;
   let target_bytes = hex_to_bytes hash_hex in
 
   (* Outer extraction: txInfo.reference_inputs as a List. *)
@@ -13751,6 +13892,11 @@ let bind_reference_input_lookup ctx ~txinfo_fields_var ~name ~hash_hex ~filters 
         match filters with
         | [] -> success
         | ReferenceInputContainingAsset (policy_op, name_op) :: rest ->
+            (* CBL-88 (ADDENDUM 12(1)): the asset's currency symbol
+               is 28 bytes, its token name at most 32; both empty is
+               the Ada lovelace leg. *)
+            Transform_expr.check_cbl88_policy_name_operands ctx
+              ~what:"reference input CONTAINING ASSET" policy_op name_op;
             let value_d = fresh_var "ri_value" in
             let value_pairs = fresh_var "ri_value_pairs" in
             let amount = fresh_var "ri_asset_amount" in
@@ -15245,13 +15391,13 @@ let wrap_ada_data_cache cache_var body =
       bind_primop PBData [ mk_value (VByteString Bytes.empty) ] var body
   | None -> body
 
-let wrap_select_stmts
+let wrap_select_stmts ctx
     (script_credential_caches : script_credential_cache list)
     (select_stmts : Cabol_common.Ast.select_stmt list) body =
   List.fold_right (fun stmt acc ->
     match stmt with
     | Cabol_common.Ast.SelectUtxo (name, lit) ->
-        bind_utxo_reference name lit acc
+        bind_utxo_reference ctx name lit acc
     | Cabol_common.Ast.SelectScript (name, hash) ->
         let acc =
           match selected_script_credential_cache script_credential_caches name with
@@ -15509,12 +15655,50 @@ let transform_program_unlocked
       | _ -> None)
       prog.environment.node.reference_inputs
   in
+  (* CBL-88 (ADDENDUM 12(8) + 12(1)): the SELECT byte slots with
+     their literal text, for the width judgments in
+     [Transform_expr]. DATUM, ADDRESS and REFERENCE-INPUT bindings
+     carry no CBL-88 slot. *)
+  let select_cbl88 =
+    let scripts =
+      List.filter_map
+        (function
+          | Cabol_common.Ast.SelectScript (name, lit) ->
+              Some (name, Cbl88_hash 28, lit)
+          | Cabol_common.Ast.SelectKeyHash (name, lit) ->
+              Some (name, Cbl88_hash 28, lit)
+          | Cabol_common.Ast.SelectBytes (name, SelectPolicyId, lit) ->
+              Some (name, Cbl88_hash 28, lit)
+          | Cabol_common.Ast.SelectBytes (name, SelectDatumHash, lit) ->
+              Some (name, Cbl88_hash 32, lit)
+          | Cabol_common.Ast.SelectBytes (name, SelectAssetName, lit) ->
+              Some (name, Cbl88_asset, lit)
+          | Cabol_common.Ast.SelectData _ | Cabol_common.Ast.SelectAddress _
+            ->
+              None
+          | Cabol_common.Ast.SelectUtxo _
+          | Cabol_common.Ast.SelectReferenceInput _ ->
+              None)
+        prog.environment.node.reference_scripts
+    in
+    let utxos =
+      List.filter_map
+        (function
+          | Cabol_common.Ast.SelectUtxo (name, lit) ->
+              Some (name, Cbl88_txoutref, lit)
+          | Cabol_common.Ast.SelectReferenceInput _ -> None
+          | _ -> None)
+        prog.environment.node.reference_inputs
+    in
+    scripts @ utxos
+  in
   let ctx =
     {
       ctx with
       select_utxo_names;
       select_script_names;
       reference_input_names;
+      select_cbl88;
       select_env_loc = prog.environment.loc;
     }
   in
@@ -15885,7 +16069,7 @@ let transform_program_unlocked
        division is the most precise anchor available; the offending hex
        string is included in the message to disambiguate the clause. *)
     TLocated (prog.environment.loc, Utils.with_stmt_loc prog.environment.loc (fun () ->
-      wrap_select_stmts ctx.script_credential_caches selects v3_body
+      wrap_select_stmts ctx ctx.script_credential_caches selects v3_body
       |> wrap_ada_data_cache ctx.ada_data_cache_var))
   in
   let v3_body =

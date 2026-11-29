@@ -1077,3 +1077,38 @@ val lane86_exact :
   zero:Cps_ast.term ->
   Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
   (Cps_ast.term -> Cps_ast.term -> bool -> Cps_ast.term) -> Cps_ast.term
+
+(** CBL-88 (ADDENDUM 12(8) txid rule + ADDENDUM 12(1) fixed-width
+    ledger fields): the byte-slot kind for width judgments. *)
+type cbl88_slot =
+  | Cbl88_fixed of int
+  | Cbl88_max of int
+
+val check_cbl88_comparison :
+  Transform_context.context ->
+  op:Cabol_common.Ast.comparison_op ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  unit
+
+val check_cbl88_hash_operand :
+  Transform_context.context ->
+  slot:cbl88_slot ->
+  what:string -> Cabol_common.Ast.operand -> unit
+
+val check_cbl88_hex_literal :
+  Transform_context.context ->
+  slot:cbl88_slot -> what:string -> string -> unit
+
+val check_cbl88_policy_name_operands :
+  Transform_context.context ->
+  what:string ->
+  Cabol_common.Ast.operand -> Cabol_common.Ast.operand -> unit
+
+val check_cbl88_builtin_operands :
+  Transform_context.context ->
+  surface:string -> string -> Cabol_common.Ast.operand list -> unit
+
+val check_cbl88_inspect_for :
+  Transform_context.context ->
+  target:string -> Cabol_common.Ast.identifier -> unit
