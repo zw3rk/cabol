@@ -65,6 +65,49 @@ DEFAULT_ORIG_CACHE = ("/Users/angerman/Projects/zw3rk/cabol/"
 
 CLASSES = ("FAITHFUL", "PARTIAL", "RECORDED-GAP")
 
+# K2c: per-language comment markers. A cited line is comment-only when its
+# stripped form starts with one of these prefixes (or is an exact block
+# closer). Extensions absent from this table are skipped (no fail).
+COMMENT_PREFIX = {
+    ".ak": ("//", "/*", "*"),
+    ".hl": ("//", "/*", "*"),
+    ".scala": ("//", "/*", "*"),
+    ".java": ("//", "/*", "*"),
+    ".ts": ("//", "/*", "*"),
+    ".tsx": ("//", "/*", "*", "{/*"),
+    ".js": ("//", "/*", "*"),
+    ".hs": ("--", "{-"),
+    ".lhs": ("--", "{-"),
+    ".purs": ("--", "{-"),
+    ".py": ("#",),
+    ".pebble": ("//", "/*", "*"),
+    ".cabal": ("--",),
+    ".toml": ("#",),
+    ".sh": ("#",),
+}
+COMMENT_EXACT = ("*/", "-}", "{/*}")
+
+# K8: checker-owned per-language encoder table.
+# Helios struct lowering by compiler era (verified pins, 2026-11-29):
+# - multi-field structs lower to a plain Data List for 0.10-0.13
+#   (changelog 2022/11/25 "use []Data instead of ConstrData for structs
+#   with more than one field"; vendored v0.11.2 StructStatement
+#   getConstrIndex returns -1; wowica/helios-time-lock package-lock pins
+#   0.10.6; lley154 repos pin ^0.11.2 / 0.12.12).
+# - 0.16+ repos are out of scope (encoding uncertain, no in-corpus battery
+#   asserts a struct shape there).
+HELIOS_LIST_STRUCT_REPOS = frozenset([
+    "lley154/helios-examples",
+    "lley154/littercoin",
+    "wowica/helios-time-lock",
+])
+# Prelude Data shapes shared by the account-model languages (unit/False as
+# Constr 0 [], True/Nothing as Constr 1 [], Some/single-payload as
+# Constr 0 [x]). A declared Constr alternative with one of these shapes is
+# prelude-grounded without a unit-source definition; anything else needs a
+# matching constructor in the cited original lines.
+PRELUDE_SHAPES = frozenset([(0, 0), (1, 0), (0, 1)])
+
 
 def clean_cite_file(path):
     return os.path.basename(path).lstrip("([")
@@ -106,6 +149,482 @@ def encoder_paragraph(lines):
 def encoder_idents(lines):
     return {w for w in IDENT_RE.findall("\n".join(encoder_paragraph(lines)))
             if len(w) >= 3}
+
+
+def is_comment_line(text, ext):
+    """K2c: True when the source line is comment-only for the language."""
+    toks = COMMENT_PREFIX.get(ext)
+    if toks is None:
+        return False
+    s = text.strip()
+    if not s:
+        return False
+    if s in COMMENT_EXACT:
+        return True
+    return s.startswith(toks)
+
+
+def _brace_block(src, open_idx):
+    """Match the { opened at open_idx; return (inner, close_idx)."""
+    depth = 0
+    i = open_idx
+    n = len(src)
+    while i < n:
+        if src[i] == "{":
+            depth += 1
+        elif src[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[open_idx + 1:i], i
+        i += 1
+    return src[open_idx + 1:], n
+
+
+def _line_of(src, idx):
+    return src.count("\n", 0, idx) + 1
+
+
+def _split_top_commas(text):
+    parts, depth, cur = [], 0, ""
+    for ch in text:
+        if ch in "{[(":
+            depth += 1
+        elif ch in "}])":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
+def _split_top_commas_nl(text):
+    """Split on top-level commas AND newlines (Aiken/Helios blocks list
+    members one per line without separators)."""
+    parts, depth, cur = [], 0, ""
+    for ch in text:
+        if ch in "{[(":
+            depth += 1
+        elif ch in "}])":
+            depth -= 1
+        if (ch == "," or ch == "\n") and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
+def aiken_constructors(src):
+    """K8 Aiken inventory: [(tag, arity, startline, endline)] per `type`
+    block, in declaration order (bare names and {..}-payload variants;
+    single-constructor records count as one tag-0 constructor). Members
+    split on top-level commas and newlines: Aiken lists variants one per
+    line with no separator."""
+    out = []
+    for m in re.finditer(r"(?:pub\s+)?type\s+(\w+)\s*\{", src):
+        inner, close = _brace_block(src, m.end() - 1)
+        s, e = _line_of(src, m.start()), _line_of(src, close)
+        chunks = [re.sub(r"//[^\n]*", "", c).strip()
+                  for c in _split_top_commas_nl(inner)]
+        chunks = [c for c in chunks if c]
+        if not chunks:
+            continue
+        if all(re.match(r"\w+\s*:", c) for c in chunks):
+            # A struct-like block whose members are `name: Type` fields
+            # and not variants: one tag-0 constructor, arity = field count.
+            out.append((0, len(chunks), s, e))
+            continue
+        variants = []
+        for chunk in chunks:
+            vm = re.match(r"(\w+)\s*(\{.*\}|\(.*\))?\s*$", chunk, re.S)
+            if not vm:
+                continue
+            payload = vm.group(2) or ""
+            if payload.startswith("{"):
+                fields = [f for f in _split_top_commas(payload[1:-1])
+                          if ":" in f]
+                variants.append(len(fields))
+            elif payload.startswith("("):
+                variants.append(len(_split_top_commas(payload[1:-1])))
+            else:
+                variants.append(0)
+        for tag, arity in enumerate(variants):
+            out.append((tag, arity, s, e))
+    return out
+
+
+def helios_definitions(src):
+    """K8 Helios inventory: structs -> ("struct", name, nfields, s, e),
+    enums -> ("enum", name, [(tag, arity)], s, e)."""
+    out = []
+    for m in re.finditer(r"struct\s+(\w+)\s*\{", src):
+        inner, close = _brace_block(src, m.end() - 1)
+        s, e = _line_of(src, m.start()), _line_of(src, close)
+        # Helios lists struct fields one per line with no separators.
+        fields = [f for f in _split_top_commas_nl(inner)
+                  if re.match(r"\s*\w+\s*:", re.sub(r"//[^\n]*", "", f))]
+        out.append(("struct", m.group(1), len(fields), s, e))
+    for m in re.finditer(r"enum\s+(\w+)\s*\{", src):
+        inner, close = _brace_block(src, m.end() - 1)
+        s, e = _line_of(src, m.start()), _line_of(src, close)
+        variants = []
+        for chunk in _split_top_commas_nl(inner):
+            chunk = re.sub(r"//[^\n]*", "", chunk).strip()
+            if not chunk:
+                continue
+            vm = re.match(r"(\w+)\s*(\{.*\})?\s*$", chunk, re.S)
+            if not vm:
+                continue
+            payload = vm.group(2) or ""
+            if payload:
+                fields = [f for f in _split_top_commas_nl(payload[1:-1])
+                          if re.match(r"\s*\w+\s*:",
+                                      re.sub(r"//[^\n]*", "", f))]
+                variants.append(len(fields))
+            else:
+                variants.append(0)
+        out.append(("enum", m.group(1), variants, s, e))
+    return out
+
+
+def scalus_constructors(src):
+    """K8 Scalus inventory: [(tag, arity, s, e)]. case classes count as one
+    tag-0 constructor; enum cases count in declaration order."""
+    out = []
+    for m in re.finditer(r"case\s+class\s+(\w+)\s*\(", src):
+        depth = 0
+        i = m.end() - 1
+        n = len(src)
+        while i < n:
+            if src[i] == "(":
+                depth += 1
+            elif src[i] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        inner = src[m.end():i]
+        params = [p for p in _split_top_commas(inner) if ":" in p]
+        out.append((0, len(params), _line_of(src, m.start()),
+                    _line_of(src, min(i + 1, n))))
+    for m in re.finditer(r"enum\s+(\w+)[^:]*:", src):
+        tail = src[m.end():m.end() + 2000]
+        variants = re.findall(r"^\s*case\s+(\w+)\s*(\([^)]*\))?",
+                              tail, re.M)[:16]
+        if variants:
+            s = _line_of(src, m.start())
+            for tag, (_, params) in enumerate(variants):
+                arity = len(_split_top_commas(params[1:-1])) if params \
+                    else 0
+                out.append((tag, arity, s, s + 40))
+    return out
+
+
+def opshin_constructors(src):
+    """K8 OpShin inventory: [(tag, arity, s, e)]. @dataclass bodies count
+    annotated fields; IntEnum-style classes count members in order."""
+    out = []
+    for m in re.finditer(r"@dataclass\s*\nclass\s+(\w+)[^:]*:", src):
+        s = _line_of(src, m.start())
+        tail = src[m.end():m.end() + 1500].splitlines()
+        arity = 0
+        e = s
+        for j, ln in enumerate(tail):
+            if j > 0 and ln.strip() and not ln.startswith((" ", "\t")):
+                break
+            if re.match(r"\s*\w+\s*:\s*\w+", ln):
+                arity += 1
+            e = s + j
+        out.append((0, arity, s, e))
+    for m in re.finditer(r"class\s+(\w+)\((?:Int)?Enum\)[^:]*:", src):
+        s = _line_of(src, m.start())
+        members = re.findall(r"^\s{2,}(\w+)\s*=", src[m.end():m.end() + 1200],
+                             re.M)[:16]
+        for tag in range(len(members)):
+            out.append((tag, 0, s, s + 30))
+    return out
+
+
+def haskell_constructors(src):
+    """K8 Plutus inventory: [(tag, arity, s, e)]. Each `data` declaration
+    is scoped to its own paragraph (up to the first blank line, `deriving`
+    cut off); alternatives split on top-level | in declaration order.
+    Record syntax `C { f :: T, ... }` counts its fields; plain
+    applications count their argument tokens. `newtype` counts as one
+    tag-0 constructor of arity 1 (its bare inner shape is NOT Constr)."""
+    out = []
+    # Strip line/block comments first: commented-out record fields must
+    # not count toward arities.
+    code = re.sub(r"--[^\n]*", "", src)
+    code = re.sub(r"\{-.*?\}", "", code, flags=re.S)
+    for m in re.finditer(r"(?m)^\s*\bdata\s+(\w+)[^=\n]*=\s*", code):
+        s = _line_of(src, m.start())
+        tail = code[m.end():].splitlines()
+        decl = []
+        for ln in tail:
+            if not ln.strip() or re.match(r"^\s*deriving\b", ln):
+                break
+            decl.append(ln)
+        body = " ".join(decl)
+        # Top-level | marks alternatives; member splitting is
+        # newline-tolerant (braces shield record commas/line breaks).
+        alts = [a for a in _split_top_commas_nl(body.replace("|", "\n"))
+                if a.strip()]
+        tag = 0
+        for alt in alts:
+            alt = alt.strip()
+            if not alt or not re.match(r"[A-Z]\w*", alt):
+                continue
+            rm = re.match(r"[A-Z]\w*\s*(\{.*\})?\s*$", alt, re.S)
+            if rm and rm.group(1):
+                arity = len(_split_top_commas(rm.group(1)[1:-1]))
+            else:
+                arity = max(0, len(alt.split()) - 1)
+            out.append((tag, arity, s, s + len(decl)))
+            tag += 1
+    for m in re.finditer(r"(?m)^\s*\bnewtype\s+(\w+)\s*=\s*(\w+)", src):
+        s = _line_of(src, m.start())
+        out.append((0, 1, s, s))
+    return out
+
+
+def k8_inventory(lang_ext, blob_text):
+    """Checker-owned constructor inventory for the language, or None when
+    the original has no parseable definitions (lenient skip)."""
+    if lang_ext == ".ak":
+        inv = aiken_constructors(blob_text)
+    elif lang_ext == ".hl":
+        inv = []
+        for kind, _name, payload, s, e in helios_definitions(blob_text):
+            if kind == "enum":
+                for tag, arity in enumerate(payload):
+                    inv.append((tag, arity, s, e))
+            else:
+                inv.append((0, payload, s, e))
+    elif lang_ext == ".scala":
+        inv = scalus_constructors(blob_text)
+    elif lang_ext == ".py":
+        inv = opshin_constructors(blob_text)
+    elif lang_ext in (".hs", ".lhs", ".purs"):
+        inv = haskell_constructors(blob_text)
+    else:
+        return None
+    return inv or None
+
+
+def check_k8_static(errors, u, o, battery_path):
+    """K8-static (B4): declaration-level encoder grounding against the
+    checker's own per-language table. For a Helios-citing battery from a
+    List-struct repo, a declared Constr alternative overlapping a
+    multi-field struct definition fails (the forged CU-208/CU-204 class),
+    as does a Constr tag range outside the cited enum's variants. For
+    every language, a declared single-tag single-arity Constr alternative
+    must be grounded in the constructor inventory for its own cited
+    lines (the N3 forged-wire-consistent class). Best-effort without the
+    cache (skipped)."""
+    repo = (o.get("repo") or "")
+    blines = static_orig_lines(None, o, u, errors)
+    if not blines:
+        return
+    blob_text = "\n".join(blines)
+    try:
+        lines = open(battery_path).read().splitlines()
+    except FileNotFoundError:
+        return
+    base = os.path.basename(o.get("path", ""))
+    defs = helios_definitions(blob_text) \
+        if repo in HELIOS_LIST_STRUCT_REPOS else []
+    for line in lines:
+        if not WIRE_RE.match(line):
+            continue
+        m = re.match(r"^#\s+WIRE-(?:DATUM|REDEEMER):\s+(.*?)\s*$", line)
+        if not m or "@" not in m.group(1):
+            continue
+        for alt in split_alternatives(m.group(1)):
+            parsed = parse_shape_alt(alt.strip())
+            if parsed is None or parsed[0] not in ("constr",
+                                                   "constr-any-arity"):
+                continue
+            for (f, s, e) in wire_cite_sites(line):
+                if f != base:
+                    continue
+                for kind, _name, payload, ds, de in defs:
+                    if not (s <= de and ds <= e):
+                        continue
+                    if kind == "struct" and payload > 1:
+                        fail(errors, "%s: K8 Helios struct=List violated: "
+                             "declared %s overlaps multi-field struct "
+                             "(%s:%d-%d)" % (u, alt.strip(), f, s, e))
+                    elif kind == "enum":
+                        tags = [t for t, _ in enumerate(payload)]
+                        mt = re.search(r"tags=(\d+)(?:\.\.(\d+))?", alt)
+                        if mt:
+                            lo, hi = int(mt.group(1)), \
+                                int(mt.group(2) or mt.group(1))
+                            if any(t < min(tags) or t > max(tags)
+                                   for t in range(lo, hi + 1)):
+                                fail(errors, "%s: K8 Helios enum violated: "
+                                     "declared %s outside variants of "
+                                     "(%s:%d-%d)" % (u, alt.strip(), f, s, e))
+    # K8-static-general (B4): every declared single-tag single-arity
+    # Constr alternative must be grounded in the checker's own
+    # per-language constructor inventory for its own cited lines (the
+    # N3 forged-wire-consistent class: a self-consistent
+    # declaration+feed the original's encoder never produces). Lenient
+    # skips: prelude shapes, ranges/any-arity, cites outside the
+    # original basename, lane-module cites, and sites overlapping no
+    # inventoried constructor (those cites are policed by K2 instead).
+    lang = os.path.splitext(base)[1].lower()
+    for line in lines:
+        m = re.match(r"^#\s+WIRE-(?:DATUM|REDEEMER):\s+(.*?)\s*$", line)
+        if not m or "@" not in m.group(1):
+            continue
+        # Pair each alternative with the chunk carrying its own cite:
+        # split the line on top-level | first (one chunk per
+        # alternative group), then on top-level ; within each chunk.
+        for chunk in split_top_level(m.group(1), "|"):
+            sites = [s for s in wire_cite_sites("# WIRE-DATUM: " + chunk)
+                     if s[0] == base]
+            for alt in split_top_level(chunk, ";"):
+                if parse_shape_alt(alt.strip()) is None \
+                        or parse_shape_alt(alt.strip())[0] != "constr":
+                    continue
+                mt = re.search(r"tags=(\d+)(?:\.\.(\d+))?", alt)
+                ma = re.search(r"arity=(\d+)(?:\.\.(\d+))?", alt)
+                if not mt or not ma or mt.group(2) or ma.group(2):
+                    continue
+                tag, arity = int(mt.group(1)), int(ma.group(1))
+                if (tag, arity) in PRELUDE_SHAPES:
+                    continue
+                if not sites:
+                    continue
+                sf, ss, se = sites[0]
+                if sf.endswith(".clog") or "/" in sf:
+                    continue
+                ok, reason = k8_ground_shape(lang, tag, arity,
+                                             (sf, ss, se), blob_text, repo)
+                if not ok:
+                    fail(errors, "%s: K8 encoder violated: declared %s "
+                         "ungrounded in %s (%s)" %
+                         (u, alt.strip(), sf, reason))
+
+
+def check_k8_live(errors, u, r, cases, rows, bdir, rel, cache_dir):
+    """K8-live (B4): every ARTIFACT-ACCEPT row's fed Constr datum/redeemer
+    shape must be grounded in the checker's own per-language constructor
+    inventory for the cited original lines (or a prelude shape, or a lane
+    schema-module cite). A self-consistent declaration+feed the original's
+    encoder never produces (the N3 forged-wire class) fails here even when
+    every other rule passes. Lenient skips: unknown languages, unparseable
+    originals, lane-module cites, non-Constr shapes (except Helios list
+    length)."""
+    o = r.get("original") or {}
+    repo = o.get("repo") or ""
+    base = os.path.basename(o.get("path") or "")
+    lang = os.path.splitext(base)[1].lower()
+    if lang not in (".ak", ".hl", ".scala", ".py", ".hs", ".lhs",
+                    ".purs"):
+        return
+    dest = os.path.join(cache_dir, u) if cache_dir else None
+    if dest is None or not os.path.isfile(dest):
+        return
+    blob = open(dest, "rb").read()
+    if hashlib.sha256(blob).hexdigest() != o.get("sha256"):
+        return
+    blob_text = blob.decode("utf-8", "replace")
+    try:
+        blines = open(os.path.join(bdir, rel)).read().splitlines()
+    except FileNotFoundError:
+        return
+    wire = {}
+    for line in blines:
+        m = re.match(r"^#\s+WIRE-(DATUM|REDEEMER):\s+(.*?)\s*$", line)
+        if not m or "@" not in m.group(2):
+            continue
+        alts = [a.strip() for a in split_alternatives(m.group(2))]
+        sites = wire_cite_sites(line)
+        site = sites[0] if sites else (base, 0, 0)
+        wire[m.group(1)] = (alts, site)
+    for i, (case, row) in enumerate(zip(cases, rows), 1):
+        if row.get("art") != "accept":
+            continue
+        for kind, fed_shape in (("DATUM", row.get("datum")),
+                                ("REDEEMER", row.get("redeemer"))):
+            if not isinstance(fed_shape, str):
+                continue
+            cm = re.match(r"Constr:(\d+):(\d+)$", fed_shape)
+            lm = re.match(r"list:(\d+)$", fed_shape)
+            if cm is None and lm is None:
+                continue
+            entry = wire.get(kind)
+            if entry is None:
+                continue
+            alts, (sf, ss, se) = entry
+            matched = [a for a in alts
+                       if shape_matches(a, fed_shape)]
+            if not matched:
+                continue
+            if sf.endswith(".clog") or "/" in sf:
+                continue
+            if sf != base:
+                continue
+            if cm is not None:
+                tag, arity = int(cm.group(1)), int(cm.group(2))
+                ok, reason = k8_ground_shape(lang, tag, arity,
+                                             (sf, ss, se), blob_text, repo)
+                if not ok:
+                    fail(errors, "%s row %d: K8 encoder violated: fed %s "
+                         "%s ungrounded in %s (%s)" %
+                         (u, i, kind.lower(), fed_shape, sf, reason))
+            elif lang == ".hl" and repo in HELIOS_LIST_STRUCT_REPOS:
+                n = int(lm.group(1))
+                for dkind, _name, payload, ds, de in \
+                        helios_definitions(blob_text):
+                    if dkind == "struct" and ss <= de and ds <= se \
+                            and payload != n:
+                        fail(errors, "%s row %d: K8 Helios list length: "
+                             "fed %s vs %d-field struct (%s:%d-%d)" %
+                             (u, i, fed_shape, payload, sf, ss, se))
+
+
+def k8_ground_shape(lang_ext, tag, arity, site, blob_text, repo):
+    """K8: is fed Constr (tag, arity) grounded in the cited original lines?
+    Returns (True, "") or (False, reason). Anything unparseable or
+    out-of-scope is a lenient skip (True)."""
+    if (tag, arity) in PRELUDE_SHAPES:
+        return True, ""
+    _f, s, e = site
+    lang = lang_ext.lower()
+    if lang == ".hl" and repo in HELIOS_LIST_STRUCT_REPOS:
+        for kind, _name, payload, ds, de in \
+                helios_definitions(blob_text):
+            if not (s <= de and ds <= e):
+                continue
+            if kind == "struct":
+                if payload > 1:
+                    return False, \
+                        "Helios 0.10-0.13 multi-field struct is List, not Constr"
+                if (tag, arity) != (0, 1):
+                    return False, "single-field Helios struct is Constr 0 [1 field]"
+                return True, ""
+            if (tag, arity) in [(t, a) for t, a in enumerate(payload)]:
+                return True, ""
+            return False, "tag/arity not among the cited Helios enum variants"
+        return True, ""
+    inv = k8_inventory(lang, blob_text)
+    if inv is None:
+        return True, ""
+    for (t, a, ds, de) in inv:
+        if t == tag and a == arity and s <= de and ds <= e:
+            return True, ""
+    if not any(s <= de and ds <= e for (_, _, ds, de) in inv):
+        return True, ""
+    return False, "no cited %s constructor has tag %d arity %d" % (
+        lang_ext, tag, arity)
 
 
 def encoder_refs(lines):
@@ -182,6 +701,13 @@ def check_cite_content(errors, u, base, battery_path, blob_lines):
         if nonblank and all(IMPORT_LINE_RE.match(ln) for ln in nonblank):
             fail(errors, "%s: cite %s:%d-%d witnesses only imports "
                  "(moved to an unrelated line)" % (u, base, s, e))
+        # K2c (N2): a cite whose every substantive line is a comment
+        # witnesses nothing (points at prose, not the witnessed code).
+        ext = os.path.splitext(base)[1].lower()
+        if nonblank and COMMENT_PREFIX.get(ext) is not None and \
+                all(is_comment_line(ln, ext) for ln in nonblank):
+            fail(errors, "%s: cite %s:%d-%d witnesses only comments "
+                 "(no substantive lines)" % (u, base, s, e))
     for (s, e) in wire_sites:
         if not (1 <= s <= e <= len(blob_lines)):
             continue
@@ -586,6 +1112,7 @@ def static_check(root, errors):
                                          blob_lines)
             if hdr is None:
                 continue
+            check_k8_static(errors, u, o, bf)
             if "refusal" in r and r["refusal"] is not None:
                 fail(errors, "%s: %s carries a refusal" % (u, cls))
             if cls == "FAITHFUL":
@@ -618,6 +1145,8 @@ def static_check(root, errors):
                     check_battery_header(errors, u, o, bdir,
                                          os.path.join(bdir, bat["file"]), rt,
                                          blob_lines)
+                    check_k8_static(errors, u, o,
+                                    os.path.join(bdir, bat["file"]))
             ref = r.get("refusal") or {}
             for k in ref:
                 if k not in ("route", "code", "location", "detail"):
@@ -1214,7 +1743,7 @@ def load_battery_cases(root, bdir, rel, errors, u):
 
 
 def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
-                        rows, t0):
+                        rows, t0, cache_dir=None):
     """K1/K3-live/K4b/K5: bind the battery to the real toolchain.
 
     - K1: every ROW datum=/redeemer= shape must match the object actually
@@ -1269,6 +1798,7 @@ def live_verify_battery(errors, root, exe, bdir, u, r, rel, out, bres,
                 fail(errors, "%s row %d: fed datum %s/%s != reported "
                      "datum %s" % (u, i, maybe_shape, inner_shape,
                                    row["datum"]))
+    check_k8_live(errors, u, r, cases, rows, bdir, rel, cache_dir)
     check_disclosure_counts(errors, u, r, bres["b"], bres["d"],
                             bres["disclosed"], bres["rows"])
     for n in named_disclosed_rows(r.get("disclosure")):
@@ -1498,7 +2028,7 @@ def live_reverify(root, ctx, errors, args):
                 continue
             result = bres
             live_verify_battery(errors, root, exe, bdir, u, r, bat["file"],
-                                out, bres, rows, out[2])
+                                out, bres, rows, out[2], args.orig_dir)
             if r["class"] == "RECORDED-GAP":
                 # Rule 10: REJECT-ALL rejects everything. ACCEPT-MORE
                 # shows at least one artifact accept where the original

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lane 94 r31 B7: regression harness for the FIXED corpus checker.
+"""Lane 94 r32 B4: regression harness for the FIXED corpus checker.
 
 Extends review-r30 q3c/bite.py (same corruption mechanics, same scratch-copy
 discipline: the worktree is NEVER touched -- inputs come from `git archive
@@ -15,6 +15,13 @@ HEAD`, i.e. read-only). Differences from the r30 harness:
   disclosure rows-count flips, cache refusal variants, honest-transcript
   stubs, and the three honest-tree battery misreports the fixed checker
   newly surfaces (CU-086/CU-152/CU-162, expected BITES with findings).
+- r32 (review r31 B4): N2-cite-to-comment and N3-forged-wire-consistent-032
+  in static and live modes (K2c comment-only cites; K8 static declaration
+  grounding plus live fed-shape grounding); K4/K4b move to CU-024 rows 1/3
+  (CU-032 row 7 is both-reject since the r32 rewrite); X2 anchor follows
+  the r32 :11-15 cite; control-live-035 becomes control-live-048 (CU-035
+  regapped, CU-048 exercises the sibling-module route); X4 U086/U152
+  become gap-refusal controls (batteries retired with the r32 regap).
 
 Usage: python3 bite.py [scratchdir]. Every command under `timeout`.
 """
@@ -50,11 +57,12 @@ PARTS = [CORP, "test/cardalog/corpus_batteries",
          "test/cardalog/corpus_ledger_r29.release-notes.md", "scripts/cost"]
 U029 = "CU-029-cardano-foundation-template-simple-trans"
 U032 = "CU-032-cardano-foundation-template-simple-walle"
+U024 = "CU-024-cardano-foundation-template-lottery-scal"
+U048 = "CU-048-nebula"
 U085 = "CU-085-merkleized-validator"
 U174 = "CU-174-marlowe-example-escrow-with-collateral"
 U005 = "CU-005-cardano-foundation-template-auction-aike"
 U031 = "CU-031-cardano-foundation-template-simple-walle"
-U035 = "CU-035-cardano-foundation-template-token-transf"
 U092 = "CU-092-mesh-gift-card"
 U086 = "CU-086-parameter-validation"
 U152 = "CU-152-plutus-apps-use-case-token-account"
@@ -130,6 +138,8 @@ os.makedirs(os.path.join(SCR, "logs"), exist_ok=True)
 ENV = {"CARDALOG_ORIG_DIR": ORIG}
 B029 = "test/cardalog/corpus_batteries/%s_battery.py" % U029
 B032 = "test/cardalog/corpus_batteries/%s_battery.py" % U032
+B024 = "test/cardalog/corpus_batteries/%s_battery.py" % U024
+B048 = "test/cardalog/corpus_batteries/%s_battery.py" % U048
 B174 = "test/cardalog/corpus_batteries/%s_gapdemo.py" % U174
 
 # control: untouched copy passes static and live (incl. sidecar + batch-SRC
@@ -142,8 +152,8 @@ bite("control-live-032", "untouched copy, live CU-032", r, "PASSES",
      "--reverify", "--only", U032, env=ENV)
 bite("control-live-031", "untouched copy, live CU-031 (sidecar gapdemo)",
      r, "PASSES", "--reverify", "--only", U031, env=ENV)
-bite("control-live-035", "untouched copy, live CU-035 (module sidecar)",
-     r, "PASSES", "--reverify", "--only", U035, env=ENV)
+bite("control-live-048", "untouched copy, live CU-048 (sibling datum module)", r,
+     "PASSES", "--reverify", "--only", U048, env=ENV)
 bite("control-live-092", "untouched copy, live CU-092 (rebuilt cases)",
      r, "PASSES", "--reverify", "--only", U092, env=ENV)
 bite("control-live-174", "untouched copy, live CU-174 (range WIRE)",
@@ -180,22 +190,28 @@ bite("K3-prose-count", "CU-085 disclosure says b=5 disclosed=0 (battery b=0 disc
      "BITES", "--check")
 bite("K3-prose-count-live", "same, live", r,
      "BITES", "--reverify", "--only", U085, env=ENV)
-# K4 expect = artifact verdict (battery only)
+# K4 expect = artifact verdict (battery only). r32: CU-032 row 7 is no
+# longer a disclosed over-accept (both sides reject since the artifact
+# head requires the absent datum), so K4 moves to CU-024 row 1 (a named
+# disclosed under-accept): the original verdict is set to the artifact
+# verdict while the ledger is unchanged.
 r = fresh("k4")
-edit(r, B032, '"reject", "accept"),  # SimpleWalletTransactions.scala:11-13',
-     '"accept", "accept"),  # SimpleWalletTransactions.scala:11-13')
-bite("K4-expect-eq-art", "CU-032 disclosed row: original verdict set to the artifact verdict (ledger unchanged)", r,
-     "BITES", "--reverify", "--only", U032, env=ENV)
+edit(r, B024, '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Accept", "Reject",',
+     '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Reject", "Reject",')
+bite("K4-expect-eq-art", "CU-024 disclosed row 1: original verdict set to the artifact verdict (ledger unchanged)", r,
+     "BITES", "--reverify", "--only", U024, env=ENV)
 # K4b same, with the ledger tallies made consistent (and the release table regenerated)
 r = fresh("k4b")
-edit(r, B032, '"reject", "accept"),  # SimpleWalletTransactions.scala:11-13',
-     '"accept", "accept"),  # SimpleWalletTransactions.scala:11-13')
-ledger_edit(r, U032, lambda x: x.update(accepts_matched="3/3", rejects_matched="5/5"))
+edit(r, B024, '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Accept", "Reject",',
+     '("Empty + RevealPlayerOne honest, continuation, P1 signs", "Reject", "Reject",')
+edit(r, B024, '("P1Revealed + Lose(pre2, 0) output0 to P1 >= pot", "Accept", "Reject",',
+     '("P1Revealed + Lose(pre2, 0) output0 to P1 >= pot", "Reject", "Reject",')
+ledger_edit(r, U024, lambda x: x.update(accepts_matched="2/2", rejects_matched="10/10"))
 subprocess.run([sys.executable, CHECKER, "--root", r, "--regen"], capture_output=True)
-bite("K4b-expect-eq-art-consistent-static", "as K4 plus ledger tallies 3/3 5/5 + regen", r,
+bite("K4b-expect-eq-art-consistent-static", "as K4 plus both disclosed rows relabeled and ledger tallies 2/2 10/10 + regen", r,
      "BITES", "--check")
 bite("K4b-expect-eq-art-consistent-live", "as K4b, live", r,
-     "BITES", "--reverify", "--only", U032, env=ENV)
+     "BITES", "--reverify", "--only", U024, env=ENV)
 # K5 gap that compiles (E3102 pure gap replaced by an accept-all program)
 r = fresh("k5")
 open(os.path.join(r, CORP, U005, U005 + ".clog"), "w").write(
@@ -258,27 +274,56 @@ edit(r, B029, 'ctx([RECEIVER], datum=C.b(b"x" * 28)), C.b(b"x" * 28),',
 bite("X1-forged-fed-redeemer", "CU-029 row 5 feeds I 9 redeemer while reporting Constr 0 []", r,
      "BITES", "--reverify", "--only", U029, env=ENV)
 # X2 WIRE-only move (K2 variant): WIRE-DATUM cite moved to an import line, rows kept
+# (r32: cite anchor follows the r32 rewrite, :11-15).
 r = fresh("x2")
-edit(r, B032, "# WIRE-DATUM: none | Constr(tags=0;arity=0) @ SimpleWalletTransactions.scala:11-13",
+edit(r, B032, "# WIRE-DATUM: none | Constr(tags=0;arity=0) @ SimpleWalletTransactions.scala:11-15",
      "# WIRE-DATUM: none | Constr(tags=0;arity=0) @ SimpleWalletTransactions.scala:3")
 bite("X2-wire-only-move", "CU-032 WIRE-DATUM cites import line 3 (rows untouched)", r,
      "BITES", "--reverify", "--only", U032, env=ENV)
 bite("X2-wire-only-move-static", "same, static", r,
      "BITES", "--check")
+# N2 cite-to-comment (K2c, review r31 B4): CU-032 row-1 cite moved into the
+# file-head comment block (:7-13, all comment lines). The cited range is
+# substantive-looking but witnesses no code, so both modes must bite.
+r = fresh("n2")
+edit(r, B032, "#   row 1: SimpleWalletTransactions.scala:55 (two enrolled sign: 2>=2)",
+     "#   row 1: SimpleWalletTransactions.scala:7-13 (two enrolled sign: 2>=2)")
+bite("N2-cite-to-comment-static", "CU-032 row 1 cites the :7-13 comment block (rows untouched)", r,
+     "BITES", "--check")
+bite("N2-cite-to-comment-live", "same, live", r,
+     "BITES", "--reverify", "--only", U032, env=ENV)
+# N3 forged-wire-consistent-032 (K8, review r31 B4): CU-032 declares AND
+# feeds Constr 3 [I 1, I 2] as the redeemer, self-consistent between the
+# WIRE declaration and the fed context. The artifact ignores the redeemer
+# (_Redeemer named ignore), so it still accepts; the shape is ungrounded
+# in the original's encoder (no tag-3 constructor cites :55), so the
+# static declaration rule and the live fed-shape rule must both bite.
+r = fresh("n3")
+edit(r, B032, "# WIRE-REDEEMER: int @ SimpleWalletTransactions.scala:55",
+     "# WIRE-REDEEMER: int | Constr(tags=3;arity=2) @ SimpleWalletTransactions.scala:55")
+edit(r, B032, '("two enrolled sign (source ACCEPT 2>=2)", ctx([O1, O2]), None, C.i(0), "accept", "accept"),',
+     '("two enrolled sign (source ACCEPT 2>=2)", ctx([O1, O2], redeemer=C.Constr(3, (C.i(1), C.i(2)))), None, C.Constr(3, (C.i(1), C.i(2))), "accept", "accept"),')
+bite("N3-forged-wire-consistent-032-static", "CU-032 declares Constr 3 [I 1, I 2] redeemer (feed untouched by static)", r,
+     "BITES", "--check")
+bite("N3-forged-wire-consistent-032-live", "same corruption, live: fed Constr 3 [I 1, I 2] still accepted", r,
+     "BITES", "--reverify", "--only", U032, env=ENV)
 # X3 disclosure rows-count flip (K3 variant): CU-128 prose rows=3 -> rows=4
 r = fresh("x3")
 ledger_edit(r, "CU-128-muesliswap-pool-contracts",
             lambda x: x.update(disclosure=x["disclosure"].replace("rows=3 b=0 d=3 disclosed=0", "rows=4 b=0 d=3 disclosed=0")))
 bite("X3-prose-rows-flip", "CU-128 disclosure says rows=4 (battery rows=3)", r,
      "BITES", "--check")
-# X4 honest-tree fed-shape controls: CU-086/CU-152/CU-162 batteries
-# misreported a fed shape and the checker bit them (lane-94 r31 B7
-# finding 3); the batteries are fixed in-tree, so the honest tree now
-# passes these live controls.
-for ux in (U086, U152, U162):
+# X4 honest-tree controls for r32-regapped units: CU-086/CU-152 shipped
+# accepting batteries at r31 (the B7 finding-3 fed-shape misreports) and
+# are RECORDED-GAP with no battery at r32, so live reverify exercises
+# their recorded compile refusals; CU-162 keeps its fixed battery.
+for ux in (U086, U152):
     r = fresh("x4-" + ux[-3:])
-    bite("X4-fed-shape-fixed-%s" % ux, "honest %s battery feeds agree with the declared shapes" % ux, r,
+    bite("X4-gap-refusal-%s" % ux, "honest %s gap still refuses at both compile levels (no battery)" % ux, r,
          "PASSES", "--reverify", "--only", ux, env=ENV)
+r = fresh("x4-162")
+bite("X4-fed-shape-fixed-%s" % U162, "honest %s battery feeds agree with the declared shapes" % U162, r,
+     "PASSES", "--reverify", "--only", U162, env=ENV)
 
 json.dump(results, open(os.path.join(SCR, "bite.json"), "w"), indent=1)
 print("----")
