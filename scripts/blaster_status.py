@@ -1958,7 +1958,8 @@ def render_md(reg: dict) -> str:
         f"Corpus: **{reg['corpusSize']}** fixtures; "
         f"**product-closed: {reg['productClosedCount']}**.",
         "",
-        "Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.",
+        "Formal-verification corpus (historical evidence only; 0/24 product-closed "
+        "current — see registry below). `bank_*` / `ctf_*` are proof-corpus fixture IDs.",
         "",
         "`productPath` (direct|refinement) replaced the overloaded `fidelity` field",
         "(exact→direct, lifted→refinement). `residualRejectCount` is the CEK residual",
