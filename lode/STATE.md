@@ -196,6 +196,39 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-29 — docs-prep r5: verified milestones recorded (all `[PENDING PHASE 3/3.5 LANDING]`)
+
+Lane-branch results verified 2026-11-29 and recorded in
+`RELEASE-NOTES.md` / `lode/GAPS.md`; none are landed on the integration
+head, so every tally below stays `[PENDING PHASE 3/3.5 LANDING]`.
+
+- **`main-red` 253/253 examples** (`fix/main-red-cbl38-examples`,
+  `76eb415ff`): 251/253 direct `cabol compile -O 1` plus the 2
+  slow-file recompiles (CU-044 76 s, CU-132 821 s), all
+  `pluc --parse-only` clean; worktree clean before/after.
+- **xlang `-O1` depth sweep 465/465** (155 corpus units ×
+  pascard/abas/karda, all level `O1`): 373 OK, 92 named refusals
+  (compile exit≠0, `NO_ARTIFACT`), 0 flat FAIL, 0 timeouts; per-language
+  coverage 155/155/155.
+- **PasCard lane 88 r36 senior ACCEPT** (HEAD `931fb1307`): both r35
+  blockers closed (zero non-PasCard drift across 153 LIMITATIONS files;
+  all 11 false rows true against sha-pinned originals); static checker
+  PASS incl. 29-battery keeper re-run; 80/87 corruptions bite.
+  Non-blocking pre-landing items recorded in the review (stale
+  bite-evidence file, 9 ambiguous bare-basename cites, a01 wrong-reason
+  bite, hard-coded lane base in the main-match gate).
+- **AdaBasic lane 99 r35 senior ACCEPT** (Claude Fable 5.1, HEAD
+  `62b9d43c6`): release gate `make
+  test-adabasic-corpus-records-reverify --check --reverify` exit 0,
+  `PASS: 155 units, 15 batteries`; all 925 non-AdaBasic sections across
+  158 corpus `.md` files byte-identical to base `53da77f9cf`.
+- **Option B 5-compiler Midnight wrapper alignment audited**
+  (flake-release R2, release `65af709de` vs Midnight `bccf368fc`): all
+  five compilers build and run, but the Midnight wrapper env lands on
+  `cabol` only — one `nix/cabol.nix` wrap-loop restoration (+ one
+  `flake.nix` comment correction) lands with the release lane. No
+  worktree file changed by the audit.
+
 ### 2026-11-29 — Phase 3 docs & release-notes prep (verified base `53da77f9c`)
 
 Status table for the v0.1.0 release prep. "Verified" means present in

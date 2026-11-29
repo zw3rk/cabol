@@ -68,7 +68,9 @@ cabol compile --source-map contract.cabol
 
 Corpus tally (measure: fidelity on source-shaped data):
 `FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
-(CABOL per-purpose battery + red-pins land with Lane 86.)
+(CABOL per-purpose battery + red-pins land with Lane 86; interim
+`main-red` sweep verified 253/253 `cabol compile -O 1` on its lane branch —
+`[PENDING PHASE 3/3.5 LANDING]`.)
 
 ## PasCard
 
@@ -93,7 +95,7 @@ pascard compile FILE.pascard [-o OUT.uplc]
 
 Corpus tally (measure: fidelity on source-shaped data):
 `FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
-(final bite/cite pass lands with Lane 88 r35.)
+(final bite/cite pass + r36 senior ACCEPT land with Lane 88.)
 
 ## AdaBasic
 
@@ -121,7 +123,7 @@ dune exec -- adabasic contract compile \
 
 Corpus tally (measure: fidelity on source-shaped data):
 `FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
-(PARTIAL rewrites land with Lane 99 r33.)
+(PARTIAL rewrites + r35 senior ACCEPT and release gate land with Lane 99.)
 
 ## Karda
 
@@ -190,14 +192,25 @@ synced funded wallet with spendable DUST) are in `USAGE.md`
 qualification binds its recorded source/package/tool/executable
 identities (see the Midnight product record in `lode/STATE.md`); those
 receipts qualify that build only, not later combined-source builds.
-No mainnet claim. Final unified-release gate:
-`[PENDING PHASE 3/3.5 LANDING]`.
+No mainnet claim. Option B audit (flake-release R2, 2026-11-29):
+the 5-compiler release build verifies (all five binaries run) but the
+Midnight wrapper env lands on `cabol` only — wrap-loop restoration over
+all five frontends lands with the release lane.
+Final unified-release gate: `[PENDING PHASE 3/3.5 LANDING]`.
 
 ## Integrated gate results
 
 `[PENDING PHASE 3/3.5 LANDING]` — final full-suite gates are recorded here
 once Lanes 86, 88, 99, 90, 94 land and the integration head runs.
-Interim reference only: 775-row boundary sweep HOLD at the verified
+Verified on lane branches, awaiting landing (interim reference only):
+`main-red` 253/253 `cabol compile -O 1` (251 direct + 2 slow-file
+recompiles, `pluc --parse-only` clean); xlang `-O1` depth sweep 465/465
+unit×lang (155 corpus units × pascard/abas/karda: 373 OK, 92 named
+refusals, 0 flat FAIL, 0 timeouts); PasCard lane 88 r36 senior ACCEPT
+(both r35 blockers closed); AdaBasic lane 99 r35 senior ACCEPT
+(release gate exit 0, `PASS: 155 units, 15 batteries`); Option B
+5-compiler Midnight wrapper alignment audited, wrap-loop fix pending.
+Other interim reference: 775-row boundary sweep HOLD at the verified
 base (Lane 88 r19); Blaster registry 0/24 product-closed
 (`formal proofs: none current`, `lode/BLASTER_STATUS.json` generated
 2026-09-30); gate timing characterized controller-internally at MAIN
