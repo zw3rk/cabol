@@ -1,5 +1,5 @@
-# The five locked forward compiler executables and, for `cabol`, its Midnight
-# product closure. Usable outside a source checkout.
+# The five locked forward compiler executables and their Midnight product
+# closure. Usable outside a source checkout.
 { lib, ocamlPackages, makeWrapper, bash, python3, midnightTools, midnightRuntime }:
 ocamlPackages.buildDunePackage {
   pname = "cabol";
@@ -14,6 +14,8 @@ ocamlPackages.buildDunePackage {
     digestif zarith yojson ppx_deriving ppx_sexp_conv sexplib
     ppx_yojson_conv ppx_yojson_conv_lib
   ];
+  # The five public compilers share the same native Midnight runtime and tools.
+  # Keep unrelated project tools outside this installed product closure.
   # Build all five locked forward compiler executables with the release
   # profile. Release builds ignore every CABOL_DEBUG_* diagnostic/behaviour
   # knob (see src/common/debug_env.mli), so the installed compilers are pure
@@ -38,11 +40,13 @@ ocamlPackages.buildDunePackage {
     install -m755 _build/default/src/karda/karda_main.exe "$out/bin/karda"
     install -m755 _build/default/src/cardalog/cardalog_main.exe "$out/bin/cardalog"
     install -m755 _build/default/src/adabasic/adabasic_main.exe "$out/bin/adabasic"
-    wrapProgram "$out/bin/cabol" \
-      --prefix PATH : ${lib.makeBinPath [ python3 bash ]} \
-      --set-default CABOL_MIDNIGHT_RUNTIME_RUNNER ${midnightRuntime}/bin/cabol-midnight-runtime \
-      --set-default CABOL_MIDNIGHT_INSTALLED_TOOLS ${midnightTools}/share/cabol/midnight/tools.json \
-      --set-default CABOL_MIDNIGHT_DEFAULT_PROFILE ${midnightTools}/share/cabol/midnight/profiles/preprod.json
+    for frontend in cabol adabasic pascard karda cardalog; do
+      wrapProgram "$out/bin/$frontend" \
+        --prefix PATH : ${lib.makeBinPath [ python3 bash ]} \
+        --set-default CABOL_MIDNIGHT_RUNTIME_RUNNER ${midnightRuntime}/bin/cabol-midnight-runtime \
+        --set-default CABOL_MIDNIGHT_INSTALLED_TOOLS ${midnightTools}/share/cabol/midnight/tools.json \
+        --set-default CABOL_MIDNIGHT_DEFAULT_PROFILE ${midnightTools}/share/cabol/midnight/profiles/preprod.json
+    done
     runHook postInstall
   '';
   meta = {
