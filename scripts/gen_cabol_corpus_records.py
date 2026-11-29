@@ -124,17 +124,21 @@ def main():
                 a = json.loads(line)
                 audits[a["unit_id"]] = a
     observed = {}
-    if os.path.isfile(RESULTS):
-        with open(RESULTS) as f:
-            for line in f:
-                line = line.strip()
-                if line:
-                    r = json.loads(line)
-                    observed[(r["unit_id"], r["level"], r["battery"])] = r
+    if not os.path.isfile(RESULTS):
+        print("FAIL no battery results: %s (run the batteries first; "
+              "records must not ship null verdicts)" % RESULTS)
+        return 1
+    with open(RESULTS) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                r = json.loads(line)
+                observed[(r["unit_id"], r["level"], r["battery"])] = r
 
     dirs = sorted(d for d in os.listdir(CORPUS)
                   if os.path.isdir(os.path.join(CORPUS, d))
                   and d.startswith("CU-"))
+    missing = []
     records = []
     for uid in dirs:
         udir = os.path.join(CORPUS, uid)
@@ -148,16 +152,27 @@ def main():
         rows = B.BATTERIES.get(uid, [])
         batteries = []
         for r in rows:
-            o_d = observed.get((uid, "default", r["battery"]), {})
-            o_o = observed.get((uid, "O1", r["battery"]), {})
+            o_d = observed.get((uid, "default", r["battery"]))
+            o_o = observed.get((uid, "O1", r["battery"]))
+            for level, o in (("default", o_d), ("O1", o_o)):
+                if o is None:
+                    missing.append("%s@%s/%s: no executed row" %
+                                   (uid, level, r["battery"]))
+                elif not o.get("verdict"):
+                    missing.append("%s@%s/%s: null verdict" %
+                                   (uid, level, r["battery"]))
+                elif o.get("verdict") == "ERROR":
+                    missing.append("%s@%s/%s: %s" %
+                                   (uid, level, r["battery"],
+                                    o.get("error", "verdict ERROR")))
             batteries.append({
                 "battery": r["battery"],
                 "expect_cabol": r["expect_cabol"],
                 "expect_original": r["expect_original"],
                 "kind": r["kind"],
                 "note": r["note"],
-                "verdict_default": o_d.get("verdict"),
-                "verdict_o1": o_o.get("verdict"),
+                "verdict_default": (o_d or {}).get("verdict"),
+                "verdict_o1": (o_o or {}).get("verdict"),
             })
         gaps = [{"battery": r["battery"], "note": r["note"]}
                 for r in rows if r["kind"] == "gap"]
@@ -191,6 +206,12 @@ def main():
             "unit_id": uid,
             "units_jsonl_row": bool(uid in units),
         })
+    if missing:
+        print("FAIL %d batteries lack executed verdicts "
+              "(records must not ship nulls):" % len(missing))
+        for m in missing[:20]:
+            print("FAIL " + m)
+        return 1
     # units.jsonl rows without dirs: selected-but-untranslated
     for uid in sorted(units):
         if units[uid].get("disposition") != "selected":

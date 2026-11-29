@@ -146,7 +146,9 @@ BATTERIES["CU-148-plutus-apps-use-case-pubkey"] = [
         spend(datum=C.just(C.b(K_ALICE)), redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "ACCEPT", "wire",
-        "sole signer gate exact once the relocated key is present"),
+        "sole signer gate exact once the relocated key is present "
+        "(datum value is itself Just pkh, so the wire carries "
+        "Just (Just pkh))"),
     row("stranger-spend",
         spend(datum=C.just(C.b(K_ALICE)), redeemer=C.Constr(0, ()),
               signatories=(K_BOB,)),
@@ -170,7 +172,7 @@ BATTERIES["CU-148-plutus-apps-use-case-pubkey"] = [
 # accepts no invocation of any purpose (mint arm unrendered, LD-C3).
 BATTERIES["CU-001-cardano-foundation-template-anonymous-da"] = [
     row("commit-shaped-spend",
-        spend(datum=C.just(C.b(b"commitment-bytes")),
+        spend(datum=C.b(b"commitment-bytes"),
               redeemer=C.b(b"reveal-nonce"),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -859,15 +861,22 @@ BATTERIES["CU-112-opshin-example-vesting"] = [
 ]
 
 # --- CU-204 vesting (spending; cancel/claim exact per redeemer) --------------
-_CU204_DATUM = C.just(C.Constr(
-    0, (C.b(K_ALICE), C.b(K_BOB), C.i(1000))))
+_CU204_DATUM = C.Constr(
+    0, (C.b(K_ALICE), C.b(K_BOB), C.i(1000)))
 BATTERIES["CU-204-vesting"] = [
     row("claim",
         spend(datum=_CU204_DATUM, redeemer=C.Constr(1, ()),
               signatories=(K_BOB,),
-              validity=C.interval_half_open(1000, 2000)),
+              validity=C.interval_half_open(1001, 2000)),
         "ACCEPT", "ACCEPT", "wire",
         "beneficiary claims post-deadline"),
+    row("claim-at-deadline",
+        spend(datum=_CU204_DATUM, redeemer=C.Constr(1, ()),
+              signatories=(K_BOB,),
+              validity=C.interval_half_open(1000, 2000)),
+        "REJECT", "REJECT", "wire",
+        "Helios start > deadline is false at the boundary: "
+        "claim at exactly the deadline rejects on both"),
     row("claim-early",
         spend(datum=_CU204_DATUM, redeemer=C.Constr(1, ()),
               signatories=(K_BOB,),
@@ -887,8 +896,8 @@ BATTERIES["CU-204-vesting"] = [
 ]
 
 # --- CU-208 helios time-lock (spending; beneficiary/owner fence paths) ------
-_CU208_DATUM = C.just(C.Constr(
-    0, (C.i(1000), C.b(K_ALICE), C.b(K_BOB))))
+_CU208_DATUM = C.Constr(
+    0, (C.i(1000), C.b(K_ALICE), C.b(K_BOB)))
 BATTERIES["CU-208-helios-time-lock"] = [
     row("beneficiary-after-lock",
         spend(datum=_CU208_DATUM, signatories=(K_BOB,), lower=1001),
@@ -914,7 +923,7 @@ BATTERIES["CU-208-helios-time-lock"] = [
 ]
 
 # --- CU-233 julc vesting (spending; beneficiary + deadline exact) ------------
-_CU233_DATUM = C.just(C.Constr(0, (C.b(K_ALICE), C.i(1000))))
+_CU233_DATUM = C.Constr(0, (C.b(K_ALICE), C.i(1000)))
 BATTERIES["CU-233-julc-java-examples"] = [
     row("claim",
         spend(datum=_CU233_DATUM, signatories=(K_ALICE,), lower=1000),
@@ -931,7 +940,7 @@ BATTERIES["CU-233-julc-java-examples"] = [
 ]
 
 # --- CU-231 pluto assembler gift (spending; keyhash sig gate) ---------------
-_CU231_DATUM = C.just(C.Constr(0, (C.b(K_ALICE),)))
+_CU231_DATUM = C.Constr(0, (C.b(K_ALICE),))
 BATTERIES["CU-231-pluto-assembler-examples"] = [
     row("claim",
         spend(datum=_CU231_DATUM, signatories=(K_ALICE,)),
@@ -942,7 +951,7 @@ BATTERIES["CU-231-pluto-assembler-examples"] = [
         "REJECT", "REJECT", "wire",
         "beneficiary signature missing"),
     row("bare-bytestring-datum",
-        spend(datum=C.just(C.b(K_ALICE)), signatories=(K_ALICE,)),
+        spend(datum=C.b(K_ALICE), signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
         "bare-bytestring datum: source reads the key; surface "
         "requires the Constr wrapper (boundary fail-closed)"),
@@ -953,14 +962,14 @@ BATTERIES["CU-231-pluto-assembler-examples"] = [
 ]
 
 # --- CU-235 imperator gift (spending; keyhash sig gate) ---------------------
-_CU235_DATUM = C.just(C.Constr(0, (C.b(K_ALICE),)))
+_CU235_DATUM = C.Constr(0, (C.b(K_ALICE),))
 BATTERIES["CU-235-imperator-proof-of-concept-contracts"] = [
     row("claim",
         spend(datum=_CU235_DATUM, signatories=(K_ALICE,)),
         "ACCEPT", "ACCEPT", "wire",
         "beneficiary signs"),
     row("bare-bytestring-datum",
-        spend(datum=C.just(C.b(K_ALICE)), signatories=(K_ALICE,)),
+        spend(datum=C.b(K_ALICE), signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
         "bare-bytestring datum: source reads the key; surface "
         "requires the Constr wrapper (boundary fail-closed)"),
@@ -970,8 +979,14 @@ BATTERIES["CU-235-imperator-proof-of-concept-contracts"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-236 pyscc cancel (spending; owner sig gate) -------------------------
-_CU236_DATUM = C.just(C.Constr(0, (C.b(K_ALICE),)))
+# --- CU-236 pyscc cancel (spending; owner sig gate, redeemer-blind) --------
+# The original is a pyscc prototype with no executable toolchain here, so
+# expect_original is source-semantics-derived, never measured; the
+# CancelRedeemer = Constr 0 [] annotation is decoded by the source but
+# ignored by the artifact (disclosed in LIMITATIONS ## cabol). The
+# malformed-redeemer row records that weakening instead of claiming
+# exactness, so the unit is PARTIAL, not FAITHFUL.
+_CU236_DATUM = C.Constr(0, (C.b(K_ALICE),))
 BATTERIES["CU-236-pyscc-prototype-example"] = [
     row("owner-cancel",
         spend(datum=_CU236_DATUM, redeemer=C.Constr(0, ()),
@@ -983,6 +998,13 @@ BATTERIES["CU-236-pyscc-prototype-example"] = [
               signatories=(K_BOB,)),
         "REJECT", "REJECT", "wire",
         "owner signature missing"),
+    row("malformed-redeemer",
+        spend(datum=_CU236_DATUM, redeemer=C.Constr(9, ()),
+              signatories=(K_ALICE,)),
+        "REJECT", "ACCEPT", "gap",
+        "malformed redeemer: source decodes CancelRedeemer and "
+        "rejects; artifact accepts any Data redeemer (disclosed "
+        "weakening)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -1269,8 +1291,8 @@ BATTERIES["CU-086-parameter-validation"] = [
 ]
 
 # --- CU-143 plutus governance (spending; prefix-then-reject arms) -----------
-_CU143_DATUM = C.just(C.Constr(
-    0, (C.i(0), C.b(bytes(28)), C.Constr(1, ()))))
+_CU143_DATUM = C.Constr(
+    0, (C.i(0), C.b(bytes(28)), C.Constr(1, ())))
 
 
 def _cu143_row(name, redeemer, eo, ec, kind, note):
@@ -1308,11 +1330,12 @@ BATTERIES["CU-145-plutus-apps-use-case-multisig-state-mach"] = [
 # --- CU-149 sealed-bid auction (spending; payout admits, rest reject) -------
 BATTERIES["CU-149-plutus-apps-use-case-sealed-bid-auction"] = [
     row("no-bid-payout",
-        spend(datum=C.just(C.Constr(2, ())),
+        spend(datum=C.Constr(0, (C.List(()),)),
               redeemer=C.Constr(2, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "ACCEPT", "wire",
-        "no-bid payout decision-exact as deployed"),
+        "no-bid payout decision-exact as deployed: Ongoing [] "
+        "state with the Payout input (source 202)"),
     row("place-bid-fail-closed",
         spend(datum=C.Constr(0, (C.List(()),)),
               redeemer=C.Constr(0, (C.i(100), C.b(K_BOB))),
@@ -1407,7 +1430,7 @@ BATTERIES["CU-115-teddyswap-uada"] = [
 def _marlowe_row(name, state, redeemer, eo, ec, kind, note,
                   signatories=(), validity=None, lower=2000):
     return row(name,
-               spend(datum=C.just(state), redeemer=redeemer,
+               spend(datum=state, redeemer=redeemer,
                      signatories=signatories, lower=lower,
                      validity=validity),
                eo, ec, kind, note)
@@ -1569,8 +1592,8 @@ BATTERIES["CU-203-nft-multisig"] = [
 # --- CU-205 donation (spending; split placeholder) ---------------------------
 BATTERIES["CU-205-donation"] = [
     row("valid-spend",
-        spend(datum=C.just(C.Constr(
-            0, (C.i(0), C.i(100), C.List((C.b(K_ALICE),))))),
+        spend(datum=C.Constr(
+            0, (C.i(0), C.i(100), C.List((C.b(K_ALICE),)))),
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -1584,7 +1607,7 @@ BATTERIES["CU-205-donation"] = [
 # --- CU-207 gimbalabs faucet (spending; token-symbol placeholder) ------------
 BATTERIES["CU-207-gimbalabs-helios-faucet"] = [
     row("valid-withdraw",
-        spend(datum=C.just(C.Constr(0, (C.i(100), C.i(0)))),
+        spend(datum=C.Constr(0, (C.i(100), C.i(0))),
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -1599,7 +1622,7 @@ BATTERIES["CU-207-gimbalabs-helios-faucet"] = [
 # --- CU-210 helios escrow (spending; treasury placeholder) -------------------
 BATTERIES["CU-210-helios-escrow"] = [
     row("complete-shaped",
-        spend(datum=C.just(C.Constr(0, tuple([C.i(0)] * 8))),
+        spend(datum=C.Constr(0, tuple([C.i(0)] * 8)),
               redeemer=C.Constr(1, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -1612,38 +1635,61 @@ BATTERIES["CU-210-helios-escrow"] = [
 ]
 
 # --- CU-211 pebble linear vesting (spending; WEAKER: superset) ---------------
-_CU211_DATUM = C.just(C.Constr(
-    0, (C.b(K_ALICE), C.i(0), C.i(1000), C.i(0))))
+# Datum is the five-field Vesting state (beneficiary, start, end,
+# total, claimed); the source additionally keys acceptance on the own
+# input balance (lockedNow) and the continuation re-lock, which the
+# artifact drops (LIMITATIONS ## cabol net-WEAKER relation).
+_CU211_DATUM = C.Constr(
+    0, (C.b(K_ALICE), C.i(0), C.i(1000), C.i(1000), C.i(0)))
+_CU211_FULL_INPUTS = (tx_in_value(TXID_A, 0, K_VAULT, val(1000)),)
 BATTERIES["CU-211-pebble-linear-vesting"] = [
-    row("valid-claim",
+    row("drain-claim",
+        spend(datum=_CU211_DATUM,
+              redeemer=C.Constr(0, (C.i(1000),)),
+              signatories=(K_ALICE,), lower=5000,
+              inputs=_CU211_FULL_INPUTS),
+        "ACCEPT", "ACCEPT", "wire",
+        "full-drain claim: lockedNow == amount so remaining is 0 "
+        "and the source needs no continuation; exact"),
+    row("partial-claim-no-continuation",
         spend(datum=_CU211_DATUM,
               redeemer=C.Constr(0, (C.i(100),)),
-              signatories=(K_ALICE,), lower=5000),
-        "ACCEPT", "ACCEPT", "wire",
-        "beneficiary claims unlocked amount"),
+              signatories=(K_ALICE,), lower=5000,
+              inputs=_CU211_FULL_INPUTS),
+        "REJECT", "ACCEPT", "gap",
+        "partial claim without continuation outputs: source demands "
+        "the continuation re-lock (index.pebble 77-102); output legs "
+        "dropped so the artifact accepts (disclosed weakening)"),
     row("over-claim",
         spend(datum=_CU211_DATUM,
               redeemer=C.Constr(0, (C.i(999999),)),
-              signatories=(K_ALICE,), lower=5000),
-        "REJECT", "ACCEPT", "gap",
-        "claim above unlocked: source rejects; balance/continuation "
-        "legs dropped so the artifact accepts (disclosed)"),
+              signatories=(K_ALICE,), lower=5000,
+              inputs=_CU211_FULL_INPUTS),
+        "REJECT", "REJECT", "wire",
+        "claim above unlocked rejects on both; the amount cap is "
+        "enforced"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-212 pebble two-party escrow (spending; settle-shaped only) -----------
+# --- CU-212 pebble two-party escrow (spending; fail-closed as-shipped) --------
+# Escrow state is Constr 0 [deadline]; buyer/seller keys stay deployment
+# placeholders, so no signature verifies and every arm rejects
+# (LIMITATIONS ## cabol). The unit is a RECORDED GAP: no preserved ACCEPT.
+_CU212_DATUM = C.Constr(0, (C.i(1000),))
 BATTERIES["CU-212-pebble-two-party-escrow"] = [
     row("settle-shaped",
-        spend(datum=C.just(C.Constr(0, (C.i(0), C.i(1000)))),
+        spend(datum=_CU212_DATUM,
               redeemer=C.Constr(2, ()),
               signatories=(K_ALICE, K_BOB)),
-        "ACCEPT", "ACCEPT", "wire",
-        "settle-shaped spend with both parties"),
+        "ACCEPT", "REJECT", "gap",
+        "settle-shaped with both parties: source accepts; buyer/seller "
+        "keys stay deployment placeholders so no signature verifies "
+        "and the arm rejects fail-closed as-shipped"),
     row("accept-shaped",
-        spend(datum=C.just(C.Constr(0, (C.i(0), C.i(1000)))),
+        spend(datum=_CU212_DATUM,
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -1657,7 +1703,7 @@ BATTERIES["CU-212-pebble-two-party-escrow"] = [
 # --- CU-213 masterpiece (mint+spend; mint weaker, spend closed) --------------
 BATTERIES["CU-213-cardano-masterpiece"] = [
     row("spend-shaped",
-        spend(datum=C.just(C.Constr(0, (C.b(b"state"),))),
+        spend(datum=C.Constr(0, (C.b(b"state"),)),
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -1671,7 +1717,7 @@ BATTERIES["CU-213-cardano-masterpiece"] = [
 # --- CU-214 reward-governance-votes (spending; acceptance empty) -------------
 BATTERIES["CU-214-reward-governance-votes"] = [
     row("claim-shaped",
-        spend(datum=C.just(C.Constr(0, (C.b(K_ALICE), C.i(0)))),
+        spend(datum=C.Constr(0, (C.b(K_ALICE), C.i(0))),
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -1946,7 +1992,7 @@ BATTERIES["CU-137-plutus-apps-use-case-currency"] = [
 # --- CU-138 plutus escrow (spending; bare-pkh datum, Redeem dropped) ---------
 BATTERIES["CU-138-plutus-apps-use-case-escrow"] = [
     row("redeem-shaped",
-        spend(datum=C.just(C.b(K_ALICE)),
+        spend(datum=C.b(K_ALICE),
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
@@ -1990,13 +2036,13 @@ _CU141_GUESS = b"guess-32-bytes-padded" + b"!" * 11
 _CU141_DIGEST = _hl.sha256(_CU141_GUESS).digest()
 BATTERIES["CU-141-plutus-apps-use-case-game"] = [
     row("correct-guess",
-        spend(datum=C.just(C.b(_CU141_DIGEST)),
+        spend(datum=C.b(_CU141_DIGEST),
               redeemer=C.b(_CU141_GUESS)),
         "ACCEPT", "REJECT", "gap",
         "redeemer hashes to the datum digest: source accepts; "
         "WS-GUESS-HASH unpinned so the arm rejects as-shipped"),
     row("wrong-guess",
-        spend(datum=C.just(C.b(_CU141_DIGEST)),
+        spend(datum=C.b(_CU141_DIGEST),
               redeemer=C.b(b"wrong-32-bytes-padded" + b"?" * 11)),
         "REJECT", "REJECT", "wire",
         "digest mismatch rejects on both"),
@@ -2247,7 +2293,7 @@ BATTERIES["CU-167-plinth-plutarch-comparison-voting-hot-co"] = [
 ]
 
 # --- CU-225 hydrozoa (spending; Resolve exact, Vote stronger) ----------------
-_CU225_DATUM = C.just(C.Constr(0, (C.i(0), C.b(b""), C.i(0))))
+_CU225_DATUM = C.Constr(0, (C.i(0), C.b(b""), C.i(0)))
 BATTERIES["CU-225-hydrozoa"] = [
     row("resolve",
         spend(datum=_CU225_DATUM, redeemer=C.Constr(2, ()),
@@ -2357,15 +2403,15 @@ BATTERIES["CU-232-purus-example-contracts"] = [
 # --- CU-234 hebi marketplace (spending; fence placeholder) -------------------
 BATTERIES["CU-234-hebi-example-contracts"] = [
     row("buy-shaped",
-        spend(datum=C.just(C.Constr(
-            0, (C.b(K_ALICE), C.i(1000)))),
+        spend(datum=C.Constr(
+            0, (C.b(K_ALICE), C.i(1000))),
               redeemer=C.Constr(0, ()),
               signatories=(K_BOB,)),
         "ACCEPT", "REJECT", "gap",
         "Buy strictly stronger; Unlist ~exact modulo WS-NOW"),
     row("unlist-shaped",
-        spend(datum=C.just(C.Constr(
-            0, (C.b(K_ALICE), C.i(1000)))),
+        spend(datum=C.Constr(
+            0, (C.b(K_ALICE), C.i(1000))),
               redeemer=C.Constr(1, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "ACCEPT", "wire",

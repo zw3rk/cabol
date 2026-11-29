@@ -117,12 +117,16 @@ class Bite:
                 "expect_original": "ACCEPT",
                 "kind": "wire",
                 "note": "arm exact",
+                "verdict_default": "ACCEPT",
+                "verdict_o1": "ACCEPT",
             }, {
                 "battery": "arm-no",
                 "expect_cabol": "REJECT",
                 "expect_original": "REJECT",
                 "kind": "wire",
                 "note": "arm rejects",
+                "verdict_default": "REJECT",
+                "verdict_o1": "REJECT",
             }],
             "class": "FAITHFUL",
             "compiler_base": C.BASE_COMMIT,
@@ -422,6 +426,38 @@ class TestBites(unittest.TestCase):
         finally:
             b.teardown()
 
+    def test_cr006_recorded_verdict_forged(self):
+        # The record's own verdict_default must equal the executed
+        # verdict: a hand-edited record that claims ACCEPT where the
+        # runner observed REJECT fails CR-006.
+        def mut(f):
+            for b in f.rec["batteries"]:
+                if b["battery"] == "arm-ok":
+                    b["verdict_default"] = "ACCEPT"
+            key = ("CU-999-bite-fixture", "default", "arm-ok")
+            f.results[key] = dict(f.results[key], verdict="REJECT",
+                                  match=False)
+        b = Bite(mut)
+        try:
+            expect_fail(lambda: C.check_record_verdicts(b.rec, b.results),
+                        "CABOL-CR-006")
+        finally:
+            b.teardown()
+
+    def test_cr006_recorded_verdict_null(self):
+        # A null recorded verdict binds no execution: the checker
+        # must fail CR-006 even when the results file has the row.
+        def mut(f):
+            for b in f.rec["batteries"]:
+                if b["battery"] == "arm-ok":
+                    b["verdict_default"] = None
+        b = Bite(mut)
+        try:
+            expect_fail(lambda: C.check_record_verdicts(b.rec, b.results),
+                        "CABOL-CR-006")
+        finally:
+            b.teardown()
+
     def test_cr010_compiler_drift(self):
         b = Bite()
         try:
@@ -608,6 +644,37 @@ class TestBites(unittest.TestCase):
                 B.BATTERIES.pop("CU-063-zklogin-aiken", None)
             else:
                 B.BATTERIES["CU-063-zklogin-aiken"] = saved
+
+    def test_cr012_phantom_uncompilable(self):
+        # An UNCOMPILABLE entry whose artifact compiles is a phantom
+        # exemption hiding executable rows: the checker must fail
+        # CR-012. Uses the real compiler on a real compilable unit.
+        exe = os.path.join(REPO, "_build", "default", "src", "cabol.exe")
+        if not os.path.isfile(exe):
+            self.skipTest("no built cabol.exe")
+        records, _, _ = real_tables()
+        saved = B.UNCOMPILABLE
+        B.UNCOMPILABLE = dict(
+            saved, **{"CU-111-opshin-example-simple-script":
+                      "bite-forged blocker"})
+        try:
+            with tempfile.TemporaryDirectory(
+                    prefix="cabol-phantom-") as workdir:
+                expect_fail(lambda: C.check_uncompilable_genuine(
+                    records, exe, workdir), "CABOL-CR-012")
+        finally:
+            B.UNCOMPILABLE = saved
+
+    def test_cr012_uncompilable_genuine(self):
+        # Control: the committed UNCOMPILABLE entries genuinely
+        # refuse the real compiler, so the probe passes.
+        exe = os.path.join(REPO, "_build", "default", "src", "cabol.exe")
+        if not os.path.isfile(exe):
+            self.skipTest("no built cabol.exe")
+        records, _, _ = real_tables()
+        with tempfile.TemporaryDirectory(
+                prefix="cabol-genuine-") as workdir:
+            C.check_uncompilable_genuine(records, exe, workdir)
 
     def test_real_units_structural(self):
         for uid in ("CU-111-opshin-example-simple-script",

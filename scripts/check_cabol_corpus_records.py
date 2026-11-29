@@ -4,7 +4,7 @@
 Verifies cabol-ledger/records.jsonl against the unit files, the battery
 module, the originals cache, and (with --cabol) live compile + pluc
 verdicts. Fails on the first violated rule; every rule has a stable code
-CABOL-CR-001..011 exercised by scripts/test_check_cabol_corpus_records.py.
+CABOL-CR-001..012 exercised by scripts/test_check_cabol_corpus_records.py.
 
 Rules:
   CR-001 pins: record pins == SOURCE.md bullets == units.jsonl row.
@@ -19,10 +19,13 @@ Rules:
          the unit LIMITATIONS ## cabol section; the recorded
          limitations_cabol_lines must equal that section's location.
   CR-006 verdicts: battery_results.jsonl covers every battery at both
-         levels with match and verdict == expect_cabol (structural:
-         requires --results; with --cabol the checker also recompiles
-         every unit and asserts the uplc sha recorded in results).
-         Compile-failure and pluc-error rows fail (match False).
+         levels with match and verdict == expect_cabol; the record's
+         own verdict_default/verdict_o1 must equal the executed
+         verdicts (forged or null recorded verdicts fail). Structural
+         mode requires --results; with --cabol the checker also
+         recompiles every unit and asserts the uplc sha recorded in
+         results. Compile-failure and pluc-error rows fail
+         (match False).
   CR-007 originals: manifest row exists; cached file re-hashes to pin
          (no-file-pin rows exempt).
   CR-008 gap rows: RECORDED GAP without artifacts carries a reason and
@@ -35,7 +38,9 @@ Rules:
          record purpose/placeholders must equal the audit row.
   CR-012 coverage: one record per CU-* dir plus every selected
          units.jsonl row without a dir; every dir has an audit-inputs
-         row; every artifact unit has battery rows and vice versa.
+         row; every artifact unit has battery rows and vice versa;
+         with --cabol every UNCOMPILABLE entry must genuinely refuse
+         compilation (phantom exemptions fail).
 
 Usage:
   python3 scripts/check_cabol_corpus_records.py [--unit CU-...]
@@ -317,13 +322,23 @@ def check_record_verdicts(rec, results):
     if rec["artifact"] is None:
         return
     for b in rec["batteries"]:
-        for level in ("default", "O1"):
+        for level, field in (("default", "verdict_default"),
+                             ("O1", "verdict_o1")):
             key = (uid, level, b["battery"])
             r = results.get(key)
             if r is None:
                 raise Fail("CABOL-CR-006",
                            uid + "/" + b["battery"] + "@" + level +
                            ": no executed result")
+            recorded = b.get(field)
+            if recorded is None:
+                raise Fail("CABOL-CR-006",
+                           uid + "/" + b["battery"] + "@" + level +
+                           ": null recorded verdict (no execution bound)")
+            if recorded != r.get("verdict"):
+                raise Fail("CABOL-CR-006",
+                           uid + "/" + b["battery"] + "@" + level +
+                           ": recorded verdict != executed result")
             if not r.get("match"):
                 raise Fail("CABOL-CR-006",
                            uid + "/" + b["battery"] + "@" + level +
@@ -385,6 +400,32 @@ def check_record_originals(rec, manifest, cache_dir):
         raise Fail("CABOL-CR-007", uid + ": cached original sha mismatch")
     if (rec["source_sha256"] or "") != m["sha256"]:
         raise Fail("CABOL-CR-007", uid + ": record sha != manifest")
+
+
+def check_uncompilable_genuine(records, cabol_exe, workdir):
+    """Every UNCOMPILABLE entry must genuinely refuse compilation.
+
+    A phantom exemption (an entry whose artifact compiles) hides
+    executable battery rows behind a false blocker claim.
+    Only runs with --cabol (needs the real compiler); a compile
+    timeout still counts as refused, never as phantom.
+    """
+    by_id = dict((r["unit_id"], r) for r in records)
+    for uid in sorted(getattr(B, "UNCOMPILABLE", {})):
+        rec = by_id.get(uid)
+        if rec is None or rec["artifact"] is None:
+            continue
+        artifact = os.path.join(REPO, rec["artifact"])
+        out = os.path.join(workdir, uid + ".uncompilable-probe.uplc")
+        try:
+            p = subprocess.run([cabol_exe, "compile", artifact, "-o", out],
+                               capture_output=True, text=True, timeout=1500)
+        except subprocess.TimeoutExpired:
+            continue
+        if p.returncode == 0:
+            raise Fail("CABOL-CR-012",
+                       uid + ": UNCOMPILABLE entry compiles "
+                       "(phantom exemption)")
 
 
 def check_record_global(rec):
@@ -596,6 +637,12 @@ def main():
             print("FAIL " + str(e))
             return 1
         n += 1
+    if args.cabol and not args.no_exec:
+        try:
+            check_uncompilable_genuine(records, args.cabol, workdir)
+        except Fail as e:
+            print("FAIL " + str(e))
+            return 1
     mode = "structural" if args.no_exec else "full"
     print("PASS cabol-corpus-records (%s): %d rows" % (mode, n))
     return 0

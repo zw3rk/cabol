@@ -53,7 +53,26 @@ def main():
     ap.add_argument("--resume", action="store_true",
                     help="keep existing rows in battery_results.jsonl and "
                     "skip (unit, level) pairs already recorded")
+    ap.add_argument("--shard", default=None,
+                    help="run only slice I/N of the unit list (e.g. 2/4); "
+                    "shards partition the sorted units deterministically so "
+                    "the Makefile can give each shard its own outer "
+                    "timeout instead of one 3000s budget for all 153 units")
+    ap.add_argument("--compile-timeout", type=int, default=1700,
+                    help="per-unit compile timeout in seconds (CU-132 "
+                    "needs ~1500s even at the base commit)")
+    ap.add_argument("--pluc-timeout", type=int, default=300,
+                    help="per-row pluc timeout in seconds")
     args = ap.parse_args()
+    if args.shard is not None:
+        try:
+            idx, num = (int(x) for x in args.shard.split("/"))
+        except ValueError:
+            print("FAIL bad --shard (want I/N): " + args.shard)
+            return 2
+        if not 1 <= idx <= num:
+            print("FAIL bad --shard (want 1 <= I <= N): " + args.shard)
+            return 2
     if not args.cabol or not os.path.isfile(args.cabol):
         print("FAIL need --cabol exe (run make test-cabol-corpus-records)")
         return 2
@@ -67,6 +86,9 @@ def main():
             print("unknown battery unit " + args.unit)
             return 2
         units = [args.unit]
+    elif args.shard is not None:
+        units = [u for i, u in enumerate(units) if i % num == idx - 1]
+        print("shard %d/%d: %d units" % (idx, num, len(units)))
 
     out_path = os.path.join(workdir, "battery_results.jsonl")
     done = set()
@@ -111,7 +133,7 @@ def main():
                 try:
                     # Big validators need minutes under a contended
                     # host; a timeout is recorded evidence, not a crash.
-                    p = run(cmd, timeout=1500)
+                    p = run(cmd, timeout=args.compile_timeout)
                 except subprocess.TimeoutExpired:
                     p = None
                 if p is None or p.returncode != 0:
@@ -127,6 +149,10 @@ def main():
                              False, "stderr": serr,
                              "unit_id": uid, "verdict": "ERROR"}) + "\n")
                         failures.append(uid + "@" + level + ": " + err)
+                    # Flush incrementally: a killed run (CU-131/CU-132)
+                    # must keep every finished unit's rows on disk.
+                    out.flush()
+                    os.fsync(out.fileno())
                     continue
                 sha = hashlib.sha256(open(uplc, "rb").read()).hexdigest()
                 for r in B.BATTERIES[uid]:
@@ -134,7 +160,7 @@ def main():
                     try:
                         q = run([args.pluc, "--timeout", "60", uplc,
                                  "--arg", C.render_arg(r["ctx"])],
-                                timeout=300)
+                                timeout=args.pluc_timeout)
                     except subprocess.TimeoutExpired:
                         q = None
                     if q is not None and q.returncode == 0:
@@ -155,6 +181,10 @@ def main():
                          r["expect_original"], "kind": r["kind"], "level":
                          level, "match": match, "unit_id": uid,
                          "uplc_sha256": sha, "verdict": verdict}) + "\n")
+                # Flush incrementally after every unit: a killed run
+                # keeps all finished rows (CU-131 data loss).
+                out.flush()
+                os.fsync(out.fileno())
     print("rows: %d failures: %d results: %s" % (n_rows, len(failures),
                                                 out_path))
     for msg in failures[:40]:
