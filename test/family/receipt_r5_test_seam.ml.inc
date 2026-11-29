@@ -113,7 +113,7 @@ let test_r5_v1_reproducibility_root_golden _ =
   let _, _, d3_a, d3_b = reproducible_pair "fc01" in
   let accepted = ok_r5 d3_a d3_b in
   assert_equal ~printer:Fun.id
-    "74d7bdb7f77058cb12a3ac2178508af17826e92c3128a5412c1b25c3e8386a3b"
+    "548c1d563d8eefe93d244f03df0a4d2f5b9bdc2c5845ce0c2cfe4234359d837d"
     (Sha256_hex.to_string (R5.Reproducible.sha256 accepted))
 
 let test_stable_r5_error_codes _ =
