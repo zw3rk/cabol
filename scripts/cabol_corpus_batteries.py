@@ -1443,13 +1443,21 @@ BATTERIES["CU-169-marlowe-example-zero-coupon-bond"] = [
     _marlowe_row("s0-timeout-close", _mstate(0, C.i(1000)),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
                  "S0 timeout close decision-exact (valid-from at "
-                 "WS-LEND-BY; timeout <= startTime fires)",
-                 lower=1929587625000),
+                 "WS-LEND-BY; timeout <= startTime fires; finite "
+                 "close window, the locked tx-valid-to probe "
+                 "requires a Finite upper bound)",
+                 lower=1929587625000,
+                 validity=C.interval_half_open(1929587625000,
+                                               1929587626000)),
     _marlowe_row("s1-timeout-close", _mstate(1, C.i(1000)),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
                  "S1 timeout close decision-exact (valid-from at "
-                 "WS-REPAY-BY; timeout <= startTime fires)",
-                 lower=1961123625000),
+                 "WS-REPAY-BY; timeout <= startTime fires; finite "
+                 "close window, the locked tx-valid-to probe "
+                 "requires a Finite upper bound)",
+                 lower=1961123625000,
+                 validity=C.interval_half_open(1961123625000,
+                                               1961123626000)),
     _marlowe_row("lender-deposit", _mstate(0, C.i(1000)),
                  C.Constr(0, (C.i(1), C.b(K_ALICE), C.i(50))),
                  "ACCEPT", "REJECT", "gap",
@@ -1490,8 +1498,12 @@ BATTERIES["CU-172-marlowe-example-atomic-swap"] = [
     _marlowe_row("stage1-close", C.Constr(0, (C.i(1), C.i(1000))),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
                  "stage-1 close exact (state tag 0 carries "
-                 "stage+minTime; valid-from at WS-OFFER-BY)",
-                 lower=1929587625000),
+                 "stage+minTime; valid-from at WS-OFFER-BY; "
+                 "finite close window, the locked tx-valid-to "
+                 "probe requires a Finite upper bound)",
+                 lower=1929587625000,
+                 validity=C.interval_half_open(1929587625000,
+                                               1929587626000)),
     _marlowe_row("swap-step", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "swap/stage-2 strictly stronger"),
@@ -1512,9 +1524,15 @@ BATTERIES["CU-174-marlowe-example-escrow-with-collateral"] = [
 ]
 
 BATTERIES["CU-175-marlowe-example-guaranteed-coupon-bond"] = [
-    _marlowe_row("t1-close", _mstate(1, C.i(1000)),
-                 C.Constr(2, (C.i(1),)), "ACCEPT", "ACCEPT", "wire",
-                 "T1 close exact"),
+    _marlowe_row("t1-close", _mstate(0, C.i(1000)),
+                 C.Constr(4, ()), "ACCEPT", "ACCEPT", "wire",
+                 "T1 close exact (state 0 guarantee-open; Constr "
+                 "4 is the timeout close; valid-from at WS-T1; "
+                 "finite close window, the locked tx-valid-to "
+                 "probe requires a Finite upper bound)",
+                 lower=1929587625000,
+                 validity=C.interval_half_open(1929587625000,
+                                               1929587626000)),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -1561,8 +1579,12 @@ BATTERIES["CU-182-marlowe-example-financial-swap"] = [
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
                  "twin of CU-172 stage-1 close (state tag 0 "
                  "carries stage+minTime; valid-from at "
-                 "WS-OFFER-BY)",
-                 lower=1929587625000),
+                 "WS-OFFER-BY; finite close window, the locked "
+                 "tx-valid-to probe requires a Finite upper "
+                 "bound)",
+                 lower=1929587625000,
+                 validity=C.interval_half_open(1929587625000,
+                                               1929587626000)),
     _marlowe_row("notify-corner", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "INotify corner strictly stronger"),
@@ -2180,8 +2202,10 @@ BATTERIES["CU-153-plutus-apps-use-case-uniswap"] = [
 ]
 
 # --- CU-154 plutus vesting (spending; fully-vested exact) --------------------
+# VestingParams carried in the spending datum (banner: Constr 0
+# [d1, a1, d2, a2, owner]); the owner must sign.
 _CU154_DATUM = C.Constr(
-    0, (C.i(1000), C.i(100), C.i(2000), C.i(200)))
+    0, (C.i(1000), C.i(100), C.i(2000), C.i(200), C.b(K_ALICE)))
 BATTERIES["CU-154-plutus-apps-use-case-vesting"] = [
     row("fully-vested",
         spend(datum=_CU154_DATUM, redeemer=C.Constr(0, ()),
@@ -2220,11 +2244,14 @@ BATTERIES["CU-162-plinth-plutarch-comparison-guardrail-pro"] = [
     row("treasury-withdrawals",
         C.purpose_context(
             "proposing",
-            redeemer=C.Constr(2, (C.Map(()), C.nothing())),
-            info=C.tx_info(signatories=(K_ALICE,), tx_id=TXID_A)),
+            redeemer=C.Constr(0, ()),
+            info=C.tx_info(signatories=(K_ALICE,), tx_id=TXID_A),
+            procedure=C.proposal_procedure(
+                action=C.Constr(2, (C.Map(()), C.nothing())))),
         "ACCEPT", "ACCEPT", "wire",
         "tag-2 TreasuryWithdrawals (map + script hash) the "
-        "source accepts"),
+        "source accepts; the action rides the ScriptInfo "
+        "ProposalProcedure with a unit redeemer"),
     row("parameter-change",
         C.purpose_context(
             "proposing", redeemer=C.Constr(0, ()),
@@ -2337,13 +2364,26 @@ BATTERIES["CU-167-plinth-plutarch-comparison-voting-hot-co"] = [
 ]
 
 # --- CU-225 hydrozoa (spending; Resolve exact, Vote stronger) ----------------
-_CU225_DATUM = C.Constr(0, (C.i(0), C.b(b""), C.i(0)))
+# VoteDatum is Constr 0 [key, link, voteStatus] with integer key/link.
+_CU225_DATUM = C.Constr(0, (C.i(0), C.i(0), C.i(0)))
+# Unresolved deployment placeholders are empty bytes (VALUE SPACES
+# parses to the empty literal): the treasury UTxO sits at the
+# unresolved WS-TREASURY-SCRIPT hash carrying an Unresolved datum
+# (Constr 0 [headMp, deadlineVoting, versionMajor]) whose headMp
+# equals the unresolved WS-HEAD-POLICY.
+_CU225_TREASURY_DATUM = C.Constr(0, (C.b(b""), C.i(1000), C.i(1)))
+_CU225_TREASURY_IN = tx_in_value(TXID_B, 1, K_ALICE,
+                                 C.ada_value(2000000),
+                                 _CU225_TREASURY_DATUM,
+                                 addr=script_address(b""))
 BATTERIES["CU-225-hydrozoa"] = [
     row("resolve",
         spend(datum=_CU225_DATUM, redeemer=C.Constr(2, ()),
-              signatories=(K_ALICE,)),
+              signatories=(K_ALICE,), inputs=(_CU225_TREASURY_IN,)),
         "ACCEPT", "ACCEPT", "wire",
-        "Resolve exact modulo gaps"),
+        "Resolve exact modulo gaps (treasury spent with "
+        "Unresolved datum keyed to the unresolved placeholder "
+        "hash)"),
     row("vote-shaped",
         spend(datum=_CU225_DATUM,
               redeemer=C.Constr(0, (C.b(K_ALICE),)),
