@@ -53,13 +53,27 @@
         <li>⬜ No FE LSP</li>
       </ul>
       <div class="example-caption">examples/pascard/canonical_claim_v2.pascard</div>
-      <pre><code class="language-pascard">program CanonicalClaimV2;
-params Context
+      <pre><code class="language-pascard"># canonical_claim_v2: ben is the family&#x27;s frozen ben credential
+# (test/family/test_portfolio.ml frozen_ben), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
+# r2 locked-surface rewrite (lane 88, item 4): same checks, locked
+# spelling (uses PlutusV3, SpendingScript cast).
+program CanonicalClaimV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash(&#x27;82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b&#x27;);
+var
+  Spend: PlutusV3.SpendingScript;
 begin
-  require Context.Tx.SignedBy(ben);
-  require Context.Validity.StartsAtOrAfter(1000);
-  require Context.Tx.ValuePaidToAtLeast(ben, 40);
-  accept
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, ben));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept;
 end.</code></pre>
     </article>
 
@@ -104,36 +118,25 @@ END CONTRACT</code></pre>
         <li>⬜ No LSP</li>
       </ul>
       <div class="example-caption">examples/family/contracts/FC03-multisig-threshold/karda/port.karda</div>
-      <pre><code class="language-karda">% FC03 multisig threshold — canonical Karda array syntax.
-%
-% Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.
-%
-% This port is written in canonical Karda rather than the vector-leg form
-% `SIGNER-COUNT 2 OF &quot;a1&quot; &quot;a2&quot; &quot;a3&quot;`, and the difference matters for
-% qualification, not for taste. The vector-leg form is recognised by a line
-% scanner; this one goes through the real route -- `Syntax.parse`, the typed
-% check, `Semantic_specialization.classify`, the FC03 typed plan, and the
-% shared backend. That is what L2 asks for (&quot;the exact source bytes pass
-% through the public located parser, checker, typed/domain IR, lowering, and
-% shared backend&quot;), and a line scanner is explicitly not allowed to stand in
-% for it.
-%
-% It also lowers INDEPENDENTLY: the artifact differs from the other three
-% languages, which all share the same residual builder. Cross-language
-% agreement on this contract is therefore a real result rather than one
-% program evaluated four times.
-%
-% The cost is honest and worth stating: 61,848 bytes against 5,722 for the
-% vector-leg form, about 10.8x. The canonical array route is not yet
-% optimised the way the residual leg builder is. The goal puts qualification
-% before optimisation, so the route is chosen first and the size recorded.
-
-authorized: [&quot;a1&quot;; &quot;a2&quot;; &quot;a3&quot;]
-signed: authorized in tx.signatories
-flags: int&#x27; signed
-count: +/ flags
-enough: count &gt;= 2
-require[&quot;at least two of the three authorized signers&quot;] enough</code></pre>
+      <pre><code class="language-karda">/ FC03 multisig threshold — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: at least 2 of the three authorized keys must have signed.
+/ Exact 56-hex payment-key-hash literals decode to 28 bytes (FAM-2
+/ key discipline: no label hashing, no ASCII teaching constants as
+/ qualifying keys).
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3; 0x36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15; 0x92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count &gt;= 2;
+  require[&quot;at least two of the three authorized signers&quot;; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
     </article>
 
     <article class="language-card" id="cardalog">
@@ -153,9 +156,15 @@ require[&quot;at least two of the three authorized signers&quot;] enough</code><
 pred authorized_signer(payment_key_hash::in) is semidet.
 pred present(payment_key_hash::out) is nondet.
 pred threshold_met(integer::out) is semidet.
-authorized_signer(alice).
-authorized_signer(bob).
-authorized_signer(carol).
+authorized_signer(
+alice
+).
+authorized_signer(
+bob
+).
+authorized_signer(
+carol
+).
 present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
 threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
     </article>

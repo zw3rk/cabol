@@ -66,34 +66,53 @@
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>
-        <div class="example-caption">examples/pascard/shared_signer.pascard</div>
-        <pre><code class="language-pascard">program SharedSigner;
+        <div class="example-caption">examples/pascard/canonical_claim_v2.pascard</div>
+        <pre><code class="language-pascard"># canonical_claim_v2: ben is the family&#x27;s frozen ben credential
+# (test/family/test_portfolio.ml frozen_ben), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
+# r2 locked-surface rewrite (lane 88, item 4): same checks, locked
+# spelling (uses PlutusV3, SpendingScript cast).
+program CanonicalClaimV2;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
-
 const
   ben: PaymentKeyHash =
-    PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3');
-
+    PaymentKeyHash(&#x27;82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b&#x27;);
 var
-  SpendScript: PlutusV3.SpendingScript;
-
+  Spend: PlutusV3.SpendingScript;
 begin
-  SpendScript :=
+  Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
   require(SignedBy(ctx.TxInfo, ben));
-  accept
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept;
 end.</code></pre>
       </div>
 
       <div>
         <div class="example-caption">examples/pascard/canonical_threshold_v2.pascard</div>
-        <pre><code class="language-pascard">const
-  a1: PaymentKeyHash = PaymentKeyHash('070a...');
-  a2: PaymentKeyHash = PaymentKeyHash('3660...');
-  a3: PaymentKeyHash = PaymentKeyHash('92f7...');
+        <pre><code class="language-pascard"># canonical_threshold_v2: a1/a2/a3 are the family&#x27;s frozen FC03
+# authorizer credentials (test/family/test_portfolio.ml fc03_a1/a2/a3,
+# the FC03 port&#x27;s quoted set members), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
+program CanonicalThresholdV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  a1: PaymentKeyHash =
+    PaymentKeyHash(&#x27;070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3&#x27;);
+  a2: PaymentKeyHash =
+    PaymentKeyHash(&#x27;36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15&#x27;);
+  a3: PaymentKeyHash =
+    PaymentKeyHash(&#x27;92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb&#x27;);
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
@@ -106,17 +125,39 @@ end.</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">test/family/locked_fc01/family_vesting_claim.pascard (locked fixture)</div>
-        <pre><code class="language-pascard">begin
-  SpendScript :=
+        <div class="example-caption">examples/pascard/canonical_recovery_vault.pascard</div>
+        <pre><code class="language-pascard"># canonical_recovery_vault: beneficiary/custodian are the family&#x27;s
+# frozen ben/cust credentials (test/family/test_portfolio.ml
+# frozen_ben/frozen_cust), declared per FAM-2 (user decision
+# 2026-11-03) and PAS-08.
+#
+# r4 locked-surface rewrite (lane 88, cap-12): the older route&#x27;s
+# integer-tag Claim/Cancel dispatch (Claim=0, Cancel=1, frozen FC05
+# path) is now expressible as locked integer-tag case arms
+# (capability 12); legs are the same checks with the same operands
+# (beneficiary/custodian consts, deadline 1000, minimum 40).
+program CanonicalRecoveryVaultV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  beneficiary: PaymentKeyHash = PaymentKeyHash(&#x27;82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b&#x27;);
+  custodian: PaymentKeyHash = PaymentKeyHash(&#x27;08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4&#x27;);
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  ClaimDatum :=
-    SpendScript.Datum as VestingDatumV1.VestingDatum;
-
-  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
-  accept
+  case ctx.Redeemer of
+    0:
+      require(SignedBy(ctx.TxInfo, beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+      require(ValuePaidToAtLeast(ctx.TxInfo, beneficiary, 40));
+      accept;
+    1:
+      require(SignedBy(ctx.TxInfo, custodian));
+      accept;
+  end;
 end.</code></pre>
       </div>
     </div>

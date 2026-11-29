@@ -105,7 +105,7 @@ PARAMETER Beneficiary AS PaymentKeyHash
 PARAMETER Deadline AS PosixTime
 PARAMETER MinimumPaid AS Lovelace
 DIM Paid AS Lovelace
-FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
+FOR EACH Output IN TRANSACTION OUTPUTS
   IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
     SUM Output.Lovelace INTO Paid
   END IF
