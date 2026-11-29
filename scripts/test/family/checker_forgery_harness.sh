@@ -30,7 +30,7 @@ export B112U B039U B111U B144U B236U B011U
 PASS=0
 CAUGHT=0
 MISSED=""
-OLD='Constr 0 [I 1672843961000, B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]'
+OLD='Constr 0 [I 1672843961000, B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]'
 NEW='Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1672843961000]'
 export U G05 F41 F235 OLD NEW B
 export G05U F41U F235U
@@ -125,17 +125,33 @@ P
 
 run_fast() {
 # --- r37 datum forgeries (consistent fakes incl. log sha) ---
-# Lane 90 r40: the NEW forgery constant is a real 56-hex key hash, so the
-# forged [B, I] datum is well-formed and fails ONLY on the r40
-# fewer-field kind rule (verified subset), not on a malformed-constant
-# technicality.
+# Lane 90 r41: the [B, I] combination is a genuine disclosed class in the
+# r41 battery (the restored two-field row), so a [B, I] forgery ties and
+# the fewer-field kind rule never fires. The consistent fake now swaps
+# the spent datum to the undisclosed [B, B] combination (two real 56-hex
+# key hashes, so the row stays well-formed and self-consistent): it fails
+# on the kind-prefix rule and the disclosure tie, not on a
+# malformed-constant technicality. (forge()'s NEW constant keeps the
+# well-formed [B, I] shape for the r38 wire-forgery modes below, which set
+# datum_shape [B, I] themselves.)
 backup "$F41.json"; backup "$F41.log"
-FORGE_MODE=plain forge >/dev/null
-# The forgery cites the decided subset rule; the checker verifies the
-# claim against the original type and rejects it (unrelated kinds).
 python3 - <<'P' >/dev/null
-import json,os; p=os.environ["F41"]+".json"; j=json.load(open(p))
-j["rows"][0]["non_wire"]="fewer-field"; json.dump(j,open(p,"w"),indent=1)
+import hashlib,json,os,re
+p=os.environ["F41"]+".json"; j=json.load(open(p))
+old=os.environ["OLD"]
+a1=re.search(r"B #((?:a1)+)\]", old).group(1)
+assert len(a1)//2 == 28, len(a1)
+new="Constr 0 [B #%s, B #%s]" % (a1, a1)
+r=j["rows"][0]
+assert r["arg"].count(old)==2, r["arg"].count(old)
+r["arg"]=r["arg"].replace(old,new)
+r["datum_shape"]={"tag":0,"fields":["B","B"]}
+r["non_wire"]="fewer-field"
+json.dump(j,open(p,"w"),indent=1)
+l=os.environ["F41"]+".log"; t=open(l).read(); i=t.index("row "+r["name"]+"  ")
+k=t.index("arg-sha: ",i)
+t=t[:k]+"arg-sha: "+hashlib.sha256(r["arg"].encode()).hexdigest()+t[k+9+64:]
+open(l,"w").write(t)
 P
 expect_rule d2_consistent_fake_datum "more kind-compatible fields" "$F41U"
 
@@ -149,7 +165,14 @@ P
 expect_fail d2_encoder_fake_def 1 "$F41U"
 
 backup "$F41.json"; backup "$F41.log"
-sed -i '' 's/vesting.ak:13-20/vesting.ak:9990-9999/g' "$F41.log" "$F41.json"
+# Lane 90 r41: python, not sed -i '' (BSD syntax breaks under the GNU sed
+# in nix develop, silently planting nothing).
+python3 - <<'P' >/dev/null
+import os
+for p in (os.environ["F41"]+".log", os.environ["F41"]+".json"):
+    t=open(p).read(); assert "vesting.ak:13-20" in t, "cite anchor moved in "+p
+    open(p,"w").write(t.replace("vesting.ak:13-20","vesting.ak:9990-9999"))
+P
 expect_fail d2_cites_out_of_file 1 "$F41U"
 
 # --- spec forgeries (json-only) ---
@@ -237,10 +260,20 @@ expect_fail r38_forge_wire_replaced 1 "$F41U"
 
 # --- r38 encoder cite forgeries ---
 backup "$F41.json"; backup "$F41.log"
-sed -i '' 's/vesting.ak:13-20/vesting.ak:41-43/g' "$F41.log" "$F41.json"
+python3 - <<'P' >/dev/null
+import os
+for p in (os.environ["F41"]+".log", os.environ["F41"]+".json"):
+    t=open(p).read(); assert "vesting.ak:13-20" in t, "cite anchor moved in "+p
+    open(p,"w").write(t.replace("vesting.ak:13-20","vesting.ak:41-43"))
+P
 expect_fail r38_encoder_cite_irrelevant_lines 1 "$F41U"
 backup "$F41.json"; backup "$F41.log"
-sed -i '' 's/vesting.ak:13-20/vesting.ak:1-2/g' "$F41.log" "$F41.json"
+python3 - <<'P' >/dev/null
+import os
+for p in (os.environ["F41"]+".log", os.environ["F41"]+".json"):
+    t=open(p).read(); assert "vesting.ak:13-20" in t, "cite anchor moved in "+p
+    open(p,"w").write(t.replace("vesting.ak:13-20","vesting.ak:1-2"))
+P
 expect_fail r38_encoder_cite_imports 1 "$F41U"
 
 # --- r38 rule-E phrasing variants ---
