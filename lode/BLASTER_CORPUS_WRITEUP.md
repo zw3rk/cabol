@@ -133,6 +133,12 @@ CABOL paths are under `test/contracts/`. Wall times from evidence `wallClockSeco
 
 # CTF levels (direct product path)
 
+> **Historical scope (2026-11-29):** every `4. Proved … Valid` cell from
+> ctf-01 through bank-13 records the *former* evidence runs
+> (`test/blaster_evidence/<id>.json`, 2026-08-06/07 source hashes). All rows
+> are **currently stale** — authoritative product state is **0/24** in
+> `lode/BLASTER_STATUS.json`. Nothing below is a current proof claim.
+
 ## ctf-01-sell-nft
 
 **Sources:** `test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol` ←
@@ -308,6 +314,11 @@ re-prove — re-running baseline is thrash, per the lane hard rule).
 
 # Bank series
 
+> **Historical scope (2026-11-29):** every `4. Proved … Valid` cell below
+> records the *former* evidence runs (2026-08-06/07 source hashes), now
+> **stale** — authoritative product state is **0/24** in
+> `lode/BLASTER_STATUS.json`. Nothing below is a current proof claim.
+
 ## bank-00-core-invariant (direct)
 
 **Sources:** `test/contracts/bank_00_core_invariant_overdraw_defect.cabol` ←
@@ -407,10 +418,13 @@ auto-discharge at the pin. **Outcome: no-go — SMT/lake thrash.**
   logDigests in `lode/GAPS.md`.
 - The `read-output-datum-field-int` primitive, regardless of comparison target,
   inflates the bank-04 residualization past the lake/SMT budget — the same
-  super-linear `#prep_uplc` blowup as bank-05. Product `Valid` is **retained by
-  not landing the residual source change** — bank-04 reverted to `cabolHash
-  a93b3ea0…`, evidence `bank-04-lifecycle.json` unchanged, `bugInResidual` stays
-  `partial` by R4 design. `make test-blaster-status` PASS at 24/24. Both
+  super-linear `#prep_uplc` blowup as bank-05. Product `Valid` **was retained
+  (former 2026-08-07 evidence run) by not landing the residual source
+  change** — bank-04 reverted to `cabolHash a93b3ea0…`, evidence
+  `bank-04-lifecycle.json` unchanged, `bugInResidual` stays `partial` by R4
+  design. `make test-blaster-status` PASSED at 24/24 **for those former source
+  hashes; superseded — the current registry is 0/24 stale** (see
+  `lode/BLASTER_STATUS.json`). Both
   datum-walk primitives (input-side bank-05, output-side bank-04) are now
   measured no-gos for the R4 hybrid banks; only bank-10's transfer shape closes.
 
@@ -445,10 +459,12 @@ semantic gap. **Outcome: no-go — SMT/lake thrash.**
   Baseline (residual delta reverted): Prepared **273s OK**, Theorems **412s →
   ✅ Valid**. Logs under `/tmp/bank05-reprove/` (not git-tracked).
 - The input-datum walk inflates the SMT goal past the lake/SMT budget. Product
-  `Valid` is **retained by not landing the residual source change** — bank-05
-  reverted to `cabolHash 15c04a5a…`, evidence `bank-05-misconfiguration.json`
-  unchanged, `bugInResidual` stays `partial` by R4 design. `make test-blaster-status`
-  PASS at 24/24. Same pattern as the residual-deep lane (ctf-02, bank-06) and
+  `Valid` **was retained (former 2026-08-07 evidence run) by not landing the
+  residual source change** — bank-05 reverted to `cabolHash 15c04a5a…`,
+  evidence `bank-05-misconfiguration.json` unchanged, `bugInResidual` stays
+  `partial` by R4 design. `make test-blaster-status` PASSED at 24/24 **for
+  those former source hashes; superseded — the current registry is 0/24
+  stale** (see `lode/BLASTER_STATUS.json`). Same pattern as the residual-deep lane (ctf-02, bank-06) and
   bank-10 U4 pin-spec: a measured no-go, not a deferred retry.
 
 ---
@@ -619,7 +635,11 @@ rule).
 
 # Cross-cutting summary
 
-## Properties proved for all product-closed fixtures
+## Properties proved for the former product-closed fixtures (historical — 0/24 current)
+
+The following held for the former evidence runs (2026-08-06/07 source hashes).
+All rows are currently stale (`lode/BLASTER_STATUS.json`: 0/24) — no current
+proof is claimed here.
 
 1. **Exploit implication Valid:**  
    `attack_hyps(ctx) → isSuccessful(residual_CEK(ctx))` (Blaster SMT).
@@ -642,7 +662,7 @@ rule).
 | Free-leaf Success(pin) inhabitance | bank-10 — **forward Falsified by proof** (U4, 2026-08-07); `pinSpecDirection: reverse-only`; counterexample `negativeBal = -1` |
 | Multi-script end-to-end CTF transactions | Most multi-validator levels |
 | ctf-02 residual still lacks START-after-lock (has ≥1 structural REJECT) | ctf-02 early-window open |
-| Blaster oracle soundness | All Valid |
+| Blaster oracle soundness | All formerly Valid (historical; currently stale) |
 | Durable UL olean rebuild from clean checkout | Residual banks (SCRATCH workdirs) |
 
 ## Residual hybrid vs original (honesty note)
@@ -711,14 +731,17 @@ no proof re-run.
 > residual CEK Success is not determined by `negativeBal` alone). bank-10 is
 > therefore `pinSpecDirection: reverse-only` **by proof**, not an untried gap.
 > Reverse `bank10_pin_success_to_model` + G_pin `bank10_pin_nonneg_fails`
-> remain `✅ Valid`; the counterexample is recorded in
+> remain `✅ Valid` in the former evidence runs (historical; currently stale);
+> the counterexample is recorded in
 > `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`.
 
 ## Critical-review consensus (session)
 
 Independent review (explore agents + GLM) agreed:
 
-- **24/24 product-closed** is real under stated product definition.
+- **24/24 product-closed** was real under the stated product definition **for
+  the 2026-08-06 source hashes only (superseded; current registry is 0/24
+  stale)**.
 - Valid proofs show **exploit reproduction under authored hyps**, **not** automatic “bug is on line N.”
 - Hybrid residuals + UL re-apply product theorem; they do not upgrade residual semantics to full Aiken validators.
 - Weakest residual story: **ctf-02** (1 structural REJECT, no START-after-lock), **bank-06** (2 REJECTs, mint qty not exact-one), hybrid banks; **bank-10** improved (CEK-walks an account output datum; positional residualization remains).
@@ -743,7 +766,8 @@ Singapore** (`BAILIAN_TOKEN_PLAN_API_KEY`), not Coding Plan.
 | 2026-08-06 | `qwen3.7-plus` | `lode/critical-review/qwen-token-plan-writeup-review.md` | Writeup honesty |
 | 2026-08-07 | **`qwen3.8-max`** | `lode/critical-review/qwen38-blaster-review.md` | Full Blaster 24/24 critique |
 
-**qwen3.8-max headline:** 24/24 is honest **process-closed** under anti-fake-close;
+**[Historical headline, superseded — 0/24 current.] qwen3.8-max headline:**
+24/24 is honest **process-closed** under anti-fake-close;
 not semantic-fidelity certification. Hybrid banks + ctf-02 + bank-06 + bank-10
 are the weak residual cluster. Recommended hardening (`fidelity` → `productPath`
 rename, hyp-vs-residual table, durable UL receipts) landed in the 2026-08-07

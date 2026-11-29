@@ -407,6 +407,9 @@ aggregate targets.
 
 ## Lane 93 r5 outcome (2026-11-16, merged main f15e8565b: lanes 95 + 97)
 
+> Lane observation, not product evidence — authoritative product state stays
+> **0/24** (`lode/BLASTER_STATUS.json`; all receipts stale/legacy-unsealed).
+
 Branch `family/blaster-triage-20261114` merged main (lane 95 datum-less
 spends: ignorers accept a Nothing datum; lane 97 paid-to sums count every
 output) and reran the 22 Falsified-vacuous-by-S-02A rows plus the 5
@@ -459,6 +462,9 @@ defects: no Falsified row shows a program accepting what it must reject
 or vice versa.
 
 ## Lane 93 r4 smoke-triage outcome (2026-11-14)
+
+> Lane observation, not product evidence — authoritative product state stays
+> **0/24** (`lode/BLASTER_STATUS.json`; all receipts stale/legacy-unsealed).
 
 Generator `9d9ebff80` (keeps every obligation hypothesis; Fable review
 r2-r3 ACCEPT) plus output-identical cleanup `1234d5454` corrected the

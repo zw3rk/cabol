@@ -1,11 +1,11 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-09-30T05:05:13Z` — **do not hand-edit**.
+Generated: `2026-11-29T07:23:29Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 0**.
 
-Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
+Formal-verification corpus (historical evidence only; 0/24 product-closed current — see registry below). `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
 `productPath` (direct|refinement) replaced the overloaded `fidelity` field
 (exact→direct, lifted→refinement). `residualRejectCount` is the CEK residual
@@ -22,9 +22,10 @@ PinSpec transport direction set: `both` for hybrid banks, `reverse-only`
 for bank-10 (forward is Falsified by proof; counterexample recorded in
 `test/blaster_evidence/bank-10-transfer-pinspec-falsified.json`) and bank-09.
 Bank-09 is architecture-locked as `freeLeafStatus=hard-deferred-by-proof`
-and `universalLiftRebuild=trusted-digest-only`: its committed Valid evidence
-remains digest-checked, while live fuel-10000 free-leaf/UL rebuilding is not
-a product gate.
+and `universalLiftRebuild=trusted-digest-only`: its committed free-leaf/UL
+evidence is research provenance; not a product path — product closure
+requires the fully sealed universallift-rebuild-v2 receipt like every
+residual bank.
 
 | ID | path | residualReject | residualFidelity | bugInResidual | pinSpecDir | result | productClosed | status |
 |----|------|----------------|------------------|---------------|------------|--------|---------------|--------|
