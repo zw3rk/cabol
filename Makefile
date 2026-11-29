@@ -211,6 +211,22 @@ test-cabol-38-44-pins: ## Run the CBL38/CBL44 red-pin suites uncached (r31 re-pi
 	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_write_precision.exe
 
 .PHONY: test-cabol-purpose-evidence
+test-cabol-corpus-records: ## CABOL three-class corpus ledger (ADDENDUM 16): fetch + batteries + check
+	@echo "CABOL corpus ledger: sha-verified originals, wire-shape batteries"
+	@echo "(default + -O1, approved pluc), self-verifying records check."
+	@DUNE_CACHE=disabled dune build -j 1 --profile release src/cabol.exe; \
+	timeout 1200 python3 scripts/fetch_cabol_corpus_originals.py; rc=$$?; \
+	if [ $$rc -ne 0 ]; then echo "fetch FAILED"; exit $$rc; fi; \
+	CABOL_RELEASE_CLI=$$(pwd)/_build/default/src/cabol.exe timeout 3000 python3 scripts/run_cabol_corpus_batteries.py --cabol $$(pwd)/_build/default/src/cabol.exe; rc=$$?; \
+	if [ $$rc -ne 0 ]; then echo "batteries FAILED"; exit $$rc; fi; \
+	timeout 300 python3 scripts/gen_cabol_corpus_records.py; rc=$$?; \
+	if [ $$rc -ne 0 ]; then echo "records gen FAILED"; exit $$rc; fi; \
+	timeout 300 python3 scripts/test_check_cabol_corpus_records.py; rc=$$?; \
+	if [ $$rc -ne 0 ]; then echo "bite suite FAILED"; exit $$rc; fi; \
+	CABOL_RELEASE_CLI=$$(pwd)/_build/default/src/cabol.exe timeout 3000 python3 scripts/check_cabol_corpus_records.py --results $$(pwd)/_build/cabol-corpus-batteries/battery_results.jsonl --cabol $$(pwd)/_build/default/src/cabol.exe; rc=$$?; \
+	if [ $$rc -ne 0 ]; then echo "records check FAILED"; exit $$rc; fi; \
+	echo "CABOL corpus ledger gate: PASS"
+
 test-cabol-purpose-evidence: ## CABOL per-purpose evidence (ADDENDUM 12(4)): release CLI + approved pluc
 	@echo "CABOL per-purpose evidence: release CLI from this tree, approved pluc,"
 	@echo "authentic contexts (scripts/cost/contexts.py), default + -O1, mutants."
