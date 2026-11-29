@@ -3,14 +3,26 @@
 > Status: **draft for v0.1.0**. Verified base: `53da77f9c` (lane 94 r17
 > merge HEAD). Final 3-class corpus tallies and final integrated gate
 > results land with Lanes 86, 88, 99, 90, 94 and are marked
-> `[PENDING FINAL LANDING]` below. Per-language generated corpus tables
+> `[PENDING PHASE 3/3.5 LANDING]` below. Per-language generated corpus tables
 > land with their lanes; this file carries only the locked forward
 > surface, never interim lane numbers.
+>
+> Release vehicle (Option B): one unified release — all five UPLC compilers
+> (CABOL, PasCard, AdaBasic, Karda, CardaLog) plus the Midnight target —
+> via the single `cabol` flake package (`nix build .#cabol`). Release
+> compilers build with `--profile release`, under which every
+> `CABOL_DEBUG_*` knob is ignored: a release compile is a pure function
+> of its inputs (dev-tree builds honor the knobs). Final
+> release-packaging evidence lands with the integration head and is marked
+> `[PENDING PHASE 3/3.5 LANDING]` where it is not yet landed.
 
 Scope: all five languages — CABOL, PasCard, AdaBasic, Karda, CardaLog —
 **locked forward surfaces only**. Retired routes (legacy line DSLs,
 older typed/narrowing/canonical routes) are not release surface and
-are documented in the per-language READMEs, not here.
+are documented in the per-language READMEs, not here. Plus the Midnight
+target (`COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`; see § Midnight below).
+Cardano UPLC deployment and Midnight installed-CLI workflows live in
+`docs/DEPLOYMENT.md` and `USAGE.md` (§ Midnight product commands).
 
 ## Global boundaries
 
@@ -26,6 +38,11 @@ are documented in the per-language READMEs, not here.
   `-O LEVEL` / `--no-optimize` is given; Plutus V3 at protocol
   version 11; every check class on by default (`--unchecked=` /
   `--checked=` opt out on the locked route only).
+- Release profile: compilers shipped in the unified package build with
+  `--profile release`, where every `CABOL_DEBUG_*` knob is ignored
+  (byte-identical output with knobs set or unset). Dev-tree builds honor
+  the knobs; they exist only for cross-version byte-identity
+  comparisons, never for shipped builds.
 
 ## CABOL
 
@@ -50,7 +67,7 @@ cabol compile --source-map contract.cabol
 | PROPOSING | CBL-40 (R3 sanctioned + implemented, all five languages) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
 (CABOL per-purpose battery + red-pins land with Lane 86.)
 
 ## PasCard
@@ -75,7 +92,7 @@ pascard compile FILE.pascard [-o OUT.uplc]
 | PROPOSING | PAS-25 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
 (final bite/cite pass lands with Lane 88 r35.)
 
 ## AdaBasic
@@ -103,7 +120,7 @@ dune exec -- adabasic contract compile \
 | PROPOSING | ABA-34 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
 (PARTIAL rewrites land with Lane 99 r33.)
 
 ## Karda
@@ -130,7 +147,7 @@ karda compile FILE.karda [-o OUT.uplc]
 | PROPOSING | KRD-28 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
 (battery fixes land with Lane 90 r39–r40.)
 
 ## CardaLog
@@ -158,12 +175,27 @@ cardalog eval FILE.clog --tx-signer 'alice_______________________'
 | PROPOSING | CLG-27 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING FINAL LANDING]`
+`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
 (older-route retirement + locked rewrites land with Lane 94 r25.)
+
+## Midnight
+
+Target: `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` on CABOL sources (direct-ZKIR
+backend is the default). Shipped in the same unified `cabol` flake
+package: install with `nix build .#cabol` or `make build-midnight-product`
+(`build/midnight-product-cabol/bin/cabol` on `PATH`). Command grammar,
+board/scalar flows, and prerequisites (local proof server, indexer,
+synced funded wallet with spendable DUST) are in `USAGE.md`
+(§ Midnight product commands) and `docs/DEPLOYMENT.md`. Product
+qualification binds its recorded source/package/tool/executable
+identities (see the Midnight product record in `lode/STATE.md`); those
+receipts qualify that build only, not later combined-source builds.
+No mainnet claim. Final unified-release gate:
+`[PENDING PHASE 3/3.5 LANDING]`.
 
 ## Integrated gate results
 
-`[PENDING FINAL LANDING]` — final full-suite gates are recorded here
+`[PENDING PHASE 3/3.5 LANDING]` — final full-suite gates are recorded here
 once Lanes 86, 88, 99, 90, 94 land and the integration head runs.
 Interim reference only: 775-row boundary sweep HOLD at the verified
 base (Lane 88 r19); Blaster registry 0/24 product-closed
