@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-09-30T05:05:13Z",
+  "generatedAt": "2026-11-29T10:57:29Z",
   "corpusSize": 24,
   "productClosedCount": 0,
   "fixtures": [
@@ -482,7 +482,7 @@
     {
       "id": "bank-09-twin-bank",
       "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
-      "cabolHash": "3f51b9832163484243e33da4eeb371936c5a8cc50995beeb154ffda52dea4972",
+      "cabolHash": "0285239df4d24ee3732345ad13a5e9a2d1bc4e07c1470229e5754f9173a2c099",
       "productPath": "refinement",
       "result": "stale",
       "productClosed": false,
@@ -510,7 +510,7 @@
     {
       "id": "bank-10-transfer",
       "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
-      "cabolHash": "f62e36a267fae3eaeaf090dd690e7790367fe519735546869066bd36671018f7",
+      "cabolHash": "7b4d375377af07d0401c7119e79118fbf46a7bf0935b86f9bd6c1aeb91ae3651",
       "productPath": "refinement",
       "result": "stale",
       "productClosed": false,
@@ -560,7 +560,7 @@
     {
       "id": "bank-12-free-pass",
       "cabol": "test/contracts/bank_12_free_pass_replay_defect.cabol",
-      "cabolHash": "7592c63ecaccbc0865f962814318f11841e2b8ee3ba6b8fb99748119b0c837da",
+      "cabolHash": "c5fb4a3c8152c224e5182ed7b3624c53b665ce34e6449276ccb10057d3a7f82f",
       "productPath": "direct",
       "result": "stale",
       "productClosed": false,
@@ -585,7 +585,7 @@
     {
       "id": "bank-13-almost-there",
       "cabol": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol",
-      "cabolHash": "6093c751af9e1074315db75ae5b20a1d170ad1236f3be97e4031a200836e80c2",
+      "cabolHash": "ce86d7a0b870cb30055a886dd18475884bd8e4158f885238df6ba2cf7b1d8e78",
       "productPath": "direct",
       "result": "stale",
       "productClosed": false,
