@@ -112,3 +112,5 @@ Lane uncertainties for the reviewer: Header `purpose: spending` chosen because u
 
 - Lane 90 r36 keeps RECORDED-GAP (refusal already located: KARD-E2905 `SettlementPaysSellerAtLeastBid`, line 50; re-verified this session at check/compile default/-O1).
 - Prefail triple adopts the reviewer group-C authentic-Aiken-context rows: r36-batteries/CU-005-cardano-foundation-template-auction-aike.prefail.{karda,json} — 5 original-shaped END/WITHDRAW rows (source rejects per auction.ak:179,198,200,225-228,232,234,236; pre-gap form admits), re-verified this session with the pinned karda exe and pluc. Expect CLAIM-NOT-VERIFIED.
+
+this artifact accepts every bid.
