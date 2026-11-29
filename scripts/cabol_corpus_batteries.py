@@ -1442,10 +1442,14 @@ def _mstate(tag, *fields):
 BATTERIES["CU-169-marlowe-example-zero-coupon-bond"] = [
     _marlowe_row("s0-timeout-close", _mstate(0, C.i(1000)),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
-                 "S0 timeout close decision-exact"),
+                 "S0 timeout close decision-exact (valid-from at "
+                 "WS-LEND-BY; timeout <= startTime fires)",
+                 lower=1929587625000),
     _marlowe_row("s1-timeout-close", _mstate(1, C.i(1000)),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
-                 "S1 timeout close decision-exact"),
+                 "S1 timeout close decision-exact (valid-from at "
+                 "WS-REPAY-BY; timeout <= startTime fires)",
+                 lower=1961123625000),
     _marlowe_row("lender-deposit", _mstate(0, C.i(1000)),
                  C.Constr(0, (C.i(1), C.b(K_ALICE), C.i(50))),
                  "ACCEPT", "REJECT", "gap",
@@ -1468,8 +1472,11 @@ BATTERIES["CU-170-marlowe-example-escrow"] = [
 
 BATTERIES["CU-171-marlowe-example-contract-for-difference"] = [
     _marlowe_row("c4-close", _mstate(3, C.i(1000), C.i(100)),
-                 C.Constr(4, ()), "ACCEPT", "ACCEPT", "wire",
-                 "close-shaped invocation"),
+                 C.Constr(4, ()), "ACCEPT", "REJECT", "gap",
+                 "S3 close: source refunds both margins; the "
+                 "refund-delivery leg is keyed fail-closed "
+                 "(settlement/funded-close refunds unreadable), so "
+                 "the arm rejects as-shipped"),
     _marlowe_row("deposit", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "deposit: multi-input collapsed to one redeemer input; tag numbering flattened"),
@@ -1480,9 +1487,11 @@ BATTERIES["CU-171-marlowe-example-contract-for-difference"] = [
 ]
 
 BATTERIES["CU-172-marlowe-example-atomic-swap"] = [
-    _marlowe_row("stage1-close", _mstate(1, C.i(1000)),
+    _marlowe_row("stage1-close", C.Constr(0, (C.i(1), C.i(1000))),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
-                 "stage-1 close exact"),
+                 "stage-1 close exact (state tag 0 carries "
+                 "stage+minTime; valid-from at WS-OFFER-BY)",
+                 lower=1929587625000),
     _marlowe_row("swap-step", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "swap/stage-2 strictly stronger"),
@@ -1512,10 +1521,21 @@ BATTERIES["CU-175-marlowe-example-guaranteed-coupon-bond"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
+# S0 party-margin deposit: account/party carry the Party role, token is
+# ADA, quantity is the 20 ADA margin (yaml 51-61); the validity window
+# closes before WS-DEPOSIT-BY so the When still stands.
+_CU176_DEPOSIT = C.Constr(0, (C.Constr(1, (C.b(b"PartyRoleToken"),)),
+                              C.Constr(1, (C.b(b"PartyRoleToken"),)),
+                              C.Constr(0, (C.b(b""), C.b(b""))),
+                              C.i(20000000)))
 BATTERIES["CU-176-marlowe-example-cfd-with-oracle"] = [
     _marlowe_row("s0-step", _mstate(0, C.i(1000)),
-                 C.Constr(0, ()), "ACCEPT", "ACCEPT", "wire",
-                 "S0 exact"),
+                 _CU176_DEPOSIT, "ACCEPT", "REJECT", "gap",
+                 "S0 party-deposit: source funds the margin; the "
+                 "advancing arm rejects fail-closed after its "
+                 "expressible prefix (party role-token "
+                 "authorization unfilled as-shipped)",
+                 validity=C.interval_half_open(1000, 2000)),
     _marlowe_row("later-step", _mstate(3, C.i(1000), C.i(100)),
                  C.Constr(4, ()), "ACCEPT", "REJECT", "gap",
                  "later steps strictly stronger as-shipped"),
@@ -1537,9 +1557,12 @@ BATTERIES["CU-181-marlowe-example"] = [
 ]
 
 BATTERIES["CU-182-marlowe-example-financial-swap"] = [
-    _marlowe_row("stage1-close", _mstate(1, C.i(1000)),
+    _marlowe_row("stage1-close", C.Constr(0, (C.i(1), C.i(1000))),
                  C.Constr(2, ()), "ACCEPT", "ACCEPT", "wire",
-                 "twin of CU-172 stage-1 close"),
+                 "twin of CU-172 stage-1 close (state tag 0 "
+                 "carries stage+minTime; valid-from at "
+                 "WS-OFFER-BY)",
+                 lower=1929587625000),
     _marlowe_row("notify-corner", _mstate(0, C.i(1000)),
                  C.Constr(0, ()), "ACCEPT", "REJECT", "gap",
                  "INotify corner strictly stronger"),
@@ -2083,20 +2106,28 @@ BATTERIES["CU-146-plutus-apps-use-case-ping-pong"] = [
         "non-spending rejects at TAG 1"),
 ]
 
-# --- CU-147 prism (spending; live arms weaker superset) ----------------------
+# --- CU-147 prism (spending; placeholder fail-closed as-shipped) --------------
+# WS-HOLDER-KEY/WS-AUTHORITY-KEY are unresolved VALUE SPACES deployment
+# placeholders, so both signature legs fail closed as-shipped: the
+# artifact accepts nothing a real holder could submit. The rows bind the
+# as-shipped posture (CU-142 placeholder reject-all precedent).
 BATTERIES["CU-147-plutus-apps-use-case-prism"] = [
     row("holder-present",
         spend(datum=C.Constr(0, ()),
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
-        "ACCEPT", "ACCEPT", "wire",
-        "holder-signed Present within the live superset"),
+        "ACCEPT", "REJECT", "gap",
+        "holder-signed Present: source accepts the transition "
+        "modulo S5 continuity; the signature leg compares "
+        "against the unresolved WS-HOLDER-KEY deployment "
+        "placeholder, so the arm rejects fail-closed "
+        "as-shipped"),
     row("unsigned-present",
         spend(datum=C.Constr(0, ()),
               redeemer=C.Constr(0, ())),
-        "REJECT", "ACCEPT", "gap",
-        "unsigned Present: source rejects; artifact accepts a "
-        "strict superset (both live arms weaker)"),
+        "REJECT", "REJECT", "wire",
+        "unsigned Present: no holder signature, so the source "
+        "rejects; the artifact rejects as-shipped"),
     row("missing-datum",
         spend(datum=None, redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
@@ -2188,10 +2219,12 @@ BATTERIES["CU-161-plinth-plutarch-comparison-smart-tokens-"] = [
 BATTERIES["CU-162-plinth-plutarch-comparison-guardrail-pro"] = [
     row("treasury-withdrawals",
         C.purpose_context(
-            "proposing", redeemer=C.Constr(2, (C.Map(()),)),
+            "proposing",
+            redeemer=C.Constr(2, (C.Map(()), C.nothing())),
             info=C.tx_info(signatories=(K_ALICE,), tx_id=TXID_A)),
         "ACCEPT", "ACCEPT", "wire",
-        "tag-2 TreasuryWithdrawals the source accepts"),
+        "tag-2 TreasuryWithdrawals (map + script hash) the "
+        "source accepts"),
     row("parameter-change",
         C.purpose_context(
             "proposing", redeemer=C.Constr(0, ()),
@@ -2248,20 +2281,31 @@ BATTERIES["CU-165-plinth-plutarch-comparison-sundaeswap-nf"] = [
 ]
 
 # --- CU-166 certifying comparison (certifying; integer redeemer) -------------
+# The default certifying ctx carries a registration certificate (tag 0),
+# which the source accepts unconditionally without consulting the
+# expiration redeemer; the rows below pin explicit certificates so each
+# exercises its named arm. Delegation targets DRep AlwaysAbstain
+# (delegatee tag 1 + DRep tag 1); the malformed row carries a
+# certificate tag outside the source-hardcoded 0..3.
+_CU166_ABSTAIN_VOTE = C.Constr(
+    2, (C.pubkey_credential(K_ALICE),
+        C.Constr(1, (C.Constr(1, ()),))))
 BATTERIES["CU-166-plinth-plutarch-comparison-certifying-vo"] = [
     row("vote-delegation",
         C.purpose_context(
             "certifying", redeemer=C.i(1),
-            info=C.tx_info(signatories=(K_ALICE,), tx_id=TXID_A)),
-        "ACCEPT", "REJECT", "gap",
-        "compliant vote delegation: strictly stronger, disclosed "
-        "liveness loss"),
+            info=C.tx_info(signatories=(K_ALICE,), tx_id=TXID_A),
+            certificate=_CU166_ABSTAIN_VOTE),
+        "ACCEPT", "ACCEPT", "wire",
+        "delegation-to-abstain vote: source accepts; abstain "
+        "arm exact"),
     row("malformed-tag",
         C.purpose_context(
-            "certifying", redeemer=C.i(9),
-            info=C.tx_info(signatories=(K_ALICE,), tx_id=TXID_A)),
+            "certifying", redeemer=C.i(1),
+            info=C.tx_info(signatories=(K_ALICE,), tx_id=TXID_A),
+            certificate=C.Constr(4, ())),
         "REJECT", "REJECT", "wire",
-        "tag outside 0..3 rejects on both"),
+        "certificate tag outside 0..3 rejects on both"),
     row("spending-purpose",
         wrong_purpose("spending"),
         "REJECT", "REJECT", "purpose",
@@ -2400,18 +2444,25 @@ BATTERIES["CU-232-purus-example-contracts"] = [
         "LD-C3: single-purpose spending boundary"),
 ]
 
-# --- CU-234 hebi marketplace (spending; fence placeholder) -------------------
+# --- CU-234 hebi marketplace (spending; Buy keyed fail-closed) ---------------
+# Listing = Constr 0 [price, vendor Address, owner]; the vendor address
+# names K_SELLER so the buy row pays the vendor on-wire.
+_CU234_LISTING = C.Constr(
+    0, (C.i(1000),
+        C.Constr(0, (C.pubkey_credential(K_SELLER), C.nothing())),
+        C.b(K_ALICE)))
 BATTERIES["CU-234-hebi-example-contracts"] = [
     row("buy-shaped",
-        spend(datum=C.Constr(
-            0, (C.b(K_ALICE), C.i(1000))),
+        spend(datum=_CU234_LISTING,
               redeemer=C.Constr(0, ()),
-              signatories=(K_BOB,)),
+              signatories=(K_BOB,),
+              outputs=(C.tx_out(K_SELLER, 3000),)),
         "ACCEPT", "REJECT", "gap",
-        "Buy strictly stronger; Unlist ~exact modulo WS-NOW"),
+        "Buy: source accepts the correctly paying transaction; "
+        "check_paid over the outputs is inexpressible, so the "
+        "arm fails closed as-shipped (CBL-28 rung b)"),
     row("unlist-shaped",
-        spend(datum=C.Constr(
-            0, (C.b(K_ALICE), C.i(1000))),
+        spend(datum=_CU234_LISTING,
               redeemer=C.Constr(1, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "ACCEPT", "wire",
