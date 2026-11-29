@@ -1746,7 +1746,12 @@ no mainnet compatibility claim.
 Build the product with `make build-midnight-product`; its output is
 `build/midnight-product-cabol/bin/cabol`. Put that directory on `PATH`.
 The equivalent Nix entry points are `nix build .#cabol` and
-`nix run .#cabol -- --help`. The wrapper supplies the runtime and pinned tools;
+`nix run .#cabol -- --help`. `.#cabol` (also `.#compilers`, the default)
+ships all five locked forward compilers built with `--profile release`
+(`bin/cabol`, `bin/pascard`, `bin/karda`, `bin/cardalog`,
+`bin/adabasic`); `.#pascard`, `.#karda`, `.#cardalog`, and `.#adabasic`
+are single-binary views over the same package, with matching
+`nix run .#<compiler>` apps. The wrapper supplies the runtime and pinned tools;
 network services, a matching local proof server, and a funded, synced wallet
 with spendable DUST are prerequisites.
 

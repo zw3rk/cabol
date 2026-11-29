@@ -923,7 +923,7 @@ let elidable_names ?(drop_req = fun _ _ -> false)
     | COn _ -> "on"
   in
   let dump skip =
-    if Sys.getenv_opt "LANE90_DUMP_ELIDABLE" <> None then
+    if Cabol_common.Debug_env.is_set "LANE90_DUMP_ELIDABLE" then
       Printf.eprintf "LANE90 live=[%s] skip=[%s] binds=[%s]\n%!"
         (String.concat "," live)
         (String.concat "," skip)

@@ -33,7 +33,7 @@ let factor_flat_bits = Factor_model.factor_flat_bits
     a fork+putenv bisection child, which inherits the parent's forced
     value across the fork. *)
 let disabled_passes () =
-  match Sys.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
+  match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_UPLC_DISABLE" with
   | None -> []
   | Some value ->
       List.filter_map
@@ -4659,7 +4659,7 @@ type factor_candidate_fate =
     change. Used by lane 43 (post-factor UPLC sharing) to find the
     duplicates the factoring pass leaves behind. *)
 let share_stats_enabled () =
-  Sys.getenv_opt "CABOL_DEBUG_UPLC_SHARE_STATS" = Some "1"
+  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_UPLC_SHARE_STATS"
 
 (** Per-occurrence execution context of every candidate subterm visit:
     group key to innermost-first [(multiplicity, in_rec_body,
@@ -5549,7 +5549,7 @@ let keeper_is_declared base =
   || (String.contains base '_'
      && SSet.mem (keeper_unsanitise base) !span_keeper_decls)
 
-let keeper_logging () = Sys.getenv_opt "CABOL_BETA2_KEEPER_LOG" <> None
+let keeper_logging () = Cabol_common.Debug_env.is_set "CABOL_BETA2_KEEPER_LOG"
 
 let keeper_log fmt =
   Printf.ksprintf
@@ -5744,7 +5744,7 @@ let rec node_count = function
     Normal builds (flag unset) only pay one environment lookup per
     stage. *)
 let cont_stats_enabled () =
-  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CONT_STATS"
 
 let note_uplc_pass name term =
   if cont_stats_enabled () then

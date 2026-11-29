@@ -205,7 +205,7 @@ let propagate_locations root =
 (* Debug output if CABOL_DEBUG_SOURCEMAP is set. L21: the env lookup ran
    per call; it is now resolved once at module init (the knob is read at
    startup, matching how the rest of the debug knobs behave). *)
-let debug_enabled = Sys.getenv_opt "CABOL_DEBUG_SOURCEMAP" <> None
+let debug_enabled = Cabol_common.Debug_env.is_set "CABOL_DEBUG_SOURCEMAP"
 
 let debug_print msg =
   if debug_enabled then

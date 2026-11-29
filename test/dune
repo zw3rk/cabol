@@ -1492,6 +1492,11 @@
  (modules test_check_policy))
 
 (test
+ (name test_debug_env)
+ (libraries cabol_common ounit2 unix)
+ (modules test_debug_env))
+
+(test
  (name test_cabol_check_directive)
  (libraries cabol_parser cabol_common cabol_cps ounit2)
  (modules test_cabol_check_directive)
