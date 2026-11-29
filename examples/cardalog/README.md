@@ -15,10 +15,21 @@ under `legacy/` and is not a public compile path.
 
 ## Examples
 
+Every top-level `*.clog` file compiles with `cardalog compile`
+(`make examples-cardalog`; `legacy/` excluded). The locked forward
+surface is the `:- module` form documented above; the two
+`pred … is …` family ports below compile through the default-route
+fallthrough to family ports / `Surface.compile` (older typed idiom,
+not the locked surface).
+
 | File | Route | Notes |
 |------|-------|-------|
-| `bounded_auth.clog` | bounded-auth (default) | allow − deny authorization; eval with `--tx-signer 'alice_______________________'` accepts |
-| `shared_signer.clog` | bounded-auth (default) | cross-language “signed by ben” policy |
+| `bounded_auth.clog` | bounded-auth (default) | allow − deny authorization; eval with `--tx-signer 'alice_______________________'` accepts; bob blocked, mallory unlisted (both reject) |
+| `line_always_accept.clog` | locked module (FAM-1) | FC00 line policy; accepts every spending context; foreign purpose still refuses at the purpose gate |
+| `shared_paid_to.clog` | family-port fallthrough (older `pred` idiom) | typed family port; paid-to threshold (`Paid >= 40`) over the `sum/3` aggregate |
+| `shared_signer.clog` | locked module (FAM-1) | cross-language “signed by ben” policy (enrolled member key, allow-only) |
+| `shared_signer_count.clog` | family-port fallthrough (older `pred` idiom) | FC03 threshold port; `count/2` over present signers, `2 <= Count` |
+| `shared_valid_from.clog` | locked module (FAM-1) | cross-language validity policy; validity lower bound clears 1000 |
 
 ## Locked route library (FAM-1)
 

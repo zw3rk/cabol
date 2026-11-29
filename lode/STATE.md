@@ -196,6 +196,22 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-29 — Phase 3 docs & release-notes prep (verified base `53da77f9c`)
+
+Status table for the v0.1.0 release prep. "Verified" means present in
+the tree at `53da77f9c` (lane 94 r17 merge HEAD); "awaiting" means
+newer lane revisions on unmerged branches, not yet landed.
+
+| Area | Verified on `53da77f9c` | Awaits final landing |
+|------|-------------------------|----------------------|
+| CABOL (lane 86) | Single lowering path, all six Plutus V3 purposes wired, O3 default / PV11 / check classes (see Current state) | **Whole lane unmerged**: r31 CABOL per-purpose evidence (`examples/cabol-purpose-evidence/`, `make test-cabol-purpose-evidence`) + governance field audit, red-pin re-pins; r32–r33 linearizations, integer/subscript order, B8 docs |
+| PasCard (lane 88) | r19 route-sweep baseline: 775 HOLD; CU-201/CU-012/CU-125 now parse + compile (value-checked, sha re-pinned) | r35 bite evidence, coverage repins, record cite-fix batches |
+| AdaBasic (lane 99) | r13–r14a D2 residue closed at `-O1`, FC05 Claim ceilings re-pinned, other languages byte-identical | r33 PARTIAL rewrites (CU-136/CU-146/CU-089 et al.), STATUS + RELEASE-NOTES regen |
+| Karda (lane 90) | r17–r21 FAM-1 retirement flip ON; 15 corpus-idiomatic units rewritten (13 recorded-gap refusals; CU-129 39/40; CU-201 KARD-E2800 gap) | r39–r40 reviewer-probe regression suite, battery fixes, STATUS + RELEASE-NOTES regen |
+| CardaLog (lanes 94/91) | r17 count/sum aggregates (value-exact, ~16k pluc evals), E3103 range restriction, G_equal producer fixpoint | r25 older-route CLI retirement (`CLOG-SURFACE-RETIRED`), retired sources rewritten to locked modules, tests moved to locked surface |
+| Blaster formal corpus | `formal proofs: none current` (0/24 product-closed; registry machine-derived via `make blaster-status`) | Fresh stamped proof runs (only they can create current receipts) |
+| Corpus tallies / integrated gates | Interim: 775-row sweep HOLD (lane 88 r19) | Final 3-class tallies ("fidelity on source-shaped data") and final integrated gate results — `[PENDING FINAL LANDING]` in `RELEASE-NOTES.md` |
+
 ### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
 
 Lane l98 (branch `family/adabasic-followups-20261115`, from lane-96
