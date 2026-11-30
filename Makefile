@@ -469,12 +469,22 @@ test-property-long: ## Run the high-count local/nightly property profile and ret
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_LONG_COUNT) --property midnight-proof-runner-replay-determinism
 	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_LONG_INVALID_COUNT) --property generated-model-invalid-replay-determinism
 
-compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
+# Midnight (MIDNIGHT-ZKIR-V1) examples go through `cabol check`, not
+# `cabol compile`: product compile shells out to the provisioned ZKIR
+# toolchain and profile (proof server, wallet, pinned tool binary; see
+# USAGE.md "Profile, state directory, and deadlines"), which no local or
+# CI gate can provide. `check` still runs the full offline pipeline the
+# gate exists to cover -- parse, validation, typecheck, IR lowering, ABI
+# and exec-IR render, and executor-template validation -- and is the same
+# offline surface scripts/test/midnight_product_cli.py asserts.
+compile-examples: ## Compile (Cardano) / offline-check (Midnight) every contract under examples/ (CI gate)
 	@echo "Compiling examples/..."
 	@pass=0; fail=0; timeouts=0; failures=""; \
 	for f in $$(find examples -name "*.cabol" -type f | sort); do \
 		rm -rf /tmp/_cabol_example.uplc; \
-		timeout $(COMPILE_EXAMPLES_TIMEOUT_SECONDS) dune exec --no-build cabol -- compile "$$f" -o /tmp/_cabol_example.uplc -O 1 >/dev/null 2>&1; \
+		verb="compile"; out="-o /tmp/_cabol_example.uplc -O 1"; \
+		if grep -q "COMPILER-TARGET\. *MIDNIGHT-ZKIR-V1" "$$f"; then verb="check"; out=""; fi; \
+		timeout $(COMPILE_EXAMPLES_TIMEOUT_SECONDS) dune exec --no-build cabol -- $$verb "$$f" $$out >/dev/null 2>&1; \
 		rc=$$?; \
 		if [ $$rc -eq 0 ]; then \
 			pass=$$((pass + 1)); \

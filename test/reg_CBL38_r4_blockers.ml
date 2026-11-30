@@ -27,17 +27,29 @@ let head_exe =
   | Some e -> e
   | None -> failwith "reg_CBL38_r4_blockers requires CABOL_REVIEW_CLI"
 
-let base_exe =
-  match Sys.getenv_opt "CABOL_L38_BASE" with
-  | Some e -> e
-  | None -> failwith "reg_CBL38_r4_blockers requires CABOL_L38_BASE"
+(** Base exe: the lane-36 final compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_L38_BASE override, else the `make
+    reference-exes` cache); a missing BASE FAILS. *)
+let base_exe = Ref_exe.resolve Ref_exe.L38_base
 
 let raw_tmp = Filename.get_temp_dir_name ()
+
+(** Byte-identity switch set: the lane-95 datum-none opt-out plus the
+    lane-60 round-3 set already used by reg_CBL38_r7_read_site (the
+    CBL62 totprec switch, the lane-57 D2 kind-probe drop, the lane-57
+    P4 roundtrip keep, and [--unchecked=payload-shape] for the lane-48
+    payload-shape gate). Only the HEAD side of the byte-identity leg
+    below compiles with the set; the BASE side, every refusal pin and
+    every hook leg stay unswitched, so the byte-exact BASE comparison
+    keeps its strength. *)
+let byte_identity_env =
+  "CABOL_DEBUG_DATUMNONE_DISABLE=1 CABOL_DEBUG_UPLC_DISABLE=totprec \
+   CABOL_DEBUG_D2_DISABLE=1 CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1 "
 
 (** Lane 95 r3 B1: the datum-none dispatch for spending ignorers
     (TLet-unit shape) changes HEAD bytes vs BASE. The byte-identity leg
     below pins names behavior, not the preamble, so the HEAD side
-    compiles with [CABOL_DEBUG_DATUMNONE_DISABLE=1] (pre-95 bytes;
+    compiles with the byte-identity switch set above (pre-95 bytes;
     lane 95 r2 CBL62/CBL66-68 precedent). Refusal/hook legs always run
     on the gate-on dispatch. *)
 let compile_with ?(no_datumnone = false) exe ~source ~opt ~hook =
@@ -47,16 +59,17 @@ let compile_with ?(no_datumnone = false) exe ~source ~opt ~hook =
   output_string oc source;
   close_out oc;
   let env_prefix =
-    (if no_datumnone then "CABOL_DEBUG_DATUMNONE_DISABLE=1 " else "")
+    (if no_datumnone then byte_identity_env else "")
     ^
     match hook with
     | None -> ""
     | Some h -> Printf.sprintf "CABOL_DEBUG_OPERAND_KIND=%s " (Filename.quote h)
   in
   let cmd =
-    Printf.sprintf "%s%s compile %s -o %s%s" env_prefix (Filename.quote exe)
+    Printf.sprintf "%s%s compile %s -o %s%s%s" env_prefix (Filename.quote exe)
       (Filename.quote path) (Filename.quote out)
       (if opt = "o1" then " -O 1" else "")
+      (if no_datumnone then " --unchecked=payload-shape" else "")
   in
   let ic = Unix.open_process_in (cmd ^ " 2>&1") in
   let buf = Buffer.create 1024 in

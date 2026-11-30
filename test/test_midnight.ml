@@ -69150,6 +69150,36 @@ let test_midnight_exec_stale_dup_fires _ =
       | _ -> assert_failure "replacing return lacks a wire")
     returns
 
+(* Executor-template validation accepts the pinned stale-dup wire shape:
+   the replacing return reads "wire-0028#1". The '#' suffix is the
+   emitter's dup form (dup_emitted_row); anything outside "<base>#<n>"
+   still refuses, so a non-numeric suffix fails here. *)
+let test_midnight_template_accepts_stale_dup_wire _ =
+  let program =
+    parse_midnight_golden "r7_inspect_replacing" "r7_inspect_replacing.cabol"
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.Cabol_midnight.Midnight_ir.diagnostics;
+  let abi =
+    Yojson.Safe.from_string (Cabol_midnight.Backend.product_abi ir)
+  in
+  let exec_text = Cabol_midnight.Exec_ir_emit.render ir in
+  let exec = Yojson.Safe.from_string exec_text in
+  (match Cabol_midnight.Direct_executor_template.validate ~abi ~exec with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("template rejected the pinned stale-dup wire: "
+         ^ e.Cabol_midnight.Direct_executor_template.detail));
+  let bad_exec =
+    Yojson.Safe.from_string
+      (Str.global_replace (Str.regexp_string "wire-0028#1") "wire-0028#x"
+         exec_text)
+  in
+  (match Cabol_midnight.Direct_executor_template.validate ~abi ~exec:bad_exec with
+   | Ok _ -> assert_failure "template accepted a non-numeric dup suffix"
+   | Error _ -> ())
+
 (* Fresh-wire dups fire only where staleness demands: no family gains dup
    wires beyond what its golden pins (ledger dups predate this fix). *)
 let test_midnight_exec_stable_sharing_unsplit _ =
@@ -69364,6 +69394,8 @@ let midnight_mzk_o_r7_tests =
     "R7 tally plan projection" >:: test_midnight_r7_inspect_tally_projection;
     "R7 replacing plan projection"
     >:: test_midnight_r7_inspect_replacing_projection;
+    "R7 template accepts stale-dup wire"
+    >:: test_midnight_template_accepts_stale_dup_wire;
     "R7 perform temps lower without deferral"
     >:: test_midnight_r7_perform_temps_lower_no_deferral;
     "R7 inspect probes lower without deferral"

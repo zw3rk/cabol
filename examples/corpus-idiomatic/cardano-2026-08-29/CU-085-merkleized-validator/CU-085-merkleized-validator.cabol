@@ -63,8 +63,9 @@
       *
       * Wire encoding: TxInfo field 9 (redeemers) is a list of
       * (ScriptPurpose, Redeemer) pairs; pairs serialise as
-      * Constr 0 records, so the OCCURS DYNAMIC children pin the
-      * pair fields (the CU-011 WALLETS group-occurs idiom). The
+      * Constr 0 records, read as the flat dynamic leaf with the
+      * CU-213 peel idiom (lane-64 CBL-82: the CU-011 WALLETS
+      * group-occurs shape documents only and is never indexed). The
       * purpose chain uses the shipped data-constr probes (CALL
       * registry at the base pin, src/cps/transform.ml): purpose
       * tag 2 = Withdraw, credential tag 1 = Script, hash =
@@ -140,6 +141,10 @@
       *    PIC 9(2) exemplar — see banner cap gap).
           05 WS-DELEGATED-INDEX  PIC 9(4) VALUE 0.
       *    Purpose-chain probe terms (utils.ak 18-26 decode).
+      *    The indexed pair record and its two peeled fields.
+          05 WS-PAIR-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAIR-PURPOSE     USAGE DATA.
+          05 WS-PAIR-REDEEMER    USAGE DATA.
           05 WS-PURPOSE-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-CREDENTIAL       USAGE DATA.
           05 WS-CRED-KIND        PIC S9(18) USAGE COMP-5 VALUE 0.
@@ -164,15 +169,16 @@
              10 FILLER         USAGE DATA. *> validity range (unused)
              10 FILLER         USAGE DATA. *> signatories (unused)
       *    TxInfo redeemers (position 9): a list of (purpose,
-      *    redeemer) pairs; pairs serialise as Constr 0 records,
-      *    so the children pin the pair fields (CU-011 WALLETS
-      *    idiom). Elements are opaque — the purpose chain is
-      *    probed at run time below.
-             10 DELEGATED-REDEEMERS
+      *    redeemer) pairs; pairs serialise as Constr 0 records.
+      *    The whole list is one flat dynamic leaf (lane-64
+      *    CBL-82 refuses a subscripted descent through a DYNAMIC
+      *    group, and the CU-011 WALLETS group-occurs idiom
+      *    documents the shape only and is never indexed):
+      *    DELEGATED-REDEEMERS (i) is the i-th pair record and
+      *    the two fields are peeled at run time below. Elements
+      *    are opaque — the purpose chain is probed at run time.
+             10 DELEGATED-REDEEMERS USAGE DATA
                 OCCURS DYNAMIC. *> (purpose, redeemer) pairs
-                15 RDMR-PAIR     USAGE DATA TAG 0. *> pair Constr 0
-                   20 PAIR-PURPOSE   USAGE DATA. *> pair field 0
-                   20 PAIR-REDEEMER  USAGE DATA. *> pair field 1
              10 FILLER         USAGE DATA. *> datums
              10 FILLER         USAGE DATA. *> transaction ID
              10 FILLER         USAGE DATA. *> votes
@@ -240,15 +246,31 @@
       *>       direct field), then the script-hash bytes against
       *>       the deployment placeholder. Out-of-range indices
       *>       fault the subscript at run time, as the source's
-      *>       expect does on None.
+      *>       expect does on None. The entry is the i-th pair
+      *>       record of the flat dynamic leaf (CBL-82); the old
+      *>       RDMR-PAIR TAG 0 wrapper pin is spelled out here as
+      *>       the pair-tag gate, and the two fields are peeled
+      *>       with the CU-213 peel idiom.
            CALL "data-constr-tag"
-              USING PAIR-PURPOSE (WS-DELEGATED-INDEX)
+              USING DELEGATED-REDEEMERS (WS-DELEGATED-INDEX)
+                 RETURNING WS-PAIR-TAG
+           IF WS-PAIR-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "REDEEMER PAIR IS NOT A CONSTR RECORD"
+           END-IF
+           CALL "data-constr-field-data"
+              USING DELEGATED-REDEEMERS (WS-DELEGATED-INDEX) 0
+                 RETURNING WS-PAIR-PURPOSE
+           CALL "data-constr-field-data"
+              USING DELEGATED-REDEEMERS (WS-DELEGATED-INDEX) 1
+                 RETURNING WS-PAIR-REDEEMER
+           CALL "data-constr-tag"
+              USING WS-PAIR-PURPOSE
                  RETURNING WS-PURPOSE-TAG
            IF WS-PURPOSE-TAG IS NOT EQUAL TO 2
                REJECT BECAUSE "REDEEMER PURPOSE IS NOT A WITHDRAWAL"
            END-IF
            CALL "data-constr-field-data"
-              USING PAIR-PURPOSE (WS-DELEGATED-INDEX) 0
+              USING WS-PAIR-PURPOSE 0
                  RETURNING WS-CREDENTIAL
            CALL "data-constr-tag"
               USING WS-CREDENTIAL
@@ -274,14 +296,14 @@
       *       .ak 73 / 98) — the gate delegated_validation returns
       *       and delegated_compute expects.
            CALL "data-constr-tag"
-              USING PAIR-REDEEMER (WS-DELEGATED-INDEX)
+              USING WS-PAIR-REDEEMER
                  RETURNING WS-RDMR-TAG
            IF WS-RDMR-TAG IS NOT EQUAL TO 0
                REJECT BECAUSE
                    "WITHDRAWAL REDEEMER IS NOT A DELEGATION RECORD"
            END-IF
            CALL "data-constr-field-data"
-              USING PAIR-REDEEMER (WS-DELEGATED-INDEX) 0
+              USING WS-PAIR-REDEEMER 0
                  RETURNING WS-REMOTE-INPUT
            CALL "data-equals"
               USING WS-REMOTE-INPUT
