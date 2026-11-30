@@ -448,6 +448,15 @@ let baseline_interfaces =
        transaction (locked _Tx-unbound heads); behavior otherwise
        unchanged. Digest re-derived through the same pipeline. *)
     ("purpose_shape_gate.mli", "24851ca7edfb2d4bdb5fef3ce4dc50e8");
+    (* Lane 94 r23 (ADDENDUM 13(6) R1 always-accept warning, 2026-11-24):
+       the new public R1 classifier interface. The r23 round omitted this
+       row; the lane 94 r24 full-install run surfaced it. Assertion
+       strength unchanged (the same exact-digest pin). Digest derived
+       through this test's own pipeline: fresh `dune build @install`,
+       md5 of the installed
+       _build/install/default/lib/cabol/cardalog/r1_warning.mli,
+       which equals the source src/cardalog/r1_warning.mli. *)
+    ("r1_warning.mli", "4a27c15019bd51b1a01d051f58137b2c");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
     ("syntax.mli", "9048a43c043fe8ac49ec36df4c86f98e") ]
 
@@ -623,6 +632,10 @@ let baseline_public_cmis =
        purpose-gate module ships public so the lane regression tests can
        observe the gate term seam. *)
     "cabol_cardalog__Purpose_shape_gate.cmi";
+    (* Lane 94 r23 (ADDENDUM 13(6) R1 always-accept warning, 2026-11-24):
+       the R1 classifier module ships public. The r23 round omitted this
+       inventory row; the lane 94 r24 full-install run surfaced it. *)
+    "cabol_cardalog__R1_warning.cmi";
     "cabol_cardalog__Reference_aggregate.cmi";
     "cabol_cardalog__Reference_executor.cmi";
     "cabol_cardalog__Reference_runtime.cmi";
@@ -712,6 +725,14 @@ let approved_facade_epf1_aliases =
 let approved_facade_lane48_purpose_shape_gate_alias =
   "module Purpose_shape_gate = Cabol_cardalog__Purpose_shape_gate\n"
 
+(* Lane 94 r23 (ADDENDUM 13(6) R1 always-accept warning, 2026-11-24): the
+   new public [r1_warning] module adds exactly one alias line to the
+   generated facade wrapper. Strip the exact approved alias before
+   comparing the pre-r23 baseline digest; do not replace the whole
+   digest. *)
+let approved_facade_r23_r1_warning_alias =
+  "module R1_warning = Cabol_cardalog__R1_warning\n"
+
 let remove_private_wrapper_alias text =
   let stripped_private =
     text |> String.split_on_char '\n'
@@ -766,6 +787,14 @@ let remove_private_wrapper_alias text =
   assert_bool
     "facade gained Purpose_shape_gate lines beyond the approved lane-48 alias"
     (not (contains_text ~needle:"Purpose_shape_gate" stripped));
+  let stripped =
+    remove_once
+      ~lost_message:"generated facade lost the approved r23 R1_warning alias"
+      ~needle:approved_facade_r23_r1_warning_alias stripped
+  in
+  assert_bool
+    "facade gained R1_warning lines beyond the approved r23 alias"
+    (not (contains_text ~needle:"R1_warning" stripped));
   stripped
 
 let inferred_interface source_filename =

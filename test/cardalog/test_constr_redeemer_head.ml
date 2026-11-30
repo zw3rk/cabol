@@ -589,16 +589,26 @@ let test_cli_compile_surfaces_located_route_refusal _ =
                [ "compile"; input_file; "-o"; out_uplc; "--source-map" ]
            in
            assert_equal ~msg:"CLI compile exit" 1 result.cli_status;
+           (* Lane 94 r25 (ADDENDUM 12(3)(7)): the CLI no longer reaches
+              the Constr_redeemer_head route, so the CLOG-E2902
+              negative-tag refusal never surfaces; the skeleton gate
+              refuses first with the single located retired-surface
+              diagnostic. CLOG-E2902 stays pinned at build_plan level. *)
            assert_bool
-             "stderr surfaces the located route refusal CLOG-E2902"
-             (contains_substring "CLOG-E2902" result.cli_stderr);
+             "stderr surfaces the retired-surface refusal"
+             (contains_substring "CLOG-SURFACE-RETIRED" result.cli_stderr);
            assert_bool
-             "the refusal is located at the offending clause line"
+             "the refusal is located at the offending file start"
              (contains_substring
-                (Filename.basename input_file ^ ":3:") result.cli_stderr);
+                (Filename.basename input_file ^ ":1:1") result.cli_stderr);
            assert_bool
              "the stale unlocated bounded-auth envelope is replaced"
-             (not (contains_substring "CLOG-LC2-E-SIGNATORY" result.cli_stderr))))
+             (not (contains_substring "CLOG-LC2-E-SIGNATORY" result.cli_stderr));
+           (* The temp output pre-exists as an empty file; a refusal
+              must leave it empty. *)
+           assert_bool "no UPLC artifact"
+             ((try (Unix.stat out_uplc).Unix.st_size with Unix.Unix_error _ -> 0)
+             = 0)))
 
 (** {1 Diagnostic location/quality (round-2 review F5, F6, F8)} *)
 

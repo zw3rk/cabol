@@ -82,3 +82,7 @@ Lane uncertainties for the reviewer: Three reviewer-facing calls: (1) fail-close
 
 Lane uncertainties for the reviewer: Constructor indices 0/1 for IDState/IDAction assume unstableMakeIsData declaration order (source:118-119); the derivation is not executable here (no builds per work order) — the same assumption was recorded and accepted at CU-135/CU-138. Framework internals (OnChain.hs mkValidator/smCheck/mkStateMachine) were read from the same pinned commit for header accuracy; the pinned unit remains StateMachine.hs only. The 'payment_key_hash' type atom in :argument directives is attested by the CLG-12 sanctioned example and wave usage (CU-014/CU-138), not by today's check route — accepted-pending-route.
 
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=1/1 rejects=4/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-147-plutus-apps-use-case-prism_battery.py.
+- Disclosure: shard-2 rewrite (batch SRC) with holder/authority sidecar instantiation disclosed; present leg live; Revoked-state coarseness disclosed (row 5); revoke fail-closed.

@@ -154,3 +154,8 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP (compile refusal E3103 at :227 stands), rows=0.
+- Verify: agent-verify-w1w3 7-row probe table (4 over-accept demos reproduce ONLY with a 12-field probe sidecar; the in-tree unit does not compile to an artifact).
+- Located blockers: withdrawals/mint reads, datum equality, price mul/div, value flux. CAP-DATUM-PRODUCT retired (schema exists, arity-mismatched at use site).

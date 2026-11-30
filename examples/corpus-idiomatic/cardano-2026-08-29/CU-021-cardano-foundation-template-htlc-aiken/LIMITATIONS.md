@@ -27,6 +27,9 @@ Lane uncertainties for the reviewer: Parse-pending: the ask forbids running the 
 
 ## cardalog
 
+- r32 rewrite (see ## r32 history): the relocation/REQUIRED-datum/fail-closed-GUESS bullets
+  below are superseded — the artifact now carries secret/expiration/owner as `:- param`
+  deployment relations, both legs are live, the datum is ignored, and the class is FAITHFUL.
 - GUESS leg fail-closed (CLG-17b): source conditionally accepts on sha2_256(answer)==secret
   (htlc.ak:29); this program rejects every GUESS redeemer. Net acceptance relation: STRICTLY
   STRONGER than the source (narrowing only) - in the campaign's pinned vocabulary "weaker"
@@ -96,3 +99,28 @@ Lane uncertainties for the reviewer: 1) The 'strictly stronger' relation is per 
 - 2026-11-14 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch r2 capability 1, placeholder-const Sha256 r2 capability 5, strict StartsAfter r2 capability 6 over the Integer expiration r2 capability 7, SignedBy): `case ctx.Redeemer of constr 0/1` with the Guess leg fail-closed as instantiated and the Withdraw leg (StartsAfter + SignedBy over the SpendingScript-cast datum) live. The datum expiration stays typed Integer (capability 7 makes Integer datum fields readable); constructor order Guess=0/Withdraw=1 preserved (PAS-18); unmatched redeemers reject, matching the source's arm selection (fail-closed there). All other pascard bullets above persist: the placeholder const, parameter relocation, the GUESS payload note, and the purpose pinning. Gates run by the rewriting lane: CLI compile exit 0 at default and -O1; pinned-pluc twin battery (test_ep_int_datum, enrolled rewrite vs verbatim original on Guess/Withdraw redeemers across the closed/open battery, default and -O1) all agree.
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids parsers/builds (controller verifies); `dune exec pascard -- parse <artifact>` unexecuted. Composition risk for review: shell 2 + case dispatch is sanctioned (PAS-17(2) allows const/type declarations) but no accepted pilot artifact combines them (CU-041/CU-112 shell 2 have unconstrained redeemers; CU-005's case is shell 1). Context.Redeemer.Sha256(<const>): evidenced with a datum-field argument (FC06:18) and a literal (FC02:5); a typed-const argument composes CU-019's const use in Context.Tx.SignedBy(owner) but is not directly evidenced. Lane id `w1-cc-0021-pascard` written verbatim per the ask; PAS-21(2) prescribes unit-based ids, so the controller should confirm it matches coverage.jsonl.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=7 accepts=1/3 rejects=4/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-021-cardano-foundation-template-htlc-aiken_battery.py.
+- Disclosure: WITHDRAW leg faithful; GUESS fail-closed and datum-required tightening disclosed; sha256_eq+redeemer_field_bytes may close GUESS (follow-up).
+
+## r31 (lane 94, review r30 B5)
+- Class: PARTIAL, rows=23 accepts=5/5 rejects=13/18 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-021-cardano-foundation-template-htlc-aiken_battery.py.
+- Disclosure: datum-required narrowing; parameter-relocation widening; GUESS-clause
+  1-row datum delta. The r29 follow-up is closed: the full GUESS leg is live
+  (`redeemer_field_bytes/3` + `sha256_eq/2` + B1 arity gate; GUESS-correct rows
+  accept exactly) and WITHDRAW carries the `not(redeemer_field_value)` arity gate
+  (r30 row 19 closed). The r30 row-19 over-accept (WITHDRAW on GUESS-shaped
+  redeemer) is gone.
+
+## r32 (lane 94, review r31 B2/ADDENDUM 16)
+- Class: FAITHFUL, rows=23 accepts=8/8 rejects=15/15 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-021-cardano-foundation-template-htlc-aiken_battery.py
+  + CU-021-cardano-foundation-template-htlc-aiken.params.json sidecar (secret, expiration 100, owner).
+- Rewrite: the r31 datum relocation is retired; secret/expiration/owner are `:- param`
+  deployment relations bound from the sidecar (SUB-PARAM-1), and both clause heads
+  ignore the spent datum exactly as the source ignores Option<Data> (htlc.ak:19).
+  The r31 over-accepts (other-instance datum values judged under carried values) and
+  under-accepts (datum-required narrowing) are all closed; zero disclosed deltas remain.

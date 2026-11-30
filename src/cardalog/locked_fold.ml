@@ -2519,18 +2519,14 @@ and sum_keys scope (span : Builder.span) seen k =
 
 (* {1 The single Set fold} *)
 
-(* A wildcard actual in a fold is a value the caller does not read but
-   the fold must count: freshen it so the callee joins on a real
-   variable instead of matching everything vacuously. Wildcards at In
-   positions never reach lowering (the checker refuses them). *)
-let freshen_wildcards scope (actuals : T.call_arg list) : T.call_arg list =
-  List.map
-    (function
-      | T.A_var "_" -> T.A_var (fresh_src scope "wild")
-      | actual -> actual)
-    actuals
-
-(* What one count/sum leaf keys by. Marker needs no identity: the fold
+(* What one count/sum leaf keys by. A wildcard actual is a value the
+   caller does not read but the callee must join on, instead of matching
+   everything vacuously; [Locked_lower_common.freshen_wildcards]
+   freshens it per call at the fold call sites below and inside
+   [inline_prefix] itself, so every mode and inlining path joins the
+   same way (ADDENDUM 13(2)). Wildcards at In positions never reach
+   lowering (the checker refuses them). *)
+(* Marker needs no identity: the fold
    threads an integer counter (there is no seen-set and no membership
    test) exactly when counting every derivation is the Set count, i.e.
    derivations are provably distinct (ledger-distinct input rows,
@@ -2572,15 +2568,24 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
   | T.G_equal { left; right; span } ->
       lower_equal scope ~mode (loc_of_span span) span bound left right
         (fun bound' -> cont bound' mode seen rowkey)
-  | T.G_not { inner; span } ->
+  | T.G_not { inner; span; var_spans } ->
+      let* () =
+        check_grouping_bound bound ~kind:`Not ~inner ~var_spans ~rest
+      in
       lower_negation scope ~mode (loc_of_span span) span bound
         ~inner
         (fun bound' -> cont bound' mode seen rowkey)
-  | T.G_aggregate { aggregate = "sum"; inner; value; result; span } ->
+  | T.G_aggregate { aggregate = "sum"; inner; value; result; span; var_spans } ->
+      let* () =
+        check_grouping_bound bound ~kind:`Sum ~inner ~var_spans ~rest
+      in
       lower_sum scope (loc_of_span span) span bound ~inner ~value
         ~result ~mode
         (fun bound' -> cont bound' mode seen rowkey)
-  | T.G_aggregate { aggregate = "count"; inner; result; span; _ } ->
+  | T.G_aggregate { aggregate = "count"; inner; result; span; var_spans; _ } ->
+      let* () =
+        check_grouping_bound bound ~kind:`Count ~inner ~var_spans ~rest
+      in
       lower_count scope (loc_of_span span) span bound ~inner ~result
         ~mode
         (fun bound' -> cont bound' mode seen rowkey)
@@ -2589,7 +2594,12 @@ and enum_goal scope (goal : T.goal) rest bound mode seen rowkey leaf =
         (Printf.sprintf "cannot lower: unknown aggregate `%s`" aggregate)
   | T.G_call { name; arity; args; kind; span } -> (
       let builder_span = loc_of_span span in
-      let args = freshen_wildcards scope args in
+      (* Lane 94 r20 (review r18 B1): the call-site half of the
+         late-binding check runs here, where the goals after the call
+         are in scope (on the original actuals: a freshened wildcard
+         has no later binder). *)
+      let* () = check_call_order scope bound goal rest in
+      let args = freshen_wildcards scope span args in
       match kind with
       | T.K_imported signature ->
           enum_imported scope builder_span span bound mode name
@@ -2903,6 +2913,9 @@ and enum_primitive scope (span : Builder.span) (loc : Syntax.span)
   | Locked_primitive.Redeemer_as_bytes when arity = 2 ->
       lower_redeemer_as_bytes scope ~mode span loc bound name args signature
         (fun bound' -> cont bound' mode seen rowkey)
+  | Locked_primitive.Datum_as_bytes when arity = 2 ->
+      lower_datum_as_bytes scope ~mode span loc bound name args signature
+        (fun bound' -> cont bound' mode seen rowkey)
   | Locked_primitive.Input_authority_spent when arity = 3 ->
       lower_input_authority_spent scope ~mode span loc bound name args signature
         (fun bound' -> cont bound' mode seen rowkey)
@@ -3198,7 +3211,7 @@ and lower_count scope (span : Builder.span) (loc : Syntax.span)
     bound ~inner:(inner : T.goal) ~result:(result : string) ?(mode = Bool) k =
   match inner with
   | T.G_call { name; arity; args; kind; span = inner_span } -> begin
-      let args = freshen_wildcards scope args in
+      let args = freshen_wildcards scope loc args in
       let static =
         match kind with
         | T.K_imported _ | T.K_param _ -> None
@@ -3296,7 +3309,7 @@ and lower_sum scope (span : Builder.span) (loc : Syntax.span) bound
   match (inner, value) with
   | T.G_call { name; arity; args; kind; span = inner_span }, Some (T.A_var value_name)
     when not (String.equal value_name "_") -> begin
-      let args = freshen_wildcards scope args in
+      let args = freshen_wildcards scope loc args in
       let positions =
         List.filter_map
           (fun (index, arg) ->
@@ -3404,7 +3417,7 @@ and lower_negation scope ~mode (span : Builder.span)
     (loc : Syntax.span) bound ~inner:(inner : T.goal) k =
   match inner with
   | T.G_call { name; arity; args; kind; span = inner_span } -> (
-      let args = freshen_wildcards scope args in
+      let args = freshen_wildcards scope loc args in
       let static =
         match kind with
         | T.K_imported _ | T.K_param _ -> None

@@ -76,3 +76,8 @@ Lane uncertainties for the reviewer: SplitDatumV1 is named by sibling convention
 
 Lane uncertainties for the reviewer: Two rulings belong to the queued senior review. (1) Posture: bare accept is the only spellable posture (no reject statement PAS-15(4), no always-false guard form), but PAS-19 rung (c) is textually for no-op-ish source legs while this source leg is restrictive; sibling CU-025 took the identical posture for the same template's Aiken validator and deferred the ruling — this lane follows. (2) Payees parameter: PAS-21(3)'s default is datum relocation, declined per CU-025 (nothing consults it; no expressible check could consume a runtime payee collection; relocation would tighten the accept-anything datum); a reviewer could prefer relocation anyway. Program name completes the truncated slug 'payment-spli' to 'PaymentSplitter' plus a Scalus suffix, mirroring the CU-021/CU-022 pair. Parse gate NOT run (ask forbids parsers); route-register shell expected to parse per the style-guide parse-gate note.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-026-cardano-foundation-template-payment-spli agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=0/1 rejects=5/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-026-cardano-foundation-template-payment-spli_battery.py.
+- Disclosure: CLG-17(b) reject-all artifact; 1 source-accepted equal split disclosed, 5 source rejects matched.

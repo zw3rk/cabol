@@ -41,11 +41,13 @@
 % repo-wide .clog sweep shows only signer/validity/output relations in use);
 % and the higher-order mint_validator callback has no Horn spelling (call/1
 % excluded, CLG-15). Those three are the whole body of both source
-% functions, so the entry clause carries the expressible subset: the
-% spending-purpose boundary head with the datum left polymorphic. The
-% exported gate therefore accepts every spending-purpose context, strictly
-% wider than the source, which also required the paired mint to execute —
-% that widening is a recorded capability gap (CLG-15), never a silent drop.
+% functions, so the spend gate is DROPPED r32 (was the expressible subset:
+% the spending-purpose boundary head with the datum left polymorphic).
+% The r31 subset clause accepted every spending-purpose context, strictly
+% wider than the source, which additionally required the paired mint to
+% execute — 3 over-accept rows (rows 2-4: no redeemer entry, empty policy
+% tokens, purpose mismatch). The dropped leg is a recorded capability gap
+% (CLG-15), never a silent drop.
 %
 % Skeleton notes (CLG-02): no datum module is imported because the library
 % is datum-agnostic — _Datum is a named ignore at the option position and
@@ -65,13 +67,9 @@
 :- plutus(v3).
 :- export_validator(validate_mint/1).
 
-% The head exposes the complete outer V3 path this library constrains: the
-% spending purpose of the calling validator. The spent output reference, the
-% calling validator's redeemer, the TxInfo (whose mint and redeemers fields
-% the source reads with no locked-surface relation), and the spent datum are
-% named ignores, each checked by its enclosing schema (LD-D1, CLG-05).
-validate_mint(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))
-).
+% No clause is given for validate_mint/1 (CLG-17(b) reject-all): the whole
+% body of both source functions is inexpressible (paragraph above), and an
+% unconstrained spending clause accepts spends the source rejects. With
+% zero clauses the entry has no solution for any context, so every spend
+% rejects fail-closed (LD-D1: no solution rejects). Non-spending purposes
+% reject in both source and artifact.

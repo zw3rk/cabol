@@ -86,3 +86,7 @@ Lane uncertainties for the reviewer: License: corpus record empty — snapshot v
 - Accepted-pending-route per A6: locked-form artifact; today's check route rejects the locked fixture itself (style guide read-first 1; HARNESS.md baseline 2026-09-22); route not exercised in-lane — per the work order no builds, parsers, or compilers were run; the controller verifies.
 
 Lane uncertainties for the reviewer: license 'unknown' recorded exactly as the campaign row gives it; verified empty this session (no LICENSE file at the snapshot root; the onchain cabal declares no license field, only 'copyright: MLabs' at mlabs-plutus-template-onchain.cabal:6). The row is a W7 user-ruling promotion (2026-09-30) — disclosed per the license caveat, never upgraded. alwaysSucceeds is read as a spending validator (PValidator datum/redeemer/context shape), matching both siblings. PMintRedeemer tag numbers (Constr 0/1) follow Plutarch PlutusTypeData declaration order per the CU-089/CU-226 precedent — header-recorded only, not verified by execution (prohibited in-lane). The check route was not exercised (A6 accepted-pending-route; controller verifies). No karda sibling existed at write time; per-unit reconciliation is controller business.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
+- Re-verified on the locked compiler (agent-verify-w1w3 7-row table): ref/tn identities undeployable; identity-free shells would over-accept.

@@ -50,8 +50,9 @@ let default () =
 
 (* CLI spelling shared by the four language compilers; same meaning and
    messages as the CABOL flags ([src/cli_args.ml]): [-O LEVEL] with LEVEL in
-   0..3, [--no-optimize] = [-O0], an explicit [-O] wins over [--no-optimize],
-   the last [-O] wins.
+   0..3 (CABOL's Arg also accepts the attached [-O1]; the four hand-rolled
+   CLIs accept the attached [-O0]/[-O1]/[-O2]/[-O3] too), [--no-optimize] =
+   [-O0], an explicit [-O] wins over [--no-optimize], the last [-O] wins.
 
    The two options are recognised only at flag positions of the command's
    own grammar: [value_options] names the options of the selected route that
@@ -75,6 +76,17 @@ let extract_optimization_flags ~value_options args =
         match Cabol_common.Optimization_level.of_string value with
         | l -> go (Some l) no_opt acc rest
         | exception Failure message -> Error (1, message))
+    | attached :: rest
+      when String.length attached = 3 && String.sub attached 0 2 = "-O" ->
+        let digit = attached.[2] in
+        if digit < '0' || digit > '3' then
+          go level no_opt (attached :: acc) rest
+        else
+          go
+            (Some
+               (Cabol_common.Optimization_level.of_string
+                  (String.make 1 digit)))
+            no_opt acc rest
     | "--no-optimize" :: rest -> go level true acc rest
     | opt :: value :: rest when List.mem opt value_options ->
         go level no_opt (value :: opt :: acc) rest

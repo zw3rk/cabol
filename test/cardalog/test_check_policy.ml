@@ -99,21 +99,40 @@ let test_checked_beats_source _ =
       assert_bool "all on" (not (CP.any_off policy));
       assert_equal [] (CP.warning_lines policy)
 
+(* Lane 94 r25 (ADDENDUM 12(3)(7)): the retired bounded entry refuses
+   every non-locked source with the one located CLOG-SURFACE-RETIRED
+   diagnostic before any check-class logic runs. The CLI no-artifact
+   half lives in test_locked_route.ml on the same retired fixture. *)
+module Syn = Cabol_cardalog.Syntax
+
+let assert_retired_refused ~label path =
+  match
+    Tooling.compile_bounded_auth_structured ~params_sidecar:None
+      ~input_file:path
+  with
+  | Ok _ -> assert_failure (label ^ ": retired route accepted a non-locked source")
+  | Error failure ->
+      assert_equal ~msg:(label ^ ": code") "CLOG-SURFACE-RETIRED"
+        failure.Tooling.code;
+      assert_equal ~msg:(label ^ ": phase") Tooling.Phase_parse
+        failure.Tooling.phase;
+      let span = failure.Tooling.span in
+      assert_equal ~msg:(label ^ ": located span at 1:1") (1, 1, 1, 1)
+        ( span.Syn.start_pos.Syn.line,
+          span.Syn.start_pos.Syn.column,
+          span.Syn.end_pos.Syn.line,
+          span.Syn.end_pos.Syn.column );
+      assert_bool (label ^ ": guidance names the locked forward form")
+        (contains
+           (Tooling.format_compile_failure failure)
+           "examples/cardalog/shared_signer.clog")
+
 let test_surface_refuses ctx =
   let dir = bracket_tmpdir ctx in
   let path = Filename.concat dir "other.clog" in
   Out_channel.with_open_text path (fun oc ->
       Out_channel.output_string oc ":- unchecked(purpose).\n");
-  match
-    Tooling.compile_bounded_auth_structured ~params_sidecar:None ~input_file:path
-  with
-  | Ok _ -> assert_failure "surface route accepted an unchecked class"
-  | Error failure ->
-      let text = Tooling.format_compile_failure failure in
-      assert_bool "code" (contains text "CLOG-E2840");
-      assert_bool "refusal" (contains text "refuses unchecked check classes");
-      assert_bool "route" (contains text "surface");
-      assert_bool "class" (contains text "purpose")
+  assert_retired_refused ~label:"surface" path
 
 (* Lane 78: the bounded-auth port threads no check policy, so a class
    it cannot drop is refused (CLOG-E2840, route typed) instead of
@@ -136,18 +155,11 @@ let bounded_source_with_directive ~directive ctx =
       Out_channel.output_string oc (directive ^ "\n" ^ source));
   out_path
 
+(* Lane 94 r25: the CLOG-E2840 typed-route contract survives only on the
+   Family_ports exact ports (green cells below); the bounded entry now
+   pins the retirement refusal at the same terminality. *)
 let assert_bounded_refused ~label path =
-  match
-    Tooling.compile_bounded_auth_structured ~params_sidecar:None
-      ~input_file:path
-  with
-  | Ok _ -> assert_failure (label ^ ": bounded route accepted an unchecked class")
-  | Error failure ->
-      let text = Tooling.format_compile_failure failure in
-      assert_bool (label ^ ": code") (contains text "CLOG-E2840");
-      assert_bool (label ^ ": refusal")
-        (contains text "refuses unchecked check classes");
-      assert_bool (label ^ ": route") (contains text "route typed")
+  assert_retired_refused ~label path
 
 let test_bounded_refuses_ledger_context ctx =
   assert_bounded_refused ~label:"ledger-context"

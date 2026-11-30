@@ -62,9 +62,9 @@ Lane uncertainties for the reviewer: The redeemer-blind soundness argument (sour
 
 ## cardalog
 
-- check_single_utxo_spent (source 39-48, applied to both legs at 61) is inexpressible: no own-address or input-enumeration relation on the locked surface (CU-094/CU-105 precedent) - dropped, recorded gap (CLG-15).
-- Buy's check_paid (source 29-36: some single output >= price lovelace at the vendor address) is inexpressible: no output/value relation or aggregate attested on the locked surface - dropped, recorded gap (CLG-15).
-- Net acceptance relation (CLG-17): weaker than the source - strict superset on both legs; Buy accepts tag+datum only, Unlist adds the owner signature but still drops the single-UTxO precondition.
+- check_single_utxo_spent (source 39-48, applied to both legs at 61) approximated (r31) by the own payment credential: own_script_hash/1 plus count(tx_input_value_at_script/4) <= 1 — a spend always carries its own input, so <= 1 is == 1 here; a sibling-credential second input rejects. Exact on the battery.
+- Buy's check_paid (source 29-36: some single output >= price lovelace to the whole vendor address) fail-closed (r35): the whole Buy leg is dropped — no clause selects buy_tag(0). The r31 pubkey read and the r34 script-hash read each admitted shapes the source's whole-address == rejects (battery row B5, review-r34 Z1); the whole-address comparison is inexpressible (CLG-15). Disclosed liveness loss: honest buys (battery Rows 1, 15 and 17) reject.
+- Net acceptance relation (CLG-17), r35: buy strictly stronger (rejects every context); unlist exact with the own-credential single-UTxO count — the artifact accepts nothing the source rejects (zero over-accepts).
 - Redeemer tag dispatch over tx_redeemer_constr + LD-D3-declared tag facts/selectors is the FC05/FC06 idiom, pending-route on the locked surface (CLG-15); artifact is accepted-pending-route (A6).
 - Datum module listing_datum_v1 is not a resolvable product at the base commit; the datum schema is carried by the import and the clause-head pattern only (CLG-15, A6).
 - Vendor typed as address (whole-address equality, source line 33), not reduced to a payment key hash; Vendor stays a named ignore - no silent retyping.
@@ -72,3 +72,20 @@ Lane uncertainties for the reviewer: The redeemer-blind soundness argument (sour
 - No parse/check route run by this lane (forbidden by the work order); controller verification pending - reviewer token left 'queued' per CLG-19.
 
 Lane uncertainties for the reviewer: Provenance verified this session: `shasum -a 256` output equals the ask's value; source read in full; hebi/prelude.py:60-62 and hebi/type_inference.py:637,645,673 read for the resolve_spent_utxo and constructor-default grounding; no check_integrity exists in the pinned hebi tree (grep), so unlike CU-105 no integrity-call mapping is claimed. Listing's Constr 0 rests on the compiler default (type_inference.py:637), not a source pin — the head pattern is positional, so the artifact is unaffected either way. listing_datum_v1 reuses CU-105's module name for the same Listing datum under the sibling <datum>_v1 convention; the resolvable schema product is controller-owned. No parser/build/route check was run — forbidden for this lane; the artifact ships accepted-pending-route (A6) like all locked-form precedents.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=7 accepts=2/2 rejects=2/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-234-hebi-example-contracts_battery.py.
+- Disclosure: Buy/Unlist gates faithful on tag+datum+owner; vendor-payment and single-UTxO preconditions dropped (disclosed accept-more).
+
+## r31 (lane 94 r31, B6)
+- Class: PARTIAL, rows=15 accepts=4/4 rejects=10/11 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-234-hebi-example-contracts_battery.py (rewritten: reviewer 15-row table).
+- Changes: whole-address vendor payment rendered (pubkey + script clauses); own-credential single-UTxO count added. CAP-FOLD + CAP-INPUT-COUNT retired.
+- Disclosure: vendor key with foreign staking credential (row B5) disclosed payment-credential approximation. M3 (non-Address vendor on unlist path) accepts both sides under lazy-decode reading; strict alternative UNVERIFIED.
+
+## r35 (lane 94 r35, review-r34 B2)
+- Class: PARTIAL, rows=18 accepts=2/5 rejects=13/13 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-234-hebi-example-contracts_battery.py (review-r34 probe rows Z1-Z3 added as rows 16-18; B9 re-verdicted to artifact REJECT).
+- Change: whole Buy leg dropped fail-closed (the r34 script-hash leg read only the 28-byte hash, so a payout to the vendor script hash without its staking credential accepted here while the source's whole-Address == rejects, Z1; whole-address comparison inexpressible) — no clause selects buy_tag(0).
+- Disclosure: honest buys Rows 1 (B1 pubkey-vendor), 15 (B9 script-vendor whole address) and 17 (Z2 script-vendor whole address) are disclosed under-accepts; Rows 2-14, 16 and 18 match (U1 and M3 are the honored accepts).

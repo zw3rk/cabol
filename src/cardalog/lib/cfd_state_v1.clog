@@ -1,0 +1,9 @@
+% cfd_state_v1 — the datum schema for the CU-171 contract-for-differences.
+%
+% Bare directive file: the four input-reachable pre-close stages in
+% evaluation order (contract-for-differences.yaml): the Marlowe state
+% datum carries the policy-relevant stage, all four nullary.
+:- constructor(cfd_state, 0, cfd_state_awaiting_party_margin).
+:- constructor(cfd_state, 1, cfd_state_awaiting_counterparty_margin).
+:- constructor(cfd_state, 2, cfd_state_awaiting_first_price).
+:- constructor(cfd_state, 3, cfd_state_awaiting_second_price).

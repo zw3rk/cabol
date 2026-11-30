@@ -86,8 +86,8 @@ Lane uncertainties for the reviewer: Posture: the owner-signature conjunct is th
 
 ## cardalog
 
-- HarvestRewards leg weakened: the continuing-output equality (ownOutput.address == ownInput.address with byte-identical datum, outputs[ownIndex]; src 144-145,153) has no locked-surface relation; the clause checks only the owner signature — bounded by the Terminate class (owner signature is Terminate's only demand, src 129-134), a recorded weakening vs source-Harvest(1) tags, never a silence
-- AddRewards leg fail-closed: every conjunct gapped (input-by-index + outRef equality src 164,171; batcher token pvalueOf==1 src 173; datum/address equality, strict value growth, unique-token count <= 5 src 172) — two no-clause carriers; strictly stronger than the source, a disclosed liveness loss for depositors
+- HarvestRewards leg (src 136-154) fail-closed (r35): the whole leg is dropped — no clause selects harvest_tag(1), so every Harvest context rejects. The r34 tx_output_datum/2 coupling over-accepted (a pubkey output to the owner carrying an inline tag-0 datum with no continuation at the script address accepted here while the source's whole-address equality at 153 rejects) and under-accepted (the honest continuation at the script address with the byte-identical datum rejected); the ownIndex selection (145) and datum byte-equality (153) are inexpressible (no inputs walk, no output-datum equality; CU-103 census gaps 2/3/8; CLG-15). Disclosed liveness loss for harvests.
+- AddRewards leg fail-closed: every conjunct gapped (input-by-index + outRef equality src 164,171; batcher token pvalueOf==1 src 173; datum/address equality, strict value growth, unique-token count <= 5 src 172) — no entry clause (r29 restructure of the repo clauseless-carrier clause, identical verdicts); strictly stronger than the source, a disclosed liveness loss for depositors
 - Redeemer payloads ownIndex/authIndex unbindable: no redeemer-pattern clause heads on the locked surface (CLG-15); tag-only dispatch
 - Validator parameters batcherCS/batcherTN (src 183-184) have no locked construct; not relocated into the datum (would change the byte-compared datum contract), no deployment relation declared, no hex literal fabricated (CLG-19.3 no-expressible-consumer posture)
 - Owner Address coarsened to payment_key_hash in the datum module (CU-017 Address convention); the PScriptCredential -> perror leg (src 133,150-152) has no separate carrier
@@ -97,6 +97,26 @@ Lane uncertainties for the reviewer: Posture: the owner-signature conjunct is th
 - pheadSingleton (src 124-127) is defined but never called — dead source code, not translated
 - No validity fence exists in the source (validRange bound at src 161, never read); none added, no CLG-16 time-fence mapping applies
 - ptryOwnInput (src 109-117) not translated: every call site sits in a gapped leg
-- Net acceptance relation vs source: mixed — Terminate equal on the surface's datum domain, HarvestRewards weaker (bounded by the Terminate class), AddRewards strictly stronger (rejects all); neither uniformly weaker nor uniformly stronger
+- Net acceptance relation vs source (r35): Terminate equal on the surface's datum domain; HarvestRewards and AddRewards strictly stronger (every Harvest/AddRewards context rejects while the source admits owner-signed harvests with the continuing output and batcher-authorized top-ups) — the artifact accepts nothing the source rejects (zero over-accepts)
 
-Lane uncertainties for the reviewer: Harvest posture: this lane took CLG-17(a) — signer-only clause, the ladder default, matching the PasCard sibling; the AdaBasic sibling failed closed ALL legs because its surface lacks the address-credential projection, which cardalog has via the CU-017 datum-typing convention — the controller reconciles cross-language (CLG-18). The datum module and tx_redeemer_constr/1 are pending-route (A6/CLG-15); today's check route rejects the locked surface, and this lane was forbidden to run builds/parsers, so no parse was runnable — the controller verifies the route. Source reads the datum via punsafeCoerce on the raw V3 datum argument; rendered as the just(...) envelope per sibling convention (missing/malformed datum rejects at the head). Net acceptance relation is stated per-leg in the header; no semantic-equivalence claim is made.
+Lane uncertainties for the reviewer: r35: the Harvest posture below is SUPERSEDED — the signer-only clause is dropped fail-closed (review-r34 B1: the r34 coupling over-accepted P1/P2 and under-accepted P3/P4). Original note: Harvest posture: this lane took CLG-17(a) — signer-only clause, the ladder default, matching the PasCard sibling; the AdaBasic sibling failed closed ALL legs because its surface lacks the address-credential projection, which cardalog has via the CU-017 datum-typing convention — the controller reconciles cross-language (CLG-18). The datum module and tx_redeemer_constr/1 are pending-route (A6/CLG-15); today's check route rejects the locked surface, and this lane was forbidden to run builds/parsers, so no parse was runnable — the controller verifies the route. Source reads the datum via punsafeCoerce on the raw V3 datum argument; rendered as the just(...) envelope per sibling convention (missing/malformed datum rejects at the head). Net acceptance relation is stated per-leg in the header; no semantic-equivalence claim is made.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=1/1 rejects=4/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-157-anastasia-yield-farming_battery.py.
+- Disclosure: Terminate faithful; Harvest drops continuation equality (disclosed); AddRewards clauseless restructured to clause-absence, identical verdicts.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL stands, battery PASS rows=6.
+- Re-verified on the locked compiler (agent-verify-w1w3 12-row table): Harvest H3/C1/C2 continuation-equality over-accept disclosed; AddRewards fail-closed.
+
+## r34 (lane 94 r34, SUPERSEDED by r35)
+- Class: FAITHFUL, rows=6 accepts=1/1 rejects=5/5 dflt_o1_agree=True (no LIMITATIONS entry was recorded at the time).
+- Battery: test/cardalog/corpus_batteries/CU-157-anastasia-yield-farming_battery.py (rows 1-6 unchanged).
+- Change: Terminate kept; HarvestRewards coupled to a tag-0 inline-datum output to the owner (tx_output_datum/2). Review-r34 B1 showed the coupling over-accepted pubkey-output harvests (P1/P2) and under-accepted the honest continuation (P3/P4) — superseded by the r35 fail-closed drop.
+
+## r35 (lane 94 r35, review-r34 B1)
+- Class: PARTIAL, rows=10 accepts=1/3 rejects=7/7 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-157-anastasia-yield-farming_battery.py (review-r34 probe rows P1-P4 added as rows 7-10).
+- Change: HarvestRewards clause dropped fail-closed (the r34 coupling over-accepted P1/P2 and under-accepted P3/P4; ownIndex/datum-equality conjuncts inexpressible) — no clause selects harvest_tag(1).
+- Disclosure: HarvestRewards and AddRewards reject every context (honest harvests Rows 9-10 and batcher-authorized topups are disclosed under-accepts); Terminate (Row 1) is the honored accept; the artifact accepts nothing the source rejects.

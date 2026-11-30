@@ -29,12 +29,15 @@
 % the decoded datum would change the policy — the source datum is () and
 % never read, so a structured-datum head would demand a datum the source
 % flow never supplies — so the CU-019 deployment-relation disposition
-% applies (CLG-19.3): multisig_signer/1 and min_num_signatures/1 are
-% deployment relations, values fixed at deployment, no key or threshold
-% literal fabricated here. As written (no deployment facts) the entry
-% accepts no context; extending the relations with the deployed MultiSig
-% value makes the acceptance relation exactly the source's count check —
-% neither weaker nor stronger than that instantiated deployment (CLG-17).
+% applies (CLG-19.3). Lane 94 r29 (ADDENDUM 16) instantiates the deployed
+% MultiSig value: the signatory SET is enrolled as source facts (the
+% locked spelling for keys, FC06 buyer precedent; SUB-PARAM-1 forbids key
+% hashes in sidecars and one sidecar value per name cannot carry a set),
+% while min_num_signatures/1 stays a deployment integer bound from the
+% sidecar. The battery instantiates S = {s1, s2, s3} (below) with
+% threshold 2 (sidecar); the count logic is uniform over deployments, so
+% for the instantiated deployment the acceptance relation is exactly the
+% source's count check — neither weaker nor stronger (CLG-17).
 %
 % The count is length (filter (txSignedBy ...) signatories) >=
 % minNumSignatures (source lines 64-65): the signer enumeration walks the
@@ -44,12 +47,20 @@
 % CLG-11). txSignedBy membership is tx_signer/2 (CLG-06). The source
 % states no validity-interval constraint; none is added.
 %
-% The source's datum and redeemer are both () and both ignored
-% (validate ... _ _ p, source lines 62-63), so the datum and redeemer
-% slots are named ignored variables that match a present or absent datum
-% alike; the schema still checks those positions, the same mechanism as
-% the fixture's _TxOutRef (LD-D1, CLG-05). No datum module is imported:
-% the source defines no datum schema.
+% The source's datum and redeemer types are both () (ValidatorTypes
+% instance, RedeemerType MultiSig = () source line 66, DatumType
+% MultiSig = () source line 67) decoded by the typed-validator wrapper:
+% a non-unit datum or redeemer fails the () decode before validate runs
+% (validate ... _ _ p, source lines 62-63), and a missing datum fails
+% the spend decode. The head therefore requires a present datum
+% (just(D)) with constr tag 0, and tx_redeemer_constr(0) pins the
+% redeemer tag (CU-148 tag-level strict-shape precedent): tag-level
+% mismatches (bytes datum, Constr 5 redeemer) reject exactly where the
+% source () wrap fails to decode, but same-tag non-unit shapes
+% (Constr 0 [I 1] as datum or redeemer) accept here while the source
+% rejects - a disclosed tag-level gap; FAITHFUL is tag-level. The spent
+% output reference rides as the named ignore (CLG-05). No datum module
+% is imported: the source defines no datum schema, only the () envelope.
 %
 % The remainder of the source is off-chain PAB logic with no on-chain
 % locked-surface counterpart: the contract endpoint loop (source lines
@@ -80,15 +91,19 @@
 % 46-54, 71-74); see header note. multisig_signer/1 is a signer test over
 % the deployed signatory set, so it consumes a key: in and semidet
 % (LD-D3). min_num_signatures/1 yields the deployed threshold.
-:- param(multisig_signer/1).
+:- predicate(multisig_signer/1).
 :- argument(multisig_signer/1, 1, payment_key_hash, in).
+:- determinism(multisig_signer/1, semidet).
 :- param(min_num_signatures/1).
 :- argument(min_num_signatures/1, 1, integer, out).
 
-% r9 (lane 91, :- param): signatories and threshold are fixed at deployment;
-% their values arrive from the deployment sidecar (SUB-PARAM-1) — no
-% literals are fabricated in source (CLG-19.3). The guarded legs enforce
-% the applied key and threshold.
+% r29 (lane 94, ADDENDUM 16 rewrite): the deployed signatory set
+% S = {s1, s2, s3} is enrolled here (frozen key facts, FC06 precedent);
+% min_num_signatures/1 stays a deployment integer from the sidecar
+% (SUB-PARAM-1). The guarded legs enforce the enrolled set and threshold.
+multisig_signer(pkh('11111111111111111111111111111111111111111111111111111111')).
+multisig_signer(pkh('22222222222222222222222222222222222222222222222222222222')).
+multisig_signer(pkh('33333333333333333333333333333333333333333333333333333333')).
 :- predicate(multisig_present/2).
 :- argument(multisig_present/2, 1, tx_info, in).
 :- argument(multisig_present/2, 2, payment_key_hash, out).
@@ -111,12 +126,17 @@ enough_signatures(TxInfo) :-
     count(multisig_present(TxInfo, _), Count),
     Count >= Min.
 
-% The head exposes the complete outer V3 path used by this validator.
+% The head exposes the complete outer V3 path used by this validator:
+% tag-level () datum/redeemer shape (CU-148 precedent, source lines
+% 66-68; same-tag non-unit shapes accept here, disclosed above)
+% plus the signature count (source lines 64-65).
 multisig_spend(
     script_context(
         TxInfo,
         _Redeemer,
-        spending_script(_TxOutRef, _Datum)
+        spending_script(_TxOutRef, just(D))
     )
 ) :-
+    datum_constr_tag(D, 0),
+    tx_redeemer_constr(0),
     enough_signatures(TxInfo).

@@ -1,4 +1,6 @@
 % unit-id: CU-063-zklogin-aiken
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0063
 % source-repo: eryxcoop/zklogin-aiken
 % source-commit: 315893c64eb782634906992d47191489eb0f01c8
@@ -106,9 +108,10 @@
 
 % Carriers of the two fail-closed legs (CU-117 form): declared, with no
 % defining clauses - see the header posture note (CLG-17 b).
-:- predicate(validity_entirely_before_epoch/1).
-:- argument(validity_entirely_before_epoch/1, 1, tx_info, in).
-:- determinism(validity_entirely_before_epoch/1, semidet).
+:- predicate(validity_entirely_before_epoch/2).
+:- argument(validity_entirely_before_epoch/2, 1, tx_info, in).
+:- argument(validity_entirely_before_epoch/2, 2, redeemer, in).
+:- determinism(validity_entirely_before_epoch/2, semidet).
 :- predicate(groth16_proof_verifies/1).
 :- argument(groth16_proof_verifies/1, 1, tx_info, in).
 :- determinism(groth16_proof_verifies/1, semidet).
@@ -128,12 +131,35 @@
 % expressible fragment (the CU-001 signer-existence reduction,
 % acceptance-neutral here); legs 2 and 3 carried fail-closed, so no
 % solution exists and every spend rejects (LD-D1).
+% REWRITE: leg 2 (zk_login.ak: max_epoch_is_valid) is now expressible:
+% tx_validity_end/2 (locked) reads the effective upper bound and the
+% redeemer-carried max_epoch is read positionally (ZK{redeemer, proofs}
+% outer Constr 0, ZkLoginRedeemer{max_epoch, ephemeral_public_key} inner
+% Constr 0, zk_login.ak). The source's full range equality also pins the
+% lower bound at NegativeInfinity; the lower half is NOT re-spelled (the
+% -inf bound shape and its closure flag are unverifiable from the pinned
+% tree: stdlib unvendored) -- disclosed weakening of a conjunct inside an
+% all-fail-closed module (leg 3 still fails every context).
 zk_login_spend(
     script_context(
         TxInfo,
-        _Redeemer,
+        Redeemer,
         spending_script(_TxOutRef, _Datum))
 ) :-
     tx_signer(TxInfo, _Signer),
-    validity_entirely_before_epoch(TxInfo),
+    validity_entirely_before_epoch(TxInfo, Redeemer),
     groth16_proof_verifies(TxInfo).
+
+% REWRITE: leg-2 helper, real body (was clauseless: located CLOG-E3013).
+% Declaration widened to /2 (redeemer rides along for max_epoch).
+validity_entirely_before_epoch(TxInfo, Redeemer) :-
+    tx_validity_end(TxInfo, To),
+    redeemer_field_value(Redeemer, 0, Inner),
+    datum_field_integer(Inner, 0, MaxEpoch),
+    To = MaxEpoch.
+
+% REWRITE: leg-3 fail-closed carrier (CU-125 precedent). Groth16 proof
+% verification has no locked relation (probe-cap-groth16, CLOG-E3008) and
+% the blake2b_224 ephemeral-key hash has none either (probe-cap-blake2b224);
+% leg 1 stays the entry's bare signer existence.
+groth16_proof_verifies(_) :- 1 = 0.

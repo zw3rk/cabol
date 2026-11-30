@@ -8,10 +8,11 @@
    imported relations with mode-flow grounding, comma conjunction, `:-`
    clauses, LD-D3 declarations, facts, pkh constants, the CLG-17(b)
    no-clause reject-all posture), located diagnostic tests for malformed
-   uses (CLOG-E30xx codes and exact spans), and a pre-lock regression that
-   pins the FC00–FC07 canonical examples' route outcomes to their
-   pre-landing behavior (all still reject with their recorded codes; the
-   narrowing and bounded-auth routes are untouched).
+   uses (CLOG-E30xx codes and exact spans), a regression that pins the
+   FC00–FC07 locked examples to clean locked-surface checks, and
+   retirement cells (lane 94 r25, ADDENDUM 12(3)(7)): every non-locked
+   source refuses at the CLI with the one located CLOG-SURFACE-RETIRED
+   diagnostic and never produces an artifact.
 
    The fixture itself is byte-frozen at test/family/locked_fc01/ — the
    route is invoked on it read-only, both through the library API and
@@ -832,16 +833,14 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
   ]
 
-(* STOP set (lane 91 round 4, updated r7, r10, r11): the gap inventory
-   keeps the remaining support file on the live older route until the
-   locked surface reaches parity (FC02, FC04 and the FC06 dispatch moved
-   to locked modules in the Item-4 rewrites; the FC06 claim now enrolls
-   the validated buyer key and compiles on the older route, while
-   port.clog is not the enrolled policy and stays typed). Controller
-   decision (C) on R3-B1 (lane 91 r11): the FC05 claim enrolls the key
-   too, so it compiles on the older route and leaves this set. *)
+(* STOP set (lane 94 r25, ADDENDUM 12(3)(7)): the older routes are
+   retired, so the remaining typed support file no longer refuses with
+   its older-route code: it refuses with the one located
+   CLOG-SURFACE-RETIRED diagnostic and never produces an artifact
+   (recorded gap; port.clog is not the enrolled policy and stays
+   uncompiled until a locked rewrite lands). *)
 let pre_lock_regression_stop : (string * string) list =
-  [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
+  [ ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-SURFACE-RETIRED");
   ]
 
 let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
@@ -878,24 +877,58 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
          with Not_found -> false))
     pre_lock_regression_stop
 
-let test_pre_lock_bounded_auth_still_checks _ =
-  (* The bounded-auth test fixture carries validated keys and checks
-     clean on the live typed route. Since r7 the shipped example does
-     too (FAM-2 padded 28-byte keys), so the CLI check accepts both. *)
+(* ADDENDUM 12(3)(7) (lane 94 r25): the bounded-auth typed route is
+   retired. The fixture refuses at the CLI with the one located
+   CLOG-SURFACE-RETIRED diagnostic and never produces an artifact; the
+   shipped example is rewritten to a locked module, so it checks clean
+   on the locked route alongside the locked twin
+   (examples/cardalog/shared_signer.clog) at the same strength. *)
+let test_retired_bounded_auth_refused _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
-  let fixture = Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog" in
-  skip_if (not (Sys.file_exists fixture)) "bounded-auth fixture not present";
-  let _stdout, _stderr, fixture_status = run_cli [ "check"; fixture ] in
-  assert_equal ~msg:"bounded-auth fixture check exit" 0 fixture_status;
-  let example = Filename.concat project_root "examples/cardalog/bounded_auth.clog" in
-  skip_if (not (Sys.file_exists example)) "bounded-auth example not present";
-  let _stdout, stderr, status = run_cli [ "check"; example ] in
-  assert_equal ~msg:"bounded-auth example check exit" 0 status;
-  assert_bool "bounded-auth example check is refusal-free"
-    (try
-       ignore (Str.search_forward (Str.regexp_string "CLOG-") stderr 0);
-       false
-     with Not_found -> true)
+  let retired_paths = [ "test/cardalog/fixtures/lc2_bounded_auth.clog" ] in
+  List.iter
+    (fun relative ->
+      let path = Filename.concat project_root relative in
+      skip_if (not (Sys.file_exists path)) (relative ^ " not present");
+      let _stdout, stderr, check_status = run_cli [ "check"; path ] in
+      assert_equal ~msg:(relative ^ " check exit") 1 check_status;
+      assert_bool (relative ^ " check refuses retired")
+        (try
+           ignore (Str.search_forward (Str.regexp_string "CLOG-SURFACE-RETIRED") stderr 0);
+           true
+         with Not_found -> false);
+      assert_bool (relative ^ " check refusal is located")
+        (try
+           ignore (Str.search_forward (Str.regexp_string ":1:1-1:1:") stderr 0);
+           true
+         with Not_found -> false);
+      let output = Filename.temp_file "r25-retired" ".uplc" in
+      (try Sys.remove output with Sys_error _ -> ());
+      let _stdout, stderr, compile_status = run_cli [ "compile"; path; "-o"; output ] in
+      assert_equal ~msg:(relative ^ " compile exit") 1 compile_status;
+      assert_bool (relative ^ " compile refuses retired")
+        (try
+           ignore (Str.search_forward (Str.regexp_string "CLOG-SURFACE-RETIRED") stderr 0);
+           true
+         with Not_found -> false);
+      assert_bool (relative ^ " compile writes no artifact") (not (Sys.file_exists output));
+      (try Sys.remove output with Sys_error _ -> ()))
+    retired_paths;
+  let twins =
+    [ "examples/cardalog/shared_signer.clog"; "examples/cardalog/bounded_auth.clog" ]
+  in
+  List.iter
+    (fun relative ->
+      let twin = Filename.concat project_root relative in
+      skip_if (not (Sys.file_exists twin)) (relative ^ " not present");
+      let stdout, _stderr, twin_status = run_cli [ "check"; twin ] in
+      assert_equal ~msg:(relative ^ " locked check exit") 0 twin_status;
+      assert_bool (relative ^ " checks on the locked route")
+        (try
+           ignore (Str.search_forward (Str.regexp_string "\"route\":\"locked-surface\"") stdout 0);
+           true
+         with Not_found -> false))
+    twins
 
 (* {6 Suite} *)
 
@@ -944,7 +977,7 @@ let suite =
       "wrong plutus version" >:: test_wrong_plutus_version;
       "FC00-FC07 regression" >::
       test_pre_lock_fc_examples_reject_with_their_recorded_codes;
-      "bounded-auth regression" >:: test_pre_lock_bounded_auth_still_checks;
+      "bounded-auth retired" >:: test_retired_bounded_auth_refused;
     ]
 
 let () = run_test_tt_main suite

@@ -151,3 +151,19 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=3/5 rejects=0/1 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-089-validity-range-handling_battery.py.
+- Disclosure: Finite-lower probe faithful; -inf lower forced-tightening and [t,t] fail-open disclosed; library has no acceptance relation of its own.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=6 accepts=5/5 rejects=1/1 dflt_o1_agree=True.
+- Rewrite: the probe-only r31 body is replaced by four entry clauses, one per
+  non-InvalidRange source arm. Finite-finite ranges read tx_validity_start/2
+  (resolve_lower :62-68) and tx_validity_end/2 (resolve_upper :70-76) with the
+  Upper > Lower re-check (:50), closing the r31 [t,t] fail-open over-accept.
+  ToPosInf (:56-57), FromNegInf (:42-43) and Always (:41) match the raw
+  interval via tx_info_range/2 with the neg_inf/pos_inf bound constructors
+  (CU-208 head-match precedent). No forced deviation remains; nothing the
+  source rejects is accepted.

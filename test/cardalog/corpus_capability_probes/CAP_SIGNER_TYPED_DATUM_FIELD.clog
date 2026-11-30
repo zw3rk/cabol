@@ -1,0 +1,24 @@
+% CAP-SIGNER-TYPED-DATUM-FIELD (lane 94 r29 probe): attempts to read
+% a key-hash-typed datum field with the generic locked readers and use
+% it as a signer (the shape every datum-blocked unit needs: datum owner
+% bytes tested against tx_signer/2, e.g. CU-041 vesting owner/beneficiary,
+% CU-208 time-lock legs, CU-235 imperator beneficiary).
+% datum_field_bytes/3 yields string; tx_signer/2 wants payment_key_hash.
+% Expected: CLOG-E3010 type error (verified 2026-11-25 on the CU-041 shape).
+:- module(probe_signer_typed_datum_field, [p/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(p/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+p(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    datum_constr_tag(D, 0),
+    datum_field_bytes(D, 1, Owner),
+    tx_signer(TxInfo, Owner).

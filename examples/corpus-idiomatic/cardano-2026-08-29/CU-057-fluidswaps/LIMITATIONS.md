@@ -84,3 +84,7 @@ Lane uncertainties for the reviewer: License recorded verbatim as 'unknown' — 
 
 Lane uncertainties for the reviewer: License: CU-057 is a user-ruling W7 makeup promotion whose corpus license record is empty; 'unknown' is recorded verbatim in the header, never upgraded or omitted. The Claim fail-closed posture follows CU-021's GUESS ruling: this leg has no expressible condition beyond the tag (unlike CU-097's Swap leg, whose source expected a present datum), and a tag-only clause would authorize unverified fund release; a senior reviewer may reweigh the CU-021-vs-CU-097 rung choice. swap_datum_v1 is a stand-in datum module, not resolvable at the base commit (accepted-pending-route); its typing (Owner as payment key hash, byte fields, integer deadline) follows the CU-097/CU-021 conventions. Tag dispatch rides pre-lock tx_redeemer_constr/1 (pending-route). This lane ran no builds, parsers, or compilers; route verification is controller-owned (A6). Reviewer queued; no self-acceptance.
 
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=7 accepts=1/2 rejects=5/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-057-fluidswaps_battery.py.
+- Disclosure: Cancel leg faithful; Claim fail-closed (ed25519 unbuildable) and datum-required tightening disclosed.

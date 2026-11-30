@@ -117,6 +117,314 @@ let expect_lower_equal_refusal ~line ~col ~end_col source =
             stop.Cabol_cardalog.Syntax.column)
     [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 
+(* Lane 94 r18 (ADDENDUM 11, user decision 2026-11-23): a variable an
+   aggregate/negation groups over that is bound only by a later goal
+   refuses at lowering with located `CLOG-E3103` at the variable
+   occurrence in the aggregate/negation. The diagnostic names the
+   variable, the aggregate/negation (`count/2`, `sum/3`, `not/1`), the
+   later binding goal, and the fix. Pinned at default and -O1. *)
+let expect_lower_grouping_refusal ~line ~col ~end_col ~var ~agg ~binder ~tail source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (Printf.sprintf "%s names variable: %s" level text)
+            (contains text ("`" ^ var ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s names consumer: %s" level text)
+            (contains text ("`" ^ agg ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s names binder: %s" level text)
+            (contains text ("`" ^ binder ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s suggests fix: %s" level text)
+            (contains text ("move the binding goal before the " ^ tail));
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* The reordered twin of a late-grouped clause keeps compiling at both
+   levels (the binding goal runs first, so the grouped variable is
+   bound at the aggregate/negation). *)
+let expect_lower_ok source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ -> ()
+      | Error error ->
+          assert_failure
+            (level ^ ": expected acceptance, got refusal: "
+            ^ error.LL.code ^ " " ^ error.LL.message))
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* Lane 94 r31 (contract correction C1, needs controller ratification):
+   direct-LL refuses this program at every level with a located backend
+   depth diagnostic instead of emitting unloadable bytes. Direct-LL
+   lowers without D2 (d2-off, like all_on): the 4-deep inhead chain
+   floors at 1036 even after full-O3 rescue shaping (kind probes plus
+   fail-closed sequencing are semantic depth: 188 of 495 deepest-path
+   lambdas are dead yet unremovable), while the D2-keyed CLI product
+   route measures 960 and accepts. Base r30 "passed" by emitting bytes
+   pluc cannot load (rc=2); r31 refuses instead. Pins the refusal code,
+   the backend diagnostic, the limit, and the 1:1 backend span; the exact
+   measured depth is not pinned (it shifts with lowering). *)
+let expect_lower_depth_refuse source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3104 depth refusal, got acceptance \
+             (an artifact pluc cannot load must never be emitted)")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3104" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (level ^ " backend diagnostic: " ^ text)
+            (contains text "BE-UPLC-DEPTH");
+          assert_bool
+            (level ^ " limit fragment: " ^ text)
+            (contains text "1024");
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") 1
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") 1
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") 1
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") 1
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* Lane 94 r22 (review r20 N1): a call that binds its unbound variable
+   through another argument refuses with the true cause, never the
+   caller's later goal. An unbound actual into an `In` position names
+   the `In` violation (`pos` is 1-based); otherwise the callee's own
+   later binder (the clause-level ADDENDUM 11 rule) with a fix that
+   compiles. Pinned at default and -O1 with the exact call span. *)
+let expect_call_true_cause_refusal ~line ~col ~end_col ~var ~callee source
+    check_text =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (Printf.sprintf "%s names variable: %s" level text)
+            (contains text ("`" ^ var ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s names callee: %s" level text)
+            (contains text ("`" ^ callee ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s never blames the later goal: %s" level text)
+            (not (contains text "bound only later by"));
+          check_text level text;
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* The `In`-violation half of the N1 text: names the 1-based `In`
+   position and demands a binding goal before the call. *)
+let expect_call_in_refusal ~line ~col ~end_col ~var ~callee ~pos source =
+  expect_call_true_cause_refusal ~line ~col ~end_col ~var ~callee source
+    (fun level text ->
+      assert_bool
+        (Printf.sprintf "%s names In position: %s" level text)
+        (contains text ("In position " ^ string_of_int pos));
+      assert_bool
+        (Printf.sprintf "%s demands binding first: %s" level text)
+        (contains text "must be bound before the call"))
+
+(* The in-callee-binder half of the N1 text: names the callee's own
+   later binder and advises binding before the aggregate/negation in
+   the callee (`tail` is "aggregate" or "negation"). *)
+let expect_call_callee_binder_refusal ~line ~col ~end_col ~var ~agg ~callee
+    ~binder ~tail source =
+  expect_call_true_cause_refusal ~line ~col ~end_col ~var ~callee source
+    (fun level text ->
+      assert_bool
+        (Printf.sprintf "%s names consumer: %s" level text)
+        (contains text ("`" ^ agg ^ "`"));
+      assert_bool
+        (Printf.sprintf "%s names callee binder: %s" level text)
+        (contains text ("`" ^ binder ^ "`"));
+      assert_bool
+        (Printf.sprintf "%s advises callee-side fix: %s" level text)
+        (contains text
+           ("bind `" ^ var ^ "` before the " ^ tail ^ " in `" ^ callee ^ "`")))
+
+(* Lane 94 r24 (review r22 B1): the propagated in-callee-binder text:
+   through a helper chain the variable is still bound through itself,
+   so the diagnostic names the owner predicate holding the later
+   binder (`owner`), not the called predicate (`callee`) and not the
+   caller's later goal. *)
+let expect_call_owner_binder_refusal ~line ~col ~end_col ~var ~agg ~callee
+    ~owner ~binder ~tail source =
+  expect_call_true_cause_refusal ~line ~col ~end_col ~var ~callee source
+    (fun level text ->
+      assert_bool
+        (Printf.sprintf "%s names consumer: %s" level text)
+        (contains text ("`" ^ agg ^ "`"));
+      assert_bool
+        (Printf.sprintf "%s names owner binder: %s" level text)
+        (contains
+           text
+             ("`" ^ owner ^ "` binds it only later by `" ^ binder ^ "`"));
+      assert_bool
+        (Printf.sprintf "%s advises owner-side fix: %s" level text)
+        (contains text
+           ("bind `" ^ var ^ "` before the " ^ tail ^ " in `" ^ owner ^ "`")))
+
+(* Lane 94 r24 (review r22 N2): a call-site refusal over a
+   wildcard-derived actual prints the callee formal at the reporting
+   goal span (the position where the user acts: the inner call whose
+   order must change), never an internal `_llwild_N` name and never
+   the outer call span. *)
+let expect_call_wild_refusal ~line ~col ~end_col ~var ~agg ~binder source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (Printf.sprintf "%s names callee formal: %s" level text)
+            (contains text ("`" ^ var ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s prints no wildcard spelling: %s" level text)
+            (not (contains text "`_`"));
+          assert_bool
+            (Printf.sprintf "%s prints no internal name: %s" level text)
+            (not (contains text "_ll"));
+          assert_bool
+            (Printf.sprintf "%s names consumer: %s" level text)
+            (contains text ("`" ^ agg ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s names binder: %s" level text)
+            (contains text ("`" ^ binder ^ "`"));
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* Lane 94 r22 (review r20 N3): a both-free `=` at lowering prints the
+   source variable behind a freshened body local, never `_llh_N`, at
+   the exact `=` span. *)
+let expect_lower_equal_named_refusal ~line ~col ~end_col ~var source =
+  List.iter
+    (fun (level, opt) ->
+      let out =
+        match opt with
+        | None -> LL.compile ~filename:("range-" ^ level ^ ".clog") source
+        | Some requested_optimization ->
+            LL.compile_with ~requested_optimization
+              ~filename:("range-" ^ level ^ ".clog") source
+      in
+      match out with
+      | Ok _ ->
+          assert_failure
+            (level ^ ": expected CLOG-E3103 refusal, got acceptance")
+      | Error error ->
+          assert_equal ~msg:(level ^ " code") "CLOG-E3103" error.LL.code;
+          let text = error.LL.message in
+          assert_bool
+            (Printf.sprintf "%s names source variable: %s" level text)
+            (contains text ("`" ^ var ^ "`"));
+          assert_bool
+            (Printf.sprintf "%s prints no internal name: %s" level text)
+            (not (contains text "_ll"));
+          assert_bool
+            (Printf.sprintf "%s message fragment: %s" level text)
+            (contains text "is not bound before this goal");
+          let span = error.LL.span in
+          let start = span.Cabol_cardalog.Syntax.start_pos in
+          let stop = span.Cabol_cardalog.Syntax.end_pos in
+          assert_equal ~msg:(level ^ " start line") line
+            start.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " start col") col
+            start.Cabol_cardalog.Syntax.column;
+          assert_equal ~msg:(level ^ " end line") line
+            stop.Cabol_cardalog.Syntax.line;
+          assert_equal ~msg:(level ^ " end col") end_col
+            stop.Cabol_cardalog.Syntax.column)
+    [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
 (* A single-clause helper whose Out head variable occurs nowhere in the
    body (review r9 `unbound_head.clog`, accepted by main). *)
 let test_unbound_single_out _ =
@@ -681,12 +989,20 @@ p(M) :- tx_output(K, _), M = K, not(bad(K)).
 |}
     ^ go_count "p(_)")
 
-(* F16 guards: a grouping variable with no earlier `=` alias is a fresh
-   enumeration the aggregate ranges over correctly, so the producer may
-   follow; an `=` after the aggregate is the p08 pattern (the checker
-   admits, a free caller refuses at the `=`). *)
-let test_count_fresh_enum_ok _ =
-  check_ok
+(* Lane 94 r18 (ADDENDUM 11, user decision 2026-11-23): the r16
+   "fresh enumeration" reading is decided the other way — a variable
+   shared between an aggregate/negation and the rest of the clause
+   that is bound only by a LATER goal is a located `CLOG-E3103` at
+   the variable occurrence in the aggregate/negation (goal order never
+   silently changes meaning; the author moves the binding goal first).
+   FAM-1 rule 4: the behavioural assertion moves, never deleted — the
+   forward order refuses here, the reordered twin
+   (`test_count_fresh_enum_rev_ok`) keeps compiling and carries the
+   per-key value (pinned by the r18 battery against the declarative
+   oracle). *)
+let test_count_fresh_enum_refused _ =
+  expect_lower_grouping_refusal ~line:16 ~col:17 ~end_col:18 ~var:"K"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"aggregate"
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -701,8 +1017,33 @@ p(N) :- count(q(K, _), N), tx_output(K, _).
 |}
     ^ go_count "p(N), N >= 2")
 
-let test_count_alias_after_ok _ =
-  check_ok
+(* The reordered twin: the binding goal runs first, so the grouped
+   variable is bound at the aggregate and the clause keeps compiling
+   at both levels with the per-key value. *)
+let test_count_fresh_enum_rev_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, integer, out).
+:- determinism(p/1, nondet).
+p(N) :- tx_output(K, _), count(q(K, _), N).
+|}
+    ^ go_count "p(N), N >= 2")
+
+(* An `=` after the aggregate is the p08 order with the alias made
+   explicit: the grouped variable is bound only later (here by the
+   `=`), so the aggregate refuses with the ADDENDUM 11 diagnostic at
+   the variable occurrence. The producer-first twin
+   (`test_count_group_rev_ok`) carries the value. *)
+let test_count_alias_after_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:20 ~end_col:21 ~var:"K"
+    ~agg:"count/2" ~binder:"=/2" ~tail:"aggregate"
     (skeleton "go/1"
     ^ {|
 :- predicate(q/2).
@@ -717,6 +1058,785 @@ q(P, A) :- tx_output(P, A).
 p(M, N) :- count(q(K, _), N), M = K, tx_output(K, _).
 |}
     ^ go_count "p(_, N), N >= 2")
+
+(* Review r16 N1: an aggregate over a declared Out head variable that
+   is unbound at that goal for this caller. The named free caller
+   leaves `M` unbound at the `count` (only the later `tx_output`
+   binds it), so lowering refuses with the ADDENDUM 11 diagnostic;
+   a bound caller (`test_count_headout_bound_ok`, the r17 matrices)
+   keeps compiling with main's per-key values. *)
+let test_count_headout_late_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:20 ~end_col:21 ~var:"M"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- count(q(M, _), N), tx_output(M, _).
+|}
+    ^ go_count "p(W, N), N >= 2")
+
+(* The same clause with a bound caller keeps compiling: `tx_output`
+   binds the Out position before the call, so `M` is bound at the
+   aggregate. *)
+let test_count_headout_bound_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- count(q(M, _), N), tx_output(M, _).
+|}
+    ^ go_count "tx_output(W, _), p(W, N), N >= 2")
+
+(* The negation twin of the N1 shape: `M` is used by `not/1` while
+   bound only later by `tx_output/2`. *)
+let test_neg_headout_late_refused _ =
+  expect_lower_grouping_refusal ~line:15 ~col:17 ~end_col:18 ~var:"M"
+    ~agg:"not/1" ~binder:"tx_output/2" ~tail:"negation"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, out).
+:- determinism(p/1, nondet).
+p(M) :- not(bad(M)), tx_output(M, _).
+|}
+    ^ go_count "p(W)")
+
+(* The sum twin: `M` is grouped by `sum/3` while bound only later by
+   `tx_output/2` (the value selector `A` is local to the sum). *)
+let test_sum_late_grouped_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:18 ~end_col:19 ~var:"M"
+    ~agg:"sum/3" ~binder:"tx_output/2" ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/2).
+:- argument(p/2, 1, payment_key_hash, out).
+:- argument(p/2, 2, integer, out).
+:- determinism(p/2, nondet).
+p(M, N) :- sum(q(M, A), A, N), tx_output(M, _).
+|}
+    ^ go_count "p(W, N), N >= 11")
+
+(* Lane 94 r20 (review r18 B1, ADDENDUM 11 + 12(1)): an
+   In-declared callee head variable that receives an actual which is
+   unbound at that call in the caller refuses at the call with located
+   `CLOG-E3103` naming the variable and the later binding goal in the
+   caller. The intermediate caller binds its own head variable only
+   later, so the meaning depends on goal order; the author moves the
+   binding goal before the call. *)
+let test_inhead_mid_call_refused _ =
+  expect_lower_grouping_refusal ~line:20 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "r(W)")
+
+(* The same hole through two intermediate callers: the binder lives
+   in the outer caller, so the outermost call refuses (the inner
+   calls have no later binder in their own caller). *)
+let test_inhead_mid_chain2_refused _ =
+  expect_lower_grouping_refusal ~line:27 ~col:5 ~end_col:9 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- p(V), tx_output(V, _).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- r(U), tx_output(U, _).
+|}
+    ^ go_count "s(W), tx_output(W, _)")
+
+(* The negation twin through two intermediate callers. *)
+let test_inhead_mid_neg_chain_refused _ =
+  expect_lower_grouping_refusal ~line:26 ~col:5 ~end_col:9 ~var:"W"
+    ~agg:"not/1" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- not(bad(K)).
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- p(V), tx_output(V, _).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- r(U), tx_output(U, _).
+|}
+    ^ go_count "s(W), tx_output(W, _)")
+
+(* The sum twin through two intermediate callers. *)
+let test_inhead_mid_sum_chain_refused _ =
+  expect_lower_grouping_refusal ~line:27 ~col:5 ~end_col:9 ~var:"W"
+    ~agg:"sum/3" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- sum(q(K, A), A, S), S >= 11.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- p(V), tx_output(V, _).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- r(U), tx_output(U, _).
+|}
+    ^ go_count "s(W), tx_output(W, _)")
+
+(* Fold mode: a count over the intermediate caller with the binder
+   after the sensitive call refuses at that call. *)
+let test_inhead_mid_fold_refused _ =
+  expect_lower_grouping_refusal ~line:20 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "count(r(W), M), M >= 1")
+
+(* The undeclared-caller twin (review r18 A4): the intermediate
+   caller needs no directives for the hole to open. *)
+let test_inhead_mid_undeclared_caller_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "r(W)")
+
+(* The undeclared-callee twin: a defined-but-undeclared callee
+   that reads its head variable at an aggregate input while binding
+   it only later opens the same hole (the head variable is bound in
+   the clause, so the range rule passes and lowering decides). *)
+let test_inhead_mid_undeclared_callee_refused _ =
+  expect_lower_grouping_refusal ~line:17 ~col:9 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~binder:"tx_output/2" ~tail:"call"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+p(K) :- count(q(K, _), N), N >= 2, tx_output(K, _).
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "r(W)")
+
+(* The bound-early chain keeps compiling: every binder runs before
+   its call, so each aggregate reads a bound grouping variable. *)
+let test_inhead_mid_bound_chain_ok _ =
+  expect_lower_depth_refuse
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(V) :- tx_output(V, _), p(V).
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, out).
+:- determinism(s/1, nondet).
+s(U) :- tx_output(U, _), r(U).
+|}
+    ^ go_count "tx_output(W, _), s(W)")
+
+(* Lane 94 r20 (review r18 B2, controller ruling): a variable shared
+   by two aggregates but never bound by any positive goal keeps
+   main's behaviour — each aggregate reads it as local to its inner
+   goal — so all three never-bound shapes keep compiling. *)
+let test_two_aggs_shared_never_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+|}
+    ^ go_count
+        "count(q(K, _), N), sum(q(K, A), A, S), N >= 2, S >= 11")
+
+let test_two_aggs_shared_never_swapped_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+|}
+    ^ go_count
+        "sum(q(K, A), A, S), count(q(K, _), N), N >= 2, S >= 11")
+
+let test_two_counts_shared_never_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+|}
+    ^ go_count "count(q(K, _), N), count(q(K, _), M), N >= 2, M >= 2")
+
+(* Lane 94 r22 (review r20 N1, V5 shape): the same call binds the
+   variable through another argument (`p6(W, W)` with `p6/2` Out/Out),
+   so the caller's later goal is not the cause. The refusal stays (the
+   callee's own clause binds `K` only later) but names the callee's own
+   later binder `=/2` with a fix that compiles. *)
+let test_repeat_actual_callee_binder_refused _ =
+  expect_call_callee_binder_refusal ~line:20 ~col:5 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~callee:"p6/2" ~binder:"=/2" ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p6/2).
+:- argument(p6/2, 1, payment_key_hash, out).
+:- argument(p6/2, 2, payment_key_hash, out).
+:- determinism(p6/2, nondet).
+p6(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2, K = M.
+|}
+    ^ go_count "p6(W, W), tx_output(W, 5)")
+
+(* The V5 fix the diagnostic advises (bind the grouping variable before
+   the aggregate in the callee) keeps compiling. *)
+let test_repeat_actual_callee_binder_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p6/2).
+:- argument(p6/2, 1, payment_key_hash, out).
+:- argument(p6/2, 2, payment_key_hash, out).
+:- determinism(p6/2, nondet).
+p6(K, M) :- tx_output(M, _), tx_output(K, _), count(q(K, _), N), N >= 2, K = M.
+|}
+    ^ go_count "p6(W, W), tx_output(W, 5)")
+
+(* Lane 94 r22 (review r20 N1, V6 shape): the same call binds the
+   variable through another argument (`p8(W, W)`, first position `In`),
+   so the caller's later goal is not the cause. The refusal stays (an
+   unbound actual into an `In` position) but names the `In` violation
+   with a fix that compiles. *)
+let test_repeat_actual_in_refused _ =
+  expect_call_in_refusal ~line:21 ~col:9 ~end_col:17 ~var:"W" ~callee:"p8/2"
+    ~pos:1
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p8/2).
+:- argument(p8/2, 1, payment_key_hash, in).
+:- argument(p8/2, 2, payment_key_hash, out).
+:- determinism(p8/2, nondet).
+p8(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p8(W, W), tx_output(W, 5).
+|}
+    ^ go_count "r(W)")
+
+(* The V6 fix the diagnostic advises (bind before the call) keeps
+   compiling. *)
+let test_repeat_actual_in_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p8/2).
+:- argument(p8/2, 1, payment_key_hash, in).
+:- argument(p8/2, 2, payment_key_hash, out).
+:- determinism(p8/2, nondet).
+p8(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- tx_output(W, 5), p8(W, W).
+|}
+    ^ go_count "r(W)")
+
+(* Lane 94 r22 (review r20 N1, C15 shape): a repeated callee-head
+   variable (`p2(K, K)`, both `In`) aliases the actuals at the call, so
+   the caller's later goal is not the cause. The refusal stays (an
+   unbound actual into an `In` position) but names the `In`
+   violation. *)
+let test_repeat_head_in_refused _ =
+  expect_call_in_refusal ~line:21 ~col:26 ~end_col:34 ~var:"W" ~callee:"p2/2"
+    ~pos:1
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p2/2).
+:- argument(p2/2, 1, payment_key_hash, in).
+:- argument(p2/2, 2, payment_key_hash, in).
+:- determinism(p2/2, semidet).
+p2(K, K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- tx_output(V, _), p2(W, V), tx_output(W, _).
+|}
+    ^ go_count "r(W)")
+
+(* The C15 fix the diagnostic advises (bind before the call) keeps
+   compiling. *)
+let test_repeat_head_in_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p2/2).
+:- argument(p2/2, 1, payment_key_hash, in).
+:- argument(p2/2, 2, payment_key_hash, in).
+:- determinism(p2/2, semidet).
+p2(K, K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- tx_output(V, _), tx_output(W, _), p2(W, V).
+|}
+    ^ go_count "r(W)")
+
+(* Lane 94 r24 (review r22 B1, 10-helper chain): a doubled unbound
+   actual through a chain of intermediaries still binds through
+   itself, so the outer call names the owner predicate holding the
+   later binder (`r10/2`'s `=/2`), never the caller's later
+   `tx_output/2`. *)
+let test_chain_owner_binder_refused _ =
+  expect_call_owner_binder_refusal ~line:22 ~col:5 ~end_col:13 ~var:"W"
+    ~agg:"count/2" ~callee:"r0/2" ~owner:"r10/2" ~binder:"=/2"
+    ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+q(P, A) :- tx_output(P, A).
+r0(K, M) :- r1(K, M).
+r1(K, M) :- r2(K, M).
+r2(K, M) :- r3(K, M).
+r3(K, M) :- r4(K, M).
+r4(K, M) :- r5(K, M).
+r5(K, M) :- r6(K, M).
+r6(K, M) :- r7(K, M).
+r7(K, M) :- r8(K, M).
+r8(K, M) :- r9(K, M).
+r9(K, M) :- r10(K, M).
+r10(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2, K = M.
+|}
+    ^ go_count "r0(W, W), tx_output(W, 5)")
+
+(* The chain fix the diagnostic advises (bind the grouping variable
+   before the aggregate in the owner) keeps compiling. *)
+let test_chain_owner_binder_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+q(P, A) :- tx_output(P, A).
+r0(K, M) :- r1(K, M).
+r1(K, M) :- r2(K, M).
+r2(K, M) :- r3(K, M).
+r3(K, M) :- r4(K, M).
+r4(K, M) :- r5(K, M).
+r5(K, M) :- r6(K, M).
+r6(K, M) :- r7(K, M).
+r7(K, M) :- r8(K, M).
+r8(K, M) :- r9(K, M).
+r9(K, M) :- r10(K, M).
+r10(K, M) :- tx_output(M, _), K = M, count(q(K, _), N), N >= 2.
+|}
+    ^ go_count "r0(W, W), tx_output(W, 5)")
+
+(* Lane 94 r24 (review r22 B1, N1f outer shape): the doubled actual
+   lives one level down (`r(W) :- p6(W, W)`), so the outer call
+   `r(X)` names `p6/2`'s `=/2` instead of the caller's later
+   `tx_output/2`. *)
+let test_chain_outer_alias_owner_refused _ =
+  expect_call_owner_binder_refusal ~line:24 ~col:5 ~end_col:9 ~var:"X"
+    ~agg:"count/2" ~callee:"r/1" ~owner:"p6/2" ~binder:"=/2"
+    ~tail:"aggregate"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p6/2).
+:- argument(p6/2, 1, payment_key_hash, out).
+:- argument(p6/2, 2, payment_key_hash, out).
+:- determinism(p6/2, nondet).
+p6(K, M) :- tx_output(M, _), count(q(K, _), N), N >= 2, K = M.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p6(W, W).
+|}
+    ^ go_count "r(X), tx_output(X, 5)")
+
+(* The outer fix the diagnostic advises (bind before the aggregate in
+   the owner) keeps compiling. *)
+let test_chain_outer_alias_owner_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p6/2).
+:- argument(p6/2, 1, payment_key_hash, out).
+:- argument(p6/2, 2, payment_key_hash, out).
+:- determinism(p6/2, nondet).
+p6(K, M) :- tx_output(M, _), K = M, count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p6(W, W).
+|}
+    ^ go_count "r(X), tx_output(X, 5)")
+
+(* Lane 94 r24 (review r22 N2, C13 shape): a call-site refusal over a
+   wildcard-derived actual prints the callee formal (`K`, the variable
+   the aggregate reads) at the inner call span (`p(W)` in `r/1`, where
+   the binding goal must move), never an internal `_llwild_N` name
+   and never the outer `r(_)` call span. *)
+let test_wild_call_refusal_names_formal _ =
+  expect_call_wild_refusal ~line:20 ~col:9 ~end_col:13 ~var:"K"
+    ~agg:"count/2" ~binder:"tx_output/2"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- p(W), tx_output(W, _).
+|}
+    ^ go_count "r(_)")
+
+(* The C13 fix the diagnostic advises (move the binding goal before
+   the call) keeps compiling. *)
+let test_wild_call_refusal_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(r/1).
+:- argument(r/1, 1, payment_key_hash, out).
+:- determinism(r/1, nondet).
+r(W) :- tx_output(W, _), p(W).
+|}
+    ^ go_count "r(_)")
+
+(* Lane 94 r22 (review r20 N3, V4 shape): a both-free `=` over an
+   inlined body local prints the source variable (`V`), never an
+   internal `_llh_N` name, at the exact `=` span. *)
+let test_equal_body_local_names_source _ =
+  expect_lower_equal_named_refusal ~line:20 ~col:9 ~end_col:14 ~var:"V"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, in).
+:- determinism(s/1, semidet).
+s(W) :- W = V, p(V).
+:- predicate(u/1).
+:- argument(u/1, 1, payment_key_hash, out).
+:- determinism(u/1, nondet).
+u(W) :- s(W), tx_output(W, _).
+|}
+    ^ go_count "u(W)")
+
+(* The V4 fix (bind the local before the `=`) keeps compiling. *)
+let test_equal_body_local_fixed_ok _ =
+  expect_lower_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(q/2).
+:- argument(q/2, 1, payment_key_hash, out).
+:- argument(q/2, 2, integer, out).
+:- determinism(q/2, nondet).
+q(P, A) :- tx_output(P, A).
+:- predicate(p/1).
+:- argument(p/1, 1, payment_key_hash, in).
+:- determinism(p/1, semidet).
+p(K) :- count(q(K, _), N), N >= 2.
+:- predicate(s/1).
+:- argument(s/1, 1, payment_key_hash, in).
+:- determinism(s/1, semidet).
+s(W) :- tx_output(V, _), W = V, p(V).
+:- predicate(u/1).
+:- argument(u/1, 1, payment_key_hash, out).
+:- determinism(u/1, nondet).
+u(W) :- s(W), tx_output(W, _).
+|}
+    ^ go_count "u(W)")
+
+(* Lane 94 r22 (review r20 N4, X2 shape): a negation over a variable
+   whose later `=` binds nothing (both sides unbound) refuses at check
+   time naming `=/2` with a fix that compiles — never the move, which
+   still refuses. *)
+let test_neg_bothfree_eq_binds_nothing _ =
+  let error = check_refusal
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+    ^ go_count "not(bad(K)), K = J, tx_output(J, _)") in
+  assert_equal ~msg:"refusal code" "CLOG-E3103" error.LC.code;
+  let text = LS.format_error error in
+  assert_bool
+    (Printf.sprintf "names variable K: %s" text)
+    (contains text "`K`");
+  assert_bool
+    (Printf.sprintf "names =/2: %s" text)
+    (contains text "`=/2`");
+  assert_bool
+    (Printf.sprintf "says the = binds nothing: %s" text)
+    (contains text "binds nothing (both sides are unbound)");
+  assert_bool
+    (Printf.sprintf "advises a positive goal first: %s" text)
+    (contains text "with a positive goal before the negation");
+  assert_bool
+    (Printf.sprintf "never suggests the move: %s" text)
+    (not (contains text "move the binding goal"))
+
+(* The X2 fix the diagnostic advises (bind `K` with a positive goal
+   before the negation) keeps compiling. *)
+let test_neg_bothfree_eq_fixed_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+    ^ go_count "tx_output(K, _), not(bad(K)), K = J, tx_output(J, _)")
+
+(* The N4 twin: a later `=` against a bound variable still grounds, so
+   the move advice stays. *)
+let test_neg_later_eq_bound_moves _ =
+  expect_code_refusal ~code:"CLOG-E3103"
+    ~suggest:"move the binding goal before the negation" ~var:"K"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+    ^ go_count "tx_output(J, _), not(bad(K)), K = J")
+
+(* Lane 94 r24 (review r22 N1): the other side of the later `=` may
+   become bound between the negation and the `=` (`J` is bound by the
+   `tx_output` in between), so the `=` grounds when moved and the
+   binds-nothing text must not fire — only the move advice stays. *)
+let test_neg_later_eq_bound_between_moves _ =
+  let error =
+    check_refusal
+      (skeleton "go/1"
+      ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+      ^ go_count "not(bad(K)), tx_output(J, _), K = J")
+  in
+  assert_equal ~msg:"refusal code" "CLOG-E3103" error.LC.code;
+  let text = LS.format_error error in
+  assert_bool
+    (Printf.sprintf "names variable K: %s" text)
+    (contains text "`K`");
+  assert_bool
+    (Printf.sprintf "names =/2: %s" text)
+    (contains text "`=/2`");
+  assert_bool
+    (Printf.sprintf "no binds-nothing text: %s" text)
+    (not (contains text "binds nothing"));
+  assert_bool
+    (Printf.sprintf "advises the move: %s" text)
+    (contains text "move the binding goal before the negation")
+
+(* The between-fix the diagnostic advises (move the grounding `=`
+   before the negation) keeps compiling. *)
+let test_neg_later_eq_bound_between_fixed_ok _ =
+  check_ok
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+    ^ go_count "tx_output(J, _), K = J, not(bad(K))")
+
+(* Lane 94 r20 (review r18 N1): a negation over a variable bound only
+   by a later goal refuses at check time with the ADDENDUM 11 text
+   naming the later binding goal and the fix. *)
+let test_neg_bound_later_refused _ =
+  expect_code_refusal ~code:"CLOG-E3103"
+    ~suggest:"move the binding goal before the negation" ~var:"K"
+    (skeleton "go/1"
+    ^ {|
+:- predicate(bad/1).
+:- argument(bad/1, 1, payment_key_hash, in).
+:- determinism(bad/1, semidet).
+bad(P) :- tx_output(P, 5).
+|}
+    ^ go_count "not(bad(K)), tx_output(K, _)")
 
 (* F12 (user decision 6(6)): the bodyless-equality suggestion now
    compiles as suggested — the `=` goal it names shipped with lane 91.
@@ -790,8 +1910,54 @@ let suite =
       "sum group rev ok" >:: test_sum_group_rev_ok;
       "neg fwd refused" >:: test_neg_fwd_refused;
       "neg rev ok" >:: test_neg_rev_ok;
-      "count fresh enum ok" >:: test_count_fresh_enum_ok;
-      "count alias after ok" >:: test_count_alias_after_ok;
+      "count fresh enum refused" >:: test_count_fresh_enum_refused;
+      "count fresh enum rev ok" >:: test_count_fresh_enum_rev_ok;
+      "count alias after refused" >:: test_count_alias_after_refused;
+      "count headout late refused" >:: test_count_headout_late_refused;
+      "count headout bound ok" >:: test_count_headout_bound_ok;
+      "neg headout late refused" >:: test_neg_headout_late_refused;
+      "sum late grouped refused" >:: test_sum_late_grouped_refused;
+      "inhead mid call refused" >:: test_inhead_mid_call_refused;
+      "inhead mid chain2 refused" >:: test_inhead_mid_chain2_refused;
+      "inhead mid neg chain refused" >:: test_inhead_mid_neg_chain_refused;
+      "inhead mid sum chain refused" >:: test_inhead_mid_sum_chain_refused;
+      "inhead mid fold refused" >:: test_inhead_mid_fold_refused;
+      "inhead mid undeclared caller refused"
+        >:: test_inhead_mid_undeclared_caller_refused;
+      "inhead mid undeclared callee refused"
+        >:: test_inhead_mid_undeclared_callee_refused;
+      "inhead mid bound chain ok" >:: test_inhead_mid_bound_chain_ok;
+      "two aggs shared never ok" >:: test_two_aggs_shared_never_ok;
+      "two aggs shared never swapped ok"
+        >:: test_two_aggs_shared_never_swapped_ok;
+      "two counts shared never ok" >:: test_two_counts_shared_never_ok;
+      "neg bound later refused" >:: test_neg_bound_later_refused;
+      "repeat actual callee binder refused"
+        >:: test_repeat_actual_callee_binder_refused;
+      "repeat actual callee binder fixed ok"
+        >:: test_repeat_actual_callee_binder_fixed_ok;
+      "repeat actual in refused" >:: test_repeat_actual_in_refused;
+      "repeat actual in fixed ok" >:: test_repeat_actual_in_fixed_ok;
+      "repeat head in refused" >:: test_repeat_head_in_refused;
+      "repeat head in fixed ok" >:: test_repeat_head_in_fixed_ok;
+      "wild call refusal names formal"
+        >:: test_wild_call_refusal_names_formal;
+      "wild call refusal fixed ok" >:: test_wild_call_refusal_fixed_ok;
+      "equal body local names source" >:: test_equal_body_local_names_source;
+      "equal body local fixed ok" >:: test_equal_body_local_fixed_ok;
+      "neg bothfree eq binds nothing" >:: test_neg_bothfree_eq_binds_nothing;
+      "neg bothfree eq fixed ok" >:: test_neg_bothfree_eq_fixed_ok;
+      "neg later eq bound moves" >:: test_neg_later_eq_bound_moves;
+      "neg later eq bound between moves"
+        >:: test_neg_later_eq_bound_between_moves;
+      "neg later eq bound between fixed ok"
+        >:: test_neg_later_eq_bound_between_fixed_ok;
+      "chain owner binder refused" >:: test_chain_owner_binder_refused;
+      "chain owner binder fixed ok" >:: test_chain_owner_binder_fixed_ok;
+      "chain outer alias owner refused"
+        >:: test_chain_outer_alias_owner_refused;
+      "chain outer alias owner fixed ok"
+        >:: test_chain_outer_alias_owner_fixed_ok;
       "literal head ok" >:: test_literal_head_ok;
       "union bound ok" >:: test_union_bound_ok;
       "ground fact ok" >:: test_ground_fact_ok;

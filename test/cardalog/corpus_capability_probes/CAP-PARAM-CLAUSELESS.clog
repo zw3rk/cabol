@@ -1,0 +1,9 @@
+:- module(cap_param_clauseless, [main/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(main/1).
+:- predicate(helper/1).
+:- argument(helper/1, 1, integer, out).
+:- determinism(helper/1, semidet).
+main(script_context(_, _, spending_script(_, _))) :-
+    helper(_).

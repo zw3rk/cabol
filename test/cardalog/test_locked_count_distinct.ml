@@ -1333,6 +1333,151 @@ let r17_count_signercaller_bound =
     ^ "p(M, N) :- M = K, count(q(K, _), N), tx_output(K, _).\n\
        go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_signer(Tx, W), p(W, N), N >= 2.\n")
 
+(* N3 (lane 94 r19, review r16, ADDENDUM 13(2)): a `_` actual is a fresh
+   anonymous variable inside the callee (Datalog/Prolog reading). Each
+   wild/fresh twin pair below differs only in the callee call (`p(_)`
+   vs `p(W)` with W fresh); both compile and run the same matrix at
+   default and -O1 with the pinned pluc. `run_wild_fresh_twins`
+   asserts the twin verdicts agree cell by cell on top of the expected
+   verdicts from the program text. Before the fix the wild twin
+   accepted wherever two keys split the joined amounts (aa:5 + bb:6
+   accepted with no key holding both); the fresh twin always joined. *)
+let r19_p1 =
+  ":- predicate(p/1).\n\
+   :- argument(p/1, 1, payment_key_hash, out).\n\
+   :- determinism(p/1, nondet).\n"
+
+let r19_caller_tag caller = if String.equal caller "_" then "wild" else "fresh"
+
+let r19_make_join2 caller =
+  probe_module ("r19_join2_" ^ r19_caller_tag caller)
+    (r19_p1
+    ^ "p(M) :- tx_output(M, 5), tx_output(M, 6).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(" ^ caller ^ ").\n")
+
+let r19_join2_wild = r19_make_join2 "_"
+
+let r19_join2_fresh = r19_make_join2 "W"
+
+(* Split amounts across two keys reject; only one key holding both
+   accepts. *)
+let ctx_two_split = ctx_outputs [ output_row f1 5; output_row f2 6 ]
+
+let ctx_three_567 =
+  ctx_outputs [ output_row f1 5; output_row f1 6; output_row f1 7 ]
+
+let r19_join2_matrix =
+  [ ("one-output", ctx_one_output, Reject);
+    ("two-amounts-one-key", ctx_two_5_6, Accept);
+    ("two-payees", ctx_two_payees, Reject);
+    ("split-amounts", ctx_two_split, Reject) ]
+
+let r19_make_join2d caller =
+  probe_module ("r19_join2d_" ^ r19_caller_tag caller)
+    (r16_q ^ r19_p1
+    ^ "p(M) :- q(M, 5), q(M, 6).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(" ^ caller ^ ").\n")
+
+let r19_join2d_wild = r19_make_join2d "_"
+
+let r19_join2d_fresh = r19_make_join2d "W"
+
+let r19_make_join3 caller =
+  probe_module ("r19_join3_" ^ r19_caller_tag caller)
+    (r19_p1
+    ^ "p(M) :- tx_output(M, 5), tx_output(M, 6), tx_output(M, 7).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(" ^ caller ^ ").\n")
+
+let r19_join3_wild = r19_make_join3 "_"
+
+let r19_join3_fresh = r19_make_join3 "W"
+
+let r19_join3_matrix =
+  [ ("one-output", ctx_one_output, Reject);
+    ("two-amounts-one-key", ctx_two_5_6, Reject);
+    ("split-amounts", ctx_two_split, Reject);
+    ("three-amounts-one-key", ctx_three_567, Accept) ]
+
+let r19_make_neg caller =
+  probe_module ("r19_neg_" ^ r19_caller_tag caller)
+    (r16_bad_p
+    ^ "p(M) :- tx_output(M, _), not(bad(M)).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(" ^ caller ^ ").\n")
+
+let r19_neg_wild = r19_make_neg "_"
+
+let r19_neg_fresh = r19_make_neg "W"
+
+(* Some key avoids a 5-lovelace output on the 1-lovelace context and on
+   the split context (bb holds only 6); the joined and payee contexts
+   have a 5 on every key. *)
+let r19_neg_matrix =
+  [ ("one-lovelace", ctx_one_lovelace, Accept);
+    ("one-output", ctx_one_output, Reject);
+    ("two-payees", ctx_two_payees, Reject);
+    ("split-amounts", ctx_two_split, Accept) ]
+
+let r19_make_count caller =
+  probe_module ("r19_count_" ^ r19_caller_tag caller)
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- tx_output(M, _), count(q(M, _), N).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(" ^ caller
+    ^ ", N), N >= 2.\n")
+
+let r19_count_wild = r19_make_count "_"
+
+let r19_count_fresh = r19_make_count "W"
+
+let r19_count_matrix =
+  [ ("two-amounts-one-key", ctx_two_5_6, Accept);
+    ("two-payees", ctx_two_payees, Reject);
+    ("one-output", ctx_one_output, Reject);
+    ("three-amounts-one-key", ctx_three_567, Accept) ]
+
+let r19_make_sum caller =
+  probe_module ("r19_sum_" ^ r19_caller_tag caller)
+    (r16_q ^ r16_count_p
+    ^ "p(M, N) :- tx_output(M, _), sum(q(M, A), A, N).\n\
+       go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- p(" ^ caller
+    ^ ", N), N >= 11.\n")
+
+let r19_sum_wild = r19_make_sum "_"
+
+let r19_sum_fresh = r19_make_sum "W"
+
+(* The per-key distinct-amount sum reaches 11 on 5+6 and on 5+6+7 only. *)
+let r19_sum_matrix =
+  [ ("two-amounts-one-key", ctx_two_5_6, Accept);
+    ("two-payees", ctx_two_payees, Reject);
+    ("one-output", ctx_one_output, Reject);
+    ("three-amounts-one-key", ctx_three_567, Accept) ]
+
+(* Compile both twins at both levels, assert each twin's expected
+   verdicts and that the wild twin agrees with the fresh twin cell by
+   cell. *)
+let run_wild_fresh_twins label wild_source fresh_source matrix =
+  List.iter
+    (fun (level, opt) ->
+      let wild_uplc = compile ?opt ~label:(label ^ "-wild-" ^ level) wild_source in
+      let fresh_uplc = compile ?opt ~label:(label ^ "-fresh-" ^ level) fresh_source in
+      List.iter
+        (fun (name, ctx, expected) ->
+          let wild_actual =
+            classify
+              (label ^ "-wild/" ^ level ^ "/" ^ name)
+              (eval_arg wild_uplc ctx)
+          in
+          let fresh_actual =
+            classify
+              (label ^ "-fresh/" ^ level ^ "/" ^ name)
+              (eval_arg fresh_uplc ctx)
+          in
+          assert_equal ~msg:(label ^ "-wild/" ^ level ^ "/" ^ name) expected wild_actual;
+          assert_equal ~msg:(label ^ "-fresh/" ^ level ^ "/" ^ name) expected fresh_actual;
+          assert_equal ~msg:(label ^ "-twin/" ^ level ^ "/" ^ name) fresh_actual wild_actual)
+        matrix)
+    levels
+
 let r16_cmp_fwd =
   probe_module "r16_cmp_fwd"
     (":- predicate(p/1).\n\
@@ -2058,6 +2203,26 @@ let () =
              ("r17/count-signercaller-bound/matrix") >:: (fun _ ->
                run_matrix_raw "r17-count-signercaller-bound"
                  r17_count_signercaller_bound r16_signer_matrix);
+             (* N3 (lane 94 r19, review r16, ADDENDUM 13(2)): the
+                wild/fresh caller twins agree cell by cell. *)
+             ("r19/join2-twins") >:: (fun _ ->
+               run_wild_fresh_twins "r19-join2" r19_join2_wild r19_join2_fresh
+                 r19_join2_matrix);
+             ("r19/join2-derived-twins") >:: (fun _ ->
+               run_wild_fresh_twins "r19-join2d" r19_join2d_wild
+                 r19_join2d_fresh r19_join2_matrix);
+             ("r19/join3-twins") >:: (fun _ ->
+               run_wild_fresh_twins "r19-join3" r19_join3_wild r19_join3_fresh
+                 r19_join3_matrix);
+             ("r19/neg-twins") >:: (fun _ ->
+               run_wild_fresh_twins "r19-neg" r19_neg_wild r19_neg_fresh
+                 r19_neg_matrix);
+             ("r19/count-twins") >:: (fun _ ->
+               run_wild_fresh_twins "r19-count" r19_count_wild r19_count_fresh
+                 r19_count_matrix);
+             ("r19/sum-twins") >:: (fun _ ->
+               run_wild_fresh_twins "r19-sum" r19_sum_wild r19_sum_fresh
+                 r19_sum_matrix);
              ("r16/cmp-fwd/refusal") >:: (fun _ ->
                run_located_refusal_raw "r16-cmp-fwd" r16_cmp_fwd
                  ~code:"CLOG-E3103" ~var:None ~fragment:"not bound before this goal");

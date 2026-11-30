@@ -18,8 +18,8 @@
     zero/two/negative quantity, malformed mint); a direct
     `mints_exactly_one/2` call; a twin on the enrolled FC04 port
     (older residual route, minting) with identical verdicts;
-    check-time refusals (E3009 unbound / E3010 mistyped / E3017 arity)
-    and the lower-time atom refusal (E3103, as in G5). *)
+    check-time refusals (E3009 unbound / E3010 mistyped / E3017 arity;
+    E3014 bad hex and atoms at check time, r28). *)
 
 open OUnit2
 
@@ -419,7 +419,7 @@ let test_short_policy_refused _ =
 |}
         (String.make 55 '1')
   in
-  assert_equal ~msg:"short policy" "CLOG-E3011" (refusal_code ~label:"short" source)
+  assert_equal ~msg:"short policy" "CLOG-E3014" (refusal_code ~label:"short" source)
 
 let test_nonhex_policy_refused _ =
   let source =
@@ -431,7 +431,7 @@ let test_nonhex_policy_refused _ =
 |}
         (String.make 56 'g')
   in
-  assert_equal ~msg:"non-hex policy" "CLOG-E3011" (refusal_code ~label:"nonhex" source)
+  assert_equal ~msg:"non-hex policy" "CLOG-E3014" (refusal_code ~label:"nonhex" source)
 
 let test_integer_mint_refused _ =
   let source =
@@ -442,7 +442,10 @@ let test_integer_mint_refused _ =
   in
   assert_equal ~msg:"integer mint" "CLOG-E3010" (refusal_code ~label:"int" source)
 
-let test_atom_policy_refused_on_lowering _ =
+let test_atom_policy_refused_at_check _ =
+  (* R28: an atom at a currency-symbol position refuses at check time
+     (CLOG-E3014): atoms denote no ledger bytes, and the lowerer cannot
+     render them. *)
   let source =
     header
     ^ {|go(script_context(Tx, _, minting_script(_))) :-
@@ -450,7 +453,7 @@ let test_atom_policy_refused_on_lowering _ =
     mints_exactly_one(auth_policy, Mint).
 |}
   in
-  assert_equal ~msg:"atom policy" "CLOG-E3103"
+  assert_equal ~msg:"atom policy" "CLOG-E3014"
     (refusal_code ~label:"atom" source)
 
 let test_wrong_arity_refused _ =
@@ -573,10 +576,10 @@ let suite =
          "unbound policy refused E3009" >:: test_unbound_policy_refused;
          "unbound mint refused E3009" >:: test_unbound_mint_refused;
          "integer policy refused E3010" >:: test_integer_policy_refused;
-         "short policy refused E3011" >:: test_short_policy_refused;
-         "non-hex policy refused E3011" >:: test_nonhex_policy_refused;
+         "short policy refused E3014" >:: test_short_policy_refused;
+         "non-hex policy refused E3014" >:: test_nonhex_policy_refused;
          "integer mint refused E3010" >:: test_integer_mint_refused;
-         "atom policy refused E3103" >:: test_atom_policy_refused_on_lowering;
+         "atom policy refused E3014" >:: test_atom_policy_refused_at_check;
          "wrong arity refused E3017" >:: test_wrong_arity_refused;
          "prefix probe verdicts" >:: test_prefix_probe_verdicts;
          "prefix probe bytes" >:: test_prefix_probe_bytes;

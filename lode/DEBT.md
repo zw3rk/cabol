@@ -4552,6 +4552,25 @@ blocking:
   3212 at -O1 (review r11 measured). Single-field head over a 28-byte
   key still carries the pair_up/merge_pairs/narrow_count sort
   machinery; the future size pass can reconsider single-field heads.
+
+Lane 94 r22 (review r20 N2) entries — decided cause: the r19
+ADDENDUM 13(2) `_` freshening (a `_` actual is a real variable, so a
+`tx_output(_, A)`-shaped position now decodes and width-checks the
+28-byte payment-key field: one extra `unBData`, one
+`lengthOfByteString`, one `equalsInteger`; verdicts identical on all
+13 reviewer contexts). Cause is a decided correctness rule, not the
+ledger-context class, so the rise is listed, not blocking:
+
+- `tx_output(_, A)` probe shapes (16 programs, 64 cells, none in the
+  tracked corpus): fee +0.3..0.8% at default, +0.8..2.7% at -O1
+  (review r20 measured: `T/l94-count/review-r20/logs/fee-echo.log`;
+  corroborated on this tree — `q2_forward` compiles to exactly the
+  review's HEAD sizes, 1014 flat bytes default / 2920 -O1). The
+  tracked corpus is unaffected (only CU-214 moves, renumbering only).
+  A future size pass can drop the key decode when the position is
+  never read (e.g. keep `_` unfolded when the callee formal occurs
+  exactly once and is unread by aggregates/negation, as the reviewer
+  suggests).
 ## Name-case lane 69 (2026-11-11, branch family/name-case-20261111)
 
 ### DEBT-NAMECASE-R3-TYPE004-HOMONYM: validation type checker keys data names case-insensitively (open)
@@ -4912,3 +4931,36 @@ in `lode/GAPS.md` (2026-11-23 lane 88 r22 section); ADDENDUM 12(5)(6)
 ruling referenced there, not duplicated. Closes the DEBT-L88-FINAL-OPT
 retirement half: retirement is shipped, so the fee-classification item
 above stands as a pure measure-first optimisation track.
+lane 88 r11 section). Retirement stays disarmed until this closes.
+## CardaLog lane 94 r25 (2026-11-24, branch family/cardalog-count-20261114)
+### DEBT-L94-R25-PLAN: no locked `plan` route (open)
+**OPEN (recorded lane 94 r25; GAPS row GEN-9:2).** `cardalog plan` is not
+a locked command: locked modules refuse it with `CLOG-LOCKED-ROUTE`.
+General planning from a `.clog` policy is unavailable until a locked
+plan route lands. Close by adding the locked plan entry (or an explicit
+decision that planning stays off the locked surface) and re-pointing the
+GEN-9:2 cell.
+### DEBT-L94-R25-BARE-REDEEMER: no locked bare-bytes redeemer relation (removed false)
+**REMOVED (recorded lane 94 r25; removed lane 94 r27 B4).** The WO-K:8
+premise was false: `redeemer_as_bytes/2` is the locked bare-bytes
+redeemer spelling. No relation needs landing; the K-04 leg-order cell
+runs on the locked FC02 port in both orders.
+### DEBT-L94-R25-SMAP-ORIGIN: narrowing source-map attribution has no locked twin (open)
+**OPEN (recorded lane 94 r25; GAPS row B05:8+11).** Shared-`Ctx`-decode
+origin attribution survives only through the kept `Surface.compile` test
+helper, which the CLI must not reach. Close by re-establishing the B05:8
+and B05:11 pins against a locked module on `cardalog compile --map` if a
+locked validator ever needs shared-decode attribution in its `.uplc.map`.
+### DEBT-L94-R25-O1-SPELL: `-O1` single-dash spelling retired with the older CLI (fixed lane 94 r26)
+**FIXED (lane 94 r26, commit `909b6c9aa`).** The r25 finding stood for
+one round: none of the four hand-rolled CLIs accepted bare `-O1`
+(only CABOL's `Arg` did). `extract_optimization_flags`
+(`src/backend/backend_config.ml`) now accepts attached `-O0`/`-O1`/
+`-O2`/`-O3` (CABOL Arg parity), placed head-driven so `-o -O1` and
+`-- -O1` keep their old meanings; `-O4` still fails closed. Shared
+argv-only change: no codegen touched, all five languages'
+artifacts byte-identical (271-source sweep 542 cells 0 moves;
+12256-row ledgershape sweep 0 mismatches). Pinned in-tree in
+`test/cardalog/test_tooling_cli.ml` (`attached -O spelling`: each
+attached spelling byte-identical to its split twin, `-O4` unknown
+flag, bare `-O` exit 2).

@@ -75,3 +75,8 @@ Lane uncertainties for the reviewer: Syntax route check NOT run: the ask forbids
 
 Lane uncertainties for the reviewer: Two judgment calls for the controller: (1) PAS-21(3) prefers datum relocation for validator parameters, but relocation was impossible here — no asset-class or byte-string datum field type is declarable (PAS-15(10), only PaymentKeyHash/Integer evidenced) — so the parameter is dropped and disclosed rather than relocated or placeholdered; the 56-zero PaymentKeyHash placeholder alternative would misrepresent an asset class as a key hash. (2) Shell 4 over shell 3: the unit datum has no declarable content and shell 4 is the accepted CU-084 precedent for a wholly inexpressible spend policy. Program name PlutusAppsUseCaseTokenAccount derived per PAS-14 (ask did not pin it). Parse gate NOT run by this lane — work order forbids running parsers; controller verifies. Reviewer stays 'queued' per PAS-21(1).
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-152-plutus-apps-use-case-token-account agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=3/3 rejects=1/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-152-plutus-apps-use-case-token-account_battery.py.
+- Disclosure: Deployed ADA instance disclosed; accept-all spending discloses 0-value spend and non-unit datum rows, 1 minting row matched.

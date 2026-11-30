@@ -90,6 +90,7 @@ class CensusTests(unittest.TestCase):
         }
         for sid, path in oracle.items():
             self.assertEqual(id_map[path], sid)
+        self.assertIn("inventory=160", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -439,6 +440,7 @@ class CensusTests(unittest.TestCase):
         self.assertLess(len(law.MANIFEST.read_bytes()), 180000)
         # The census grows by about 16 lines for each source row in this
         # one-value-per-line layout. It currently owns 165 source rows. The guard is
+        # one-value-per-line layout. It currently owns 160 source rows. The guard is
         # here to stop the census bloating, not to freeze legitimate corpus
         # growth, so it tracks the corpus with margin rather than being removed.
         self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3900)
@@ -454,6 +456,9 @@ class CensusTests(unittest.TestCase):
             "PasCard": 21, "AdaBasic": 20, "Karda": 15, "CardaLog": 15,
         })
         self.assertEqual(live["frontend_total"], 71)
+        self.assertEqual(live["source_total"], 160)
+            "PasCard": 15, "AdaBasic": 14, "Karda": 15, "CardaLog": 22,
+        self.assertEqual(live["frontend_total"], 66)
         self.assertEqual(live["showcase_by_language"], {
             "PasCard": 45, "AdaBasic": 17, "Karda": 7, "CardaLog": 17,
         })
@@ -462,6 +467,7 @@ class CensusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):
             law.check_inventory_assertion(stale_cache, src)
         self.assertIn("total source rows: 165", law.report_text(stale_cache))
+        self.assertIn("total source rows: 160", law.report_text(stale_cache))
         self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"
@@ -633,8 +639,8 @@ class CensusTests(unittest.TestCase):
         relabeled_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-086" else role)]
-                for source_id, role in rows if source_id != "source-085"
+                             if source_id == "source-093" else role)]
+                for source_id, role in rows if source_id != "source-092"
             ])
         with self.assertRaisesRegex(
                 ValueError,
@@ -646,7 +652,7 @@ class CensusTests(unittest.TestCase):
         duplicate_manifest = mutate_cardalog_bindings(
             lambda rows: [
                 [source_id, ("action-dispatch"
-                             if source_id == "source-086" else role)]
+                             if source_id == "source-093" else role)]
                 for source_id, role in rows
             ])
         with self.assertRaisesRegex(

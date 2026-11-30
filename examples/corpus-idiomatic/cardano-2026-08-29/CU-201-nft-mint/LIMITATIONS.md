@@ -82,3 +82,27 @@ Lane uncertainties for the reviewer: Program name NftMint derived from the unit 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: zero kept (accept-all). Verdict battery pairs-6.json CU-201 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 - Lane 88 r19 (2026-11-22): the recorded-gap above is retired — gate r111 route sweep shows IMPROVE (the recorded parse-rejected prelock row now parses clean). Re-measured at HEAD (r19): `pascard parse` exit 0 (name: NftMint), `pascard check` exit 0, compiled at default (BE-UPLC-STRUCT-W warnings only). The ONE standing R1 blocker (the 64-hex TxId decoder, PASC-P5-E010 at 37:37 on the retired route) did not fire on the locked surface: the quoted 'abc123' literal compiled, and the pinned input ref matched it raw — the r19 pinned-pluc probe (default and -O1) accepted the minting singleton own-policy empty-token mint with the ('abc123', 0) input ref present, and rejected authority-absent, quantity-two, and spending-purpose contexts. Coverage row re-recorded parsed-clean/accepted with artifact_sha256 re-pinned to the lane-88 r2 rewrite bytes. Standing weakenings above (token name, whole-mint scope, occurrence semantics) persist.
+- Lane 88 r19 (2026-11-22): the recorded-gap above is retired — gate r111 route sweep shows IMPROVE (the recorded parse-rejected prelock row now parses clean). Re-measured at HEAD: `pascard parse` exit 0 (name: NftMint), `pascard check` exit 0, compiles at default (BE-UPLC-STRUCT-W warnings only). The ONE standing R1 blocker (the 64-hex TxId decoder, PASC-P5-E010 at 37:37 on the retired route) does not fire on the locked surface: the quoted 'abc123' literal compiles, and the pinned input ref matches it raw — r19 pinned-pluc probe (default and -O1) accepts the minting singleton own-policy empty-token mint with the ('abc123', 0) input ref present, and rejects authority-absent, quantity-two, and spending-purpose contexts. Coverage row re-recorded parsed-clean/accepted with artifact_sha256 re-pinned to the lane-88 r2 rewrite bytes. Standing weakenings above (token name, whole-mint scope, occurrence semantics) persist.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=8 accepts=1/1 rejects=5/7 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-201-nft-mint_battery.py.
+- Disclosure: Mint leg exact modulo foreign-policy entries; 3-byte authority-input leg dropped (E3014), both disclosed accept-more.
+
+## r31 (lane 94 r31, B6)
+- Class: PARTIAL, rows=13 accepts=2/2 rejects=9/11 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-201-nft-mint_battery.py (rewritten: reviewer 13-row table verbatim).
+- Change: count(tx_mint/3) total census added — foreign-policy entries now reject exactly as the source's whole-Value == rejects them (reviewer probe.log: row 8 closed). The r29 foreign-entry accept-more is RETIRED.
+- Disclosure: 3-byte authority-input leg still dropped (unspellable 3-byte txid; no reachable transaction carries it) — rows 2-3 disclosed accept-more. All other rows match.
+
+## r32 (lane 94, review r31 B2/ADDENDUM 16)
+- Class: FAITHFUL, rows=13 accepts=2/2 rejects=11/11 dflt_o1_agree=True.
+- Rewrite: the dropped authority leg is spelled — TX_ID/TX_IDX ride `:- param`
+  relations bound from the CU-201-nft-mint.params.json sidecar (SUB-PARAM-1; the
+  source's own 3-byte #abc123 placeholder as deployment configuration, never a
+  source literal, satisfying the ADDENDUM 12(8) txid-literal rule) and
+  input_authority_spent/3 over tx_info_inputs/2 pins the outref. Rows 2-3 now
+  reject on both sides; zero disclosed deltas remain. Residual: the builtin
+  succeeds on exactly one matching input while the source asks for some input
+  (ledger-impossible double-spend would under-accept); exact on every reachable
+  context.

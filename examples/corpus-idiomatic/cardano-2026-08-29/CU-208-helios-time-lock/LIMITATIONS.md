@@ -105,3 +105,21 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r31 (lane 94 r31, B6)
+- Class: FAITHFUL (was RECORDED-GAP E3102), rows=10 accepts=5/5 rejects=5/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-208-helios-time-lock_battery.py (10 rows read directly off validator.hl).
+- Change: sibling time_lock_datum_v1 installed next to the unit (E3102 retired); the pre-existing two-clause unit compiles unchanged, plus a -inf-lower owner clause (lower_is_neginf head match) rendering the NegInf -> false arm.
+- Note: +inf lower bound would take the source's beneficiary leg but no reachable transaction carries one (never satisfiable); unrendered, recorded in the unit header.
+
+## r32 (lane 94, review r31 B1)
+- Class: RECORDED-GAP (r31 FAITHFUL withdrawn), rows=0, refusal CLOG-E3102 at
+  CU-208-helios-time-lock.clog:80:1-80:39 (route compile; check passes, compile
+  refuses default and -O1).
+- Cause: the original Datum is a Helios 0.10.6 multi-field struct, lowered by the
+  pinned compiler to List [I lockUntil, B owner, B beneficiary] (validator.hl:3-7;
+  @hyperionbt/helios 0.10.6; Helios changelog 2022/11/25), not Constr. The r31
+  Constr-0 schema and its 10/10 rows ran on the wrong wire shape.
+- The locked surface has no positional list-datum destructure, so the list-datum
+  schema module time_lock_list_datum_v1 is unwritten; no artifact ships and
+  nothing here accepts what the original rejects. Battery retired.

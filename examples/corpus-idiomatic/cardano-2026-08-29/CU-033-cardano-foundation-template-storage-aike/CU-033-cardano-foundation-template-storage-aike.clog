@@ -1,3 +1,4 @@
+% REWRITE (lane 94 r29 batch 3): semantics-preserving repair of the repo artifact.
 % unit-id: CU-033-cardano-foundation-template-storage-aike
 % corpus-row: CC-0033
 % source-repo: cardano-foundation/cardano-templates
@@ -59,7 +60,8 @@
 % storage_datum_v1 carries the source RegistryDatum (storage/types.ak,
 % imported at storage.ak:6); the source never decodes the spent datum
 % (spend's _datum, storage.ak:11), so no head pattern uses it here.
-:- use_module(storage_datum_v1).
+% REWRITE: dropped unresolvable import for storage_datum_v1 (CLOG-E3102);
+% no code term references it (comment mentions only); reject-all posture unchanged.
 
 :- plutus(v3).
 :- export_validator(storage/1).

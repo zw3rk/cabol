@@ -73,7 +73,7 @@
 
 :- module(cu112_opshin_example_vesting, [vesting_claim/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(vesting_params_v1).
+:- use_module(vesting_datum_v1).
 
 :- plutus(v3).
 :- export_validator(vesting_claim/1).
@@ -86,7 +86,7 @@ vesting_claim(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(vesting_params(Beneficiary, Deadline))))
+                        just(vesting_datum(Beneficiary, Deadline))))
 ) :-
     tx_signer(TxInfo, Beneficiary),
     tx_validity_start(TxInfo, From),

@@ -67,3 +67,8 @@ Lane uncertainties for the reviewer: none open — the hash-tag decode, the off-
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.beneficiary) + StartsAtOrAfter(datum.deadline). Verdict battery pairs-2.json CU-112-opshin-example-vesting agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
 - Lane l88 r31 (2026-11-25): datum record declares the OpShin hash tag; battery rebuilt from the original's encoding (r31-batteries/CU-112.json, 10 rows: 4 accepts + 6 rejects).
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: FAITHFUL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-112-opshin-example-vesting_battery.py.
+- Disclosure: ADDENDUM 16 rewrite (batch copy): missing vesting_params_v1 swapped for shipped vesting_datum_v1, functor renamed; 6/6 rows agree with the pinned vesting.py.

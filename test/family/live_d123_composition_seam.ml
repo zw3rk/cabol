@@ -997,9 +997,12 @@ let expected_invalid_diagnostic ~language ~cell ~variant ~positive_source =
      no longer occur. Probed on all 10 karda routes. *)
   | "karda", _, _ -> Ok ("KARD-E2800", line, 1, line, 1)
   | "adabasic", _, _ -> Ok ("ABAS-E-UNSUPPORTED-CHAR", line, 1, line, 2)
-  | "cardalog", "fc00", "always-accept"
-  | "cardalog", "fc04", "nft-mint-one-shot" ->
-      Ok ("CLOG-RESIDUAL-SC", line, 1, line, 1)
+  (* Lane 94 r29: the fc00/fc04 CLOG-RESIDUAL-SC arm predates lane 91's
+     locked-module rewrites of both ports (on main 53da77f9c). A locked
+     module's trailing "@@@" mutant dies in the locked lexer, exactly like
+     every other locked cardalog port: probed CLOG-LC2-E-PARSE at the
+     mutant line, cols 1-1 for fc00, fc04 and fc01 alike. The stale arm is
+     removed so both fall through to the locked diagnostic. *)
   | "cardalog", _, _ ->
       Ok ("CLOG-LC2-E-PARSE", line, 1, line, 1)
   | _ ->

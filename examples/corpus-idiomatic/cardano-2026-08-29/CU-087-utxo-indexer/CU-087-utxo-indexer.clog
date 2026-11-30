@@ -76,9 +76,11 @@
 %   36; leftover pairs, source line 54; too many indices, source line
 %   109; leftover redeemers, source line 130) have no countable relation
 %   over inputs or redeemers.
-% Those are the whole bodies of both source functions, so the entry
-% clause carries the expressible subset: the spending-purpose boundary
-% head with the datum left polymorphic.
+% Those are the whole bodies of both source functions, so no clause
+% carries an expressible subset: any spending-purpose boundary head
+% with the datum left polymorphic (the former one-entry shell shape)
+% would accept every well-formed spending-purpose context, including
+% the datum-shape spends the pairing discipline would reject.
 %
 % Parameters (CLG-19, CLG-10): spending_script_hash, stake_script_hash,
 % indices, redeemers, spend_redeemer_coercer_and_stake_credential_extractor
@@ -101,16 +103,21 @@
 % ride in the context, the script hashes and callbacks remain documented
 % parameters, and the arity change is nominal, not semantic.
 %
-% Net acceptance relation (CLG-17): against the module itself (library
-% functions, no validator) there is no acceptance relation to compare;
-% against any consumer spending validator built on these helpers the
-% exported entry accepts a strict superset — strictly weaker, no leg
-% stronger — because the helpers reject on unmet pairing, ordering,
-% credential, or callback conditions while the shell accepts every
-% well-formed spending-purpose context. Recorded deviation, not a
-% silence. Locked-form artifact: accepted-pending-route per A6 (the
-% locked fixture itself fails today's check route; HARNESS.md baseline
-% 2026-09-22; route not exercised in-lane — the controller verifies).
+% Posture (CLG-17, whole-policy rung (b)): reject-all — export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the
+% CU-010/CU-016 whole-policy precedents). A bare-accept shell clause is
+% refused: it would accept every well-formed spending-purpose context,
+% including the datum-shape spends the helpers' pairing, ordering,
+% credential, and callback conditions reject. Net acceptance relation
+% (CLG-17): against the module itself (library functions, no validator)
+% there is no acceptance relation to compare; against any consumer
+% spending validator built on these helpers the entry accepts nothing
+% — strictly stronger, fail-closed against the inexpressible pairing
+% discipline (CLG-15), never a silent drop (A2). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails
+% today's check route; HARNESS.md baseline 2026-09-22; route not
+% exercised in-lane — the controller verifies).
 
 :- module(cu087_utxo_indexer, [one_to_one/1]).
 :- use_module(cardano_plutus_v3).
@@ -118,14 +125,11 @@
 :- plutus(v3).
 :- export_validator(one_to_one/1).
 
-% The head exposes the complete outer V3 path this library constrains: the
-% spending purpose of the calling validator. The spent output reference,
-% the TxInfo (whose inputs, outputs and redeemers the source walks with no
-% locked-surface relation), the calling validator's redeemer, and the
-% spent datum are named ignores, each checked by its enclosing schema
-% (LD-D1, CLG-05).
-one_to_one(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))
-).
+% No clause is given for one_to_one/1: the pairing shell is fail-closed
+% (see header) — the positional input/output walks, credential reads,
+% and callbacks both helpers require have no locked-surface spelling —
+% so the entry must have no solution for any context (LD-D1: no
+% solution rejects; the CU-010/CU-016 clauseless reject-all form). A
+% clause here would be a policy change: even a spending-purpose boundary
+% head alone would accept the datum-shape spends the helpers' pairing
+% discipline rejects.

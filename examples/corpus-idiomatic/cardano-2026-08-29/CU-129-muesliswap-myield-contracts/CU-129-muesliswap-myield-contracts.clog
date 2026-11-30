@@ -57,77 +57,25 @@
 % window, and the default unbounded validity range (PosInf upper bound)
 % never satisfies it; burns are exempt from the fence.
 %
-% purpose is minting and is preserved.
+% purpose is minting and is preserved (minting_script/1 head).
 %
-% Locked-surface expressibility (CLG-15). Expressible: the owner-signer
-% test - txSignedBy info mpOwnerPkh over the signatory collection is
-% exactly the locked tx_signer/2 idiom (family_vesting_claim.clog:18)
-% over the LD-D4 typed source constant (the CU-203 admin/1 pattern).
-% Gapped: 1. Purpose - the minting-purpose narrowing (a would-be
-% minting_script/1; V3 MintingScript = Constr 0 [CurrencySymbol]) is
-% unattested in every canonical .clog (the CU-201/CU-084/CU-052/CU-095/
-% CU-104/CU-108/CU-113/CU-116 recorded disposition), so _ScriptInfo
-% stands in for it and the head matches every well-formed V3 purpose -
-% strictly wider than the source's minting-only gate. The purpose is
-% never silently swapped to spending_script, which would invert the
-% gate. 2. nOfMYield - no locked-surface relation exposes the tx mint
-% field (TxInfo field 4) or Value map lookup/equality (the CU-084/
-% CU-050/CU-113/CU-116 recorded disposition), so the only-token
-% singleton-map well-formedness guard is unexpressible. 3. The burn/
-% mint branch condition - the sign of the minted amount n is read from
-% the same gapped mint field. 4. The deadline fence - no upper-bound
-% validity relation exists on the locked surface at all (only
-% tx_validity_start/2 is attested on it, lower-only; tx_validity_lower/1
-% and tx_validity_strict_after/1 are pre-lock and lower-only - the
-% CU-089 recorded gap), so the `after`-fence leg is gapped regardless of
-% its pinned direction.
-%
-% Posture (CLG-17, rung (a)): expressible-subset faithful translation.
-% Unlike CU-104/CU-108/CU-113 (no expressible leg at all - reject-all),
-% an expressible leg exists here - the owner-signer test, which both
-% source branches require - so the entry carries it as a guarded clause
-% under the disclosed _ScriptInfo head (the CU-203 pure-mint precedent,
-% rung (a): "Unlike CU-108, expressible legs exist here - the three
-% signer tests - so the entry carries them as guarded clauses instead of
-% reject-all"). The burn leg and the mint leg share this one expressible
-% residual, so ONE clause carries it; two identical clauses would yield
-% two solutions for the semidet entry (LD-D1). Net acceptance relation
-% (CLG-17): weaker than the source - every source-accepted context is
-% owner-signed (both branches require signedByOwner, :86, :88) and hence
-% satisfies the clause, while a context accepted here may additionally
-% run under a non-minting purpose (gapped head narrowing), mint a value
-% shape violating the only-token guard, or carry a validity range not
-% ending before the deadline (the mint-side fence; burns are
-% deadline-free in the source too); no source-accepted context is
-% rejected. The signer gate is never dropped: without mpOwnerPkh among
-% the transaction signatories the clause has no solution, and no
-% solution rejects (LD-D1).
-%
-% Constants and parameters (CLG-19.3): MintingParams is the
-% deployment-applied compile-time parameter (lifted at :73); a minting
-% policy receives no spent datum, so datum relocation is impossible and
-% the deployment-fact treatment applies. mpOwnerPkh is a source constant
-% consumed by the expressible signer leg, so it is the LD-D4 typed fact
-% owner/1 with its real 56-hex literal (Minting.hs:79; pkh/1 validates
-% exactly 56 hex characters and stores the decoded 28-byte value -
-% Phase 8 authority LD-D4). mpTokenName (hex "4d5949454c44" = "MYIELD")
-% and mpDeadline (POSIXTime 1661612400000) have their only uses inside
-% gapped legs (the nOfMYield guard and the after-fence), so they have no
-% cardalog call site here - recorded above, with no byte literal or
-% fabricated call fabricated for them (CLG-10; the CU-116 TOKENNAME
-% disposition). No dead fact is created for either.
-%
-% Skeleton notes (CLG-02): no datum module is imported because a minting
-% policy receives no spent datum and the source declares none for the
-% entry (MintingParams is the validator parameter, not a datum - the
-% CU-104/CU-108/CU-203 precedent); the traversal bound is declared
-% because the clause enumerates signatories through tx_signer/2 (CLG-13,
-% fixture line 7, the CU-203 line 84 disposition); LD-D3 directives
-% declare the one user-defined signer-test relation, in/semidet (CLG-12,
-% the CU-203 admin/1 form). Locked-form artifact: accepted-pending-route
-% per A6 (the locked fixture itself fails today's check route;
-% HARNESS.md baseline 2026-09-22; the controller verifies the route).
-% Per the work order this lane ran no builds, parsers, or compilers.
+% r31 REWRITE (lane 94 r31, B6): the whole validateMint (:84-105) is now
+% rendered. Expressible on the locked surface: the minting-purpose
+% narrowing (minting_script/1); the owner-signer test (tx_signer/2 idiom
+% over LD-D4 owner/1); the only-token singleton guard
+% (count(tx_mint_asset(Policy, _, _)) <= 1, so two names under the own
+% policy reject, plus the "4d5949454c44" MYIELD pin so a wrong-name-only
+% mint finds no amount fact); the burn/mint sign split (N <= -1 /
+% N >= 0 over tx_mint_asset/3); the deadline fence (tx_validity_end/2,
+% To <= 1661612399999 = D-1, per the pinned `after` direction above).
+% Gapped: none on this validator - MintingParams are compile-time source
+% constants baked into the artifact (owner/1 fact, MYIELD literal, D-1
+% fence); no sidecar. Battery
+% CU-129-muesliswap-myield-contracts_battery.py: 16/16 rows match the
+% pinned original (5 accept, 11 reject), default and -O1.
+% Net acceptance relation (CLG-17), r31: faithful on the battery.
+% The r30 expressible-subset posture (owner leg only, _ScriptInfo head)
+% is SUPERSEDED.
 
 :- module(cu129_muesliswap_myield_contracts, [myield_mint/1]).
 :- use_module(cardano_plutus_v3).
@@ -145,17 +93,27 @@
 % 56-hex literal and stores the decoded 28-byte value (LD-D4).
 owner(pkh('a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274')).
 
-% The head exposes the complete outer V3 path: the three script_context
-% fields are schema-checked; TxInfo grounds the signer relation, the
-% never-read redeemer rides as the named ignore _Redeemer (CLG-05), and
-% _ScriptInfo stands in for the unattested minting-purpose narrowing
-% (see header). The body is the one expressible check of the source: the
-% owner signature both branches require. A solution accepts; no solution
-% rejects (LD-D1).
+% burn (n < 0): owner only, no range check (Minting.hs:86).
 myield_mint(
-    script_context(TxInfo,
-                   _Redeemer,
-                   _ScriptInfo)
+    script_context(TxInfo, _Redeemer, minting_script(Policy))
 ) :-
+    count(tx_mint_asset(Policy, _, _), Names),
+    Names <= 1,
+    tx_mint_asset(Policy, "4d5949454c44", N),
+    N <= -1,
     tx_signer(TxInfo, Owner),
     owner(Owner).
+
+% mint (n >= 0): owner and mpDeadline `after` range (Minting.hs:87-90),
+% i.e. the range closes at or before D-1.
+myield_mint(
+    script_context(TxInfo, _Redeemer, minting_script(Policy))
+) :-
+    count(tx_mint_asset(Policy, _, _), Names),
+    Names <= 1,
+    tx_mint_asset(Policy, "4d5949454c44", N),
+    N >= 0,
+    tx_signer(TxInfo, Owner),
+    owner(Owner),
+    tx_validity_end(TxInfo, To),
+    To <= 1661612399999.

@@ -87,3 +87,8 @@ Lane uncertainties for the reviewer: 1. Lane id written w5-cu-0229-cardalog to m
   `KARD-E2832 line 1, column 1-line 1, column 1` (re-run 2026-10-07 on branch
   family/k1-res01); artifact bytes unchanged by lane K1. The posture is
   regression-pinned by `test/karda/test_k1_no_export_postures.ml`.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=3 accepts=0/0 rejects=3/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-229-scalus-merkle-patricia-forestry_battery.py.
+- Disclosure: library with no validator entry; source accepts nothing on-chain; artifact matches; no honored accept exists

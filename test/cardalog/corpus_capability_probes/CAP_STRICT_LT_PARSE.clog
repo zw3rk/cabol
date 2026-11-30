@@ -1,0 +1,17 @@
+% CAP probe: strict '<' integer comparison (covers CU-172 timeout fences).
+% Attempts exactly the claimed feature: From < Timeout over the validity start.
+:- module(cap_strict_lt, [cap_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(cap_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+cap_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    tx_validity_start(TxInfo, From),
+    From < 1929587625000.

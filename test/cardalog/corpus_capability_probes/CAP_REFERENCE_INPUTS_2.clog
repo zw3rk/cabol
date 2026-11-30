@@ -1,0 +1,11 @@
+% CAP-REFERENCE-INPUTS probe (lane 94 r29 shard 2): read the transaction
+% reference inputs (state-NFT lookup family, CU-060 pyth_state.find).
+% Expected: refusal (no reference-input accessor on the surface: only the
+% spent-input list tx_info_inputs/2 is attested).
+:- module(cap_reference_inputs, [probe_r/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_r/1).
+probe_r(script_context(Tx, _R, spending_script(_Ref, _D))) :-
+    tx_info_reference_inputs(Tx, Refs),
+    inputs_member(Refs, _I).

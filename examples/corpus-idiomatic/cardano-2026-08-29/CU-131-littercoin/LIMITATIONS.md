@@ -89,6 +89,7 @@ Lane uncertainties for the reviewer: Posture follows the CU-207/CU-210 precedent
 - No Value arithmetic (+, x(-1), /) on the locked surface: custody/mint/burn/withdrawal equalities ride own_value_custody/1, add_ada_rewards_minted/2, mint_littercoin_minted/3, burn_littercoin_burned/3.
 - No outputs-sent-to relation and no list indexing get(0)/get(1): merchant checks LCV17-LCV19 ride the clauseless burn_merchant_paid/3 carrier.
 - Redeemer-pattern clause heads are a recorded gap (CLG-15): the Burn payload {pkhBA, tnBA} stays inside burn_merchant_paid/3, disclosed rather than modeled as terms.
+- Spent-datum reads are Constr-only and fail on the true wire: datum_constr_tag/2 and datum_field_integer/3 lower to data_constr_tag/data_constr_field, which read a Constr Data value only (src/cardalog/locked_primitive.ml:55 — a non-constructor is a plain goal failure), and the locked surface has no positional list-datum destructure (probed: CAP-DATUM-LIST-FIELD). The source Datum is a bare List [adaAmount, lcAmount], so every datum-dependent leg fails closed; nothing here accepts what the original rejects.
 - get_ratio's truncated integer division and the source's lcAmount=0 behavior are preserved as written inside the Burn carrier, not re-derived.
 - Net acceptance is strictly stronger than the source (reject-via-carriers, CLG-17 rung b); the three clauses become complete spellings only once value-flow relations exist as route products.
 - Tag dispatch over tx_redeemer_constr and datum schema module littercoin_datum_v1 are pending-route; artifact is accepted-pending-route per A6 - no builds, parsers, or compilers were run per the work order (controller verifies).
@@ -133,3 +134,14 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
+- Re-verified on the locked compiler (agent-verify-w1w3 8-row table): value-flow/output-shape/value-math unspellable; merchant key in redeemer payload; no output index.
+
+## r32 (lane 94, review r31 B1 sweep)
+- Gapdemo wire fix: the fed datum is now List [adaAmount, lcAmount], the true
+  Helios 0.12.x multi-field struct encoding (lley154/littercoin pins
+  @hyperionbt/helios 0.12.12; 2022/11/25 changelog). The r31 Constr-0
+  declaration and fed rows were the same B1 class as CU-208/CU-204.
+  REJECT-ALL preserved (5 rows, disclosed=3).

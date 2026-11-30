@@ -76,24 +76,30 @@
 %    two-argument :50) are higher-order - no Horn spelling (call/1
 %    excluded, CLG-15) - so the delegated per-call policy is
 %    unrepresented.
-% Those six are the whole body of all three functions, so the entry
-% clause carries the expressible subset: the spending-purpose boundary
-% head with the datum left polymorphic (the CU-084/CU-085 entry shape).
+% Those six are the whole body of all three functions, so no clause
+% carries an expressible subset: any spending-purpose boundary head with
+% the datum left polymorphic (the former CU-084/CU-085 entry shape) would
+% accept every well-formed spending-purpose context, including the bare
+% spends every gate rejects for the missing Withdraw coupling.
 %
-% Posture (CLG-17): the source module defines no acceptance relation of
-% its own - it is an interface instantiated by a caller's parameters and
-% callbacks (the CU-084/CU-085/CU-086 library disposition, same pinned
-% repo and commit) - so reject-all is not taken. Net acceptance relation
-% (CLG-17): the exported entry accepts every well-formed spending-purpose
-% context - strictly WEAKER than the source gates, which additionally
-% required a Withdraw-purpose redeemer at the given index for the given
-% staking validator hash (validate_withdraw), the matching withdrawal
-% credential and the withdrawn amount fed to the callback
-% (validate_withdraw_with_amount), or the staking credential's presence
-% in the withdrawals (validate_withdraw_minimal) - and the withdrawal
-% half is not rendered at all, since no attested purpose constructor
-% carries it. The widening is a recorded capability gap (CLG-15), never a
-% silent drop (A2).
+% Posture (CLG-17, whole-policy rung (b)): reject-all — the source
+% module defines no acceptance relation of its own - it is an interface
+% instantiated by a caller's parameters and callbacks (the
+% CU-084/CU-085/CU-086 library disposition, same pinned repo and
+% commit) - and every gate additionally required a Withdraw-purpose
+% redeemer at the given index for the given staking validator hash
+% (validate_withdraw), the matching withdrawal credential and the
+% withdrawn amount fed to the callback (validate_withdraw_with_amount),
+% or the staking credential's presence in the withdrawals
+% (validate_withdraw_minimal). A spending-shell clause is refused: it
+% would accept the bare spending contexts the gates reject, while the
+% withdrawal half is not rendered at all, since no attested purpose
+% constructor carries it (the CU-010/CU-016 whole-policy precedents).
+% Net acceptance relation (CLG-17): strictly stronger than the source
+% gates — every context rejects where a coupled spend would be
+% accepted, and nothing is accepted where the gates reject. The
+% narrowing is fail-closed against the inexpressible coupling
+% (CLG-15), never a silent drop (A2).
 %
 % Parameters (CLG-19.3): withdraw_script_hash (ScriptHash, :28/:45/:70),
 % withdraw_redeemer_index (:30/:47), withdrawal_index (:49/:72), and the
@@ -131,17 +137,10 @@
 :- plutus(v3).
 :- export_validator(validate_withdraw/1).
 
-% The head exposes the complete outer V3 path the spending half
-% constrains: the calling validator's purpose, spending (source :19).
-% The TxInfo (whose redeemers and withdrawals fields the source reads
-% with no locked-surface relation, source :33/:48, utils.ak:23), the
-% calling validator's redeemer (whose payload supplies the indices in
-% the pinned example, validators/examples/stake-validator.ak:30/:32),
-% the spent output reference, and the spent datum are named ignores,
-% each checked by its enclosing schema (LD-D1, CLG-05). A solution
-% accepts; no solution rejects (LD-D1).
-validate_withdraw(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))
-).
+% No clause is given for validate_withdraw/1: the spending half is
+% fail-closed (see header) — the Withdraw coupling every gate requires
+% has no locked-surface spelling — so the entry must have no solution
+% for any context (LD-D1: no solution rejects; the CU-010/CU-016
+% clauseless reject-all form). A clause here would be a policy change:
+% even a spending-purpose boundary head alone would accept the bare
+% spends the source gates reject for the missing coupling.

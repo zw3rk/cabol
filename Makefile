@@ -238,6 +238,7 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	# below stay for the historical record and are not part of `make test`.
 	@$(MAKE) --no-print-directory test-phase8-action-ledger
 	@$(MAKE) --no-print-directory test-plutus-v3-abi-pin
+	@$(MAKE) --no-print-directory test-cardalog-corpus-ledger
 	@$(MAKE) --no-print-directory test-locked-surface-write-acl
 	@dune test
 	# H6: recompile+diff the Cardano golden UPLC corpus. Sourcemap goldens
@@ -266,6 +267,10 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	@$(MAKE) --no-print-directory test-cost-unit
 	@dune build @install
 	@$(MAKE) --no-print-directory test-adabasic-corpus-records-reverify
+	# Lane 94 r31 B7: the corpus release gate runs the LIVE reverify, not
+	# only the static --check. The checker refuses without the sha-verified
+	# originals cache (no silent network fetch). Slow (~50 min); keep last.
+	@$(MAKE) --no-print-directory test-cardalog-corpus-ledger-reverify
 	@$(MAKE) --no-print-directory test-cost-fixture-matrix
 	@$(MAKE) --no-print-directory test-cost-rewarding-accept
 	@$(MAKE) --no-print-directory test-cost-unchecked-user-matrix
@@ -310,6 +315,15 @@ generate-plutus-v3-abi-pin: ## Regenerate the locked Plutus V3 boundary pin
 test-plutus-v3-abi-pin: ## Check the locked Plutus V3 boundary pin and local layout constants
 	@python3 -m unittest -q scripts/test/family/test_plutus_v3_abi_pin.py
 	@python3 scripts/test/family/check_plutus_v3_abi_pin.py
+
+test-cardalog-corpus-ledger: ## Check the CardaLog ADDENDUM 16 corpus ledger (pins, tallies, wire cites, gaps)
+	@timeout 300 python3 scripts/test/family/check_cardalog_corpus_records.py --check
+
+generate-cardalog-corpus-ledger: ## Regenerate the CardaLog corpus tallies + RELEASE-NOTES table
+	@timeout 300 python3 scripts/test/family/check_cardalog_corpus_records.py --regen
+
+test-cardalog-corpus-ledger-reverify: ## Live re-verify every corpus battery, refusal, probe, and cite (slow)
+	@CARDALOG_ORIG_DIR=$${CARDALOG_ORIG_DIR:-/Users/angerman/Projects/zw3rk/cabol/.controller/l94-count/r29/orig-cache} timeout 3000 python3 scripts/test/family/check_cardalog_corpus_records.py --reverify
 
 test-locked-surface-write-acl: ## Check exact first-package ownership and worktree separation
 	@python3 -m unittest -q scripts/test/family/test_locked_surface_write_acl.py
@@ -759,6 +773,10 @@ test-cardalog: ## Run cabol.cardalog prototype smoke (Gate 4) + examples compile
 	@echo "Running CardaLog smoke tests (test/cardalog)..."
 	@OUNIT_RUNNER=sequential dune build -j 1 @test/cardalog/runtest --force
 	@$(MAKE) --no-print-directory examples-cardalog
+
+test-cardalog-purpose-evidence: ## Lane 94 r26 ADDENDUM 12(4) per-purpose evidence on authentic V3 encodings
+	@echo "Running CardaLog per-purpose evidence (release CLI + pinned pluc)..."
+	@DUNE_CACHE=disabled OUNIT_RUNNER=sequential dune exec -j 1 test/cardalog/test_purpose_evidence.exe --force
 
 .PHONY: cardalog
 cardalog: ## Build the cardalog CLI (public_name cardalog; also via make install)

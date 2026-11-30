@@ -92,3 +92,18 @@ Lane uncertainties for the reviewer: PaymentChannelV1 is not a file I read or wr
 
 Lane uncertainties for the reviewer: (r32 correction: the shipped TearDown renders the either-party authorization as the `or` disjunction it is — single-signer rows acc-teardown-distinct-alice-signed, acc-teardown-bob-signed-split-outputs accept; the retired reading below chose CU-017's both-signatures fail-closed over the CU-208/CU-008 one-arm form; both are sanctioned, and I picked the symmetric one because both parties are real datum fields (no sentinel asymmetry as in CU-008 Timeout); the liveness loss is disclosed. ValuePaidToAtLeast reads the source's lovelace-only output summing as a lovelace floor (CU-097 Integer precedent), the same reading sibling W2 artifacts use. The parse gate was NOT run: the ask forbids parser/compiler execution; route-parse conformance is by construction from the accepted CU-008 shell-2 shape, and the controller verifies.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), SignedBy(pubkeyhash_alice), SignedBy(pubkeyhash_bob); 2-arm constr dispatch. Verdict battery pairs-4.json CU-106 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=2/2 rejects=3/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-106-opshin-example-micropayments_battery.py.
+- Disclosure: TearDown honored with floor outputs; missing-floor weakening disclosed; Micropayments fail-closed (ed25519 unbuildable).
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
+- Rewrite: both TearDown clauses gain single-output-cover floors
+  (tx_output_lovelace/2 per party at or above its datum balance, source
+  :91-106), closing the r31 missing-floor over-accept. The guard is strictly
+  stronger than the source, which sums lovelace across all outputs per
+  credential: split payouts accept there and reject here (disclosed
+  under-accept direction). The Micropayments leg stays fail-closed
+  (ed25519/nonce/continuation inexpressible as before).

@@ -10,15 +10,15 @@
     rejects; a mismatch or an absent authority fails the goal
     fail-closed). The `authority_spent/2` clause mirrors the older
     `authority_spent("64-hex", idx)` spelling over the transaction
-    context, and the 64-hex literal rule (G3/E3011) carries the txid bytes.
+    context, and the 64-hex literal rule (G3, r28 CLOG-E3014) carries the txid bytes.
 
     Cells: locked accept/reject at default and -O1 through the pinned
     pluc binary (authority present among decoys, absent, wrong txid,
     wrong index, double spend, malformed input); a direct
     `input_authority_spent/3` call; a twin on the enrolled FC04 port
     (older residual route, minting) with identical verdicts; check-time
-    refusals (E3009 unbound, E3010 mistyped, E3017 arity, E3011 bad hex)
-    and the lower-time atom refusal (E3103, as in G5). Every locked
+    refusals (E3009 unbound, E3010 mistyped, E3017 arity; E3014 bad hex
+    and atoms at check time, r28). Every locked
     reject carries its kind pin (N9: count misses fire the script error
     term, the malformed walk faults). *)
 
@@ -378,7 +378,9 @@ let test_integer_txid_refused _ =
   in
   assert_equal ~msg:"integer txid" "CLOG-E3010" (refusal_code ~label:"int" source)
 
-let test_atom_txid_refused_on_lowering _ =
+let test_atom_txid_refused_at_check _ =
+  (* R28: an atom at a txid position refuses at check time (CLOG-E3014):
+     atoms denote no ledger bytes, and the lowerer cannot render them. *)
   let source =
     header
     ^ {|go(script_context(Tx, _, spending_script(_, _))) :-
@@ -386,7 +388,7 @@ let test_atom_txid_refused_on_lowering _ =
     input_authority_spent(Ins, auth_tx, 0).
 |}
   in
-  assert_equal ~msg:"atom txid" "CLOG-E3103"
+  assert_equal ~msg:"atom txid" "CLOG-E3014"
     (refusal_code ~label:"atom" source)
 
 let test_short_txid_refused _ =
@@ -399,7 +401,7 @@ let test_short_txid_refused _ =
 |}
         (String.make 63 '1')
   in
-  assert_equal ~msg:"short txid" "CLOG-E3011" (refusal_code ~label:"short" source)
+  assert_equal ~msg:"short txid" "CLOG-E3014" (refusal_code ~label:"short" source)
 
 let test_nonhex_txid_refused _ =
   let source =
@@ -411,7 +413,7 @@ let test_nonhex_txid_refused _ =
 |}
         (String.make 64 'g')
   in
-  assert_equal ~msg:"non-hex txid" "CLOG-E3011"
+  assert_equal ~msg:"non-hex txid" "CLOG-E3014"
     (refusal_code ~label:"nonhex" source)
 
 let test_wrong_arity_refused _ =
@@ -451,9 +453,9 @@ let suite =
          "older twin double spend rejects" >:: test_twin_double;
          "unbound txid refused E3009" >:: test_unbound_txid_refused;
          "integer txid refused E3010" >:: test_integer_txid_refused;
-         "atom txid refused E3103" >:: test_atom_txid_refused_on_lowering;
-         "short txid refused E3011" >:: test_short_txid_refused;
-         "non-hex txid refused E3011" >:: test_nonhex_txid_refused;
+         "atom txid refused E3014" >:: test_atom_txid_refused_at_check;
+         "short txid refused E3014" >:: test_short_txid_refused;
+         "non-hex txid refused E3014" >:: test_nonhex_txid_refused;
          "wrong arity refused E3017" >:: test_wrong_arity_refused;
        ]
 

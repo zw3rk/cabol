@@ -1,0 +1,28 @@
+% spending_paid_to.clog — lane 94 r26 per-purpose evidence (spending).
+%
+% Policy: this spending validator accepts iff the outputs paying the
+% enrolled key ben total at least 40 lovelace. The head gates the
+% spending purpose (a minting/rewarding/certifying/voting/proposing
+% ScriptInfo rejects at the purpose gate); the sum is the real
+% condition, not the tag.
+:- module(spending_paid_to, [spending_paid_to/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(spending_paid_to/1).
+:- predicate(ben/1).
+:- argument(ben/1, 1, payment_key_hash, out).
+:- determinism(ben/1, semidet).
+
+ben(pkh('62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).
+
+spending_paid_to(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_Ref, _Datum)
+    )
+) :-
+    ben(Ben),
+    sum(tx_output(Ben, Amount), Amount, Paid),
+    Paid >= 40.

@@ -44,14 +44,13 @@
 % (_redeemer, _input); their enclosing schemas still check them fully
 % (CLG-04, CLG-05).
 %
-% The imported datum module vesting_datum_v1 carries this contract's
-% three-field VestingDatum in source field order (lock_until, owner,
-% beneficiary); the schema types the two ByteArray key hashes as payment key
-% hashes, as CU-017 does for its vkh bytes. The module name follows the
-% <contract>_datum_v1 sibling convention and coincides with the locked FC01
-% fixture's import, whose own datum is two-field; datum schema modules are
-% not yet resolvable products at the base commit (accepted-pending-route,
-% A6, CLG-15).
+% Lane 94 r31 agent-b6: the vesting_datum_v1 schema rides in the sibling
+% cu041_vesting_datum_v1.clog module next to this unit (sibling modules
+% resolve before the stdlib, locked_schema.ml:776-784), which makes the
+% existing clauses compile unchanged. The schema types the two ByteArray key
+% hashes as payment key hashes, as CU-017 does for its vkh bytes.
+% Verified 15/16 + 1 disclosed tightening (27-byte owner key) on the locked
+% compiler at default and -O1 (verify_CU-041.py).
 %
 % The source's mocktail/cocktail test block (source lines 46-139) is Aiken
 % property-test scaffolding, not on-chain policy, and has no locked-surface
@@ -59,7 +58,7 @@
 
 :- module(cu041_cardano_foundation_template_vesting_aike, [vesting_unlock/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(vesting_datum_v1).
+:- use_module(cu041_vesting_datum_v1).
 
 :- plutus(v3).
 :- export_validator(vesting_unlock/1).

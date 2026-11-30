@@ -52,6 +52,17 @@ type call_arg =
   | A_atom of string
   | A_pkh of string
 
+(* Lane 94 r18 (ADDENDUM 11): one recorded variable occurrence in a
+   counted/negated goal. [current] is the name in the goal as it
+   stands (renamed by each call-site inline); [source] is the surface
+   name at check time, which the diagnostic reports; [span] is the
+   source span of the surface occurrence. *)
+type var_span = {
+  current : string;
+  source : string;
+  span : Syntax.span;
+}
+
 type call_kind =
   | K_imported of Locked_core.signature
   | K_declared of Locked_core.signature
@@ -90,10 +101,19 @@ type goal =
       value : call_arg option;
       result : string;
       span : Syntax.span;
+      (* Lane 94 r18 (ADDENDUM 11): the source span of each named
+         variable occurring in the counted goal (in argument order,
+         first occurrence wins; the sum value selector appended after
+         the inner arguments). The lowerer reports the variable
+         occurrence itself, so the checker records it here;
+         [rewrite_goal] renames the keys alongside the goal. *)
+      var_spans : var_span list;
     }
   | G_not of {
       inner : goal;
       span : Syntax.span;
+      (* Lane 94 r18 (ADDENDUM 11): as above, for the negated goal. *)
+      var_spans : var_span list;
     }
 
 type clause = {

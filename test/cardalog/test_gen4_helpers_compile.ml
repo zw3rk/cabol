@@ -224,22 +224,68 @@ let test_helper_signed_ok_compiles_and_evals_signer _ =
        (Eval_reference.evaluate_validator_with_data arts
           (signer_ctx ~signatories:[ "payee" ])))
 
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the typed helper route is
+    retired. The helper *policy* (signer-gated allow-list) moves to a
+    locked module: the [signed/2] helper threads [TxInfo] (locked
+    [tx_signer/2] takes [(tx_info, key)]) and [payee] is called after
+    [signed] binds [X], satisfying the [in]-mode flow per LD-D3. *)
+let helper_locked_source =
+  ":- module(helper_signer, [ok/1]).\n\
+   :- use_module(cardano_plutus_v3).\n\
+   \n\
+   :- plutus(v3).\n\
+   :- export_validator(ok/1).\n\
+   :- traversal_bound(tx_signer/2, signatories_of(1)).\n\
+   :- predicate(payee/1).\n\
+   :- argument(payee/1, 1, payment_key_hash, in).\n\
+   :- determinism(payee/1, semidet).\n\
+   :- predicate(signed/2).\n\
+   :- argument(signed/2, 1, tx_info, in).\n\
+   :- argument(signed/2, 2, payment_key_hash, out).\n\
+   :- determinism(signed/2, semidet).\n\
+   \n\
+   payee(pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')).\n\
+   \n\
+   signed(TxInfo, X) :- tx_signer(TxInfo, X).\n\
+   \n\
+   ok(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-\n\
+       signed(TxInfo, X),\n\
+       payee(X).\n"
+
+let locked_arts ~label source =
+  match Locked_lower.compile ~filename:(label ^ ".clog") source with
+  | Error error -> assert_failure (label ^ ": locked refused " ^ error.code)
+  | Ok lowered -> (
+      match lowered.Locked_lower.outcome.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": locked lowering produced no artifacts"))
+
 let test_cli_compile_file_owns_helper_source _ =
-  with_temp_pair ~prefix:"cardalog-gen4-cli-helper-" helper_source
+  with_temp_pair ~prefix:"cardalog-gen4-cli-locked-" helper_locked_source
     (fun input output ->
+      write input helper_locked_source;
       let status, stdout, stderr =
         run_cli [ "compile"; input; "-o"; output ]
       in
       assert_equal
-        ~msg:("CLI compile FILE -o must succeed: stdout=" ^ stdout ^ " stderr="
-       ^ stderr)
+        ~msg:("CLI compile locked helper must succeed: stdout=" ^ stdout
+       ^ " stderr=" ^ stderr)
         0 status;
       assert_bool "CLI compile FILE emitted UPLC" (Sys.file_exists output);
       let uplc = read output in
       assert_bool "CLI UPLC is nonempty" (String.length (String.trim uplc) > 0);
       assert_bool "CLI UPLC embeds decoded 56-hex" (includes uplc a1_hex);
       assert_bool "CLI must not require --flagship"
-        (not (includes (stdout ^ stderr) "--flagship")))
+        (not (includes (stdout ^ stderr) "--flagship")));
+  let arts = locked_arts ~label:"helper-locked" helper_locked_source in
+  assert_bool "28-byte payee accepts after helper unfold"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (signer_ctx ~signatories:[ a1 ])));
+  assert_bool "teaching atom rejects"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (signer_ctx ~signatories:[ "payee" ])))
 
 let test_go_paid_sum_without_helper_still_compiles _ =
   let arts = assert_arts ~label:"go-paid" go_paid_source in

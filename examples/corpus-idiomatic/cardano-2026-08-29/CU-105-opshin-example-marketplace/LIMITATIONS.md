@@ -33,9 +33,9 @@ Lane uncertainties for the reviewer: VENDOR is typed to the Address shape (TAG 0
 
 ## cardalog
 
-- check_single_utxo_spent (source 41-47, applied to both legs at line 68) is inexpressible: no own-address or input-enumeration relation on the locked surface (CU-094 precedent) - dropped, recorded gap (CLG-15).
-- Buy's check_paid (source 32-38: some single output >= price lovelace to the vendor address) is inexpressible: no output/value relation or aggregate attested on the locked surface - dropped, recorded gap (CLG-15).
-- Net acceptance relation (CLG-17): weaker than the source - strict superset on both legs; Buy accepts tag+datum only, Unlist adds the owner signature but still drops the single-UTxO precondition.
+- check_single_utxo_spent (source 41-47, applied to both legs at line 68) approximated (r31) by the own payment credential: own_script_hash/1 plus count(tx_input_value_at_script/4) <= 1 — a spend always carries its own input, so <= 1 is == 1 here; a sibling-credential second input rejects. Exact on the battery.
+- Buy's check_paid (source 32-38: some single output >= price lovelace to the whole vendor address) fail-closed (r35): the whole Buy leg is dropped — no clause selects buy_tag(0). The r31 pubkey read and the r34 script-hash read each admitted shapes the source's whole-address == rejects (battery row 9, review-r34 Z1); the whole-address comparison is inexpressible (CLG-15). Disclosed liveness loss: honest buys (battery Rows 1 and 11) reject.
+- Net acceptance relation (CLG-17), r35: buy strictly stronger (rejects every context); unlist exact with the own-credential single-UTxO count — the artifact accepts nothing the source rejects (zero over-accepts).
 - Redeemer tag dispatch over tx_redeemer_constr + tag facts is the FC05/FC06 idiom, pending-route on the locked surface (CLG-15); artifact is accepted-pending-route (A6).
 - Datum module listing_datum_v1 is not a resolvable product at the base commit; the datum schema is carried by the import and the clause-head pattern only (CLG-15, A6).
 - Vendor typed as address (whole-address equality, source line 36), not reduced to a payment key hash; the surface exposes no address-consuming relation, so Vendor stays a named ignore - no silent retyping.
@@ -128,3 +128,9 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r35 (lane 94 r35, review-r34 B2)
+- Class: PARTIAL, rows=12 accepts=1/3 rejects=9/9 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-105-opshin-example-marketplace_battery.py (review-r34 probe rows Z1-Z3 added as rows 10-12).
+- Change: whole Buy leg dropped fail-closed (the r34 script-hash leg read only the 28-byte hash, so a payout to the vendor script hash without its staking credential accepted here while the source's whole-Address == rejects, Z1; whole-address comparison inexpressible) — no clause selects buy_tag(0).
+- Disclosure: honest buys Rows 1 (pubkey-vendor) and 11 (script-vendor whole address) are disclosed under-accepts; Rows 2, 3, 5-10 and 12 match and Row 4 (owner unlist) is the honored accept.

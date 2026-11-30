@@ -397,6 +397,27 @@ let test_non_integer_value_is_refused _ =
 (* ------------------------------------------------------------------ *)
 (* 6. CLI surfacing (through Cardalog_tooling.compile_bounded_auth_    *)
 (*    structured — the exact entry cardalog_main calls)                *)
+(*                                                                     *)
+(* Lane 94 r25: the locked_module builder lives in section 7 below;   *)
+(* the locked-module constructors the CLI cells need are defined here *)
+(* (OCaml compiles top-down) and reused by section 7.                  *)
+
+let locked_module_here ?(param_directive = ":- param(fee_pkh/1).") ?(extra = "") ?(claim =
+    "claim(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, just(d(D))))) :-\n    fee_pkh(Required),\n    tx_signer(TxInfo, Required),\n    D > 0.") name
+  =
+  Printf.sprintf
+    ":- module(%s, [claim/1]).\n:- use_module(cardano_plutus_v3).\n:- plutus(v3).\n:- export_validator(claim/1).\n%s\n%s\n%s\n"
+    name param_directive extra claim
+
+(* Lane 94 r25: the locked no-param module the CLI sidecar cells run on
+   (probed: cardalog check exits 0). *)
+let locked_noparam () =
+  locked_module_here "r4p1l_cli_noparam" ~param_directive:""
+    ~claim:
+      "claim(script_context(TxInfo, _Redeemer, _ScriptInfo)) :-\n\
+      \    tx_signer(TxInfo, Key)."
+
+(* ------------------------------------------------------------------ *)
 
 let cli_compile ?params_sidecar ~input_file () =
   match T.compile_bounded_auth_structured ~params_sidecar ~input_file with
@@ -411,33 +432,41 @@ let cli_compile_file ?(source = "payment(10).\npayment(20).\n") ?sidecar_json ()
   (match sidecar with Some path -> delete_temp path | None -> ());
   result
 
+(* Lane 94 r25 (ADDENDUM 12(3)(7)): the CLI param cells ran on
+   non-locked sources, so the retirement gate fired before sidecar
+   binding. They now run on locked modules (the sidecar contract is
+   route-independent); only the A6 canonical-PARAM cell pins the
+   retirement itself. [locked_noparam] is defined after the
+   [locked_module] helper below. *)
+
 let test_cli_be_param_arity_for_program_without_params _ =
-  match cli_compile_file ~sidecar_json:sidecar_25 () with
+  match cli_compile_file ~source:(locked_noparam ()) ~sidecar_json:sidecar_25 () with
   | Some failure ->
       assert_equal ~msg:"CLI surfaces BE-PARAM-ARITY" "BE-PARAM-ARITY" failure.code;
       assert_bool "count refusal is final" (failure.phase = T.Phase_parse)
   | None -> assert_failure "expected the CLI compile to refuse the sidecar"
 
 let test_cli_be_param_sidecar_malformed_json _ =
-  match cli_compile_file ~sidecar_json:"{not json" () with
+  match cli_compile_file ~source:(locked_noparam ()) ~sidecar_json:"{not json" () with
   | Some failure ->
       assert_equal ~msg:"CLI surfaces BE-PARAM-SIDECAR" "BE-PARAM-SIDECAR" failure.code
   | None -> assert_failure "expected the CLI compile to refuse the malformed sidecar"
 
 let test_cli_be_param_data_bad_cbor _ =
   match
-    cli_compile_file ~sidecar_json:{|{"params":[{"name":"x","data":"zz"}]}|} ()
+    cli_compile_file ~source:(locked_noparam ())
+      ~sidecar_json:{|{"params":[{"name":"x","data":"zz"}]}|} ()
   with
   | Some failure ->
       assert_equal ~msg:"CLI surfaces BE-PARAM-DATA" "BE-PARAM-DATA" failure.code
   | None -> assert_failure "expected the CLI compile to refuse the non-Data value"
 
 let test_cli_be_param_name_unknown_on_compiling_program _ =
-  (* always_accept compiles on the CLI (a cardano policy leg) and declares
-     no parameters: the sidecar's entry is refused at the CLI edge. *)
+  (* The locked no-param module compiles clean (probed: cardalog check
+     exit 0); a sidecar entry for a ghost name is refused at the CLI edge. *)
   match
     cli_compile_file
-      ~source:"always_accept.\n"
+      ~source:(locked_noparam ())
       ~sidecar_json:{|{"params":[{"name":"ghost","data":"01"}]}|}
       ()
   with
@@ -448,20 +477,22 @@ let test_cli_be_param_name_unknown_on_compiling_program _ =
   | None -> assert_failure "expected the CLI compile to refuse the unknown name"
 
 let test_cli_canonical_param_route_refusal _ =
+  (* Lane 94 r25: CLOG-CANONICAL-PARAM no longer exists in src/; the old
+     PARAM spelling is a non-locked source and retires at 1:1. The A6
+     posture itself survives on the locked :- param audit cells. *)
   match cli_compile_file ~source:param_src ~sidecar_json:sidecar_25 () with
   | Some failure ->
-      assert_equal ~msg:"CLI route boundary for canonical PARAM sources"
-        "CLOG-CANONICAL-PARAM" failure.code;
-      assert_equal ~msg:"refusal located at the PARAM line" 3
+      assert_equal ~msg:"retired PARAM spelling code" "CLOG-SURFACE-RETIRED" failure.code;
+      assert_equal ~msg:"refusal located at 1:1" 1
         failure.span.Cabol_cardalog.Syntax.start_pos.Cabol_cardalog.Syntax.line;
-      assert_bool "the refusal names the A6 posture"
-        (contains_substring failure.message "accepted-pending-route")
+      assert_bool "no artifact on refusal"
+        (failure.phase = T.Phase_parse)
   | None ->
       assert_failure "canonical PARAM sources must not compile through the CLI"
 
 let test_cli_empty_sidecar_is_a_noop _ =
   match
-    cli_compile_file ~source:"always_accept.\n" ~sidecar_json:{|{"params":[]}|} ()
+    cli_compile_file ~source:(locked_noparam ()) ~sidecar_json:{|{"params":[]}|} ()
   with
   | None -> ()
   | Some failure ->
@@ -470,12 +501,9 @@ let test_cli_empty_sidecar_is_a_noop _ =
 (* ------------------------------------------------------------------ *)
 (* 7. Locked surface: :- param(name/1). on the check route             *)
 
-let locked_module ?(param_directive = ":- param(fee_pkh/1).") ?(extra = "") ?(claim =
-    "claim(script_context(TxInfo, _Redeemer, spending_script(_TxOutRef, just(d(D))))) :-\n    fee_pkh(Required),\n    tx_signer(TxInfo, Required),\n    D > 0.") name
-  =
-  Printf.sprintf
-    ":- module(%s, [claim/1]).\n:- use_module(cardano_plutus_v3).\n:- plutus(v3).\n:- export_validator(claim/1).\n%s\n%s\n%s\n"
-    name param_directive extra claim
+(* Lane 94 r25: lifted to section 6 as [locked_module_here] (the CLI
+   cells run on locked modules); this alias keeps section 7 unchanged. *)
+let locked_module = locked_module_here
 
 let check_module source =
   Cabol_cardalog.Locked_surface.check_program ~filename:"r4p1l-locked.clog" source

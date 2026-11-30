@@ -55,3 +55,8 @@ Lane uncertainties for the reviewer: 1) require message "unauthorized" is adopte
 - No builds, parsers, or compilers run per work order; locked-surface conformance checked by fixture/authority cross-reference only -- controller runs the parse gate (A5/A6).
 
 Lane uncertainties for the reviewer: Entry atom vesting_claim/1 is free vocabulary (CLG-14; selection is export_validator-driven) -- a reviewer may relabel. Datum module vesting_datum_v1 coincides with the locked fixture's import; here the coincidence is exact (same two fields, same order: beneficiary, deadline), so no schema entry beyond the fixture's is assumed -- its product status at base commit is the recorded A6 gap. Beneficiary/deadline typed payment_key_hash/integer by the datum module while the source fields are opaque PlutusData (the CU-041 schema-typing move, disclosed). No parse/check run (work order bars parsers/compilers; base route rejects locked forms, HARNESS.md 2026-09-22): accepted-pending-route (A6), controller verifies. Lane id written in CLG-19.2's wave-<unit-slug>-cardalog form; same-wave sibling CU-232 used a short form -- controller may normalize to coverage.jsonl.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: FAITHFUL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-233-julc-java-examples_battery.py.
+- Disclosure: Exact signer policy; deadline helper dead in source; no drops.

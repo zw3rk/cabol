@@ -70,17 +70,18 @@
 % in the new list (identity.ak:105), the -1 length delta (identity.ak:106),
 % and value preservation (identity.ak:107).
 %
-% Net acceptance relation (CLG-17): weaker than the source. Every
-% source-accepted spend is accepted here (owner signature, tag in
-% {TransferOwner, AddDelegate, RemoveDelegate}, just-present well-formed
-% spent datum - the head match covers the source's expect InlineDatum /
-% IdentityDatum decodes, identity.ak:54-55, CU-037 precedent), and the
-% translation additionally accepts owner-signed spends that drop,
-% duplicate, or malform the continuing state cell, move value, or mutate
-% delegates arbitrarily, where the source rejects them. As in CU-037's
-% UPDATE leg, the gapped guards constrain the owner's own transitions and
-% the signature - the only per-leg check this surface can spell - is kept,
-% so no leg is fail-closed.
+% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source -
+% a narrowing, never a widening; nothing is accepted that the source
+% rejects. Lane 94 r34 DEMOTE to CLG-17(b) fail-closed (was weaker): the
+% owner-signature legs accepted spends the source rejects — legs without
+% the continuing state cell (identity.ak:57-63), and the payload-less
+% Constr 0 redeemer the source cannot decode as TransferOwner{new_owner}
+% — and neither gap is guardable (no continuing-output/next-state
+% relation with a locked spelling; redeemer arity has no relation, the
+% decided strict-shape rule). The entry predicate identity/1 therefore
+% has no clause: every spending context rejects (no solution rejects,
+% LD-D1). The source's honest accepts (battery row 7, full valid
+% TransferOwner) are disclosed under-accepts.
 %
 % The source's two test blocks (identity.ak:114-202) and their mocktail
 % helpers (mock_pub_key_hash, mock_policy_id, mock_utxo_ref, mock_interval,
@@ -97,12 +98,15 @@
 
 :- plutus(v3).
 :- export_validator(identity/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
 
 % Action tags in source declaration order (identity.ak:30-34): TransferOwner
-% = Constr 0, AddDelegate = Constr 1, RemoveDelegate = Constr 2. Tag tests
-% consume a tag: in and semidet; each selector produces the redeemer's
-% constructor tag: out and semidet (LD-D3).
+% = Constr 0, AddDelegate = Constr 1, RemoveDelegate = Constr 2. Every tag
+% fact is kept for its wire position and no clause selects any of them
+% (the CU-012 posture): the entry predicate identity/1 has no clause, so
+% every spending context rejects (no solution rejects, LD-D1; CLG-17(b)
+% throughout). Tag tests consume a tag: in and semidet (LD-D3). No
+% traversal_bound: no clause enumerates signatories (unused bounds are
+% located errors, LD-D2, CLG-13).
 :- predicate(transfer_owner_tag/1).
 :- argument(transfer_owner_tag/1, 1, integer, in).
 :- determinism(transfer_owner_tag/1, semidet).
@@ -112,68 +116,19 @@
 :- predicate(remove_delegate_tag/1).
 :- argument(remove_delegate_tag/1, 1, integer, in).
 :- determinism(remove_delegate_tag/1, semidet).
-:- predicate(selected_transfer_owner/1).
-:- argument(selected_transfer_owner/1, 1, integer, out).
-:- determinism(selected_transfer_owner/1, semidet).
-:- predicate(selected_add_delegate/1).
-:- argument(selected_add_delegate/1, 1, integer, out).
-:- determinism(selected_add_delegate/1, semidet).
-:- predicate(selected_remove_delegate/1).
-:- argument(selected_remove_delegate/1, 1, integer, out).
-:- determinism(selected_remove_delegate/1, semidet).
 
 transfer_owner_tag(0).
 add_delegate_tag(1).
 remove_delegate_tag(2).
 
-selected_transfer_owner(Action) :-
-    tx_redeemer_constr(Action),
-    transfer_owner_tag(Action).
-
-selected_add_delegate(Action) :-
-    tx_redeemer_constr(Action),
-    add_delegate_tag(Action).
-
-selected_remove_delegate(Action) :-
-    tx_redeemer_constr(Action),
-    remove_delegate_tag(Action).
-
-% TransferOwner - rotate the owner key (identity.ak:75-82). The head
-% exposes the complete outer V3 path used by this validator; the redeemer
-% payload and the delegate list have no expressible check here and stay
-% named schema-checked ignores (CLG-04, CLG-05).
-identity(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(identity_datum(Owner, _Delegates))))
-) :-
-    selected_transfer_owner(Action),
-    tx_signer(TxInfo, Owner).
-
-% AddDelegate - append a time-bounded delegate (identity.ak:86-96). Only
-% the owner signature is expressible; the expiry fence and every list
-% transition check are recorded gaps.
-identity(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(identity_datum(Owner, _Delegates))))
-) :-
-    selected_add_delegate(Action),
-    tx_signer(TxInfo, Owner).
-
-% RemoveDelegate - drop one delegate (identity.ak:100-108). Only the owner
-% signature is expressible; the membership and length-delta checks are
-% recorded gaps.
-identity(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(identity_datum(Owner, _Delegates))))
-) :-
-    selected_remove_delegate(Action),
-    tx_signer(TxInfo, Owner).
+% No entry clause: TransferOwner, AddDelegate and RemoveDelegate keep
+% their tag facts with no selecting clause. The owner-signature-only
+% legs accepted owner-signed spends the source rejects (dropped or
+% malformed continuing state cell, identity.ak:57-68; delegate-list
+% transitions, identity.ak:89-93,104-106; value preservation,
+% identity.ak:80,95,107; redeemer payloads, CLG-15), and the payload-less
+% Constr 0 redeemer the source cannot decode as TransferOwner{new_owner}
+% has no arity spelling — so every leg always rejects (no solution
+% rejects, LD-D1; CLG-17(b)). The spent-datum schema (identity_datum/2)
+% stays imported for its wire position; the source's honest accepts are
+% disclosed under-accepts.

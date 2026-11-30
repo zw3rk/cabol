@@ -1,0 +1,18 @@
+% CAP probe: hash-preimage verification relation (covers CU-142
+% guess_preimage_proven/1 and CU-124-class redeemer/content hashing needs).
+% Attempts exactly the claimed feature: a sha2_256 digest relation over a
+% preimage, as the game-state-machine guess check requires.
+:- module(cap_hash_preimage, [cap_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(cap_spend/1).
+
+cap_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    sha2_256_digest(_Preimage, _Digest),
+    tx_signer(TxInfo, _Signer).

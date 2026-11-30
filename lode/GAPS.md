@@ -495,6 +495,350 @@ observed. No new codes are introduced.
   No tracked source needs a zero bound; the old refusal cell goes with
   the deleted route (no locked twin — a vacuous-true pin would enshrine
   a no-op check). Recorded here as the standing semantic difference.
+## 2026-11-29 lane 94 r32 CardaLog review-r31 N1: per-Apply depth metric fix (branch family/cardalog-count-20261114)
+- **FIXED (review r31 N1, lane 94 r32):** the r14 spine-collapse
+  assumption is refuted at the encode stage — a 1022-wide flat
+  application bracket loads and a 1023-wide one fails pluc
+  "Term nesting too deep in flat encode", i.e. the encoder counts
+  every `Apply` node with no spine collapsing (the printer's
+  one-bracket spelling does not survive into the encoded AST).
+  `term_nesting_depth` (src/uplc/optimize.ml:5908-5925; docs
+  src/uplc/optimize.mli:242-252) now counts 1 per `Apply` node;
+  `Case` counts 1 over the max of scrutinee and branches (1022
+  nested cases load, 1023 fail); constants keep the full type-tree
+  count; var/builtin/error leaves stay transparent; depth 1024
+  loads, 1025 refuses. CABOL CU-059 `-O1` improves under the fixed
+  metric (the r14 guard under-counted wide spines as 1, so BASE
+  emitted a 1055-deep unloadable artifact; per-Apply counts more and
+  HEAD rescues it to a loadable artifact).
+- CABOL lane status (lane 94 r32): CU-059 `-O1` (BASE 1055-deep
+  unloadable, HEAD rescued to depth 607), CU-229 `-O1`, and CU-044
+  (default) are still PENDING — HEAD timed out on the loaded host;
+  queue/run evidence lives only in review-r31/xlang2/
+  (queue.out, run.sh) and review-r31/REVIEW.md rows 71-73, 115.
+## 2026-11-26 lane 94 r30 CardaLog review-r28 REVISE width-rule close-out (branch family/cardalog-count-20261114)
+- **FIXED (review r28 B1, ADDENDUM 12(1)/12(8), lane 94 r30):** every
+  entry-head binder joins the width analysis at its schema field
+  type (the analysis no longer skips entry heads). A valid 56-hex
+  minting-policy literal decodes to 28 bytes on every route — facts,
+  `=`, helpers, aggregates, disjunction, negation — exactly as
+  64-hex txids decode to 32; any other known width refuses located
+  `CLOG-E3014`. `P = "<56 hex>"` moves from `CLOG-E3010` (BASE) to
+  compiling the decoded bytes. Pinned in-tree in
+  `test/cardalog/test_locked_width_slots.ml` (entry policy route
+  cells with artifact byte-identity plus a minting pluc value
+  battery at default and -O1).
+- **FIXED (review r28 B2, lane 94 r30):** `datum_hash` is a 32-byte
+  field (blake2b-256), classed `W_hash32`: only a 64-hex literal
+  compiles (decoded to 32 bytes on every route); a 56-hex value
+  refuses located `CLOG-E3014`. Pinned in-tree (declared-helper
+  route cells with artifact byte-identity at default and -O1).
+- **FIXED (review r28 B3, lane 94 r30):** a currency-symbol field
+  takes two widths, 0 (Ada) and 28 (`W_currency`): `""` compiles on
+  every route including direct, and the BASE-accepting Ada program
+  `c(""). … sum(tx_output_value(_, Cs, _, Q), Q, S)` compiles again
+  with a pluc value battery (accepts 10 lovelace, rejects 3).
+- **FIXED (review r28 N1, ADDENDUM 12(1), lane 94 r30; keyed per
+  attachment review r30 B3, lane 94 r31):** a whole-record or
+  always-Constr opaque entry-head binder (the own TxOutRef,
+  credentials, voter, proposal, the tx info) joined to a string
+  refuses located `CLOG-E3014` — a record compared against a string
+  can never match. The verdict is keyed on how the literal reached
+  the set: a `=`-bound literal compares the whole value, so it
+  refuses when its own variable is directly placed at a classless
+  binder node, even when a field-extracting helper puts a width nominal
+  in the same set (an extracted field tested through the helper keeps
+  compiling); a
+  fact/head/call-argument literal keeps the quiet exemption when a
+  width nominal accepts it (destructure-then-test through a declared
+  helper head keeps decoding). `datum`/redeemer stay bytes-capable
+  (G6). Pinned in-tree
+  (whole-record refusal cells).
+## 2026-11-25 lane 94 r26 CardaLog CLI spelling, governance audit, purpose evidence (branch family/cardalog-count-20261114)
+- **FIXED (r26-A, DEBT-L94-R25-O1-SPELL):** attached `-O0`/`-O1`/`-O2`/
+  `-O3` restored in shared `extract_optimization_flags`
+  (`src/backend/backend_config.ml`, commit `909b6c9aa`; all four
+  hand-rolled CLIs accept them byte-identical to the split twins;
+  `-o -O1` and `-- -O1` keep old meanings, `-O4` still fails closed).
+  CABOL's `cli_args.ml` still rejects bare `-O1` (unchanged from r25;
+  CABOL lane's call). Pinned in
+  `test/cardalog/test_tooling_cli.ml` (`attached -O spelling`).
+- **FIXED (r26-B):** field-index audit of EVERY CardaLog
+  purpose/governance read vs Plutus V3 (ScriptInfo all six purposes,
+  TxCert/Voter/GovernanceActionId/ProposalProcedure shapes, TxInfo
+  withdrawals/certificates/votes/proposals, every library relation).
+  No `deposit = ScriptInfo field 0` confusion anywhere (CardaLog
+  values ride fixtures + the gate checks shapes; the only runtime
+  deposit read is the new `proposal_deposit/2` at Procedure field 0).
+  One declaration-only fix: `tx_info` pos1 `reference_inputs` is
+  `list(tx_in_info)` (was `list(tx_out_ref)`; no reader consumes pos1,
+  gate checks envelope only). Value proof: real proposal index 0 /
+  deposit 10^11 accepts, deposit 0 at index 7 rejects
+  (`test_purpose_evidence.ml` proposing row, both levels, pluc exit 6
+  on the reject).
+- **NEW (r26-C, ADDENDUM 12(4)):** per-purpose evidence on authentic
+  V3 encodings — 7 locked-library relations
+  (`certifying_cert/2`, `certificate_constr_tag/2`, `voting_voter/2`,
+  `voter_constr_tag/2`, `proposing_proposal/2`,
+  `proposal_field_integer/3`, `proposal_deposit/2`; all positional V3
+  indices) and 7 `examples/cardalog/` programs (spending, minting,
+  rewarding, certifying, voting, proposing + R1 with `CLOG-W3105`),
+  pinned by `test/cardalog/test_purpose_evidence.ml`
+  (`make test-cardalog-purpose-evidence`, 14/14: release-CLI compiles
+  default/-O1, pinned-pluc accept/reject with exit-6 rejects,
+  accept/reject mutants fail every row). README table in
+  `examples/cardalog/README.md`.
+- Sweep vs r25 HEAD `dbd69877d`: 271 tracked sources at default and
+  `-O1` (attached on HEAD) — 542 cells, 0 moves; ledgershape route
+  sweep 212 programs / 12256 rows, 0 head-vs-base mismatches, 0
+  compile failures. Only additions move (7 new relations, 7 new
+  examples, 2 new tests); sibling languages byte-identical old-vs-new
+  binaries at default and O1.
+## 2026-11-24 lane 94 r25 CardaLog older-route retirement (branch family/cardalog-count-20261114)
+Two shipped-user-facing capabilities have no locked-surface equivalent
+after the ADDENDUM 12(3)(5)(6)(7) retirement (a third, WO-K:8, was
+recorded in error and removed in lane 94 r27 B4: `redeemer_as_bytes/2`
+is the locked bare-bytes redeemer spelling). Each retired source refuses
+with located `CLOG-SURFACE-RETIRED` and no artifact; the pins live in-tree
+at the cited cells.
+- **GAP (GEN-9:2):** `cardalog plan` on a policy source has no locked
+  entry (locked modules refuse `plan` with `CLOG-LOCKED-ROUTE`;
+  non-locked sources refuse with located `CLOG-SURFACE-RETIRED`, no
+  artifact). General planning from a `.clog` policy is unavailable until
+  a locked plan route lands. Pinned in
+  `test/cardalog/test_gen9_cli_honesty.ml` (refusal + no-artifact cell).
+- **REMOVED (lane 94 r27 B4):** the WO-K:8 entry (bare-bytes redeemer
+  gating has no locked spelling) was recorded in error —
+  `redeemer_as_bytes/2` (`src/cardalog/lib/cardano_plutus_v3.clog`)
+  is the locked bare-bytes redeemer spelling, documented in
+  `examples/cardalog/README.md` and used by the shipped FC02 port.
+  Both leg orders verify on the locked port
+  (`test_k04_locked_route_accepts_reordered_fc02_legs`).
+- **GAP (B05:8 + B05:11):** narrowing-route source-map origin attribution
+  has no locked-route twin. The cells pin only the located
+  `CLOG-SURFACE-RETIRED` refusal on the public route; mapping behavior
+  survives solely through the kept `Surface.compile` test helper
+  (ADDENDUM 15), which the CLI must not reach. If a locked validator
+  ever needs shared-decode attribution in its `.uplc.map`, re-establish
+  these pins against a locked module on `cardalog compile --map`.
+  Pinned in `test/cardalog/test_b05_origins.ml:13` and `:140`.
+## 2026-11-24 lane 94 r24 CardaLog review-r22 diagnostics + FAM-2 key slots (branch family/cardalog-count-20261114)
+- **FIXED (review r22 B1):** the in-callee binder, its owner, and the
+  self-alias ride the sensitivity fixpoint through helper chains, so a
+  doubled unbound actual through intermediaries names the true cause
+  instead of the caller's later goal. `go :- r0(W, W),
+  tx_output(W, 5)` over the 10-helper chain refuses
+  `` `W` is grouped by `count/2` in `r0/2` here but `r10/2` binds it
+  only later by `=/2`; bind `W` before the aggregate in `r10/2` ``;
+  `r(W) :- p6(W, W)` with `go :- r(X), tx_output(X, 5)` refuses
+  naming `p6/2`'s `=/2`. Stated in USAGE.md; pinned in-tree in
+  `test/cardalog/test_locked_range.ml` (2 refusal cells plus 2
+  compiles-with-the-advised-fix twins at default and -O1) with
+  pluc-evaluated twin verdicts in
+  `test/cardalog/test_locked_literal_actual.ml` (fix and old-advice
+  follow agree on every context).
+- **FIXED (review r22 N1):** the negation both-free test counts goals
+  between the negation and the `=`: `not(bad(K)), tx_output(J, _),
+  K = J` refuses with the move advice (`` bound only later by `=/2`;
+  move the binding goal before the negation ``), since the `=` grounds
+  once moved; only a `=` whose other side is still unbound at the `=`
+  keeps the binds-nothing text. GAPS wording corrected: a later `=`
+  against a variable bound before the negation still grounds. Pinned
+  in-tree (refusal cell plus compiles-with-the-move twin).
+- **FIXED (review r22 N2):** a late-binding refusal over a
+  wildcard-derived actual is reported at the inner call where the
+  order must change, naming the callee formal: `r(W) :- p(W),
+  tx_output(W, _)` with `go :- r(_)` refuses
+  `` `K` is grouped by `count/2` in `p/1` here but bound only later
+  by `tx_output/2`; move the binding goal before the call `` at the
+  `p(W)` span — never at the outer `r(_)` call and never with an
+  internal name. Stated in USAGE.md; pinned in-tree (refusal cell
+  plus advised-fix twin). The r22 row below records the previous
+  outer-span/`_` spelling.
+- **FIXED (review r22 N4, ADDENDUM 12(1), FAM-2):** a
+  compile-time-known value joining a payment-key position must be
+  exactly `pkh('<56 hex>')` (28 bytes); anything else refuses at
+  check time with a located error naming the literal's position, the
+  key sink, and the widths. Undeclared heads/facts carrying
+  `pkh('<54 hex>')`, `pkh('')`, `"abc"`, `"<56 hex>"`, integers and
+  free atoms, call-arg literals at undeclared positions, and
+  `=`-joined literals (e.g. `h(K) :- K = "abc"`) joined through
+  helpers to `tx_output/2` owner (and the other key positions) move
+  from compiling a never-matching check to `CLOG-E3011` (free atoms:
+  `CLOG-E3012`). Ledger reads, declared key positions/params, valid
+  `pkh('<56 hex>')` heads, and non-key literals (amounts) keep
+  compiling with identical values. Pinned in-tree in
+  `test/cardalog/test_locked_literal_actual.ml` (11 refusal cells
+  with exact spans plus compiling twins at default and -O1). Sweep of
+  all 271 tracked CardaLog sources at default and -O1 vs r23 HEAD:
+  0 diffs (status, code, artifact bytes, full message) — no tracked
+  source relied on a wrong-width key literal, so no tracked source
+  moves and no coverage/LIMITATIONS row changes; the refusal class is
+  exercised by the in-tree OUnit cells.
+- **FIXED (review r25 N1, ADDENDUM 12(8) txid rule + ADDENDUM 12(1)
+  fixed widths, lane 94 r28):** every fixed-width ledger position
+  (txid 32 bytes, currency-symbol / script-hash / datum-hash 28
+  bytes, token names 0-32 bytes) accepts only a valid spelling
+  (decoded to the same bytes on every route — facts, heads, joins,
+  `=`, library relations, helper chains, aggregates, negation), a
+  same-class const/param, or a ledger value; any other
+  compile-time-known value (wrong-width quoted literal, integer,
+  atom, `pkh/1` of another width) refuses at check time with located
+  `CLOG-E3014` naming the literal's position, the sink, and the
+  widths. Payment-key slots keep `CLOG-E3011`/`CLOG-E3012`. Pinned
+  in-tree in `test/cardalog/test_locked_width_slots.ml` (54 cells:
+  per-class route cells with artifact byte-identity plus the pluc
+  value battery at default and -O1). Field x width x route matrix
+  (324 cells, check/default/-O1): valid spellings decode identically
+  everywhere (byte-identical to r27 HEAD on direct routes), invalid
+  spellings refuse located with no artifact. Sweep of all 278
+  tracked CardaLog sources at default and -O1 vs r27 HEAD: 0 moves;
+  14 main-only gate hits are all pre-existing `CLOG-SURFACE-RETIRED`
+  old-route fixtures (no width rule involved), so the r28 rule
+  catches no tracked source.
+## 2026-11-24 lane 94 r22 CardaLog review-r20 diagnostics close-out (branch family/cardalog-count-20261114)
+- **FIXED (review r20 B1):** dossier 09 §5.3 now states the shipped
+  rule including the never-bound shared-variable exception (each
+  aggregate reads it as local to its inner goal, controller ruling
+  2026-11-24), consistent with USAGE.md and the r18 GAPS row below.
+  Docs-only; no value change.
+- **FIXED (review r20 N1):** when the same call binds the variable
+  through another argument, the call-site refusal stays (each shape
+  breaks a decided rule) but names the true cause, never the
+  caller's later goal. An unbound actual into an `In` position
+  (reviewer probes V6 `p8(W, W)`, C15 `p2(W, V)` into a repeated
+  `p2(K, K)` head) refuses
+  `` `W` enters `p8/2` at In position 1 while unbound; an `In`
+  argument must be bound before the call (bind `W` with a positive
+  goal before the call) ``. A repeated actual into `Out` positions
+  whose callee binds the formal only later (V5 `p6(W, W)`, callee
+  clause `K` grouped by `count/2`, bound later by `K = M`) refuses
+  `` `W` is grouped by `count/2` in `p6/2` here but `p6/2` binds it
+  only later by `=/2`; bind `W` before the aggregate in `p6/2` ``
+  (the clause-level ADDENDUM 11 rule, with a fix that compiles).
+  Stated in USAGE.md; pinned in-tree in
+  `test/cardalog/test_locked_range.ml` (3 refusal cells plus 3
+  compiles-with-the-advised-fix twins at default and -O1).
+- **FIXED (review r20 N3):** no diagnostic prints an internal name.
+  `check_call_order` and the `lower_equal` both-free arm print the
+  source spelling with its span via the lowering scope's source-name
+  table (freshened `_` records `` `_` `` with the call span; inlined
+  body locals record the original variable, span unchanged). C13
+  `r(W) :- p(W), tx_output(W, _)` with `go :- r(_)` refuses
+  `` `_` is grouped by `count/2` in `p/1` here but bound only later
+  by `tx_output/2`; move the binding goal before the call `` at the
+  outer `r(_)` span; V4 `s(W) :- W = V, p(V)` refuses
+  `` cannot lower: `V` is not bound before this goal `` at the `=`
+  span. Pinned in-tree (2 refusal cells plus 2 advised-fix twins at
+  default and -O1).
+- **FIXED (review r20 N4):** the check-time negation message no
+  longer suggests moving a both-free `=` (which still refuses).
+  `go :- not(bad(K)), K = J, tx_output(J, _)` refuses
+  `` `K` is used by negation `not/1` here but the later `=/2` binds
+  nothing (both sides are unbound); bind `K` with a positive goal
+  before the negation `` (a fix that compiles; the reordered twin is
+  pinned). A later `=` against a variable bound before the negation
+  still grounds, so the move advice stays there (corrected lane 94
+  r24: the test counts goals between the negation and the `=`).
+  Pinned in-tree (refusal cell, advised-fix twin, bound-other-side
+  twin).
+- **RECORDED (review r20 N2, ADDENDUM 13(7)):** since lane 94 r19 a
+  freshened `_` actual is a real variable, so at a
+  `tx_output(_, A)`-shaped position the callee now decodes and
+  width-checks the payment-key field (one extra `unBData`, one
+  `lengthOfByteString`, one 28-byte `equalsInteger` per the
+  reviewer's builtin census). A ledger-impossible 27-byte key at a
+  `_` position therefore rejects where main accepted — covered by
+  the decoding-strictness decision and ADDENDUM 13(7) (no runtime
+  check for ledger-impossible shapes; disclosed, not a defect).
+  Measured fee rise on the idiomatic shape, values identical on all
+  13 reviewer contexts (review `logs/fee-echo.log`,
+  `logs/valcmp-r16.log`; corroborated on this tree: `q2_forward`
+  compiles to 1014 flat bytes at default and 2920 at -O1, exactly
+  the review's HEAD sizes): +0.3..0.8% at default, +0.8..2.7% at
+  -O1 on `tx_output(_, A)` shapes. Listed in the shared
+  `DEBT-FAM1-FINAL-OPTIMISATION-RUN` optimisation track. Scope note:
+  the r19 report's "alpha-equivalent" claim holds for the tracked
+  corpus (only CU-214 moves, same status, token-alpha-equivalent per
+  the reviewer's Q4 evidence; consistent with this round's r21-vs-r22
+  sweep: 0 moves on all 542 cells), not for those 16 probe programs
+  (64 cells), whose bytes differ by the extra check; no doc copied
+  the broader claim, so no doc correction was needed.
+- **RECORDED (review r20 N5, pre-existing on both trees):** a valid
+  program is refused by the backend "Unused binding" warning
+  (`CLOG-E3104`), same on main. Reproducer (reviewer probe
+  `X1_srcnames_plain`, confirmed on this tree at default and -O1,
+  exit 1, no artifact):
+  ```prolog
+  :- module(x1, [go/1]).
+  :- use_module(cardano_plutus_v3).
+  :- plutus(v3).
+  :- export_validator(go/1).
+  :- predicate(p/1).
+  :- argument(p/1, 1, payment_key_hash, out).
+  :- determinism(p/1, nondet).
+  p(M) :- tx_output(M, 5), tx_output(M, 6).
+  go(script_context(Tx, R, spending_script(_Ref, _Datum))) :- tx_output(X1, 7), tx_output(X2, 7), tx_output(X3, 7), p(_).
+  ```
+  refuses `CLOG-E3104 ... backend: warning: [BE-UPLC-STRUCT-W]
+  [pre-opt] Unused binding: clog_psg_152_340198` at `1:1-1:1`
+  (freshened suffix varies). Not this lane (backend warning policy).
+## 2026-11-23 lane 94 r18 CardaLog aggregate goal order ADDENDUM 11 (branch family/cardalog-count-20261114)
+- **DECIDED + IMPLEMENTED (user decision 2026-11-23, review r16 N2):**
+  a variable shared between an aggregate (`count/2`, `sum/3`) or
+  negation (`not/1`) and the rest of the clause that is bound only by
+  a LATER goal is a located `CLOG-E3103` at the variable occurrence in
+  the aggregate/negation, naming the variable, the aggregate/negation
+  and the later binding goal, with the fix suggestion. Real compiler
+  output: `` `K` is grouped by `count/2` here but bound only later by
+  `tx_output/2`; move the binding goal before the aggregate `` (span
+  `13:17-13:18` on `f_fresh_enum`). The check runs at lowering so it
+  is caller-sensitive (review r16 N1): a caller that passes an
+  unbound actual for a variable the callee reads at an
+  aggregate/negation input while still unbound refuses at the call
+  when a later goal in the caller binds it (lane 94 r20 closes the
+  intermediate-caller hole: an `In`-declared or undeclared callee
+  head variable receiving such an actual refuses, through any number
+  of intermediate callers; a bound caller, or a callee that binds
+  the variable itself before reading it, compiles with main's
+  per-key values, e.g. `h_count_headout_bound`). A variable shared
+  with later goals but never bound by any positive goal keeps main's
+  behaviour (each aggregate reads it as local to its inner goal, the
+  Prolog aggregate_all reading). A `_` actual is a fresh variable
+  (ADDENDUM 13(2), lane 94 r19) and obeys the same rule: the
+  late-grouped `p(_, N)` refuses while the producer-first twin
+  compiles. Variables that occur only inside the aggregate/negation
+  are local and unaffected. The reordered twin (binding goal first)
+  keeps compiling with the per-key value. Stated in USAGE.md,
+  dossier 09 §5.3, and pinned in-tree in
+  `test/cardalog/test_locked_range.ml` (7 r18 cells plus the r20
+  chain/never-bound/negation cells at default and -O1) plus the r18
+  battery against the declarative oracle.
+- **CLOSED (review r16 N3, lane 94 r19):** a `_` actual into a declared
+  `Out` head variable broke the variable's joins (unsafe Accept on
+  main, e.g. `h_join_headout_wild`). Decided by ADDENDUM 13(2): a `_`
+  actual is a fresh anonymous variable inside the callee. Main's
+  Bool-mode substitution carried the caller's wildcard into the callee
+  as literal `_`, and each body occurrence then freshened independently
+  downstream, breaking the join; lane 94 had freshened wildcards only
+  in fold mode. The fix freshens every `_` actual per call inside
+  `inline_prefix` (shared helper in `locked_lower_common.ml`), so Bool,
+  fold, and — through the call rename — calls under negation and
+  aggregate bodies all join on one real variable. Stated in USAGE.md
+  and dossier 09 §5.3; pinned in-tree in
+  `test/cardalog/test_locked_count_distinct.ml` (6 wild/fresh twin
+  cells at default and -O1). The r19 battery (44 programs x 4 callers x
+  levels def/0/1/2, pluc-valued against the source-semantics oracle)
+  agrees 176/176 on HEAD with 44/44 `p(_)`/`p(W)` cells equal, while
+  main 53da77f9c mismatches exactly the 40 wild cells. Tracked-source
+  sweep main-vs-HEAD: only CU-214 moves (fresh-binder renumbering,
+  alpha-equivalent, same status); the other four languages are
+  byte-identical (1528 rows, 0 diffs); route sweep 775 rows all HOLD.
+- **OPEN (review r16 N4, next round):** a `pkh('…')` literal actual
+  reaching an `=` in the callee crashes (`locked_lower_common.ml`
+  `lower_equal` assert, e.g. `b_in_alias_agg_lit`,
+  `c1_count_litcaller`). The r18 battery records the crash shape
+  (nonzero exit, no artifact) unchanged vs main. Not this round.
 
 ## 2026-11-21 lane 94 r12 CardaLog locked Count/Sum review-r11 nonblocking notes (branch family/cardalog-count-20261114)
 

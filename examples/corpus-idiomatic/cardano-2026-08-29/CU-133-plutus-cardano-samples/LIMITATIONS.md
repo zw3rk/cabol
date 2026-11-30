@@ -96,3 +96,7 @@ harmonization declined for this campaign — the fail-closed majority is
 noted for any re-expression pass, and re-ordering the pascard cell
 would change a reviewed accept set post-acceptance.
 
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=0/3 rejects=3/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-133-plutus-cardano-samples_battery.py.
+- Disclosure: Clauseless reject-all artifact; 3 source-accepted squares (7/-7/5) disclosed, 3 source rejects matched.

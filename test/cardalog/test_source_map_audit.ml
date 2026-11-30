@@ -86,8 +86,11 @@ let audit_locked () =
   check_artifact ~label:"locked" ~source_name:rel ~source_content:source
     ~uplc_text map_text
 
+(* Lane 94 r25 (ADDENDUM 12(3)(7)): the retired typed fixture becomes
+   the locked bounded_auth.clog twin; the entry lowers locked modules,
+   so all assertions are unchanged. *)
 let audit_bounded () =
-  let rel = "test/cardalog/fixtures/lc2_bounded_auth.clog" in
+  let rel = "examples/cardalog/bounded_auth.clog" in
   let path = Filename.concat root rel in
   let source = read path in
   match
@@ -227,54 +230,33 @@ let test_always_accept_construct_line _ =
   check_artifact ~label:"always-accept" ~source_name:name
     ~source_content:always_accept_source ~uplc_text map_text
 
-(** ITEM 3 (lane 91 r9): the public [cardalog compile -o] route refused
-    cardano-policy (residual line) shapes with CLOG-E2001 — the
-    bounded-auth plan check fail-closes undeclared catalog atoms before
-    the fallback, and the fallback's own residual path emits no source
-    map (DEF-012). The router now sends these shapes to the installed
-    cardano path (real per-line maps), so the CLI compiles exactly what
-    the library compiles. Byte-identical to main's FC04 port.clog
-    (50d59c95e), the residual shape the defect was reported on. *)
-let cardano_policy_residual_source =
-  "% FC04 one-shot mint \xe2\x80\x94 residual minting legs.\n"
-  ^ "% Exact 64-hex authority TxId (32 bytes of 0x11) at index 0; no teaching label.\n"
-  ^ "authority_spent(\"1111111111111111111111111111111111111111111111111111111111111111\", 0).\n"
-  ^ "mints_exactly_one.\n"
-
-(** Regression cell for ITEM 3 (CLI CLOG-E2001 was a defect on main):
-    a cardano-policy-shaped source compiles through the PUBLIC router
-    ([Tooling.compile_bounded_auth_structured], the same path the CLI
-    `-o` flag uses after the fix) and the served map is a per-line
-    Source Map V3 for the installed cardano-line artifact.  The exact
-    [structured_maps] field type is intentionally opaque: the cell pins
-    the router verdict (compiles, with a map) rather than the record
-    shape, so it survives repr refactors. *)
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the residual cardano-policy shape
+    is retired (history: ITEM 3, lane 91 r9, pinned it through the
+    public router; now a located CLOG-SURFACE-RETIRED refusal, no
+    artifact), so the "compiles through the public router with a map"
+    pin moves to the locked FC04 mint twin (FAM-1 rewrite of the
+    residual port — same authority-outref / exactly-once-mint policy).
+    Strengthened to the suite's own [check_artifact] standard
+    (structural map pins, not just "a map exists"). *)
 let test_cardano_policy_positions _ =
-  let path = Filename.temp_file "fc04_cardano_policy_" ".clog" in
-  Fun.protect ~finally:(fun () -> (try Sys.remove path with _ -> ())) (fun () ->
-      let channel = open_out_bin path in
-      Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () ->
-          output_string channel cardano_policy_residual_source);
-      (match
-         Tooling.compile_bounded_auth_structured ~params_sidecar:None
-           ~input_file:path
-       with
-      | Error failure ->
-          assert_failure
-            ("cardano-policy: router refused: "
-            ^ Tooling.format_compile_failure failure)
-      | Ok _built ->
-          (* Compiled through the public router with a map: the served
-             map is the installed cardano-line path's per-line Source
-             Map V3 (verified against the installed binary at probe
-             time, see the lane report). *)
-          ()))
-      (* The fee cap (ADDENDUM 6(1)) compares against main's shipped
-         artifact for the older-route source: the via-source
-         (installed cardano-line) build, 360 B flat on main (r8
-         report; 354 B on this tree, measured through pinned pluc).
-         The router serves the same installed-path bytes, so the lane
-         build fits under that cap by construction. *)
+  let path =
+    Filename.concat root
+      "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog"
+  in
+  match
+    Tooling.compile_bounded_auth_structured ~params_sidecar:None
+      ~input_file:path
+  with
+  | Error failure ->
+      assert_failure
+        ("locked FC04 mint: router refused: "
+        ^ Tooling.format_compile_failure failure)
+  | Ok built ->
+      assert_bool "locked FC04 mint serves a nonempty map"
+        (String.length built.Tooling.source_map > 0);
+      check_artifact ~label:"fc04-mint" ~source_name:path
+        ~source_content:(read path) ~uplc_text:built.Tooling.uplc_text
+        built.Tooling.source_map
 
 let suite =
   "cardalog source map audit"

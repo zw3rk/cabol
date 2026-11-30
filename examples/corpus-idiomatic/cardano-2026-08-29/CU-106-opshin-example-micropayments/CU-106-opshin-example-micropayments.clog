@@ -80,11 +80,13 @@
 % comparison - as payment key hashes (the CU-112 precedent); the
 % signature use is gapped regardless.
 %
-% Net acceptance relation (CLG-17): neither weaker nor stronger than the
-% source. The TearDown leg is weaker - an either-party-signed teardown
-% is accepted without the payout-minimum guarantees, so a teardown that
-% underpays a participant passes here where the source rejects it
-% (source lines 101-106). The Micropayments leg is stronger - every
+% Net acceptance relation (CLG-17): strictly stronger than the source
+% (r32 rewrite; nothing here accepts what the original rejects). The
+% TearDown leg is stronger - an either-party-signed teardown is accepted
+% only with a single-output cover per party at or above its datum
+% balance, so a teardown splitting a party's payout across outputs
+% passes in the source (lines 101-106 sum) and rejects here
+% (disclosed). The Micropayments leg is stronger - every
 % batch rejects where the source accepts a well-signed,
 % nonce-increasing, value-preserving batch (source lines 108-173). The
 % final else branch ("Wrong redeemer", source lines 174-176) rejects in
@@ -128,27 +130,43 @@ selected_teardown(Action) :- tx_redeemer_constr(Action), teardown_tag(Action).
 
 % TearDown (source lines 85-107): either party's payment key signs
 % (lines 87-90), one clause per arm (the CU-017 rendering); the payout
-% minimums (lines 91-106) are the recorded gap above.
+% minimums (lines 91-106) are enforced as single-output covers (r32
+% rewrite of the r31 disclosed weakening): tx_output_lovelace/2 yields
+% each output's payment credential with its lovelace, so each clause
+% additionally requires an output paying AliceKey at least BalanceAlice
+% and an output paying BobKey at least BalanceBob. This is strictly
+% stronger than the source, which sums lovelace across ALL outputs per
+% credential (a split payout accepts there and rejects here -
+% disclosed); nothing the source rejects is accepted: one covering
+% single output per party implies both sums cover.
 micropayments(
     script_context(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(payment_channel(_BalanceAlice, AliceKey,
-                                             _BalanceBob, _BobKey,
+                        just(payment_channel(BalanceAlice, AliceKey,
+                                             BalanceBob, BobKey,
                                              _Nonce))))
 ) :-
     selected_teardown(Action),
-    tx_signer(TxInfo, AliceKey).
+    tx_signer(TxInfo, AliceKey),
+    tx_output_lovelace(AliceKey, AlicePaid),
+    AlicePaid >= BalanceAlice,
+    tx_output_lovelace(BobKey, BobPaid),
+    BobPaid >= BalanceBob.
 
 micropayments(
     script_context(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(payment_channel(_BalanceAlice, _AliceKey,
-                                             _BalanceBob, BobKey,
+                        just(payment_channel(BalanceAlice, AliceKey,
+                                             BalanceBob, BobKey,
                                              _Nonce))))
 ) :-
     selected_teardown(Action),
-    tx_signer(TxInfo, BobKey).
+    tx_signer(TxInfo, BobKey),
+    tx_output_lovelace(AliceKey, AlicePaid),
+    AlicePaid >= BalanceAlice,
+    tx_output_lovelace(BobKey, BobPaid),
+    BobPaid >= BalanceBob.

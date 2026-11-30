@@ -100,8 +100,10 @@ they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
 no level. The flagship evidence routes take the same `-O LEVEL` /
 `--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
 `audit-normalize --flagship ...` (other `plan` forms take no level).
-CardaLog on the forward surface is a bounded typed policy Horn subset of
-Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
+CardaLog ships only the locked surface through the `cardalog`
+executable (release surface; the OCaml library is internal and carries
+no guarantees): a bounded typed policy Horn subset of Prolog (LD-D1)
+spelled as a locked module (`:- module`, `:- use_module`,
 `:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
 heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
 (`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`
@@ -278,6 +280,23 @@ Scripts that declare a purpose, read the context, guard/reject
 expression (`Divide`/`Mod` over a non-literal divisor) stay silent; an
 R2 (`ANY CONTEXT`) script whose body accepts unconditionally warns
 like R1.
+An R1 script keeps compiling (exit 0, artifact unchanged) and prints a
+located warning on stderr from `compile` (every `-O` level) and `check`.
+CardaLog's warning: `cardalog compile: warning: CLOG-W3105:
+test/cardalog/boundary_id/unused_ctx_after.clog:6:1: this script accepts
+every transaction (no purpose declared)`. It fires exactly when the
+compiled artifact accepts every transaction — decided per entry clause
+on the artifact, not by syntax: `main(_).`, a named head variable,
+literal-only bodies, pure helpers, negation/count over context-free
+goals, a multi-clause program with an unconditional accept in either
+position (at every `-O` level), any entry name. A purpose-agnostic
+(R2) CardaLog entry whose body accepts unconditionally warns too
+(`go(script_context(_, _, _)).`, named-destructure and negation-over-
+empty variants), because it accepts every well-formed transaction
+(controller ruling 2026-11-24 under ADDENDUM 15); only R2 entries that
+read the transaction and purposeful scripts never warn. The location is
+the first entry clause, the validator header position where a purpose
+would be declared.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
@@ -351,7 +370,102 @@ example names the offending clause and its arity, so a 3-ary `eq3/3`
 suggests `eq3(A, B, C)`); for any
 other unbound head variable, bind it with a positive body literal.
 `In`-declared head positions are caller-supplied and exempt. A bodyless
-clause whose head arguments are all ground literals is accepted as a fact.
+clause whose head arguments are all ground literals is accepted as a fact,
+unless a literal joins a payment-key position (the key rule below).
+
+A program can pass `cardalog check` yet be refused by `compile -O1`
+with located `CLOG-E3104`: the depth guard fires only at compile time,
+after optimization, when the backend rejects the lowered program
+(e.g. `locked-range:51` checks clean but `-O1` refuses `CLOG-E3104`
+because the optimized program exceeds the encodable depth). `check`
+acceptance therefore never implies `-O1` acceptance.
+
+On the same route, an aggregate grouping variable or negation argument
+that is shared with the rest of the clause must already be bound at
+that goal (user decision 2026-11-23, ADDENDUM 11). A variable bound
+only by a LATER goal is a located `CLOG-E3103` at the variable
+occurrence in the aggregate/negation, naming the variable, the
+aggregate/negation, and the later binding goal, with the fix. The
+check runs at lowering, so it is caller-sensitive: a declared `Out`
+head variable counts as bound at check time, but a caller that passes
+an unbound actual still refuses when the callee reads that variable
+at an aggregate/negation input while it is still unbound in the
+callee and a later goal in the caller binds it — the refusal is at
+the call, naming the variable and the later binding goal in the
+caller. A bound caller compiles with the per-key value, as does a
+caller whose callee binds the variable itself before reading it (a
+producer-first clause with distinct actuals at every sensitive
+position). A call that passes its unbound variable twice, or into a
+repeated callee-head variable, still refuses: the diagnostic then
+names the true cause instead of the caller's later goal — the
+`In`-mode violation for an unbound actual into an `In` position, or
+the callee's own later binder (the clause-level goal-order rule) with
+a fix that compiles. The same rule fires through intermediate
+callers (the binder may live in an outer caller). Through a helper
+chain the diagnostic names the predicate holding the later binder:
+a doubled unbound actual into `r0/2` over a chain ending in a clause
+that reads the formal and binds it only later refuses naming that
+owner (`` `r10/2` binds it only later by `=/2` ``), because the
+variable is bound through itself. A variable shared
+with later goals but never bound by any positive goal keeps main's
+behaviour: each aggregate reads it as local to its inner goal.
+Variables that occur only inside the aggregate or negation are local
+and unaffected. A payment-key position takes only exactly
+`pkh('<56 hex>')` (28 bytes, FAM-2): any other compile-time-known
+value joined to one — a wrong-width `pkh('...')`, a quoted string
+such as `"abc"`, an integer, or a free atom, in an undeclared head
+or fact, in a call actual, or joined through `=` — is a located
+`CLOG-E3011` (free atoms: `CLOG-E3012`) naming the literal's
+position, the key position it joins, and the widths. Ledger reads
+(variables bound by `tx_output/2`, `tx_signer/2` and the other
+readers) and declared key parameters are values, not literals, and
+stay as they are. The same rule covers every other fixed-width
+ledger field (lane 94 r28, ADDENDUM 12(8)/12(1); classes corrected
+lane 94 r30): a txid position takes only a 64-hex literal
+(32 bytes), a script-hash position only a 56-hex literal (28 bytes),
+a currency-symbol position the empty Ada spelling or a 56-hex
+literal (0 or 28 bytes), a datum-hash position only a 64-hex literal
+(32 bytes), a token-name position only an even-length hex literal
+(0-32 bytes). A
+valid spelling decodes to the same bytes on every route — facts,
+heads, joins, `=`, library relations, helper chains, aggregates,
+negation; any other compile-time-known value joined to such a slot
+(a wrong-width quoted literal, an integer, an atom, or a `pkh/1`
+constant of another width) is a located `CLOG-E3014` naming the
+literal's position, the sink, and the widths. Payment-key slots keep
+`CLOG-E3011`/`CLOG-E3012`; integers at typed positions and
+`pkh/1` at non-key positions keep the walker's `CLOG-E3010` nominal
+law. Real compiler output (lane 94 r18
+battery, `f_fresh_enum`):
+
+```text
+CLOG-E3103: f_fresh_enum.clog:13:17-13:18: `K` is grouped by `count/2`
+here but bound only later by `tx_output/2`; move the binding goal
+before the aggregate
+```
+
+The reordered twin (`tx_output(K, _)` first) compiles and counts per
+key. The same rule covers `sum/3` and negation (`not/1`, worded "used
+by negation ... before the negation").
+
+A `_` actual at a call is a fresh anonymous variable inside the callee
+(user decision 2026-11-23, ADDENDUM 13(2)): `go :- p(_)` means
+`go :- p(W)` for a fresh `W`. The callee body joins on that one
+variable, so `p(M) :- tx_output(M, 5), tx_output(M, 6)` with `p(_)`
+rejects any ledger where no key holds both amounts — exactly like the
+named-fresh caller (before lane 94 r19 the wildcard caller wrongly
+accepted there). Each `_` occurrence is its own variable: `p(_, _)`
+means `p(W1, W2)`. The fresh variable obeys the late-binding rule
+above like any named variable: `p(M, N) :- count(q(M, _), N),
+tx_output(M, _)` with `p(_, N)` refuses (the fresh variable is grouped
+while unbound and bound only later), while the producer-first twin
+`p(M, N) :- tx_output(M, _), count(q(M, _), N)` with `p(_, N)`
+compiles with the per-key value. A late-binding refusal over a
+wildcard-derived actual is reported at the inner call where the
+order must change, naming the callee formal — `r(W) :- p(W),
+tx_output(W, _)` with `go :- r(_)` refuses at the `p(W)` call naming
+`` `K` `` (the variable the aggregate reads) — never at the outer
+`r(_)` call and never with an internal name.
 
 The CardaLog typed purpose-gated path (an explicit
 `purpose(spending|minting|rewarding|certifying|voting|proposing).`

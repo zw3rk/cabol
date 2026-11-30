@@ -38,10 +38,10 @@
 % the datum field is only ever compared against signatories (the
 % CU-112/CU-041/CU-017 typing precedent for key-hash bytes).
 %
-% The imported datum module cancel_datum_v1 carries this contract's
-% CancelDatum in the sibling <datum>_v1 convention (vesting_params_v1,
-% escrow_datum_v1); datum schema modules are not yet resolvable products
-% at the base commit (accepted-pending-route, A6, CLG-15). The policy
+% r31: the CancelDatum schema rides in the sibling cancel_datum_v1.clog
+% module next to this unit (sibling modules resolve before the stdlib,
+% locked_schema.ml:776-784), which makes the clause below compile
+% unchanged (E3102 retired). The policy
 % reads the datum, so the head binds it through just(cancel_datum(Key)) —
 % the locked fixture's own spelling (fixture:14-15); a Nothing datum
 % fails the head match, ordinary clause failure (CLG-03). No key literal
@@ -65,9 +65,11 @@
 % other purpose, an absent datum, or a non-signing key is ordinary clause
 % failure, as the empty generator is False in the source.
 %
-% Locked-form artifact: accepted-pending-route per A6 — today's check
-% route still rejects the locked fixture surface (style guide read-first
-% item 1, HARNESS.md baseline 2026-09-22; the controller verifies).
+% r31: compiles on the locked compiler at default and -O1 (the r30 A6
+% route note is retired). Net acceptance tightens once: the schema types
+% pubkeyhash as payment_key_hash, so a non-28-byte datum key rejects
+% here while the source compares raw bytes (disclosed, battery row 5;
+% unreachable on chain — signatories are 28-byte key hashes).
 
 :- module(cu236_pyscc_prototype_example, [cancel_spend/1]).
 :- use_module(cardano_plutus_v3).

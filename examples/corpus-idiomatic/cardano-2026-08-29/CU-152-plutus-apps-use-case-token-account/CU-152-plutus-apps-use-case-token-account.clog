@@ -48,21 +48,32 @@
 % (CLG-11) enumerates transaction outputs, not the spent inputs valueSpent
 % consumes, and carries no asset-class dimension.
 %
-% Posture (CLG-17): the expressible subset is the spending purpose with the
-% ignored datum, redeemer and output-reference positions; the entry clause is
-% the head alone. Net acceptance relation: weaker than the source — every
-% context the source accepts (a spending transaction whose consumed value
-% includes the account token) is accepted, and so is every other spending
-% context at the script address, because the token gate is exactly the gapped
-% condition.
+% Posture (CLG-17, whole-policy rung (b)): reject-all —
+% export_validator declares the entry and NO clause is given, so no
+% admissible context matches (a solution accepts, no solution rejects,
+% LD-D1; the CU-010 whole-policy precedent). A spending-shell clause (the
+% purpose/datum-shape head alone) is refused: it would accept every
+% spending-purpose context at the script address — precisely the
+% zero-value and tokenless spends the source's valueSpent gate exists to
+% reject (source line 128) — and rung (c) fail-open is reserved for
+% no-op-ish source accepts, which a token-gated account is not. The one
+% source condition (valueSpent >= accountToken, source lines 124-129)
+% has no faithful surface relation: no input-value relation exists on
+% this surface (see the recorded gap above), and tx_input_value_at_script
+% counts script inputs, not the spent value the source consumes — it is
+% NOT substituted (a faithful relation is required, not a name match).
+% Net acceptance relation (CLG-17): strictly stronger than the source —
+% every context rejects where the source conditionally accepts a
+% token-carrying spend, and nothing is accepted where the source rejects.
+% Fail-closed is the faithful posture: accepting without the token gate
+% would authorize unverified spends of token-locked outputs against the
+% policy ("whoever owns the token can spend", source lines 13-16).
 %
-% The datum slot of spending_script/2 is a named ignored variable matching a
-% present or absent datum alike; the schema still checks that position, the
-% same mechanism as the fixture's _TxOutRef (LD-D1, CLG-05). No datum module
-% is imported: the source defines no datum schema (DatumType TokenAccount =
-% (), source lines 76-78; CU-148 precedent). The redeemer, tx info and spent
-% output reference are likewise named ignores — they feed only the gapped
-% value check (CLG-05, CU-097 clause shape).
+% No datum module is imported: the source defines no datum schema
+% (DatumType TokenAccount = (), source lines 76-78). No clause binds the
+% datum, redeemer, tx info, or spent output reference — with the entry
+% fail-closed there is no reader for those positions (a bare head binding
+% them would be the refused spending shell, see posture above).
 %
 % The remainder of the source is off-chain PAB logic with no on-chain
 % locked-surface counterpart: the redeem/pay/new-account endpoint loop
@@ -86,10 +97,8 @@
 :- plutus(v3).
 :- export_validator(account_spend/1).
 
-% The head exposes the complete outer V3 path used by this validator; with
-% the one source condition gapped (see the header note above), it is also the
-% whole expressible policy: a solution accepts, no solution rejects (LD-D1).
-account_spend(
-    script_context(_TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))).
+% Reject-all posture (see header): account_spend/1 is intentionally given no
+% clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped value
+% gate (CLG-15): the valueSpent >= accountToken check is a recorded
+% capability gap, never a silent drop (A2).

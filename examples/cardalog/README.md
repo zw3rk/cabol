@@ -3,33 +3,64 @@
 Typed Horn/Datalog fixtures for the **CardaLog** frontend
 (`cabol.cardalog` / `src/cardalog/`).
 
-## Product surface (2026-08-27 retirement)
+## Product surface (lane 94 r25 retirement)
 
-No-flag `cardalog compile`, `check`, `format`, `plan`, `explain`, `eval`,
-`cost`, and `map` all use the **native bounded-auth** typed route, falling
-through to family ports / `Surface.compile`. `--flagship fc01|fc03|fc05`
-remains an optional overlay on `compile` and is not a second lowerer.
+Only the **locked surface** ships: locked modules (`:- module …`)
+through the `cardalog` **executable** (`check`, `compile`, `cost`,
+`map`). Every older route (line, Surface, public/typed, narrowing,
+canonical, flagship-lowered, family-diagnostic-lowered, and
+`format`/`plan`/`explain`/`eval` on any source) refuses with one located
+code, `CLOG-SURFACE-RETIRED`, naming the locked forward form
+(`examples/cardalog/shared_signer.clog`), and writes no artifact. The
+OCaml library (`src/cardalog/`) is internal: builders such as
+`Surface.compile`, `prepare_bounded_auth`, and the family-port helpers
+stay as test helpers only (ADDENDUM 15) — the CLI never reaches them
+and no library guarantee is offered.
 
 Legacy line `.clog` (`FACT`, `THRESHOLD`, `:- residual_sc`, …) is archived
-under `legacy/` and is not a public compile path.
+under `legacy/` and refuses like every other non-locked source.
+
+The exact refusal (exit 1, empty stdout, no artifact; `FILE:LINE` varies)
+is:
+
+```text
+cardalog compile: CLOG-SURFACE-RETIRED: FILE:1:1-1:1: this source is not the locked module form. CardaLog's one forward surface is the locked module form: a `:- module(name, [entry/1]).` header as the first statement, checked by the locked reader and lowered by the locked route (`cardalog check`, `cardalog compile`, `cardalog cost`, `cardalog map`). The model program is examples/cardalog/shared_signer.clog. Rewrite the policy on the locked surface, keeping the accept/reject verdicts; a payment key spells pkh('<56 hex characters>'). The bounded-auth/typed, family-port, Surface, narrowing and residual-line routes no longer compile.
+```
 
 ## Examples
 
-Every top-level `*.clog` file compiles with `cardalog compile`
-(`make examples-cardalog`; `legacy/` excluded). The locked forward
-surface is the `:- module` form documented above; the two
-`pred … is …` family ports below compile through the default-route
-fallthrough to family ports / `Surface.compile` (older typed idiom,
-not the locked surface).
+All tracked examples are locked modules and compile at default and
+`-O 1` (attached `-O1` is byte-identical since lane 94 r26):
 
-| File | Route | Notes |
-|------|-------|-------|
-| `bounded_auth.clog` | bounded-auth (default) | allow − deny authorization; eval with `--tx-signer 'alice_______________________'` accepts; bob blocked, mallory unlisted (both reject) |
-| `line_always_accept.clog` | locked module (FAM-1) | FC00 line policy; accepts every spending context; foreign purpose still refuses at the purpose gate |
-| `shared_paid_to.clog` | family-port fallthrough (older `pred` idiom) | typed family port; paid-to threshold (`Paid >= 40`) over the `sum/3` aggregate |
-| `shared_signer.clog` | locked module (FAM-1) | cross-language “signed by ben” policy (enrolled member key, allow-only) |
-| `shared_signer_count.clog` | family-port fallthrough (older `pred` idiom) | FC03 threshold port; `count/2` over present signers, `2 <= Count` |
-| `shared_valid_from.clog` | locked module (FAM-1) | cross-language validity policy; validity lower bound clears 1000 |
+| File | Policy | Notes |
+|------|--------|-------|
+| `bounded_auth.clog` | allow − deny authorization | lane-94 r25 locked rewrite; `cost` with `--tx-signer 'alice_______________________'` accepts |
+| `shared_paid_to.clog` | sum-threshold (Paid ≥ 40) | lane-94 r25 locked rewrite of the retired family port |
+| `shared_signer_count.clog` | 2-of-3 count threshold | lane-94 r25 locked rewrite of the retired family port (mirrors the FC03 port) |
+| `shared_signer.clog` | enrolled member signature | the locked forward form named by `CLOG-SURFACE-RETIRED`; model program |
+| `shared_valid_from.clog` | validity lower bound clears 1000 | cross-language shared example |
+| `line_always_accept.clog` | FC00 always-accept | L45: rewritten to a locked module; foreign purposes still refuse at the purpose gate |
+
+## Per-purpose evidence (ADDENDUM 12(4), lane 94 r26)
+
+One tracked program per claimed purpose tests a REAL condition of
+that purpose (not only the tag) on authentic Plutus V3 encodings.
+Each row compiles with the release CLI at default and `-O1` and
+evaluates with the pinned pluc: the accept context accepts, the
+wrong-condition context rejects (pluc exit 6); always-accept and
+always-reject mutants of every row fail. Pinned by
+`test/cardalog/test_purpose_evidence.ml`
+(`make test-cardalog-purpose-evidence`).
+
+| Purpose | Program | Real condition | Accept | Reject (exit 6) |
+|---------|---------|----------------|--------|-----------------|
+| spending | `spending_paid_to.clog` | outputs paying ben total ≥ 40 | 50 lovelace to ben | 10 lovelace to ben |
+| minting | `minting_one_shot.clog` | own policy mints exactly one token | qty 1 of one name | qty 2 |
+| rewarding | `rewarding_credential.clog` | ScriptInfo credential is enrolled | script credential 28×`w` | script credential 28×`x` |
+| certifying | `certifying_kind.clog` | TxCert tag is 2 (delegation) | `TxCertDelegStaking` at index 0 | `TxCertRegStaking` at index 7 |
+| voting | `voting_role.clog` | Voter tag is 1 (DRep) | `DRepVoter` | `CommitteeVoter` |
+| proposing | `proposing_deposit.clog` | `ProposalProcedure` deposit ≥ 5 | index 0, deposit 10¹¹ | index 7, deposit 0 |
+| R1 | `r1_always_accept.clog` | none (accepts everything) + `CLOG-W3105` | spending and minting contexts | n/a (mutants fail instead) |
 
 ## Locked route library (FAM-1)
 
@@ -52,7 +83,7 @@ mode and supply the value only from the deployment sidecar
 (`cardalog compile FILE --params deployment.json`, SUB-PARAM-1). Without a
 sidecar the compile serves the curried audit form with a `BE-PARAM-AUDIT`
 warning (not deployable); with one, the applied instance is the deployable
-artifact. Every artifact at default and `-O1` loads in the pinned evaluator.
+artifact. Every artifact at default and `-O 1` loads in the pinned evaluator.
 Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
 
 - `sha256_eq(Preimage, Hashlock)` — both sides bound `string` (bytes),
@@ -78,8 +109,9 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
 
 - 64-hex `tx_out_id` literal — G3: `tx_out_id` joins the hex scalars
   (exactly 64 hexadecimal characters, decoded to 32 bytes; anything
-  else is E3011). Check-time cells in `test/cardalog/test_locked_txid.ml`;
-  the decoded bytes reach the chain with G4.
+  else is CLOG-E3014 since lane 94 r28). Check-time cells in
+  `test/cardalog/test_locked_txid.ml`; the decoded bytes reach the
+  chain with G4.
 
 - `input_authority_spent(Ins, TxId, Idx)` / `authority_spent(TxId, Idx)`
   — G4: the FC04 one-shot mint on the locked route. The primitive walks
@@ -95,7 +127,8 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   `test/cardalog/test_locked_authority.ml` (26/26: locked
   accept/reject/fault at default and `-O1` through pinned pluc,
   enrolled FC04 port as the older-route twin with identical verdicts,
-  E3009/E3010/E3017 check refusals, E3011 bad-hex, E3103 atom).
+  E3009/E3010/E3017 check refusals, E3014 bad-hex and atoms at check
+  time since lane 94 r28).
 
 - `Left = Right` — G6: equality goals over one nominal type (bytes,
   integers) plus Data-carried bytes tested against a bytes side. One
@@ -145,12 +178,23 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   by name, so it would be shadowed by the primitive): callers pass
   the policy (from the minting head or `mint_policy_id/1`) and the
   mint (from `tx_info_mint/2`) explicitly. Cells:
-  `test/cardalog/test_locked_mint_once.ml` (35/35: locked
+  `test/cardalog/test_locked_mint_once.ml` (37/37: locked
   accept/reject/fault at default and `-O1` through pinned pluc,
   direct `mints_exactly_one/2` calls, enrolled FC04 port as the
-  older-route twin with identical verdicts, E3009/E3010/E3011/E3017
-  check refusals, E3103 atom). Library fingerprint re-pinned
+  older-route twin with identical verdicts, E3009/E3010/E3017
+  check refusals, E3014 bad-hex and atoms at check time since lane
+  94 r28). Library fingerprint re-pinned
   (dcf500e76c4ac07b669e4624141319c4, independently md5-verified).
+
+- Unified width analysis — lane 94 r28 (ADDENDUM 12(8)/12(1)): every
+  fixed-width ledger slot (txid 32, 28-byte hashes, token names
+  0-32 bytes) accepts only a valid spelling (decoded identically on
+  facts, heads, joins, `=`, library relations, helper chains,
+  aggregates, negation), a same-class const/param, or a ledger value;
+  anything else is `CLOG-E3014` (payment keys keep `CLOG-E3011`/
+  `CLOG-E3012`). Cells:
+  `test/cardalog/test_locked_width_slots.ml` (54/54: per-class route
+  cells with artifact byte-identity plus the pluc value battery).
 
 - `htlc_datum(Seller, Buyer, Hashlock, Deadline)` via
   `:- use_module(htlc_datum_v1).` — G9: the FC06 HTLC datum on the
@@ -211,17 +255,16 @@ Lane 91 extends it per capability; G5 adds the FC06 hashlock test:
   retirement stays OFF on the FC04 residue and the lane-94
   identical-row fold.
 
-Model program: `test/cardalog/fixtures/lc2_bounded_auth.clog`.
+Model program: `examples/cardalog/shared_signer.clog`.
 
-## CLI
+## CLI (locked commands only: `check`, `compile`, `cost`, `map`)
 
 ```bash
 make cardalog
 
+dune exec -- cardalog check examples/cardalog/bounded_auth.clog
 dune exec -- cardalog compile examples/cardalog/bounded_auth.clog -o /tmp/bounded.uplc
 dune exec -- cardalog compile examples/cardalog/bounded_auth.clog --source-map -o /tmp/bounded.uplc
-dune exec -- cardalog explain examples/cardalog/bounded_auth.clog
-dune exec -- cardalog eval examples/cardalog/bounded_auth.clog --tx-signer 'alice_______________________'
 dune exec -- cardalog cost examples/cardalog/bounded_auth.clog --tx-signer 'alice_______________________'
 dune exec -- cardalog map examples/cardalog/bounded_auth.clog
 
@@ -229,11 +272,37 @@ dune exec -- cardalog compile examples/family/contracts/FC01-vesting/cardalog/cl
 dune exec -- cardalog version
 ```
 
+`format`, `plan`, `explain`, and `eval` are not locked commands: on a
+locked module they refuse with `CLOG-LOCKED-ROUTE`, on any older source
+with `CLOG-SURFACE-RETIRED` — never an artifact.
+
 ### Source maps
 
 The default bounded-auth compile route writes Source Map v3 sidecars when
 `--source-map` is requested. Map `sources` name the **actual input file path**
 (the file you passed on the command line), not an internal template alias.
+
+### R1 always-accept warning (ADDENDUM 13(6))
+
+A locked module whose artifact accepts every transaction (no purpose
+declared, no context read — e.g. `go(_Ctx).`) keeps compiling with exit
+0 and an unchanged artifact, and prints one located warning on stderr
+from `compile` (every `-O` level, `--flagship`, and the public
+`--source` route share the locked lowering) and from `check`:
+
+```text
+cardalog compile: warning: CLOG-W3105: test/cardalog/boundary_id/unused_ctx_after.clog:6:1: this script accepts every transaction (no purpose declared)
+cardalog check: warning: CLOG-W3105: test/cardalog/boundary_id/unused_ctx_after.clog:6:1: this script accepts every transaction (no purpose declared)
+```
+
+The warning above is the real output on
+`test/cardalog/boundary_id/unused_ctx_after.clog` (and
+`unused_ctx_before.clog`), the only two tracked R1 sources; pinned pluc
+accepts unit, a spending context, and a minting context on their
+artifact. Reject-all programs (`main(_) :- 3 <= 2.` → `(lam ctx
+(error))`), R2 variable-head programs that read the context, and
+purposeful scripts compile silently. Cells:
+`test/cardalog/test_r1_warning.ml`.
 
 ### Compile all examples
 

@@ -165,3 +165,8 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=0/2 rejects=4/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-213-cardano-masterpiece_battery.py.
+- Disclosure: Tag-facts-only reject-all artifact; 2 source-accepted init/commit flows disclosed, 4 source rejects matched.

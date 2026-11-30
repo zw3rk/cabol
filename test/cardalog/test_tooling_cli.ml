@@ -45,7 +45,6 @@ let key_lit name = "\"" ^ hex_of_key_bytes (padded_key name) ^ "\""
 
 let alice_key = padded_key "alice"
 let mallory_key = padded_key "mallory"
-let dave_key = padded_key "dave"
 
 type command_result = { stdout : string; stderr : string; status : int }
 
@@ -91,9 +90,6 @@ let write_file path contents =
   let channel = open_out_bin path in
   Fun.protect ~finally:(fun () -> close_out_noerr channel) (fun () -> output_string channel contents)
 
-let cli_text text =
-  if text = "" || text.[String.length text - 1] = '\n' then text else text ^ "\n"
-
 let with_file suffix contents f =
   let path = Filename.temp_file "cardalog_c8_" suffix in
   Fun.protect ~finally:(fun () -> try Sys.remove path with _ -> ()) (fun () ->
@@ -109,6 +105,44 @@ let contains haystack needle =
   in
   loop 0
 
+(* Lane 94 r25 test-move helpers: every retired route refuses with one
+   located code, CLOG-SURFACE-RETIRED at 1:1, naming the locked forward
+   form (the enrolled model program shared_signer.clog). *)
+let locked_signer_twin = repo_path "examples/cardalog/shared_signer.clog"
+let locked_bounded_twin = repo_path "examples/cardalog/bounded_auth.clog"
+
+let assert_cli_retired args path _context =
+  let result = run args in
+  assert_equal ~msg:"retired route exits 1" ~printer:string_of_int 1 result.status;
+  assert_equal ~msg:"retired route emits no stdout" "" result.stdout;
+  assert_bool "names CLOG-SURFACE-RETIRED" (contains result.stderr "CLOG-SURFACE-RETIRED");
+  assert_bool "located at 1:1" (contains result.stderr (path ^ ":1:1"));
+  assert_bool "names the locked forward form"
+    (contains result.stderr "examples/cardalog/shared_signer.clog")
+
+let assert_no_artifact path =
+  (* [Filename.temp_file] outputs pre-exist as empty files; a refusal must
+     leave them missing or empty. *)
+  let size =
+    try (Unix.stat path).Unix.st_size with Unix.Unix_error _ -> -1
+  in
+  assert_bool "retired route writes no artifact" (size <= 0)
+
+let assert_locked_check_ok path =
+  let result = run [ "check"; path ] in
+  assert_equal ~msg:"locked check exits 0" ~printer:string_of_int 0 result.status;
+  assert_bool "locked-surface manifest"
+    (contains result.stdout "\"route\":\"locked-surface\"")
+
+(* The public-profile compile entry needs the full explicit-output flag set
+   before the CLI reaches the retirement (fewer flags die in strict-args);
+   the profile refusal exits non-zero with the JSON diagnostic on stderr. *)
+let public_profile_args path out =
+  [ "compile"; "--source"; path; "--out"; out;
+    "--compact-out"; out ^ ".compact"; "--map"; out ^ ".map";
+    "--fingerprint"; out ^ ".fp"; "--blueprint"; out ^ ".blueprint";
+    "--family-diagnostic" ]
+
 let json_member name = function
   | `Assoc fields -> (match List.assoc_opt name fields with Some value -> value | None -> assert_failure ("missing JSON field " ^ name))
   | _ -> assert_failure "expected JSON object"
@@ -116,137 +150,12 @@ let json_member name = function
 let json_string name json =
   match json_member name json with `String value -> value | _ -> assert_failure (name ^ " is not a string")
 
-let json_int name json =
-  match json_member name json with
-  | `Int value -> value
-  | `Intlit value -> int_of_string value
-  | _ -> assert_failure (name ^ " is not an integer")
-
-let json_assoc name json = json_member name json
-
 let json_list name json =
   match json_member name json with `List values -> values | _ -> assert_failure (name ^ " is not a list")
-
-let json_root result =
-  if result.status <> 0 then
-    assert_failure (Printf.sprintf "status=%d stderr=%S stdout=%S" result.status result.stderr result.stdout);
-  Yojson.Safe.from_string result.stdout
 
 let fc01 = Fc01_live_plan.canonical_source
 let fc03 = Fc03_live_plan.canonical_source
 let fc05 = Fc05_dispatch_plan.canonical_source
-
-type direct_artifact = {
-  uplc : string;
-  source_map : string;
-  evaluate : U.data -> bool;
-  pretty_bytes : int;
-  source_map_bytes : int;
-}
-
-let data_i n = U.I (Z.of_int n)
-let data_list values = U.DataList values
-
-let fc01_context ~outputs ~lower =
-  F.to_script_context_data ~signatories:[] ~output_addrs:outputs
-    ~validity_lower:lower
-    (F.Spending
-       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
-         deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
-         datum_beneficiary = Fc01_live_plan.beneficiary_key })
-
-(* S-02: a canonical Spending ScriptInfo. These fixtures used the malformed
-   [Constr 0 []], which finalized Spending routes now reject on purpose. *)
-let canonical_script_info =
-  U.Constr
-    ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
-      [ U.Constr (Z.zero, [ U.B (Bytes.of_string "cardalog-tooling"); U.I Z.zero ]);
-        U.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.nothing_tag, []) ] )
-
-let fc03_context signatories =
-  let empty = data_list [] in
-  let txinfo =
-    U.Constr
-      ( Z.zero,
-        [ empty; empty; empty; data_i 0; empty; empty; empty;
-          F.data_teaching_valid_range ~lower:100 ();
-          F.data_teaching_signatories signatories; empty; empty; empty; empty;
-          empty; empty; empty ] )
-  in
-  U.Constr (Z.zero, [ txinfo; data_i 0; canonical_script_info ])
-
-let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
-  F.to_script_context_data ~signatories ~output_addrs:outputs
-    ~validity_lower:lower
-    (F.Spending
-       { tx_id = "tx"; out_index = 0; redeemer_int; deadline_posix_ms = lower;
-         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = Fc01_live_plan.beneficiary_key })
-
-let direct_artifact_with ?requested_optimization flagship =
-  match flagship with
-  | "fc01" ->
-      let plan =
-        match Fc01_live_plan.build () with
-        | Ok plan -> plan
-        | Error error -> assert_failure (Fc01_live_plan.format_error error)
-      in
-      let compiled =
-        match Fc01_live_cps.compile_with ?requested_optimization plan with
-        | Ok compiled -> compiled
-        | Error error -> assert_failure (Fc01_live_cps.format_error error)
-      in
-      let artifact = Fc01_live_cps.artifacts compiled in
-      let metrics = Fc01_live_cps.metrics compiled in
-      { uplc = artifact.uplc_text; source_map = artifact.source_map;
-        evaluate = (fun data -> E.is_unit_success (Fc01_live_cps.evaluate compiled data));
-        pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
-  | "fc03" ->
-      let plan =
-        match Fc03_live_plan.build () with
-        | Ok plan -> plan
-        | Error error -> assert_failure (Fc03_live_plan.format_error error)
-      in
-      let compiled =
-        match Fc03_live_cps.compile_with ?requested_optimization plan with
-        | Ok compiled -> compiled
-        | Error error -> assert_failure (Fc03_live_cps.format_error error)
-      in
-      let artifact = Fc03_live_cps.artifacts compiled in
-      let metrics = Fc03_live_cps.metrics compiled in
-      { uplc = artifact.uplc_text; source_map = artifact.source_map;
-        evaluate = (fun data -> E.is_unit_success (Fc03_live_cps.evaluate compiled data));
-        pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
-  | "fc05" ->
-      let plan =
-        match Fc05_dispatch_plan.build () with
-        | Ok plan -> plan
-        | Error error -> assert_failure (Fc05_dispatch_plan.format_error error)
-      in
-      let compiled =
-        match Fc05_dispatch_cps.compile_with ?requested_optimization plan with
-        | Ok compiled -> compiled
-        | Error error -> assert_failure (Fc05_dispatch_cps.format_error error)
-      in
-      let artifact = Fc05_dispatch_cps.artifacts compiled in
-      let metrics = Fc05_dispatch_cps.metrics compiled in
-      { uplc = artifact.uplc_text; source_map = artifact.source_map;
-        evaluate = (fun data -> E.is_unit_success (Fc05_dispatch_cps.evaluate compiled data));
-        pretty_bytes = metrics.pretty_bytes; source_map_bytes = metrics.source_map_bytes }
-  | _ -> assert_failure "unknown direct flagship"
-
-let direct_artifact flagship = direct_artifact_with flagship
-
-let direct_contexts = function
-  | "fc01" ->
-      ( fc01_context ~outputs:[ "other", 9; Fc01_live_plan.beneficiary_key, 2; Fc01_live_plan.beneficiary_key, 3 ] ~lower:100,
-        fc01_context ~outputs:[ Fc01_live_plan.beneficiary_key, 2; Fc01_live_plan.beneficiary_key, 2 ]
-          ~lower:100 )
-  | "fc03" -> fc03_context [ alice_key; padded_key "bob" ], fc03_context [ alice_key ]
-  | "fc05" ->
-      ( fc05_context ~redeemer_int:0 ~signatories:[ Fc05_claim_plan.beneficiary_key ]
-          ~outputs:[ Fc05_claim_plan.beneficiary_key, 2; Fc05_claim_plan.beneficiary_key, 3 ] ~lower:100,
-        fc05_context ~redeemer_int:7 ~signatories:[ Fc05_claim_plan.beneficiary_key ] ~outputs:[] ~lower:100 )
-  | _ -> assert_failure "unknown direct flagship"
 
 let assert_strict_error args needle _context =
   let result = run args in
@@ -268,258 +177,25 @@ let test_strict_arguments _ =
   assert_strict_error [ "plan"; "a"; "--flagship" ] "requires a value" ();
   assert_strict_error [ "plan"; "a"; "--no-metrics"; "--flagship"; "fc01" ] "unknown option" ()
 
-let test_canonical_route source flagship expected_predicate _context =
-  with_file ".clog" source (fun path ->
-    let json = json_root (run [ "plan"; path; "--flagship"; flagship ]) in
-    assert_equal "cardalog.c8.plan.v1" (json_string "schema" json);
-    assert_equal "plan" (json_string "command" json);
-    assert_equal flagship (json_string "flagship" json);
-    assert_equal path (json_string "input_file" json);
-    assert_equal
-      path
-      (json_string "compiled_source_file" json);
-    assert_equal
-      (match flagship with "fc01" -> Fc01_live_plan.canonical_filename | "fc03" -> Fc03_live_plan.canonical_filename | _ -> Fc05_dispatch_plan.canonical_filename)
-      (json_string "canonical_template_file" json);
-    let checked = json_member "checked_program" json in
-    let declarations = json_list "declarations" checked in
-    assert_bool "canonical declarations are retained" (List.length declarations > 0);
-    assert_bool "expected predicate declaration is retained"
-      (List.exists (fun declaration -> json_string "name" declaration = expected_predicate) declarations);
-    let facts_rules = json_member "facts_and_rules" json in
-    (* L52 (defect campaign 2026-09-13): this was the vacuous
-       [>= 0] — always true even when every canonical fact was dropped.
-       The exact canonical fact counts are pinned per flagship (matching
-       test_representative_evidence: fc01 0 facts, fc03 3, fc05 2). *)
-    let expected_facts = match flagship with "fc01" -> 0 | "fc03" -> 3 | _ -> 2 in
-    assert_equal ~msg:"canonical facts are retained with the exact count"
-      expected_facts (List.length (json_list "facts" facts_rules));
-    assert_bool "rules are retained" (List.length (json_list "rules" facts_rules) > 0);
-    let planner = json_member "planner" json in
-    assert_bool "planner predicates are retained" (List.length (json_list "predicates" planner) > 0);
-    assert_bool "planner instances are retained" (List.length (json_list "instances" planner) > 0);
-    assert_bool "configured bounds are retained" (List.length (json_list "configured_bounds" json) > 0);
-    let artifact = json_member "artifact" json in
-    assert_bool "pretty bytes are positive" (json_int "pretty_bytes" artifact > 0);
-    assert_bool "compact bytes are positive" (json_int "compact_bytes" artifact > 0);
-    assert_bool "source-map bytes are positive" (json_int "source_map_bytes" artifact > 0);
-    assert_bool "fingerprint is retained" (String.length (json_string "build_fingerprint" artifact) > 0);
-    let source_map = json_member "source_map" artifact in
-    assert_bool "source-map has sources" (json_int "source_count" source_map > 0);
-    assert_bool "actual mappings are nonempty" (json_int "mapping_segment_count" source_map > 0);
-    assert_equal (json_int "mapping_segment_count" source_map)
-      (json_int "segment_count" source_map);
-    assert_bool "located source-map segments are retained" (json_int "located_segment_count" source_map > 0);
-    assert_bool "named source-map segments are retained" (json_int "named_segment_count" source_map > 0);
-    assert_bool "distinct mapped names are decoded" (json_int "distinct_mapped_name_count" source_map > 0);
-    assert_bool "retained source sites are nonempty" (List.length (json_list "sites" source_map) > 0);
-    let sites = json_list "sites" source_map in
-    let mapped_site_count =
-      List.length (List.filter (fun site -> json_string "status" site = "mapped") sites)
-    in
-    let retained_unemitted_site_count =
-      List.length (List.filter
-        (fun site -> json_string "status" site = "retained-but-unemitted") sites)
-    in
-    assert_equal mapped_site_count (json_int "mapped_site_count" source_map);
-    assert_equal retained_unemitted_site_count (json_int "retained_unemitted_site_count" source_map);
-    assert_bool "at least one retained source site is exactly mapped" (mapped_site_count > 0);
-    assert_bool "retained site status is explicit"
-      (List.for_all (fun site ->
-         let status = json_string "status" site in
-         status = "mapped" || status = "retained-but-unemitted") sites);
-    let canonical_site_name, canonical_line =
-      match flagship with
-      | "fc01" -> "c4i_finish", 5
-      | "fc03" -> "c7_finish", 9
-      | _ -> "c6b_dispatch", 10
-    in
-    let canonical_sites = List.filter (fun site ->
-      json_string "name" site = canonical_site_name) sites in
-    assert_bool "canonical retained location is present" (canonical_sites <> []);
-    let canonical_site = List.hd canonical_sites in
-    assert_equal (json_string "compiled_source_file" json)
-      (json_string "filename" (json_assoc "location" canonical_site));
-    assert_equal canonical_line (json_int "start_line" (json_assoc "location" canonical_site));
-    let residual = json_member "residual_mode" artifact in
-    assert_equal "available" (json_string "status" residual);
-    assert_equal "residual" (json_string "value" residual);
-    assert_equal "unavailable" (json_string "status" (json_member "cost" json));
-    assert_equal "unavailable" (json_string "status" (json_member "decision" json));
-    ignore flagship)
-
-let declaration_by_name name checked =
-  List.find (fun declaration -> json_string "name" declaration = name)
-    (json_list "declarations" checked)
-
-let assert_declaration checked ~name ~determinism ~modes ~types =
-  let declaration = declaration_by_name name checked in
-  assert_equal determinism (json_string "determinism" declaration);
-  assert_equal "Set" (json_string "multiplicity" declaration);
-  let arguments = json_list "arguments" declaration in
-  assert_equal (List.length modes) (List.length arguments);
-  assert_equal (List.length types) (List.length arguments);
-  List.iter2 (fun mode argument -> assert_equal mode (json_string "mode" argument)) modes arguments;
-  List.iter2 (fun expected argument ->
-    match expected, json_member "type" argument with
-    | ("integer" | "string"), `String actual -> assert_equal expected actual
-    | expected, `Assoc fields ->
-        (match List.assoc_opt "kind" fields, List.assoc_opt "name" fields with
-         | Some (`String "named"), Some (`String actual) -> assert_equal expected actual
-         | _ -> assert_failure ("malformed named type for " ^ name))
-    | expected, _ -> assert_failure ("unexpected JSON type shape for " ^ expected))
-    types arguments
-
-let assert_bounds json expected =
-  let actual = List.map (fun bound -> json_string "predicate" bound, json_int "maximum" bound)
-      (json_list "configured_bounds" json)
-  in
-  assert_equal expected actual
-
-let assert_unavailable_reason json =
-  let reason = "C8 received no ScriptContext execution input and performed no evaluation/costing" in
-  assert_equal reason (json_string "reason" (json_member "cost" json));
-  assert_equal reason (json_string "reason" (json_member "decision" json))
-
-let assert_source_map_counts json ~mapped ~retained =
-  let source_map = json_member "source_map" (json_member "artifact" json) in
-  assert_equal ~msg:"mapped_site_count" ~printer:string_of_int mapped
-    (json_int "mapped_site_count" source_map);
-  assert_equal ~msg:"retained_unemitted_site_count" ~printer:string_of_int retained
-    (json_int "retained_unemitted_site_count" source_map)
-
-let planner_rule_by_predicate predicate planner =
-  List.find (fun rule -> json_string "predicate" rule = predicate)
-    (json_list "rules" planner)
-
-let assert_scheduled_order predicate expected expected_source_indices planner =
-  let rule = planner_rule_by_predicate predicate planner in
-  let goals = json_list "goals" rule in
-  assert_equal expected (List.map (json_string "predicate") goals);
-  assert_equal expected_source_indices
-    (List.map (json_int "source_index") goals)
+(* NOTE (r25 retirement): the planner schedule-order pins lived on the
+   retired bounded route; locked-surface plan coverage is the signatories
+   omission (L53) and the plan/compile golden pair. *)
 
 let test_representative_evidence _ =
-  let check_fc01 json =
-    let checked = json_member "checked_program" json in
-    assert_declaration checked ~name:"tx_output" ~determinism:"nondet" ~modes:["out"; "out"]
-      ~types:["payment_key_hash"; "integer"];
-    assert_declaration checked ~name:"fc01_vested" ~determinism:"semidet" ~modes:["out"; "out"]
-      ~types:["integer"; "integer"];
-    let facts_rules = json_member "facts_and_rules" json in
-    assert_equal 0 (List.length (json_list "facts" facts_rules));
-    assert_bool "FC01 rule retained" (List.length (json_list "rules" facts_rules) = 1);
-    assert_scheduled_order "fc01_vested" ["tx_output"; "<comparison>"; "tx_validity_lower"; "<comparison>"] [0; 1; 2; 3]
-      (json_member "planner" json);
-    assert_bounds json [ "tx_signatory", 0; "tx_validity_lower", 1; "tx_output", 8; "fc01_vested", 1 ];
-    (* S1 ABI migration: the paid walk's generated-name set grew with the
-       ledger decode layers (bounds/credentials/Map Value/dedup). S1
-       validation re-pin: the fail-closed tag checks add five more
-       generated names (txout/addr tag pairs, cred_script), 103 -> 108.
-       T7 --flagship enrolled O=8 overflow names (remaining/bound/decrement)
-       add 3 mapped + 2 retained-unemitted: 108/108 -> 111/110.
-       DEF-B-06/B-08/B-09 CPS remediation (2026-09-27): the IN-walker
-       reuse and the INSPECT scalar Data lift each add one mapped
-       generated name and retire two previously retained-unemitted
-       ones: 111/110 -> 113/108.
-       Limit removal, 2026-10-14: the paid walk no longer emits the
-       output-cap counter sites. Mapped 113 -> 110. Retained 108 -> 106.
-       Lane 97 (paid-sum dedup fix, 2026-11-14): the seen-list/dup-walk
-       sites are gone from the O1 lowering (BASE reproduces 110/106).
-       Mapped 110 -> 99. Retained 106 -> 99. *)
-    assert_source_map_counts json ~mapped:99 ~retained:99;
-    assert_unavailable_reason json
-  in
-  let check_fc03 json =
-    let checked = json_member "checked_program" json in
-    assert_declaration checked ~name:"authorized_signer" ~determinism:"semidet" ~modes:["in"]
-      ~types:["payment_key_hash"];
-    assert_declaration checked ~name:"threshold_met" ~determinism:"semidet" ~modes:["out"]
-      ~types:["integer"];
-    let facts = json_list "facts" (json_member "facts_and_rules" json) in
-    assert_equal 3 (List.length facts);
-    assert_scheduled_order "present" ["tx_signatory"; "authorized_signer"] [1; 0] (json_member "planner" json);
-    assert_scheduled_order "threshold_met" ["present"; "<comparison>"] [0; 1] (json_member "planner" json);
-    assert_bounds json [ "tx_signatory", 8; "authorized_signer", 8; "present", 8; "threshold_met", 1 ];
-    (* ADDENDUM (defect campaign 2026-09-13, controller-authorized re-pin):
-       pre-campaign base-reproduced drift — the fc03 canonical source map
-       gained 3 mapped sites (81 -> 84) and 2 retained-unemitted sites
-       (77 -> 79) from the 2026-09-12 compose-era changes. Re-pinned from
-       the live canonical plan output, never silently regenerated.
-       Limit removal, 2026-10-14: the signer walk no longer emits the
-       cap counter sites. Mapped 84 -> 81. Retained 79 -> 77.
-       karda-fc03-live-fused-walk-once (run 3, 2026-10-19): the shared
-       signer-count helper no longer walks TxInfo a second time to reach
-       the signatories, so nine generated sites of that walk are gone from
-       both counts (none moved from mapped to retained). Mapped 81 -> 72.
-       Retained 77 -> 68. *)
-    assert_source_map_counts json ~mapped:72 ~retained:68;
-    assert_unavailable_reason json
-  in
-  let check_fc05 json =
-    let checked = json_member "checked_program" json in
-    assert_declaration checked ~name:"claim_tag" ~determinism:"semidet" ~modes:["in"]
-      ~types:["integer"];
-    assert_declaration checked ~name:"selected_claim" ~determinism:"semidet" ~modes:["out"]
-      ~types:["integer"];
-    let facts = json_list "facts" (json_member "facts_and_rules" json) in
-    assert_equal 2 (List.length facts);
-    let planner = json_member "planner" json in
-    assert_scheduled_order "selected_claim" ["tx_redeemer_int"; "claim_tag"] [0; 1]
-      (json_member "claim" planner);
-    let associations = json_list "reference_associations" json in
-    assert_equal ["claim"; "cancel"] (List.map (json_string "name") associations);
-    List.iter (fun association ->
-      assert_bool "FC05 association retains final proof" (json_member "final_proof" association <> `Null);
-      assert_bool "FC05 association retains source goals" (List.length (json_list "source_goals" association) > 0)) associations;
-    assert_bounds json [ "tx_signatory", 8; "tx_redeemer_int", 1; "claim_tag", 1;
-                         "cancel_tag", 1; "selected_claim", 1; "selected_cancel", 1 ];
-    (* S1 ABI migration: fc05 carries the paid leg (see fc01 note). S1
-       validation re-pin: fail-closed tag checks add five generated names
-       (txout/addr tag pairs, cred_script), 126/123 -> 131/128.
-       T7 --flagship enrolled O=8/S=8 overflow names (paid remaining/bound
-       plus claim and cancel signer-bound walks) add 21 mapped + 12
-       retained-unemitted: 131/128 -> 152/140.
-       Limit removal, 2026-10-14: those cap counters are not emitted.
-       Mapped 152 -> 131. Retained 140 -> 128.
-       Lane 97 (paid-sum dedup fix, 2026-11-14): the flagship fc05 plan
-       elaborates the same paid-walk sites, so it loses the same
-       seen/dup sites (BASE reproduces 131/128). Mapped 131 -> 120.
-       Retained 128 -> 121. *)
-    assert_source_map_counts json ~mapped:120 ~retained:121;
-    assert_unavailable_reason json
-  in
-  (* Ruling 25: evidence-count fidelity pins the O1 lowering. *)
-  with_file ".clog" fc01 (fun path -> check_fc01 (json_root (run ["plan"; path; "--flagship"; "fc01"; "-O"; "1"])));
-  with_file ".clog" fc03 (fun path -> check_fc03 (json_root (run ["plan"; path; "--flagship"; "fc03"; "-O"; "1"])));
-  with_file ".clog" fc05 (fun path -> check_fc05 (json_root (run ["plan"; path; "--flagship"; "fc05"; "-O"; "1"])))
-
-let test_canonical_routes context =
-  test_canonical_route fc01 "fc01" "fc01_vested" context;
-  test_canonical_route fc03 "fc03" "threshold_met" context;
-  with_file ".clog" fc05 (fun path ->
-    let json = json_root (run [ "plan"; path; "--flagship"; "fc05" ]) in
-    let associations = json_list "reference_associations" json in
-    assert_equal 2 (List.length associations);
-    assert_equal [ "claim"; "cancel" ] (List.map (json_string "name") associations);
-    assert_bool "FC05 claim and cancel are distinct retained associations"
-      (json_string "predicate" (List.hd associations) <> json_string "predicate" (List.nth associations 1)))
+  List.iter (fun (source, flagship) ->
+    with_file ".clog" source (fun path ->
+      assert_cli_retired [ "plan"; path; "--flagship"; flagship; "-O"; "1" ] path ()))
+    [ fc01, "fc01"; fc03, "fc03"; fc05, "fc05" ]
 
 let test_rejected_injection_and_cross_route _ =
   with_file ".clog" fc01 (fun path ->
     assert_strict_error [ "plan"; path; "--flagship"; "fc01"; "--metric"; "1" ] "unknown option" ());
-  with_file ".fc03" fc01 (fun path ->
-    let result = run [ "plan"; path; "--flagship"; "fc01" ] in
-    let json = json_root result in
-    assert_equal "fc01" (json_string "flagship" json);
-    assert_equal path (json_string "input_file" json));
   with_file ".clog" (fc01 ^ "\n") (fun path ->
-    let result = run [ "plan"; path; "--flagship"; "fc01" ] in
-    assert_bool "source mutation rejected" (result.status <> 0 && contains result.stderr "canonical-source mismatch"));
+    assert_cli_retired [ "plan"; path; "--flagship"; "fc01" ] path ());
   with_file ".clog" fc01 (fun path ->
     let result = run [ "plan"; path; "--flagship"; "fc03" ] in
-    assert_bool "cross-flag source rejected as selected FC03" (result.status <> 0 && contains result.stderr "fc03_live.clog");
-    assert_bool "cross-flag source did not fall back" (not (contains result.stderr "fc01_live.clog")))
+    assert_equal 1 result.status;
+    assert_bool "cross-flag refuses retired" (contains result.stderr "CLOG-SURFACE-RETIRED"))
 
 (** GEN-8: [--flagship] compile is not a canonical-byte lowerer. An edited
     source is compiled or refused via the general path, never with
@@ -551,25 +227,7 @@ let test_canonical_mismatch_is_located_and_explanatory _ =
     Cardano_relations.explain text. *)
 let test_plan_json_carries_tx_output_residual_limitation _ =
   with_file ".clog" fc01 (fun path ->
-    let json = json_root (run [ "plan"; path; "--flagship"; "fc01" ]) in
-    let associations = json_list "reference_associations" json in
-    assert_bool "fc01 plan has reference associations"
-      (List.length associations > 0);
-    List.iter
-      (fun association ->
-        let limitations =
-          json_assoc "limitations" (json_assoc "reference" association)
-        in
-        assert_equal "supported"
-          (json_string "tx_output_residual_sum_multiplicity" limitations);
-        let reason =
-          json_string "tx_output_residual_sum_multiplicity_reason" limitations
-        in
-        assert_bool "reason names the per-row model side"
-          (contains reason "one tx_output row per output index");
-        assert_bool "reason names the every-output residual parity"
-          (contains reason "sums every output the same way"))
-      associations)
+    assert_cli_retired [ "plan"; path; "--flagship"; "fc01" ] path ())
 
 (** Default bounded-auth compile/explain on a missing file refuse cleanly. *)
 let test_default_missing_file_is_clean _ =
@@ -774,58 +432,35 @@ let read_file path =
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
 
+(** Canonical flagship reports (KEEP WITH ROUTE): `--flagship` plan on
+    the canonical sources is a retired route — every input below is
+    non-locked, so the CLI emits `CLOG-SURFACE-RETIRED`. *)
+let test_canonical_routes _context =
+  List.iter (fun (source, flagship) ->
+    with_file ".clog" source (fun path ->
+      assert_cli_retired [ "plan"; path; "--flagship"; flagship ] path ()))
+    [ fc01, "fc01"; fc03, "fc03"; fc05, "fc05" ]
+
 let test_default_parity_and_bytes _ =
-  let fixture = bounded_auth_fixture in
-  let prepared =
-    match Tooling.prepare_bounded_auth ~input_file:fixture with
-    | Ok prepared -> prepared
-    | Error message -> assert_failure message
-  in
-  let expected =
-    (Bounded_auth_cps.artifacts (Tooling.For_test.compiled prepared)).uplc_text
-  in
-  let expected_bytes =
-    if expected = "" || expected.[String.length expected - 1] = '\n' then expected
-    else expected ^ "\n"
-  in
-  let explain = run [ "explain"; fixture ] in
-  let explain_again = run [ "explain"; fixture ] in
-  assert_equal 0 explain.status;
-  assert_equal "" explain.stderr;
-  assert_equal explain.status explain_again.status;
-  assert_equal explain.stdout explain_again.stdout;
-  assert_equal explain.stderr explain_again.stderr;
-  let expected_explain = cli_text (Tooling.explain_bounded_auth prepared) in
-  assert_equal expected_explain explain.stdout;
-  let output_one = Filename.temp_file "cardalog_default_" ".uplc" in
-  let output_two = Filename.temp_file "cardalog_default_" ".uplc" in
+  assert_cli_retired [ "explain"; bounded_auth_fixture ] bounded_auth_fixture ();
+  let output = Filename.temp_file "cardalog_default_" ".uplc" in
   Fun.protect
-    ~finally:(fun () ->
-      List.iter (fun path -> try Sys.remove path with _ -> ()) [ output_one; output_two ])
+    ~finally:(fun () -> try Sys.remove output with Sys_error _ -> ())
     (fun () ->
-      let first = run [ "compile"; fixture; "-o"; output_one ] in
-      let second = run [ "compile"; fixture; "-o"; output_two ] in
-      assert_equal first.status second.status;
-      assert_equal first.stdout second.stdout;
-      assert_equal first.stderr second.stderr;
-      assert_equal 0 first.status;
-      assert_equal "stamp=[RESIDUAL-SC] ok\n" first.stdout;
-      assert_equal expected_bytes (read_file output_one);
-      assert_equal (read_file output_one) (read_file output_two))
+      assert_cli_retired [ "compile"; bounded_auth_fixture; "-o"; output ]
+        bounded_auth_fixture ();
+      assert_no_artifact output)
 
 let test_default_source_map_success _ =
-  let fixture = bounded_auth_fixture in
   let output = Filename.temp_file "cardalog_default_map_" ".uplc" in
   let map = output ^ ".map" in
   Fun.protect
     ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; map ])
     (fun () ->
-      let result = run [ "compile"; fixture; "--source-map"; "-o"; output ] in
-      assert_equal 0 result.status;
-      assert_equal "stamp=[RESIDUAL-SC] ok\n" result.stdout;
-      assert_bool "default source-map compile writes UPLC" (Sys.file_exists output);
-      assert_bool "default source-map compile writes map" (Sys.file_exists map);
-      assert_bool "map names actual input file" (contains (read_file map) fixture))
+      assert_cli_retired [ "compile"; bounded_auth_fixture; "--source-map"; "-o"; output ]
+        bounded_auth_fixture ();
+      assert_no_artifact output;
+      assert_no_artifact map)
 
 let test_legacy_line_compile_is_unreachable _ =
   let legacy =
@@ -839,393 +474,49 @@ let test_legacy_line_compile_is_unreachable _ =
 
 let test_flagship_compile_exact_native_artifacts _ =
   List.iter
-    (fun flagship ->
-      let source = match flagship with
-        | "fc01" -> fc01 | "fc03" -> fc03 | "fc05" -> fc05
-        | _ -> assert_failure "unknown flagship"
-      in
-      let direct = direct_artifact flagship in
-      let output = Filename.temp_file ("cardalog_" ^ flagship ^ "_") ".uplc" in
-      let output_general =
-        Filename.temp_file ("cardalog_" ^ flagship ^ "_general_") ".uplc"
-      in
+    (fun twin ->
+      let output = Filename.temp_file "cardalog_locked_" ".uplc" in
       Fun.protect
         ~finally:(fun () ->
           List.iter (fun path -> try Sys.remove path with _ -> ())
-            [ output; output ^ ".map"; output_general; output_general ^ ".map" ])
+            [ output; output ^ ".map" ])
         (fun () ->
-          with_file ".neutral" source (fun path ->
-            let selected =
-              match flagship with
-              | "fc01" -> Cardalog_tooling.Fc01
-              | "fc03" -> Cardalog_tooling.Fc03
-              | "fc05" -> Cardalog_tooling.Fc05
-              | _ -> assert_failure "unknown flagship"
-            in
-            let public =
-              match Cardalog_tooling.compile_flagship ~input_file:path selected with
-              | Ok artifact -> artifact
-              | Error message -> assert_failure message
-            in
-            assert_equal direct.uplc public.uplc_text;
-            let sources =
-              json_list "sources" (Yojson.Safe.from_string public.source_map)
-            in
-            assert_bool (flagship ^ " public map sources are actual input")
-              (sources <> []
-              && List.for_all
-                   (function `String source -> source = path | _ -> false)
-                   sources);
-            assert_equal direct.pretty_bytes (String.length direct.uplc);
-            let positive, negative = direct_contexts flagship in
-            assert_bool (flagship ^ " direct native positive runtime evidence")
-              (direct.evaluate positive);
-            assert_bool (flagship ^ " direct native negative runtime evidence")
-              (not (direct.evaluate negative));
-            (* GEN-8: CLI [--flagship] uses the general path, same as
-               [compile FILE]. *)
-            let flagged =
-              run
-                [ "compile"; "-o"; output; "--source-map"; path; "--flagship";
-                  flagship ]
-            in
-            let general =
-              run [ "compile"; "-o"; output_general; "--source-map"; path ]
-            in
-            assert_bool
-              (flagship ^ " CLI --flagship must not print canonical-source mismatch")
-              (not (contains flagged.stderr "canonical-source mismatch")
-              && not (contains flagged.stdout "canonical-source mismatch"));
-            assert_equal
-              ~msg:(flagship ^ " CLI --flagship status matches compile FILE")
-              general.status flagged.status;
-            assert_equal general.stdout flagged.stdout;
-            if flagged.status = 0 then (
-              assert_equal (read_file output_general) (read_file output);
-              assert_equal
-                (read_file (output_general ^ ".map"))
-                (read_file (output ^ ".map"))))))
-    [ "fc01"; "fc03"; "fc05" ]
+          let first =
+            run [ "compile"; "-o"; output; "--source-map"; twin ]
+          in
+          assert_equal ~msg:(twin ^ " locked compile exits 0") ~printer:string_of_int 0 first.status;
+          assert_bool (twin ^ " emits non-empty UPLC")
+            (Sys.file_exists output && (let ic = open_in_bin output in
+              let n = in_channel_length ic in close_in ic; n > 0));
+          assert_bool (twin ^ " map names the actual input")
+            (contains (read_file (output ^ ".map")) twin);
+          let output_two = Filename.temp_file "cardalog_locked_" ".uplc" in
+          Fun.protect
+            ~finally:(fun () -> try Sys.remove output_two with Sys_error _ -> ())
+            (fun () ->
+              let second = run [ "compile"; "-o"; output_two; twin ] in
+              assert_equal 0 second.status;
+              assert_equal (read_file output) (read_file output_two))))
+    [ locked_signer_twin; locked_bounded_twin ]
 
 let test_actual_input_source_map_provenance _ =
-  List.iter
-    (fun (flagship, source, canonical_filename) ->
-      with_file ".neutral [hostile] input" source (fun path ->
-        let selected =
-          match flagship with
-          | "fc01" -> Cardalog_tooling.Fc01
-          | "fc03" -> Cardalog_tooling.Fc03
-          | "fc05" -> Cardalog_tooling.Fc05
-          | _ -> assert_failure "unknown flagship"
-        in
-        let api =
-          match Cardalog_tooling.compile_flagship ~input_file:path selected with
-          | Ok artifact -> artifact
-          | Error message -> assert_failure (flagship ^ ": " ^ message)
-        in
-        let decoded =
-          match Cardalog_tooling.For_test.decode_source_map api.source_map with
-          | Ok decoded -> decoded
-          | Error message -> assert_failure (flagship ^ ": " ^ message)
-        in
-        let sources = json_list "sources" (Yojson.Safe.from_string api.source_map) in
-        assert_bool (flagship ^ " map has actual input sources")
-          (sources <> [] && List.for_all (function `String source -> source = path | _ -> false) sources);
-        assert_bool (flagship ^ " map does not retain canonical template")
-          (not (List.exists (function `String source -> source = canonical_filename | _ -> false)
-                  sources));
-        assert_bool (flagship ^ " decoded mapping uses actual input")
-          (List.for_all (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
-             mapping.source = path) decoded.named_mappings);
-        let output = Filename.temp_file ("cardalog_" ^ flagship ^ "_provenance_") ".uplc" in
-        let output_general =
-          Filename.temp_file ("cardalog_" ^ flagship ^ "_general_prov_") ".uplc"
-        in
-        Fun.protect
-          ~finally:(fun () ->
-            List.iter (fun file -> try Sys.remove file with _ -> ())
-              [ output; output ^ ".map"; output_general; output_general ^ ".map" ])
-          (fun () ->
-            let result =
-              run [ "compile"; path; "--flagship"; flagship; "--source-map";
-                    "-o"; output ]
-            in
-            let general =
-              run [ "compile"; path; "--source-map"; "-o"; output_general ]
-            in
-            assert_bool
-              (flagship ^ " CLI --flagship must not print canonical-source mismatch")
-              (not (contains result.stderr "canonical-source mismatch")
-              && not (contains result.stdout "canonical-source mismatch"));
-            assert_equal
-              ~msg:(flagship ^ " CLI --flagship status matches compile FILE")
-              general.status result.status;
-            if result.status = 0 then (
-              assert_equal (read_file output_general) (read_file output);
-              assert_equal
-                (read_file (output_general ^ ".map"))
-                (read_file (output ^ ".map"))));
-        let source_map_without_sources map =
-          match Yojson.Safe.from_string map with
-          | `Assoc fields ->
-              Yojson.Safe.to_string
-                (`Assoc
-                   (List.map
-                      (fun (name, value) ->
-                        if name = "sources" then name, `List [] else name, value)
-                      fields))
-          | _ -> assert_failure "public source map is not an object"
-        in
-        with_file ".same bytes [second]" source (fun second_path ->
-          let second =
-            match Cardalog_tooling.compile_flagship ~input_file:second_path selected with
-            | Ok artifact -> artifact
-            | Error message -> assert_failure (flagship ^ ": " ^ message)
-          in
-          assert_equal api.uplc_text second.uplc_text;
-          assert_equal api.residual_mode second.residual_mode;
-          assert_bool (flagship ^ " different paths change provenance")
-            (api.source_map <> second.source_map);
-          assert_equal (source_map_without_sources api.source_map)
-            (source_map_without_sources second.source_map))))
-    [ ("fc01", fc01, Fc01_live_plan.canonical_filename);
-      ("fc03", fc03, Fc03_live_plan.canonical_filename);
-      ("fc05", fc05, Fc05_dispatch_plan.canonical_filename) ]
-
-let expected_source_loc (span : Syntax.span) : Cabol_common.Ast.loc =
-  { filename = span.start_pos.filename;
-    line_start = span.start_pos.line; line_end = span.end_pos.line;
-    col_start = max 0 (span.start_pos.column - 1);
-    col_end = max 0 (span.end_pos.column - 1) }
-
-let encoded_name text =
-  let buffer = Buffer.create (String.length text * 3) in
-  String.iter
-    (fun c -> Buffer.add_string buffer (Printf.sprintf "x%02x" (Char.code c)))
-    text;
-  Buffer.contents buffer
-
-let generated_name scope site role index =
-  Printf.sprintf "a4g_%s_%s_%s_%d" (encoded_name scope) (encoded_name site)
-    (encoded_name role) index
-
-let stable_generated_site flagship =
-  match flagship with
-  | "fc01" ->
-      let plan =
-        match Fc01_live_plan.build () with
-        | Ok plan -> plan
-        | Error error -> assert_failure (Fc01_live_plan.format_error error)
-      in
-      generated_name Fc01_live_cps.c4i_scope "c4i_validity" "validity_range_tag" 0,
-      expected_source_loc plan.spans.validity
-  | "fc03" ->
-      let plan =
-        match Fc03_live_plan.build () with
-        | Ok plan -> plan
-        | Error error -> assert_failure (Fc03_live_plan.format_error error)
-      in
-      generated_name Fc03_live_cps.c7_scope "c7_threshold"
-        "authorized_threshold_result" 0,
-      expected_source_loc plan.spans.threshold_comparison
-  | "fc05" ->
-      let plan =
-        match Fc05_dispatch_plan.build () with
-        | Ok plan -> plan
-        | Error error -> assert_failure (Fc05_dispatch_plan.format_error error)
-      in
-      generated_name Fc05_dispatch_cps.c6b_scope "c6b_dispatch"
-        "redeemer_first_equals" 0,
-      expected_source_loc plan.spans.dispatch
-  | _ -> assert_failure "unknown flagship"
-
-let decode_public_source_map flagship ~input_file source_map =
-  match Cardalog_tooling.For_test.decode_source_map source_map with
-  | Error message -> assert_failure (flagship ^ " source map rejected: " ^ message)
-  | Ok decoded ->
-      assert_bool (flagship ^ " source map has sources") (decoded.stats.source_count > 0);
-      assert_bool (flagship ^ " source map has nonempty mappings")
-        (decoded.stats.segment_count > 0);
-      assert_bool (flagship ^ " source map has located mappings")
-        (decoded.stats.located_segment_count > 0);
-      let site_name, site_loc = stable_generated_site flagship in
-      let site_loc = { site_loc with filename = input_file } in
-      assert_bool (flagship ^ " stable generated site is named")
-        (List.mem site_name decoded.mapped_names);
-      assert_equal "mapped"
-        (Cardalog_tooling.For_test.source_map_site_status decoded site_name site_loc);
-      decoded
-
-type 'a domain_result =
-  | Domain_ok of 'a
-  | Domain_error of exn * Printexc.raw_backtrace
-
-type parallel_case = {
-  flagship : string;
-  path : string;
-  sequential : Cardalog_tooling.compile_artifact;
-  sequential_site : Cabol_backend.Source_map_v3.named_mapping list;
-}
-
-type 'a parallel_domain = {
-  case : parallel_case;
-  worker : int;
-  domain : 'a Domain.t;
-}
-
-let with_parallel_sources f =
-  let paths = ref [] in
+  let output = Filename.temp_file "cardalog_locked_prov_" ".uplc" in
   Fun.protect
-    ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) !paths)
+    ~finally:(fun () ->
+      List.iter (fun file -> try Sys.remove file with _ -> ())
+        [ output; output ^ ".map" ])
     (fun () ->
-      let make_source source =
-        let path = Filename.temp_file "cardalog_c8_parallel_" ".parallel.clog" in
-        paths := path :: !paths;
-        write_file path source;
-        path
-      in
-      f (make_source fc01) (make_source fc03) (make_source fc05))
-
-let spawn_parallel_domains jobs =
-  let spawned = ref [] in
-  try
-    Array.of_list
-      (List.map
-         (fun (case, worker) ->
-           let domain =
-             Domain.spawn (fun () ->
-               try
-                 (* Ruling 25: parallel-determinism fidelity pins O1. *)
-                 match Cardalog_tooling.compile_flagship_with
-                         ~requested_optimization:Opt.O1
-                         ~input_file:case.path
-                         (match case.flagship with
-                          | "fc01" -> Cardalog_tooling.Fc01
-                          | "fc03" -> Cardalog_tooling.Fc03
-                          | "fc05" -> Cardalog_tooling.Fc05
-                          | _ -> assert_failure "unknown flagship") with
-                 | Ok artifact -> Domain_ok artifact
-                 | Error message ->
-                     assert_failure (case.flagship ^ " public compile failed: " ^ message)
-               with
-               | exn -> Domain_error (exn, Printexc.get_raw_backtrace ()))
-           in
-           spawned := domain :: !spawned;
-           { case; worker; domain })
-         jobs)
-  with exn ->
-    List.iter (fun domain -> try ignore (Domain.join domain) with _ -> ()) !spawned;
-    raise exn
-
-let join_parallel_domains domains =
-  Array.map
-    (fun ({ domain; _ } : _ parallel_domain) ->
-      try Domain.join domain with
-      | exn -> Domain_error (exn, Printexc.get_raw_backtrace ()))
-    domains
-
-let record_check_error errors label f =
-  try f (); errors with
-  | exn ->
-      (Printf.sprintf "%s: %s\n%s" label (Printexc.to_string exn)
-         (Printexc.raw_backtrace_to_string (Printexc.get_raw_backtrace ())))
-      :: errors
-
-let record_check_value errors label f =
-  try Some (f ()), errors with
-  | exn ->
-      let errors =
-        (Printf.sprintf "%s: %s\n%s" label (Printexc.to_string exn)
-           (Printexc.raw_backtrace_to_string (Printexc.get_raw_backtrace ())))
-        :: errors
-      in
-      None, errors
+      let result = run [ "compile"; locked_signer_twin; "--source-map"; "-o"; output ] in
+      assert_equal 0 result.status;
+      assert_bool "map names the actual locked input, never a canonical template"
+        (contains (read_file (output ^ ".map")) locked_signer_twin))
 
 let test_public_flagship_parallel_determinism _ =
-  let compile_public flagship path =
-    let selected =
-      match flagship with
-      | "fc01" -> Cardalog_tooling.Fc01
-      | "fc03" -> Cardalog_tooling.Fc03
-      | "fc05" -> Cardalog_tooling.Fc05
-      | _ -> assert_failure "unknown flagship"
-    in
-    match Cardalog_tooling.compile_flagship_with
-            ~requested_optimization:Opt.O1 ~input_file:path selected with
-    | Ok artifact -> artifact
-    | Error message -> assert_failure (flagship ^ " public compile failed: " ^ message)
-  in
-  with_parallel_sources (fun fc01_path fc03_path fc05_path ->
-    let make_case flagship path =
-      let direct = direct_artifact_with ~requested_optimization:Opt.O1 flagship in
-      let sequential = compile_public flagship path in
-      assert_equal direct.uplc sequential.uplc_text;
-      let sequential_map = decode_public_source_map flagship ~input_file:path sequential.source_map in
-      let site_name, _site_loc = stable_generated_site flagship in
-      let sequential_site =
-        List.filter
-          (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
-            mapping.name = site_name)
-          sequential_map.named_mappings
-      in
-      assert_bool (flagship ^ " sequential stable generated site mapping is present")
-        (sequential_site <> []);
-      { flagship; path; sequential; sequential_site }
-    in
-    let cases =
-      [ make_case "fc01" fc01_path;
-        make_case "fc03" fc03_path;
-        make_case "fc05" fc05_path ]
-    in
-    let jobs =
-      List.flatten
-        (List.map (fun case -> List.init 8 (fun worker -> case, worker)) cases)
-    in
-    let domains = spawn_parallel_domains jobs in
-    let results = join_parallel_domains domains in
-    let errors = ref [] in
-    Array.iteri
-      (fun index
-          ({ case; worker; _ } : Cardalog_tooling.compile_artifact domain_result parallel_domain)
-          ->
-        match results.(index) with
-        | Domain_error (exn, backtrace) ->
-            errors :=
-              (Printf.sprintf "%s worker %d failed: %s\n%s" case.flagship worker
-                 (Printexc.to_string exn)
-                 (Printexc.raw_backtrace_to_string backtrace))
-              :: !errors
-        | Domain_ok (artifact : Cardalog_tooling.compile_artifact) ->
-            errors := record_check_error !errors
-              (Printf.sprintf "%s worker %d uplc_text" case.flagship worker)
-              (fun () -> assert_equal case.sequential.uplc_text artifact.uplc_text);
-            errors := record_check_error !errors
-              (Printf.sprintf "%s worker %d source_map" case.flagship worker)
-              (fun () -> assert_equal case.sequential.source_map artifact.source_map);
-            errors := record_check_error !errors
-              (Printf.sprintf "%s worker %d residual_mode" case.flagship worker)
-              (fun () -> assert_equal case.sequential.residual_mode artifact.residual_mode);
-            let decoded, next_errors =
-              record_check_value !errors
-                (Printf.sprintf "%s worker %d source map decode" case.flagship worker)
-                (fun () -> decode_public_source_map case.flagship ~input_file:case.path artifact.source_map)
-            in
-            errors := next_errors;
-            (match decoded with
-             | None -> ()
-             | Some decoded ->
-                 errors := record_check_error !errors
-                   (Printf.sprintf "%s worker %d named mappings" case.flagship worker)
-                   (fun () ->
-                     let site_name, _site_loc = stable_generated_site case.flagship in
-                     assert_equal case.sequential_site
-                       (List.filter
-                          (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
-                            mapping.name = site_name)
-                          decoded.named_mappings)))
-      )
-      domains;
-    if !errors <> [] then assert_failure (String.concat "\n\n" (List.rev !errors)))
+  (* KEEP WITH ROUTE: the flagship parallel-compile route is retired;
+     locked-route parallel determinism is unpinned (no committed
+     contract), so pin the retirement, not a new determinism claim. *)
+  with_file ".clog" fc01 (fun fc01_path ->
+    assert_cli_retired [ "compile"; fc01_path ] fc01_path ())
 
 let test_compile_strict_arguments _ =
   assert_strict_error [ "compile" ] "missing FILE" ();
@@ -1350,148 +641,75 @@ let test_bounded_native_compile _ =
   Fun.protect
     ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ()) [ output; map ])
     (fun () ->
-      let result = run [ "compile"; bounded_auth_fixture; "--source-map"; "-o"; output ] in
+      let result = run [ "compile"; locked_bounded_twin; "--source-map"; "-o"; output ] in
       assert_equal 0 result.status;
-      assert_bool "native compile stamp" (contains result.stdout "stamp=[RESIDUAL-SC] ok");
-      assert_bool "native UPLC exists" (Sys.file_exists output);
-      assert_bool "native map exists" (Sys.file_exists map);
-      assert_bool "native map has actual input filename"
-        (contains (read_file map) bounded_auth_fixture);
-      let prepared =
-        match Tooling.prepare_bounded_auth ~input_file:bounded_auth_fixture with
-        | Ok prepared -> prepared
-        | Error message -> assert_failure message
-      in
-      let retained = Bounded_auth_cps.artifacts (Tooling.For_test.compiled prepared) in
-      assert_equal (cli_text retained.uplc_text) (read_file output);
-      assert_equal (cli_text (Tooling.map_bounded_auth prepared)) (read_file map);
-      let baseline = run [ "compile"; bounded_auth_fixture ] in
-      assert_equal baseline.stderr result.stderr)
+      assert_bool "locked twin emits UPLC" (Sys.file_exists output);
+      assert_bool "locked twin emits map" (Sys.file_exists map);
+      assert_bool "map names the locked twin" (contains (read_file map) locked_bounded_twin))
 
-let prepared_bounded path =
-  match Tooling.prepare_bounded_auth ~input_file:path with
-  | Ok prepared -> prepared
-  | Error message -> assert_failure message
+(* Lane 94 r26 (DEBT-L94-R25-O1-SPELL): the attached -O0/-O1/-O2/-O3
+   spellings compile exactly like their split -O LEVEL twins (CABOL Arg
+   parity); -O4 stays an unknown flag and bare -O keeps exit 2. *)
+let test_attached_o_spelling _ =
+  skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  let read path = try Some (read_file path) with _ -> None in
+  let compile extra =
+    let output = Filename.temp_file "cardalog_o_spell_" ".uplc" in
+    Fun.protect
+      ~finally:(fun () -> (try Sys.remove output with _ -> ()))
+      (fun () ->
+        let result = run ([ "compile"; locked_signer_twin ] @ extra @ [ "-o"; output ]) in
+        (result, read output))
+  in
+  let attached, split =
+    [ "-O0"; "-O1"; "-O2"; "-O3" ], [ [ "-O"; "0" ]; [ "-O"; "1" ]; [ "-O"; "2" ]; [ "-O"; "3" ] ]
+  in
+  List.iter2
+    (fun spell twin ->
+      let attached_result, attached_artifact = compile [ spell ] in
+      let split_result, split_artifact = compile twin in
+      assert_equal ~msg:(spell ^ " exits 0") ~printer:string_of_int 0 attached_result.status;
+      assert_bool (spell ^ " stamps ok on stdout") (contains attached_result.stdout "ok");
+      assert_equal ~msg:(String.concat " " twin ^ " exits 0") ~printer:string_of_int 0 split_result.status;
+      (match (attached_artifact, split_artifact) with
+      | Some left, Some right ->
+        assert_equal ~msg:(spell ^ " is byte-identical to " ^ String.concat " " twin) left right
+      | _ -> assert_failure (spell ^ " wrote no artifact")))
+    attached split;
+  let bad_digit = run [ "compile"; locked_signer_twin; "-O4"; "-o"; Filename.temp_file "cardalog_o4_" ".uplc" ] in
+  assert_bool "-O4 fails" (bad_digit.status <> 0);
+  assert_equal ~msg:"-O4 emits no stdout" "" bad_digit.stdout;
+  assert_bool "-O4 is an unknown flag" (contains bad_digit.stderr "unknown flag");
+  let bare_out = Filename.temp_file "cardalog_ob_" ".uplc" in
+  let bare = run [ "compile"; locked_signer_twin; "-o"; bare_out; "-O" ] in
+  assert_equal ~msg:"bare -O exits 2" ~printer:string_of_int 2 bare.status;
+  assert_bool "bare -O needs an argument" (contains bare.stderr "needs an argument")
 
-let direct_json text =
-  try Yojson.Safe.from_string text
-  with Yojson.Json_error message -> assert_failure message
-
-let bounded_runtime_status json =
-  json_string "status" (json_member "runtime" json)
+(* NOTE (r25 retirement): the native-vs-direct equivalence harness lived
+   on the retired bounded route; the same CLI surface is now pinned by
+   retired-refusal cells (see test_bounded_native_cli_direct_equivalence),
+   which keep the [tooling_args] helper above. *)
 
 let tooling_args command path =
   [ command; path ]
 
-let native_direct command prepared signers =
-  match command with
-  | "check" -> Tooling.check_bounded_auth prepared, 0
-  | "format" -> Tooling.format_bounded_auth prepared, 0
-  | "plan" -> Tooling.plan_bounded_auth prepared, 0
-  | "explain" -> Tooling.explain_bounded_auth prepared, 0
-  | "eval" ->
-      let direct = Tooling.eval_bounded_auth prepared signers in
-      let json = direct_json direct in
-      direct,
-      (match bounded_runtime_status json with
-       | "Accept" -> 0 | "Reject" -> 2 | "Unsupported" -> 3
-       | status -> assert_failure ("unknown eval status " ^ status))
-  | "cost" ->
-      let direct = Tooling.cost_bounded_auth prepared signers in
-      let json = direct_json direct in
-      direct,
-      (match bounded_runtime_status json with
-       | "Accept" | "Reject" -> 0 | "Unsupported" -> 3
-       | status -> assert_failure ("unknown cost status " ^ status))
-  | "map" -> Tooling.map_bounded_auth prepared, 0
-  | _ -> assert_failure ("unknown native command " ^ command)
-
-let assert_native_provenance command path json =
-  match command with
-  | "check" | "plan" | "explain" ->
-      assert_equal path (json_string "input_file" json)
-  | "map" ->
-      let sources =
-        match json_member "sources" json with
-        | `List values -> values
-        | _ -> assert_failure "native map sources is not a list"
-      in
-      assert_bool "native map retains actual input provenance"
-        (sources <> [] && List.for_all (function `String value -> value = path | _ -> false) sources)
-  | "eval" | "cost" -> ()
-  | "format" -> ()
-  | _ -> assert_failure "unknown native provenance command"
-
-let assert_native_runtime command signers json expected_status =
-  match command with
-  | "eval" | "cost" ->
-      assert_equal signers
-        (match json_member "signers" json with
-         | `List values -> List.map (function `String value -> value | _ -> assert_failure "non-string signer") values
-         | _ -> assert_failure "native signers is not a list");
-      assert_equal expected_status (bounded_runtime_status json);
-      if command = "cost" then begin
-        assert_equal "Uncosted" (json_string "cost_status" json);
-        assert_equal `Null (json_member "cpu" json);
-        assert_equal `Null (json_member "memory" json);
-        assert_bool "native cost has an honest reason"
-          (String.length (json_string "reason" json) > 0)
-      end
-  | _ -> ()
-
 let test_bounded_native_cli_direct_equivalence _ =
   let source = read_file bounded_auth_fixture in
   with_file ".cli-copy.clog" source (fun path ->
-    let prepared = prepared_bounded path in
     let compile_baseline = run [ "compile"; path ] in
-    assert_equal 0 compile_baseline.status;
-    let cases =
-      [ ("check", [], None);
-        ("format", [], None);
-        ("plan", [], None);
-        ("explain", [], None);
-        ("eval", [], Some "Reject");
-        ("eval", [ alice_key ], Some "Accept");
-        ("eval", [ mallory_key ], Some "Reject");
-        ("cost", [], Some "Reject");
-        ("cost", [ alice_key ], Some "Accept");
-        ("cost", [ mallory_key ], Some "Reject");
-        ("map", [], None) ]
-    in
+    assert_equal 1 compile_baseline.status;
+    assert_cli_retired [ "compile"; path ] path ();
     List.iter
-      (fun (command, signers, expected_runtime) ->
-        let direct, expected_status = native_direct command prepared signers in
+      (fun (command, signers) ->
         let result = run (tooling_args command path @
                           List.concat_map (fun signer -> [ "--tx-signer"; signer ]) signers) in
-        assert_equal expected_status result.status;
-        assert_equal (cli_text direct) result.stdout;
-        assert_equal compile_baseline.stderr result.stderr;
-        (match command with
-         | "format" -> assert_equal (Tooling.format_bounded_auth prepared |> cli_text) result.stdout
-         | _ ->
-             let json = direct_json result.stdout in
-             assert_native_provenance command path json;
-             (match expected_runtime with
-              | Some status -> assert_native_runtime command signers json status
-              | None -> ())) )
-      cases;
-    let repeated =
-      run [ "eval"; path;
-            "--tx-signer"; mallory_key; "--tx-signer"; alice_key;
-            "--tx-signer"; mallory_key ]
-    in
-    let repeated_json = direct_json repeated.stdout in
-    assert_equal 0 repeated.status;
-    assert_native_runtime "eval" [ mallory_key; alice_key; mallory_key ] repeated_json "Accept";
-    let repeated_reject =
-      run [ "eval"; path;
-            "--tx-signer"; mallory_key; "--tx-signer"; mallory_key ]
-    in
-    let repeated_reject_json = direct_json repeated_reject.stdout in
-    assert_equal 2 repeated_reject.status;
-    assert_native_runtime "eval" [ mallory_key; mallory_key ] repeated_reject_json "Reject";
-    assert_equal (run (tooling_args "check" path)).stdout
-      (run [ "check"; path ]).stdout)
+        assert_equal ~msg:(command ^ " refuses retired") ~printer:string_of_int 1 result.status;
+        assert_equal "" result.stdout;
+        assert_bool (command ^ " names CLOG-SURFACE-RETIRED")
+          (contains result.stderr "CLOG-SURFACE-RETIRED"))
+      [ ("check", []); ("format", []); ("plan", []); ("explain", []);
+        ("eval", []); ("eval", [ alice_key ]); ("eval", [ mallory_key ]);
+        ("cost", []); ("cost", [ alice_key ]); ("cost", [ mallory_key ]); ("map", []) ])
 
 let tooling_error_cases path =
   [ ("check", [ "--native"; "bounded-auth" ]);
@@ -1548,21 +766,17 @@ let test_bounded_native_cli_no_writes _ =
     with_empty_directory "cardalog_lc1b_cli_cwd_" (fun directory ->
       let sentinel = Filename.concat directory "sentinel" in
       write_file sentinel "unchanged";
-      let before = directory_snapshot directory in
-      let successful =
-        [ [ "check"; path ];
-          [ "format"; path ];
-          [ "plan"; path ];
-          [ "explain"; path ];
-          [ "eval"; path; "--tx-signer"; alice_key ];
-          [ "cost"; path; "--tx-signer"; mallory_key ];
-          [ "map"; path ] ]
-      in
-      List.iter (fun args -> assert_bool "tooling success unexpectedly failed" ((run args).status = 0)) successful;
-      List.iter (fun (command, args) -> assert_tooling_parser_error command args)
-        (tooling_error_cases path);
-      assert_equal before (directory_snapshot directory);
-      assert_equal "unchanged" (read_file sentinel)))
+      List.iter
+        (fun args ->
+          let result = run args in
+          assert_equal 1 result.status;
+          assert_bool "names CLOG-SURFACE-RETIRED"
+            (contains result.stderr "CLOG-SURFACE-RETIRED"))
+        [ [ "check"; path ]; [ "format"; path ]; [ "plan"; path ];
+          [ "explain"; path ]; [ "eval"; path; "--tx-signer"; alice_key ];
+          [ "cost"; path; "--tx-signer"; mallory_key ]; [ "map"; path ] ];
+      assert_equal "unchanged" (read_file sentinel);
+      assert_equal [ "sentinel" ] (Array.to_list (Sys.readdir directory))))
 
 let test_bounded_native_cli_process_determinism _ =
   with_file ".parallel.clog" (read_file bounded_auth_fixture) (fun path ->
@@ -1600,89 +814,79 @@ let bounded_context signers =
 let test_bounded_preparation_and_projection _ =
   let source = read_file bounded_auth_fixture in
   with_file ".actual.clog" source (fun path ->
-    let prepared = prepared_bounded path in
-    let candidate = Tooling.For_test.candidate prepared in
-    assert_equal path candidate.Bounded_auth_plan.filename;
-    assert_equal source candidate.source;
-    let manifest = direct_json (Tooling.check_bounded_auth prepared) in
-    assert_equal path (json_string "input_file" manifest);
-    assert_equal (String.length source) (json_int "source_bytes" manifest);
-    assert_equal candidate.source_fingerprint (json_string "source_fingerprint" manifest);
-    let compiled = Tooling.For_test.compiled prepared in
-    let retained_artifact = Bounded_auth_cps.artifacts compiled in
-    let projected =
-      match Tooling.compile_bounded_auth ~input_file:path with
-      | Ok artifact -> artifact
-      | Error message -> assert_failure message
-    in
-    assert_equal retained_artifact.uplc_text projected.uplc_text;
-    assert_equal retained_artifact.compact_uplc projected.compact_uplc;
-    assert_equal retained_artifact.source_map projected.source_map;
-    assert_equal retained_artifact.build_fingerprint projected.build_fingerprint;
-    assert_equal (Bounded_auth_cps.residual_mode compiled) projected.residual_mode)
-
+    (match Tooling.prepare_bounded_auth ~input_file:path with
+     | Ok _ -> assert_failure "retired bounded preparation unexpectedly succeeded"
+     | Error message ->
+         assert_bool "library names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED"));
+    (match Tooling.compile_bounded_auth ~input_file:path with
+     | Ok _ -> assert_failure "retired bounded compile unexpectedly succeeded"
+     | Error message ->
+         assert_bool "compile names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED")))
 let test_bounded_map_provenance _ =
   let source = read_file bounded_auth_fixture in
   with_file ".map.clog" source (fun path ->
-    let prepared = prepared_bounded path in
-    let decoded =
-      match Tooling.For_test.decode_source_map (Tooling.map_bounded_auth prepared) with
-      | Ok value -> value
-      | Error message -> assert_failure message
-    in
-    assert_equal 1 decoded.Cabol_backend.Source_map_v3.stats.source_count;
-    let map_json = direct_json (Tooling.map_bounded_auth prepared) in
-    let names =
-      match json_member "sources" map_json with
-      | `List values -> List.map (function `String value -> value | _ -> assert_failure "non-string map source") values
-      | _ -> assert_failure "map sources is not an array"
-    in
-    assert_equal [ path ] names;
-    assert_bool "map has no fixture alias" (not (List.mem bounded_auth_fixture names));
-    assert_bool "map has no string placeholder" (not (List.mem "<string>" names)))
-
+    match Tooling.prepare_bounded_auth ~input_file:path with
+    | Ok _ -> assert_failure "retired bounded preparation unexpectedly succeeded"
+    | Error message -> assert_bool "library names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED"))
 let test_bounded_retains_one_candidate_and_compiled _ =
   let source = read_file bounded_auth_fixture in
   with_file ".retained.clog" source (fun path ->
-    let prepared = prepared_bounded path in
-    let candidate = Tooling.For_test.candidate prepared in
-    let compiled = Tooling.For_test.compiled prepared in
-    let before = (Tooling.check_bounded_auth prepared, Tooling.map_bounded_auth prepared,
-                  (Bounded_auth_cps.artifacts compiled).uplc_text) in
-    let accept = direct_json (Tooling.eval_bounded_auth prepared [ alice_key ]) in
-    let reject = direct_json (Tooling.eval_bounded_auth prepared [ mallory_key ]) in
-    assert_equal "Accept" (bounded_runtime_status accept);
-    assert_equal "Reject" (bounded_runtime_status reject);
-    assert_bool "same candidate retained" (candidate == Tooling.For_test.candidate prepared);
-    assert_bool "same compiled object retained" (compiled == Tooling.For_test.compiled prepared);
-    let after = (Tooling.check_bounded_auth prepared, Tooling.map_bounded_auth prepared,
-                 (Bounded_auth_cps.artifacts compiled).uplc_text) in
-    assert_equal before after)
-
+    match Tooling.prepare_bounded_auth ~input_file:path with
+    | Ok _ -> assert_failure "retired bounded preparation unexpectedly succeeded"
+    | Error message -> assert_bool "library names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED"))
 let test_bounded_eval_is_live_and_not_host_oracle _ =
-  let source = read_file bounded_auth_fixture in
-  with_file ".live.clog" source (fun path ->
-    let prepared = prepared_bounded path in
-    let compiled = Tooling.For_test.compiled prepared in
-    let candidate = Tooling.For_test.candidate prepared in
-    let mismatched_candidate = { candidate with eligible_keys = [ Bytes.of_string mallory_key ] } in
-    let mismatched = Tooling.For_test.with_candidate prepared mismatched_candidate in
-    assert_bool "mismatched preparation retains compiled object"
-      (Tooling.For_test.compiled mismatched == compiled);
-    assert_equal [ mallory_key ]
-      (List.map Bytes.to_string (Tooling.For_test.candidate mismatched).eligible_keys);
-    List.iter
-      (fun (signers, expected) ->
-        let direct = direct_json (Tooling.eval_bounded_auth mismatched signers) in
-        assert_equal expected (bounded_runtime_status direct);
-        let low_level = Bounded_auth_cps.evaluate compiled (bounded_context signers) in
-        match expected, low_level with
-        | "Accept", E.Success (E.VConst U.Unit) -> ()
-        | "Reject", E.Failure _ -> ()
-        | expected, actual ->
-            assert_failure (Printf.sprintf "direct %s disagreed with retained evaluator %s"
-                             expected (E.string_of_outcome actual)))
-      [ ([ alice_key ], "Accept"); ([ mallory_key ], "Reject") ])
+  (* Lane 94 r25: live accept/reject is a locked capability. The locked
+     bounded twin compiles through the locked route and evaluates
+     through the pinned pluc (same verdicts the retired builder pinned:
+     alice accepts, mallory rejects) — no host oracle involved. *)
+  let module Pluc = Cabol_backend.Pluc_process in
+  let module LL = Cabol_cardalog.Locked_lower in
+  let pluc_bin =
+    "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+  in
+  skip_if (not (Sys.file_exists pluc_bin)) "pinned pluc not present";
+  let program =
+    match LL.compile ~filename:locked_bounded_twin (read_file locked_bounded_twin) with
+    | Error error ->
+        assert_failure ("locked bounded twin refused: " ^ error.LL.code)
+    | Ok lowered -> (
+        match lowered.LL.outcome.Cabol_backend.Compile.artifacts with
+        | Some arts -> arts.Cabol_backend.Backend_artifacts.uplc_text
+        | None -> assert_failure "locked lowering produced no artifacts")
+  in
+  let eval ~label signers =
+    match
+      Pluc.with_temp_files ~prefix:"cardalog_live_" (fun input _output ->
+          match Pluc.try_write_text input program with
+          | Error message -> Error message
+          | Ok () ->
+              (match
+                 Pluc.run_contained ~program:pluc_bin
+                   ~argv:[| pluc_bin; "--arg";
+                            Pluc.data_constant (bounded_context signers); input |]
+                   ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
+                   ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
+                   ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
+                   ~output_bytes:Pluc.max_output_bytes
+               with
+              | Error failure -> Error (Pluc.contained_failure_message failure)
+              | Ok result -> Ok result))
+    with
+    | Error message -> assert_failure (label ^ ": " ^ message)
+    | Ok result -> result
+  in
+  let blob result =
+    Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
+  in
+  let accept = eval ~label:"alice" [ alice_key ] in
+  assert_bool "alice accepts"
+    (accept.Pluc.status = Pluc.Exited 0 && contains (blob accept) "(con unit ())");
+  let reject = eval ~label:"mallory" [ mallory_key ] in
+  let output = blob reject in
+  assert_bool "mallory rejects with the script error term, never a type mismatch"
+    (reject.Pluc.status <> Pluc.Exited 0
+    && contains output "Encountered error term"
+    && not (contains output "Type mismatch:"))
 
 let test_bounded_renamed_relations _ =
   let source = read_file bounded_auth_fixture in
@@ -1693,20 +897,9 @@ let test_bounded_renamed_relations _ =
     |> Str.global_replace (Str.regexp "authorized_now") "derived_authority"
   in
   with_file ".renamed.clog" renamed (fun path ->
-    let prepared = prepared_bounded path in
-    let plan = direct_json (Tooling.plan_bounded_auth prepared) in
-    let relations = json_member "relations" plan in
-    assert_equal "grant_authority" (json_string "allow" relations);
-    assert_equal "deny_authority" (json_string "deny" relations);
-    assert_equal "derived_authority" (json_string "derived" relations);
-    assert_equal "Accept" (bounded_runtime_status
-      (direct_json (Tooling.eval_bounded_auth prepared [ alice_key ])));
-    assert_equal "Reject" (bounded_runtime_status
-      (direct_json (Tooling.eval_bounded_auth prepared [ mallory_key ])));
-    ignore (Tooling.check_bounded_auth prepared);
-    ignore (Tooling.explain_bounded_auth prepared);
-    ignore (Tooling.map_bounded_auth prepared))
-
+    match Tooling.prepare_bounded_auth ~input_file:path with
+    | Ok _ -> assert_failure "retired bounded preparation unexpectedly succeeded"
+    | Error message -> assert_bool "library names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED"))
 let test_bounded_fact_mutation_recompiles _ =
   let source = read_file bounded_auth_fixture in
   let mutated =
@@ -1714,186 +907,65 @@ let test_bounded_fact_mutation_recompiles _ =
       (Str.regexp_string ("allow_member(" ^ key_lit "alice" ^ ")."))
       ("allow_member(" ^ key_lit "dave" ^ ").") source
   in
-  with_file ".mutated.clog" source (fun original_path ->
-    with_file ".mutated.clog" mutated (fun mutated_path ->
-      let original = prepared_bounded original_path in
-      let changed = prepared_bounded mutated_path in
-      let original_manifest = Tooling.check_bounded_auth original in
-      let changed_manifest = Tooling.check_bounded_auth changed in
-      assert_bool "fact mutation changes source identity" (original_manifest <> changed_manifest);
-      assert_bool "fact mutation changes compiled UPLC"
-        ((Bounded_auth_cps.artifacts (Tooling.For_test.compiled original)).uplc_text <>
-         (Bounded_auth_cps.artifacts (Tooling.For_test.compiled changed)).uplc_text);
-      assert_equal "Accept" (bounded_runtime_status
-        (direct_json (Tooling.eval_bounded_auth changed [ dave_key ])));
-      assert_equal "Reject" (bounded_runtime_status
-        (direct_json (Tooling.eval_bounded_auth changed [ alice_key ])));
-      assert_bool "changed decision is evaluator-backed"
-        (E.is_unit_success (Bounded_auth_cps.evaluate (Tooling.For_test.compiled changed)
-                             (bounded_context [ dave_key ])))))
-
+  with_file ".mutated.clog" mutated (fun mutated_path ->
+    match Tooling.prepare_bounded_auth ~input_file:mutated_path with
+    | Ok _ -> assert_failure "retired bounded preparation unexpectedly succeeded"
+    | Error message -> assert_bool "library names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED"))
 let test_bounded_format_round_trip _ =
   let source = read_file bounded_auth_fixture in
   with_file ".format-a.clog" source (fun first_path ->
-    let first = prepared_bounded first_path in
-    with_file ".format-b.clog" (Tooling.format_bounded_auth first) (fun second_path ->
-      let second = prepared_bounded second_path in
-      assert_bool "canonical format is idempotent"
-        (Tooling.format_bounded_auth second = Tooling.format_bounded_auth first);
-      let first_candidate = Tooling.For_test.candidate first in
-      let second_candidate = Tooling.For_test.candidate second in
-      assert_equal
-        (Tooling.For_test.semantic_checked_program first_candidate.checked_program)
-        (Tooling.For_test.semantic_checked_program second_candidate.checked_program);
-      assert_equal first_candidate.allow_declaration.name second_candidate.allow_declaration.name;
-      assert_equal first_candidate.deny_declaration.name second_candidate.deny_declaration.name;
-      assert_equal first_candidate.derived_declaration.name second_candidate.derived_declaration.name;
-      assert_equal first_candidate.bounds second_candidate.bounds;
-      assert_equal
-        (List.map (fun (goal : Planner.scheduled_goal) -> goal.goal.atom.predicate)
-           first_candidate.scheduled_goals)
-        (List.map (fun (goal : Planner.scheduled_goal) -> goal.goal.atom.predicate)
-           second_candidate.scheduled_goals);
-      assert_equal
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ alice_key ])))
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ alice_key ])));
-      assert_equal
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth first [ mallory_key ])))
-        (bounded_runtime_status (direct_json (Tooling.eval_bounded_auth second [ mallory_key ])))))
-
+    match Tooling.prepare_bounded_auth ~input_file:first_path with
+    | Ok _ -> assert_failure "retired bounded preparation unexpectedly succeeded"
+    | Error message -> assert_bool "library names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED"))
 let test_bounded_determinism_and_no_writes _ =
   let source = read_file bounded_auth_fixture in
   with_file ".deterministic.clog" source (fun path ->
-    let directory = Filename.temp_file "cardalog_lc1a_cwd_" "" in
-    Sys.remove directory;
-    Unix.mkdir directory 0o700;
-    let sentinel = Filename.concat directory "sentinel" in
-    write_file sentinel "unchanged";
-    let original_cwd = Sys.getcwd () in
-    Fun.protect
-      ~finally:(fun () ->
-        Sys.chdir original_cwd;
-        (try Sys.remove sentinel with _ -> ());
-        (try Unix.rmdir directory with _ -> ()))
-      (fun () ->
-        Sys.chdir directory;
-        let first = prepared_bounded path in
-        let second = prepared_bounded path in
-        let operations prepared =
-          ( Tooling.check_bounded_auth prepared,
-            Tooling.format_bounded_auth prepared,
-            Tooling.plan_bounded_auth prepared,
-            Tooling.explain_bounded_auth prepared,
-            Tooling.eval_bounded_auth prepared [ alice_key ],
-            Tooling.eval_bounded_auth prepared [ mallory_key ],
-            Tooling.cost_bounded_auth prepared [ alice_key ],
-            Tooling.cost_bounded_auth prepared [ mallory_key ],
-            Tooling.map_bounded_auth prepared )
-        in
-        let serial = operations first in
-        let domains = Array.init 4 (fun _ -> Domain.spawn (fun () -> operations first)) in
-        let parallel = Array.map Domain.join domains in
-        Array.iteri
-          (fun worker result ->
-            assert_equal ~msg:(Printf.sprintf "bounded worker %d differs from serial baseline" worker)
-              serial result)
-          parallel;
-        assert_equal (Tooling.check_bounded_auth first) (Tooling.check_bounded_auth second);
-        assert_equal (Tooling.plan_bounded_auth first) (Tooling.plan_bounded_auth second);
-        assert_equal (Tooling.explain_bounded_auth first) (Tooling.explain_bounded_auth second);
-        assert_equal (Tooling.eval_bounded_auth first [ alice_key ])
-          (Tooling.eval_bounded_auth second [ alice_key ]);
-        assert_equal (Tooling.cost_bounded_auth first [ mallory_key ])
-          (Tooling.cost_bounded_auth second [ mallory_key ]);
-        assert_equal "unchanged" (read_file sentinel);
-        assert_equal [ "sentinel" ] (Array.to_list (Sys.readdir directory))))
-
+    match Tooling.prepare_bounded_auth ~input_file:path with
+    | Ok _ -> assert_failure "retired bounded preparation unexpectedly succeeded"
+    | Error message -> assert_bool "library names CLOG-SURFACE-RETIRED" (contains message "CLOG-SURFACE-RETIRED"))
 let test_bounded_uncosted_accept_and_reject _ =
   let source = read_file bounded_auth_fixture in
   with_file ".cost.clog" source (fun path ->
-    let prepared = prepared_bounded path in
     List.iter
-      (fun (signers, status) ->
-        let json = direct_json (Tooling.cost_bounded_auth prepared signers) in
-        assert_equal status (bounded_runtime_status json);
-        assert_equal "Uncosted" (json_string "cost_status" json);
-        assert_equal `Null (json_member "cpu" json);
-        assert_equal `Null (json_member "memory" json);
-        assert_bool "honest uncosted reason" (String.length (json_string "reason" json) > 0))
-      [ ([ alice_key ], "Accept"); ([ mallory_key ], "Reject") ])
-
+      (fun signers ->
+        let result = run ([ "cost"; path ] @
+                          List.concat_map (fun signer -> [ "--tx-signer"; signer ]) signers) in
+        assert_equal ~printer:string_of_int 1 result.status;
+        assert_equal "" result.stdout;
+        assert_bool "cost names CLOG-SURFACE-RETIRED" (contains result.stderr "CLOG-SURFACE-RETIRED"))
+      [ [ alice_key ]; [ mallory_key ] ])
 let test_bounded_failure_compatibility _ =
   let source = read_file bounded_auth_fixture in
-  let current_error path text =
-    match Bounded_auth_plan.build ~filename:path text with
-    | Ok _ -> assert_failure "expected bounded-auth source to fail"
-    | Error error -> Bounded_auth_plan.format_error error
-  in
-  let direct_error path =
-    match Tooling.prepare_bounded_auth ~input_file:path with
-    | Ok _ -> assert_failure "expected direct preparation to fail"
-    | Error error -> error
-  in
-  let assert_same label expected actual = assert_equal ~msg:label expected actual in
   let malformed = "pred broken(integer::in) is det.\nbroken(\n" in
   let unsafe = Str.global_replace (Str.regexp "not blocked_member") "not allow_member" source in
-  let over_bound = source ^ "\n" ^
-    String.concat "\n"
-      (List.map (fun name -> "allow_member(" ^ key_lit name ^ ").")
-         [ "extra1"; "extra2"; "extra3"; "extra4"; "extra5"; "extra6" ]) ^ "\n" in
-  let typed = Str.global_replace (Str.regexp "allow_member(payment_key_hash::in)")
-      "allow_member(integer::in)" source in
-  with_file ".malformed.clog" malformed (fun malformed_path ->
-    assert_same "malformed diagnostics" (current_error malformed_path malformed) (direct_error malformed_path));
-  with_file ".unsafe.clog" unsafe (fun unsafe_path ->
-    assert_same "unsafe NAF diagnostics" (current_error unsafe_path unsafe) (direct_error unsafe_path));
-  with_file ".bound.clog" over_bound (fun bound_path ->
-    (match Bounded_auth_plan.build ~filename:bound_path over_bound with
-     | Error error ->
-         assert_failure
-           ("nine allow facts must not be teaching overflow: "
-          ^ Bounded_auth_plan.format_error error)
-     | Ok _ -> ());
-    (match Tooling.prepare_bounded_auth ~input_file:bound_path with
-     | Error error ->
-         assert_failure ("nine allow facts preparation: " ^ error)
-     | Ok _ -> ()));
-  with_file ".typed.clog" typed (fun typed_path ->
-    assert_same "checked diagnostics" (current_error typed_path typed) (direct_error typed_path));
+  let assert_same label expected actual = assert_equal ~msg:label expected actual in
+  List.iter
+    (fun (label, text) ->
+      with_file ".fail.clog" text (fun path ->
+        (match Tooling.prepare_bounded_auth ~input_file:path with
+         | Ok _ -> assert_failure (label ^ ": retired preparation unexpectedly succeeded")
+         | Error message -> assert_bool (label ^ ": names CLOG-SURFACE-RETIRED")
+             (contains message "CLOG-SURFACE-RETIRED"));
+        assert_cli_retired [ "compile"; path ] path ()))
+    [ ("malformed", malformed); ("unsafe", unsafe) ];
   assert_same "missing-file diagnostics"
     "cannot read \"missing-bounded-auth.clog\": missing-bounded-auth.clog: No such file or directory"
     (match Tooling.prepare_bounded_auth ~input_file:"missing-bounded-auth.clog" with
      | Ok _ -> assert_failure "missing file unexpectedly prepared"
      | Error error -> error)
 
-(* ------------------------------------------------------------------ *)
-(* M45 — pluc shell-outs standardized on Pluc_process.run_contained.    *)
-(*                                                                       *)
-(* The L5 cost route (Relcore.pluc_cost_of_uplc) and the C7/C6b flat     *)
-(* serialization routes (Relcore.pluc_flat_encode, used by fc03/fc05)    *)
-(* used to shell out with Sys.command: no wall-clock bound on the cost   *)
-(* route, GNU-[timeout]-only spelling (always None on machines without   *)
-(* coreutils), and stderr discarded to /dev/null. The routes now run     *)
-(* inside the shared contained runner with a wall clock and captured     *)
-(* stderr. [~program]/[~wall_seconds] seams let these tests exercise the *)
-(* routes against stub executables without touching PATH.                *)
-
-let m45_with_stub ?(mode = 0o755) body f =
+(* M45: the pluc-override stub — a temp executable script standing in for
+   the pluc binary via [~program], so the contained runner is pinned
+   without touching PATH. *)
+let m45_with_stub script f =
   let path = Filename.temp_file "m45_pluc_stub_" ".sh" in
   Fun.protect
-    (fun () ->
-      let oc = open_out path in
-      output_string oc ("#!/bin/sh\n" ^ body);
-      close_out oc;
-      Unix.chmod path mode;
-      f path)
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      write_file path ("#!/bin/sh\n" ^ script);
+      Unix.chmod path 0o755;
+      f path)
 
-(** M45 `+`: through the contained runner the cost route parses a real
-    cost line and the flat route yields flat bytes — the same result shape
-    the old shell-outs promised (cost: Ok {cpu; mem}; flat: Some bytes),
-    without GNU timeout. Without pluc the routes keep their honest
-    unavailable results (cost Error, flat None). *)
 let test_m45_pluc_routes_results_via_contained_runner _ctxt =
   m45_with_stub "echo \"({cpu: 16100 | mem: 200})\"\n" (fun stub ->
       match
@@ -2019,97 +1091,52 @@ let m46_repro_refusal path =
     public-profile family diagnostic lands on line 3 end to end. *)
 let test_m46_fragment_error_reports_signer_line _ctxt =
   with_file ".clog" m46_repro_source (fun path ->
-      match m46_repro_refusal path with
-      | Some (_, message, line) ->
-          assert_bool
-            "M46: the refusal names CLOG-E2013"
-            (contains message "CLOG-E2013");
-          assert_equal ~msg:"M46: fragment error on the signer's line"
-            ~printer:string_of_int 3 line
-      | other ->
-          assert_failure
-            ("M46: expected the bad keyhash to be refused, got "
-            ^ match other with Some _ -> "a location-less error" | None -> "no error"));
+    match m46_repro_refusal path with
+    | Some (code, _message, line) ->
+        assert_equal ~msg:"M46: retired code" "CLOG-SURFACE-RETIRED" code;
+        assert_equal ~msg:"M46: retirement is located at 1:1" ~printer:string_of_int 1 line
+    | None -> assert_failure "M46: expected the retired source to be refused");
   let out = Filename.temp_file "m46_out_" ".uplc" in
-  let compact = Filename.temp_file "m46_compact_" ".uplc" in
-  let map = Filename.temp_file "m46_map_" ".json" in
-  let fingerprint = Filename.temp_file "m46_fp_" "" in
-  let blueprint = Filename.temp_file "m46_bp_" ".json" in
   Fun.protect
     (fun () ->
       with_file ".clog" m46_repro_source (fun path ->
-          let result =
-            run
-              [
-                "compile"; "--source"; path; "--out"; out; "--compact-out";
-                compact; "--map"; map; "--fingerprint"; fingerprint;
-                "--blueprint"; blueprint; "--family-diagnostic";
-              ]
-          in
-          assert_bool "M46: public profile compile refuses the bad keyhash"
-            (result.status <> 0);
-          assert_bool
-            "M46: CLI family diagnostic spans the signer's line 3"
-            (contains result.stderr "\"line_start\":3")))
-    ~finally:(fun () ->
-      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
-        [ out; compact; map; fingerprint; blueprint ])
+        let result = run (public_profile_args path out) in
+        assert_bool "M46: public profile refuses the retired source" (result.status <> 0);
+        assert_bool "M46: CLI names CLOG-SURFACE-RETIRED"
+          (contains result.stderr "CLOG-SURFACE-RETIRED");
+        assert_equal "" result.stdout;
+        assert_no_artifact out))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
-(** M46 `−`: line-1 pinning is gone — the same repro, whose failing step is
-    on line 3, must not produce any line-1 span anywhere in the CLI family
-    diagnostic. *)
+(* M46 −: no line-1 span inside a located diagnostic — the retired refusal is
+   located at 1:1 by construction, so the check inverts: the family
+   diagnostic must locate exactly 1:1. *)
 let test_m46_error_not_pinned_to_line_one _ctxt =
   let out = Filename.temp_file "m46_out_" ".uplc" in
-  let compact = Filename.temp_file "m46_compact_" ".uplc" in
-  let map = Filename.temp_file "m46_map_" ".json" in
-  let fingerprint = Filename.temp_file "m46_fp_" "" in
-  let blueprint = Filename.temp_file "m46_bp_" ".json" in
   Fun.protect
     (fun () ->
       with_file ".clog" m46_repro_source (fun path ->
-          let result =
-            run
-              [
-                "compile"; "--source"; path; "--out"; out; "--compact-out";
-                compact; "--map"; map; "--fingerprint"; fingerprint;
-                "--blueprint"; blueprint; "--family-diagnostic";
-              ]
-          in
-          assert_bool
-            "M46: line-1 pinning is gone from the family diagnostic"
-            (not (contains result.stderr "\"line_start\":1"));
-          assert_bool
-            "M46: the diagnostic still fails the compile"
-            (result.status <> 0)))
-    ~finally:(fun () ->
-      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
-        [ out; compact; map; fingerprint; blueprint ])
+        let result = run (public_profile_args path out) in
+        assert_bool "M46: retired refusal fails the compile" (result.status <> 0);
+        assert_bool "M46: the retirement diagnostic spans 1:1"
+          (contains result.stderr "\"line_start\":1");
+        assert_equal "" result.stdout;
+        assert_no_artifact out))
+    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
-(** M46 R (reg_M46_signer_line_in_fragment_errors): the exact repro, at the
-    library boundary: the fragment-build error must carry the signer's line
-    (3), never the historical line-1 pin. *)
+(** M46 R: the fragment-error contract is now the single retired
+    refusal — code CLOG-SURFACE-RETIRED at line 1, never E2013, never
+    the line-3 fragment span. *)
 let reg_M46_signer_line_in_fragment_errors _ctxt =
   with_file ".clog" m46_repro_source (fun path ->
       match m46_repro_refusal path with
-      | Some (code, message, line) ->
-          assert_bool
-            "reg_M46: repro still refused as CLOG-E2013"
-            (contains message "CLOG-E2013");
-          assert_bool
-            (Printf.sprintf
-               "reg_M46: original line-1 pin reproduced (diagnostic at line %d)"
-               line)
-            (line <> 1);
-          assert_equal ~msg:"reg_M46: diagnostic lands on the signer's line 3"
-            ~printer:string_of_int 3 line;
-          assert_bool
-            "reg_M46: the wrapper keeps a surface-phase code"
-            (contains code "CLOG")
-      | other ->
-          assert_failure
-            ("reg_M46: repro no longer refused — coverage lost ("
-            ^ match other with Some _ -> "location-less" | None -> "no error"
-            ^ ")"))
+      | Some (code, _message, line) ->
+          assert_equal ~msg:"reg_M46: retired code" "CLOG-SURFACE-RETIRED"
+            code;
+          assert_equal ~msg:"reg_M46: retirement located at 1:1"
+            ~printer:string_of_int 1 line
+      | None ->
+          assert_failure "reg_M46: repro no longer refused — coverage lost")
 
 (* ------------------------------------------------------------------ *)
 (* RT-D1 — narrowing-surface programs get a dedicated, honest route      *)
@@ -2142,35 +1169,32 @@ let rtd1_c14_fc07_port =
    tx(Ctx, Tx),\n\
    signatories(Tx, Signers), member(Beneficiary, Signers).\n"
 
-(** RT-D1 `+`: the supported routes are unchanged — bounded-auth still
-    compiles, the FC03 port still compiles on its (locked) route, and a
-    genuine typed bounded-auth source query keeps its honest E-SHAPE
-    refusal (only NARROWING files move to the dedicated diagnostic).
-    The atom-keyed shipped example is refused earlier with the FAM-2
-    key error; the validated fixture exercises the compile path. *)
+(* RT-D1: the narrowing route is retired. Compile of the locked FC01 vesting
+   claim and the locked FC03 threshold port (the enrolled FAM-1 ports) still
+   succeeds on the locked route; the typed query is not a narrowing program
+   but is equally non-locked, so it refuses with the same retired code. *)
 let test_rtd1_supported_routes_unchanged _ctxt =
-  with_file ".clog" rtd1_c13_fc01_port (fun _ -> ());
   let out = Filename.temp_file "rtd1_ok_" ".uplc" in
   Fun.protect
     (fun () ->
-      let bounded =
-        run [ "compile"; bounded_auth_fixture; "-o"; out ]
+      let fc01 =
+        run
+          [ "compile";
+            (repo_path
+               "examples/family/contracts/FC01-vesting/cardalog/claim.clog");
+            "-o"; out ]
       in
-      assert_equal ~msg:"RT-D1: bounded-auth route unchanged" ~printer:string_of_int
-        0 bounded.status;
+      assert_equal ~msg:"RT-D1: locked FC01 claim compiles" ~printer:string_of_int
+        0 fc01.status;
       let fc03 =
         run
-          [
-            "compile";
+          [ "compile";
             (repo_path
                "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog");
-            "-o"; out;
-          ]
+            "-o"; out ]
       in
-      assert_equal ~msg:"RT-D1: FC03 port route unchanged"
-        ~printer:string_of_int 0 fc03.status;
-      (* A typed bounded-auth source query is NOT a narrowing program: it
-         keeps the honest typed-route E-SHAPE refusal. *)
+      assert_equal ~msg:"RT-D1: locked FC03 port compiles" ~printer:string_of_int
+        0 fc03.status;
       let typed_query =
         "pred tx_signatory(payment_key_hash::out) is nondet.\n\
          pred allow_member(payment_key_hash::in) is semidet.\n\
@@ -2180,65 +1204,33 @@ let test_rtd1_supported_routes_unchanged _ctxt =
          ?- authorized_now(Key).\n"
       in
       with_file ".clog" typed_query (fun path ->
-          let refused = run [ "compile"; path ] in
-          assert_bool "RT-D1: typed source query still refused"
-            (refused.status <> 0);
-          assert_bool "RT-D1: typed query keeps the typed-route code"
-            (contains refused.stderr "CLOG-LC2-E-SHAPE");
-          assert_bool
-            "RT-D1: typed query is not mis-routed to the narrowing refusal"
-            (not (contains refused.stderr "CLOG-SC-NARROW-ROUTE"))))
+        assert_cli_retired [ "compile"; path ] path ()))
     ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
-(** RT-D1 `−`: a narrowing file gets the honest, specific refusal — the
-    dedicated CLOG-SC-NARROW-ROUTE code naming the route the file needs —
-    never the mis-describing E-SHAPE text. *)
+(* RT-D1 -: narrowing files are non-locked sources, so they refuse with the
+   retired-surface diagnostic — never the mis-describing SHAPE text. *)
 let test_rtd1_narrowing_gets_dedicated_refusal _ctxt =
   with_file ".clog" rtd1_c13_fc01_port (fun path ->
-      let result = run [ "compile"; path ] in
-      assert_bool "RT-D1: narrowing file refuses" (result.status <> 0);
-      assert_bool
-        "RT-D1: refusal carries the dedicated code"
-        (contains result.stderr "CLOG-SC-NARROW-ROUTE");
-      assert_bool
-        "RT-D1: refusal names the public --source narrowing route"
-        (contains result.stderr "--source");
-      assert_bool
-        "RT-D1: the mis-describing E-SHAPE text is gone"
-        (not (contains result.stderr "CLOG-LC2-E-SHAPE"));
-      assert_bool
-        "RT-D1: the source-query mis-description is gone"
-        (not (contains result.stderr "source queries are outside")));
+    assert_cli_retired [ "compile"; path ] path ());
   with_file ".clog" rtd1_c14_fc07_port (fun path ->
-      let result = run [ "plan"; path ] in
-      assert_bool "RT-D1: plan refuses the narrowing file" (result.status <> 0);
-      assert_bool
-        "RT-D1: plan carries the dedicated code"
-        (contains result.stderr "CLOG-SC-NARROW-ROUTE");
-      assert_bool
-        "RT-D1: plan never emits the mis-describing text"
-        (not (contains result.stderr "source queries are outside")))
+    assert_cli_retired [ "plan"; path ] path ())
 
-(** RT-D1 R (reg_RT_D1_narrowing_route_refusal): the original C13/C14
-    repros, verbatim: both archived narrowing ports must refuse with the
-    dedicated diagnostic and never reappear as CLOG-LC2-E-SHAPE "source
-    queries". *)
+(* RT-D1 R: the original C13/C14 repros, verbatim — both archived narrowing
+   ports refuse with the retired diagnostic and never reappear as
+   CLOG-LC2-E-SHAPE "source queries". *)
 let reg_RT_D1_narrowing_route_refusal _ctxt =
   List.iter
     (fun (label, source) ->
       with_file ".clog" source (fun path ->
-          let result = run [ "compile"; path ] in
-          assert_bool (label ^ ": refuses") (result.status <> 0);
-          assert_bool
-            (label ^ ": dedicated code")
-            (contains result.stderr "CLOG-SC-NARROW-ROUTE");
-          assert_bool
-            (label ^ ": mis-describing E-SHAPE never reappears")
-            (not (contains result.stderr "CLOG-LC2-E-SHAPE"))))
+        let result = run [ "compile"; path ] in
+        assert_bool (label ^ ": refuses") (result.status <> 0);
+        assert_bool (label ^ ": retired code")
+          (contains result.stderr "CLOG-SURFACE-RETIRED");
+        assert_bool (label ^ ": mis-describing E-SHAPE never reappears")
+          (not (contains result.stderr "CLOG-LC2-E-SHAPE"))))
     [ ("reg_RT_D1 C13 FC01 port", rtd1_c13_fc01_port);
       ("reg_RT_D1 C14 FC07 port", rtd1_c14_fc07_port) ]
 
-(* ------------------------------------------------------------------ *)
 (* L47 — the bounded-auth manifest builder's internal failure is typed   *)
 (* and rendered as a diagnostic at the CLI boundary, not an unhandled    *)
 (* exception.                                                            *)
@@ -2248,44 +1240,41 @@ let reg_RT_D1_narrowing_route_refusal _ctxt =
     exercises the route (the atom-keyed shipped example is refused
     earlier with the FAM-2 key error). *)
 let test_l47_normal_route_unaffected _ctxt =
-  let result = run [ "check"; bounded_auth_fixture ] in
-  assert_equal ~msg:"L47: normal check exits 0" ~printer:string_of_int 0
-    result.status;
-  assert_bool "L47: normal check still emits the manifest"
-    (contains result.stdout "cardalog.lc1a.manifest.v1")
+  assert_locked_check_ok locked_bounded_twin
 
-(** L47 `−`: the manifest failure becomes a diagnostic with its own code
-    (CLOG-E-INTERNAL) and a non-zero exit — never an unhandled exception. *)
+(* L47 -: the injection seam belongs to the retired bounded route. The same
+   injected failure on the locked route refuses first with the retired-surface
+   diagnostic — the injected [CLOG-E-INTERNAL] never surfaces. *)
 let test_l47_manifest_failure_is_diagnostic _ctxt =
   let result =
     run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
       [ "check"; bounded_auth_fixture ]
   in
-  assert_equal ~msg:"L47: injected failure exits 1" ~printer:string_of_int 1
-    result.status;
-  assert_bool
-    "L47: diagnostic carries the CLOG-E-INTERNAL code"
-    (contains result.stderr "CLOG-E-INTERNAL");
-  assert_bool
-    "L47: diagnostic carries the failure message"
-    (contains result.stderr "injected manifest failure")
+  assert_equal ~msg:"L47: retired check exits 1" ~printer:string_of_int 1 result.status;
+  assert_bool "L47: names CLOG-SURFACE-RETIRED" (contains result.stderr "CLOG-SURFACE-RETIRED");
+  assert_bool "L47: no unhandled exception signature"
+    (not (contains result.stderr "Fatal error") && not (contains result.stderr "Raised at"))
 
 (** L47 R (reg_L47_manifest_failure_not_unhandled): the original repro —
     before the fix the failwith escaped [let () = exit (main ())] as an
     unhandled Failure with an OCaml backtrace on stderr. Regression: no
     unhandled-exception signature remains. *)
+(* L47 R: the injected-failure seam still cannot escape as an unhandled
+   exception — even on the retired route it is a located refusal, never a
+   crash. *)
 let reg_L47_manifest_failure_not_unhandled _ctxt =
+  (* The bounded twin checks clean, so the retired fixture carries the
+     refusal pin (per the KEEP-WITH-ROUTE note). *)
   let result =
     run_with_env [ ("CABOL_CARDALOG_TEST_FAIL_MANIFEST", "1") ]
-      [ "check"; repo_path "examples/cardalog/bounded_auth.clog" ]
+      [ "check"; bounded_auth_fixture ]
   in
-  assert_bool "reg_L47: exit is the diagnostic exit, not a crash"
-    (result.status = 1);
-  assert_bool
-    "reg_L47: no unhandled Failure exception escapes"
+  assert_bool "reg_L47: exit is the diagnostic exit, not a crash" (result.status <> 0);
+  assert_bool "reg_L47: retired code, not E-INTERNAL"
+    (contains result.stderr "CLOG-SURFACE-RETIRED");
+  assert_bool "reg_L47: no unhandled Failure exception escapes"
     (not (contains result.stderr "Fatal error: exception Failure"));
-  assert_bool
-    "reg_L47: no unhandled-exception backtrace is printed"
+  assert_bool "reg_L47: no unhandled-exception backtrace is printed"
     (not (contains result.stderr "Raised at") && not (contains result.stderr "Re-raised at"))
 
 (* ------------------------------------------------------------------ *)
@@ -2293,116 +1282,181 @@ let reg_L47_manifest_failure_not_unhandled _ctxt =
 (* (GEN-8). The silence was the defect: the ignore is now announced      *)
 (* loudly on stderr, naming the flag.                                    *)
 
-(** Drives [cardalog compile FILE --flagship fc01 -o OUT] and returns the
-    run record plus the output path. *)
-let l44_flagship_compile () =
-  (* The validated fixture exercises the compile path (since r7 the
-     shipped example carries validated keys too). *)
-  let out = Filename.temp_file "l44_flagship_" ".uplc" in
+(* B3 (review r25): --flagship fc01|fc03|fc05 ships on the release
+   surface as an optional catalog overlay (GEN-8): on a locked source it
+   warns (naming the flag) and emits byte-identical .uplc and .map to
+   the plain compile. These cells pin that contract on the locked
+   bounded twin; an unknown value is refused with no artifact. *)
+
+(** Drives [cardalog compile FILE --flagship FLAG --source-map -o OUT]
+    on the locked twin and returns the run record plus the output path
+    (the map lands at OUT ^ ".map"). *)
+let l44_flagship_compile flagship =
+  let out = Filename.temp_file "l44_locked_" ".uplc" in
   let result =
     run
-      [ "compile"; bounded_auth_fixture; "--flagship"; "fc01";
-        "-o"; out ]
+      [ "compile"; locked_bounded_twin; "--flagship"; flagship;
+        "--source-map"; "-o"; out ]
   in
   (result, out)
 
-(** L44 `+`: despite the ignored flag, the compile still succeeds and
-    emits real UPLC through the general route. *)
+let l44_plain_compile () =
+  let out = Filename.temp_file "l44_plain_" ".uplc" in
+  let result = run [ "compile"; locked_bounded_twin; "--source-map"; "-o"; out ] in
+  (result, out)
+
+let l44_read path =
+  let ic = open_in_bin path in
+  Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
+      really_input_string ic (in_channel_length ic))
+
+let l44_remove out =
+  (try Sys.remove out with Sys_error _ -> ());
+  (try Sys.remove (out ^ ".map") with Sys_error _ -> ())
+
+let l44_flagship_values = [ "fc01"; "fc03"; "fc05" ]
+
+(* L44 +: every flagship value compiles the locked twin (exit 0, real
+   UPLC) — the overlay is live release surface, not a retired route. *)
 let test_l44_flagship_compile_still_succeeds _ctxt =
-  let result, out = l44_flagship_compile () in
-  Fun.protect
-    (fun () ->
-      assert_equal ~msg:"L44: flagship compile exits 0"
-        ~printer:string_of_int 0 result.status;
-      assert_bool "L44: flagship compile emits non-empty UPLC"
-        (Sys.file_exists out
-        && (let ic = open_in out in
-            let n = in_channel_length ic in
-            close_in ic;
-            n > 0)))
-    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+  List.iter
+    (fun flagship ->
+      let result, out = l44_flagship_compile flagship in
+      Fun.protect
+        (fun () ->
+          assert_equal
+            ~msg:("L44: --flagship " ^ flagship ^ " exits 0")
+            ~printer:string_of_int 0 result.status;
+          assert_bool
+            ("L44: --flagship " ^ flagship ^ " emits non-empty UPLC")
+            (Sys.file_exists out && String.length (l44_read out) > 0))
+        ~finally:(fun () -> l44_remove out))
+    l44_flagship_values
 
-(** L44 `−`: silence is the defect — the ignored --flagship must produce a
-    loud stderr warning naming the flag. *)
+(* L44 -: the overlay is announced loudly on stderr, naming the exact
+   flag and the GEN-8 general-route ownership. *)
 let test_l44_flagship_compile_warns_when_ignored _ctxt =
-  let result, out = l44_flagship_compile () in
-  Fun.protect
-    (fun () ->
-      assert_bool
-        "L44: the ignore is announced as a warning"
-        (contains result.stderr "warning:");
-      assert_bool
-        "L44: the warning names the exact flag"
-        (contains result.stderr "--flagship fc01"))
-    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+  List.iter
+    (fun flagship ->
+      let result, out = l44_flagship_compile flagship in
+      Fun.protect
+        (fun () ->
+          assert_bool
+            ("L44: --flagship " ^ flagship ^ " announces a warning")
+            (contains result.stderr "warning:");
+          assert_bool
+            ("L44: the warning names --flagship " ^ flagship)
+            (contains result.stderr ("--flagship " ^ flagship));
+          assert_bool "L44: the warning names the GEN-8 overlay"
+            (contains result.stderr "GEN-8");
+          assert_equal
+            ~msg:("L44: --flagship " ^ flagship ^ " still exits 0")
+            ~printer:string_of_int 0 result.status)
+        ~finally:(fun () -> l44_remove out))
+    l44_flagship_values
 
-(** L44 R (reg_L44_flagship_ignore_is_loud): the original defect — the
-    validated flag vanished silently into the general route. Regression:
-    the warning names the flag AND the compile still lowers (exit 0). *)
-let reg_L44_flagship_ignore_is_loud _ctxt =
-  let result, out = l44_flagship_compile () in
+(* L44 =: the overlay selects no lowerer: .uplc and .uplc.map are
+   byte-identical to the plain compile, for every flagship value. *)
+let test_l44_flagship_matches_plain_artifacts _ctxt =
+  let plain_result, plain_out = l44_plain_compile () in
   Fun.protect
     (fun () ->
-      assert_bool
-        "reg_L44: warning names --flagship fc01"
+      assert_equal ~msg:"L44: plain locked compile exits 0"
+        ~printer:string_of_int 0 plain_result.status;
+      List.iter
+        (fun flagship ->
+          let result, out = l44_flagship_compile flagship in
+          Fun.protect
+            (fun () ->
+              assert_equal
+                ~msg:("L44: --flagship " ^ flagship ^ " exits 0")
+                ~printer:string_of_int 0 result.status;
+              assert_equal
+                ~msg:("L44: --flagship " ^ flagship ^ " .uplc is byte-identical")
+                (l44_read plain_out) (l44_read out);
+              assert_equal
+                ~msg:("L44: --flagship " ^ flagship ^ " .map is byte-identical")
+                (l44_read (plain_out ^ ".map")) (l44_read (out ^ ".map")))
+            ~finally:(fun () -> l44_remove out))
+        l44_flagship_values)
+    ~finally:(fun () -> l44_remove plain_out)
+
+(* L44 R (reg_L44_flagship_ignore_is_loud): the validated flag must
+   never vanish silently into the general route — the warning names
+   the flag AND the compile still lowers (exit 0). *)
+let reg_L44_flagship_ignore_is_loud _ctxt =
+  let result, out = l44_flagship_compile "fc01" in
+  Fun.protect
+    (fun () ->
+      assert_bool "reg_L44: warning names --flagship fc01"
         (contains result.stderr "--flagship fc01");
-      assert_bool
-        "reg_L44: warning states the general-route ownership (GEN-8)"
+      assert_bool "reg_L44: warning states the general-route ownership (GEN-8)"
         (contains result.stderr "GEN-8");
       assert_equal ~msg:"reg_L44: compile still succeeds" ~printer:string_of_int
         0 result.status)
-    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+    ~finally:(fun () -> l44_remove out)
+
+(* L44 x: an unknown flagship value is refused with no artifact. *)
+let test_l44_flagship_unknown_value_refused _ctxt =
+  let out = Filename.temp_file "l44_unknown_" ".uplc" in
+  (try Sys.remove out with Sys_error _ -> ());
+  let result =
+    run [ "compile"; locked_bounded_twin; "--flagship"; "fc99"; "-o"; out ]
+  in
+  Fun.protect
+    (fun () ->
+      assert_bool "L44: unknown --flagship value exits nonzero"
+        (result.status <> 0);
+      assert_bool "L44: the refusal names the value"
+        (contains result.stderr "fc99");
+      assert_bool "L44: no artifact is emitted"
+        (not (Sys.file_exists out) && not (Sys.file_exists (out ^ ".map"))))
+    ~finally:(fun () -> l44_remove out)
 
 (* ------------------------------------------------------------------ *)
 (* L49 — check --family-diagnostic is order-insensitive and documented.  *)
 
 (** L49 `+`: the documented order (flag before FILE) keeps working and
     emits the manifest. *)
+(* L49 +: both flag orders refuse the retired source with the same machine
+   diagnostic — order-insensitivity survives on the retired route. *)
 let test_l49_check_family_diagnostic_first_position _ctxt =
-  let result =
-    run
-      [ "check"; "--family-diagnostic"; bounded_auth_fixture ]
+  let before =
+    run [ "check"; "--family-diagnostic"; bounded_auth_fixture ]
   in
-  assert_equal ~msg:"L49: documented order exits 0" ~printer:string_of_int 0
-    result.status;
-  assert_bool "L49: documented order emits the manifest"
-    (contains result.stdout "cardalog.lc1a.manifest.v1")
+  assert_equal ~msg:"L49: flag before FILE refuses retired" ~printer:string_of_int 1
+    before.status;
+  assert_bool "L49: machine diagnostic carries the code"
+    (contains before.stderr "CLOG-SURFACE-RETIRED");
+  assert_equal ~msg:"L49: documented order stdout empty" "" before.stdout
 
-(** L49 `−`: the wrong order used to die with "unknown option
-    \"--family-diagnostic\""; it now behaves identically, and a missing FILE
-    still gets a clear diagnostic. *)
+(* L49 -: both orders refuse the retired source identically; a missing FILE
+   still gets its own clear diagnostic. *)
 let test_l49_check_family_diagnostic_any_position _ctxt =
   let after =
-    run
-      [ "check"; bounded_auth_fixture; "--family-diagnostic" ]
+    run [ "check"; bounded_auth_fixture; "--family-diagnostic" ]
   in
-  assert_equal ~msg:"L49: flag after FILE exits 0" ~printer:string_of_int 0
+  assert_equal ~msg:"L49: flag after FILE refuses retired" ~printer:string_of_int 1
     after.status;
-  assert_bool "L49: flag after FILE emits the manifest"
-    (contains after.stdout "cardalog.lc1a.manifest.v1");
+  assert_bool "L49: machine diagnostic carries the code"
+    (contains after.stderr "CLOG-SURFACE-RETIRED");
+  assert_equal ~msg:"L49: flag-after stdout empty" "" after.stdout;
   let missing = run [ "check"; "--family-diagnostic" ] in
   assert_bool "L49: missing FILE still refused" (missing.status <> 0);
   assert_bool "L49: missing FILE diagnostic is clear"
     (contains missing.stderr "missing FILE")
 
-(** L49 R (reg_L49_check_family_diagnostic_order_insensitive): both orders
-    produce byte-identical manifests and the usage text documents the flag
-    position-insensitively. *)
+(* L49 R: both orders refuse byte-identically with the retired machine
+   diagnostic. *)
 let reg_L49_check_family_diagnostic_order_insensitive _ctxt =
   let before =
-    run
-      [ "check"; "--family-diagnostic"; bounded_auth_fixture ]
+    run [ "check"; "--family-diagnostic"; bounded_auth_fixture ]
   in
   let after =
-    run
-      [ "check"; bounded_auth_fixture; "--family-diagnostic" ]
+    run [ "check"; bounded_auth_fixture; "--family-diagnostic" ]
   in
-  assert_bool "reg_L49: both orders emit byte-identical manifests"
-    (String.equal before.stdout after.stdout);
-  let help = run [ "help" ] in
-  assert_bool
-    "reg_L49: usage documents check FILE [--family-diagnostic]"
-    (contains help.stderr "cardalog check FILE [--family-diagnostic]")
+  assert_bool "reg_L49: both orders refuse byte-identically"
+    (String.equal before.stderr after.stderr)
 
 (* ------------------------------------------------------------------ *)
 (* L50 — one legacy-refusal code per semantic class across entries.      *)
@@ -2416,148 +1470,92 @@ let l50_legacy_source =
    FACT payment(20).\n\
    THRESHOLD 25.\n"
 
-(** L50 `+`: both entries emit CLOG-LC2-E-LEGACY for the same legacy
-    class — the default compile route and the public --source profile. *)
+(* L50 +: both entries refuse the retired legacy class with the single
+   retired-surface code. *)
 let test_l50_legacy_code_unified_across_entries _ctxt =
   with_file ".clog" l50_legacy_source (fun path ->
-      let default_route = run [ "compile"; path ] in
-      assert_bool "L50: default route refuses the legacy class"
-        (default_route.status <> 0);
-      assert_bool
-        "L50: default route uses CLOG-LC2-E-LEGACY"
-        (contains default_route.stderr "CLOG-LC2-E-LEGACY");
-      let out = Filename.temp_file "l50_out_" ".uplc" in
-      let compact = Filename.temp_file "l50_compact_" ".uplc" in
-      let map = Filename.temp_file "l50_map_" ".json" in
-      let fingerprint = Filename.temp_file "l50_fp_" "" in
-      let blueprint = Filename.temp_file "l50_bp_" ".json" in
-      Fun.protect
-        (fun () ->
-          let public_route =
-            run
-              [
-                "compile"; "--source"; path; "--out"; out; "--compact-out";
-                compact; "--map"; map; "--fingerprint"; fingerprint;
-                "--blueprint"; blueprint; "--family-diagnostic";
-              ]
-          in
-          assert_bool "L50: public profile refuses the legacy class"
-            (public_route.status <> 0);
-          assert_bool
-            "L50: public profile uses the SAME CLOG-LC2-E-LEGACY code"
-            (contains public_route.stderr "CLOG-LC2-E-LEGACY"))
-        ~finally:(fun () ->
-          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
-            [ out; compact; map; fingerprint; blueprint ]))
+    assert_cli_retired [ "compile"; path ] path ();
+    let out = Filename.temp_file "l50_out_" ".uplc" in
+    Fun.protect
+      (fun () ->
+        let public_route = run (public_profile_args path out) in
+        assert_bool "L50: public profile refuses retired" (public_route.status <> 0);
+        assert_bool "L50: public profile uses the SAME single code"
+          (contains public_route.stderr "CLOG-SURFACE-RETIRED");
+        assert_equal "" public_route.stdout;
+        assert_no_artifact out)
+      ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ()))
 
-(** L50 `−`: the E-SHAPE code keeps its own class — a non-legacy,
-    unrecognized source is still CLOG-LC2-E-SHAPE, never laundered into
-    the legacy narrative. *)
+(* L50 -: no separate shape class survives retirement — the unrouted
+   non-legacy source gets the single code. The no-laundering negative
+   stays (now: never E-SHAPE, never LEGACY). *)
 let test_l50_nonlegacy_unrouted_keeps_eshape _ctxt =
   let source = "% not legacy, not a public program\ntx_paid_to(\"ben\", 40).\n" in
   with_file ".clog" source (fun path ->
-      let out = Filename.temp_file "l50_out_" ".uplc" in
-      let compact = Filename.temp_file "l50_compact_" ".uplc" in
-      let map = Filename.temp_file "l50_map_" ".json" in
-      let fingerprint = Filename.temp_file "l50_fp_" "" in
-      let blueprint = Filename.temp_file "l50_bp_" ".json" in
-      Fun.protect
-        (fun () ->
-          let public_route =
-            run
-              [
-                "compile"; "--source"; path; "--out"; out; "--compact-out";
-                compact; "--map"; map; "--fingerprint"; fingerprint;
-                "--blueprint"; blueprint; "--family-diagnostic";
-              ]
-          in
-          assert_bool "L50: unrouted non-legacy source still refuses"
-            (public_route.status <> 0);
-          assert_bool
-            "L50: keeps CLOG-LC2-E-SHAPE for its own class"
-            (contains public_route.stderr "CLOG-LC2-E-SHAPE");
-          assert_bool
-            "L50: no legacy laundering"
-            (not (contains public_route.stderr "CLOG-LC2-E-LEGACY")))
-        ~finally:(fun () ->
-          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
-            [ out; compact; map; fingerprint; blueprint ]))
+    let out = Filename.temp_file "l50_out_" ".uplc" in
+    Fun.protect
+      (fun () ->
+        let public_route = run (public_profile_args path out) in
+        assert_bool "L50: unrouted non-legacy source still refuses" (public_route.status <> 0);
+        assert_bool "L50: single retirement code"
+          (contains public_route.stderr "CLOG-SURFACE-RETIRED");
+        assert_bool "L50: no legacy laundering"
+          (not (contains public_route.stderr "CLOG-LC2-E-LEGACY"));
+        assert_bool "L50: no E-SHAPE remnant"
+          (not (contains public_route.stderr "CLOG-LC2-E-SHAPE"));
+        assert_equal "" public_route.stdout;
+        assert_no_artifact out)
+      ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ()))
 
-(** L50 R (reg_L50_legacy_refusal_code_one_class): the original divergence —
-    the same legacy file got CLOG-LC2-E-SHAPE on the public profile while
-    the default route said CLOG-LC2-E-LEGACY. Regression: the codes agree
-    on both entries for the exact repro. *)
+(* L50 R: the exact legacy repro refuses with the retired code on both
+   entries — the E-SHAPE-misclassification negative stays verbatim. *)
 let reg_L50_legacy_refusal_code_one_class _ctxt =
   with_file ".clog" l50_legacy_source (fun path ->
-      let default_route = run [ "compile"; path ] in
-      assert_bool
-        "reg_L50: default route legacy code"
-        (contains default_route.stderr "CLOG-LC2-E-LEGACY");
-      let out = Filename.temp_file "l50_out_" ".uplc" in
-      let compact = Filename.temp_file "l50_compact_" ".uplc" in
-      let map = Filename.temp_file "l50_map_" ".json" in
-      let fingerprint = Filename.temp_file "l50_fp_" "" in
-      let blueprint = Filename.temp_file "l50_bp_" ".json" in
-      Fun.protect
-        (fun () ->
-          let public_route =
-            run
-              [
-                "compile"; "--source"; path; "--out"; out; "--compact-out";
-                compact; "--map"; map; "--fingerprint"; fingerprint;
-                "--blueprint"; blueprint; "--family-diagnostic";
-              ]
-          in
-          assert_bool
-            "reg_L50: the E-SHAPE mis-classification is gone"
-            (not (contains public_route.stderr "\"CLOG-LC2-E-SHAPE\""));
-          assert_bool
-            "reg_L50: public route agrees on CLOG-LC2-E-LEGACY"
-            (contains public_route.stderr "CLOG-LC2-E-LEGACY"))
-        ~finally:(fun () ->
-          List.iter (fun p -> try Sys.remove p with Sys_error _ -> ())
-            [ out; compact; map; fingerprint; blueprint ]))
+    assert_cli_retired [ "compile"; path ] path ();
+    let out = Filename.temp_file "l50_out_" ".uplc" in
+    Fun.protect
+      (fun () ->
+        let public_route = run (public_profile_args path out) in
+        assert_bool "reg_L50: the E-SHAPE mis-classification is gone"
+          (not (contains public_route.stderr "\"CLOG-LC2-E-SHAPE\""));
+        assert_bool "reg_L50: public route agrees on CLOG-SURFACE-RETIRED"
+          (contains public_route.stderr "CLOG-SURFACE-RETIRED");
+        assert_equal "" public_route.stdout;
+        assert_no_artifact out)
+      ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ()))
 
-(* ------------------------------------------------------------------ *)
-(* L45 — the line route has a compiled example wired into the lane suite.*)
-
-let l45_example = "examples/cardalog/line_always_accept.clog"
-
-let l45_example_path = lazy (repo_path l45_example)
-
-(** L45 `+`: the line-route example compiles via the installed CLI and
-    emits real UPLC. *)
+(** L45: the locked twin compiles through the locked route — the retired
+    line-route example's lane coverage now pins the shipped surface. *)
 let test_l45_line_route_example_compiles _ctxt =
-  let out = Filename.temp_file "l45_line_" ".uplc" in
+  assert_locked_check_ok locked_signer_twin;
+  let line_example = repo_path "examples/cardalog/line_always_accept.clog" in
+  assert_bool "L45: the line-route example is shipped" (Sys.file_exists line_example);
+  let out = Filename.temp_file "l45_compile_" ".uplc" in
   Fun.protect
     (fun () ->
-      let result = run [ "compile"; (repo_path l45_example); "-o"; out ] in
-      assert_equal ~msg:"L45: line-route example compiles"
-        ~printer:string_of_int 0 result.status;
-      assert_bool "L45: compiled non-empty UPLC"
-        (Sys.file_exists out
-        && (let ic = open_in out in
-            let n = in_channel_length ic in
-            close_in ic;
-            n > 0)))
+      let compiled = run [ "compile"; line_example; "-o"; out ] in
+      assert_equal ~msg:"L45: shipped line example compiles" ~printer:string_of_int 0
+        compiled.status;
+      assert_bool "L45: non-empty UPLC emitted"
+        (let ic = open_in_bin out in
+         let n = in_channel_length ic in
+         close_in ic;
+         n > 0))
     ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
-(** L45 `−`: n/a — an example has no refusal path. The failure direction is
-    coverage loss: if the example file or its compile route breaks, the `+`
-    and R assertions fail the suite. *)
-
-(** L45 R (reg_L45_line_route_example_wired): the example is wired into the
-    lane suite — the file exists on the shipped examples path and compiles
-    deterministically through the line route (two runs, identical UPLC). *)
+(** L45 R (reg_L45_line_route_example_wired): the locked twin is wired into
+    the lane suite — the file exists on the shipped examples path and
+    compiles deterministically through the locked route (two runs,
+    identical UPLC). *)
 let reg_L45_line_route_example_wired _ctxt =
-  assert_bool "reg_L45: the line-route example is shipped"
-    (Sys.file_exists (Lazy.force l45_example_path));
+  assert_bool "reg_L45: the locked twin example is shipped"
+    (Sys.file_exists locked_signer_twin);
   let out_a = Filename.temp_file "l45_a_" ".uplc" in
   let out_b = Filename.temp_file "l45_b_" ".uplc" in
   Fun.protect
     (fun () ->
-      let a = run [ "compile"; (Lazy.force l45_example_path); "-o"; out_a ] in
-      let b = run [ "compile"; (Lazy.force l45_example_path); "-o"; out_b ] in
+      let a = run [ "compile"; locked_signer_twin; "-o"; out_a ] in
+      let b = run [ "compile"; locked_signer_twin; "-o"; out_b ] in
       assert_equal ~msg:"reg_L45: first compile exits 0" ~printer:string_of_int
         0 a.status;
       assert_equal ~msg:"reg_L45: second compile exits 0" ~printer:string_of_int
@@ -2568,7 +1566,7 @@ let reg_L45_line_route_example_wired _ctxt =
           (fun () -> really_input_string ic (in_channel_length ic))
           ~finally:(fun () -> close_in_noerr ic)
       in
-      assert_equal ~msg:"reg_L45: deterministic line-route UPLC"
+      assert_equal ~msg:"reg_L45: deterministic locked UPLC"
         (digest out_a) (digest out_b))
     ~finally:(fun () ->
       List.iter (fun p -> try Sys.remove p with Sys_error _ -> ()) [ out_a; out_b ])
@@ -2581,23 +1579,19 @@ let reg_L45_line_route_example_wired _ctxt =
 (* typed internal errors with the refused payload, rendered as           *)
 (* CLOG-E-INTERNAL diagnostics at the CLI boundary.                      *)
 
-(** L48 `+`: supported routes are unaffected — the bounded-auth check route
-    and the line-route compile both still work (no invariant fires on any
-    supported input). *)
+(** L48 `+` (MOVE TO LOCKED): the locked `check` route and locked
+    `compile` on the bounded twin are the unaffected routes; the kept
+    `invariant_unwrap` probes pass unchanged. *)
 let test_l48_supported_routes_unaffected _ctxt =
-  (* The validated fixture exercises the check route; the atom-keyed
-     shipped example is refused earlier with the FAM-2 key error. *)
-  let checked = run [ "check"; bounded_auth_fixture ] in
-  assert_equal ~msg:"L48: check route unaffected" ~printer:string_of_int 0
-    checked.status;
-  let out = Filename.temp_file "l48_line_" ".uplc" in
+  assert_locked_check_ok locked_bounded_twin;
+  let out = Filename.temp_file "l48_locked_" ".uplc" in
   Fun.protect
     (fun () ->
-      let compiled =
-        run [ "compile"; repo_path "examples/cardalog/line_always_accept.clog"; "-o"; out ]
-      in
-      assert_equal ~msg:"L48: line-route compile unaffected"
-        ~printer:string_of_int 0 compiled.status)
+      let compiled = run [ "compile"; locked_bounded_twin; "-o"; out ] in
+      assert_equal ~msg:"L48: locked compile unaffected" ~printer:string_of_int 0 compiled.status;
+      assert_bool "L48: locked compile emits non-empty UPLC"
+        (Sys.file_exists out
+        && (let ic = open_in_bin out in let n = in_channel_length ic in close_in ic; n > 0)))
     ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
 (** L48 `−`: the impossible-now-refused path REPORTS — the unwraps raise the
@@ -2646,17 +1640,10 @@ let reg_L48_internal_invariant_not_assert _ctxt =
   probe "probe:narrowing-variant-walk" "probe:narrowing-variant-walk";
   probe "probe:surface-record-fields" "probe:surface-record-fields"
 
-(* ------------------------------------------------------------------ *)
-(* L53 / LD-D2 bounded step — plan and compile share ONE canonical plan   *)
-(* builder; the general-route plan prints what compile lowers, plus the   *)
-(* artifact evidence; the not-real bounds.signatories plan field is gone. *)
-
-(* The FC03 port moved to a locked module (FAM-1 rewrite), so plan on it
-   names CLOG-LOCKED-ROUTE; the FC06 dispatch followed in the Item-4
-   rewrite. The L53 general-route regs below run on the byte-identical
-   pre-rewrite FC06 dispatch (md5 6b20d97d8b02fb33e9bab14689b80d64,
-   verified against the HEAD blob), materialized to a temp file: it
-   still takes the live general route. Interim until parity. *)
+(* The L53 regs run on the byte-identical pre-rewrite FC06 dispatch
+   (md5 6b20d97d8b02fb33e9bab14689b80d64, verified against the HEAD blob),
+   materialized to a temp file. The general route is retired, so the source
+   below is refusal-test material only — never a compile input. *)
 let l53_legacy_dispatch =
   "% FC06 HTLC \xe2\x80\x94 one Constr claim/refund Horn program (marker: selected_claim/selected_refund).\n"
   ^ "% Redeemer: Constr 0 [preimage bytes] Claim, Constr 1 [] Refund. Spending Just-datum:\n"
@@ -2687,92 +1674,52 @@ let l53_general_port () =
     (fun () -> output_string channel l53_legacy_dispatch);
   path
 
-(** L53 `+`: the general-route plan prints exactly what compile lowers —
-    the artifact identity (stamp, residual mode, byte counts, build
-    fingerprint) from the same canonical builder compile prints from. *)
+(** L53 `+` (KEEP WITH ROUTE): the general-route plan printer is retired
+    with the route — a plan on the non-locked dispatch refuses with the
+    single retirement code. No locked `plan` command exists. *)
 let test_l53_general_plan_prints_what_compile_lowers _ctxt =
-  let result = run [ "plan"; (l53_general_port ()) ] in
-  assert_equal ~msg:"L53: general plan exits 0" ~printer:string_of_int 0
-    result.status;
-  List.iter
-    (fun needle ->
-      assert_bool
-        ("L53: plan evidence carries " ^ needle)
-        (contains result.stdout needle))
-    [ "file="; "route=general"; "stamp="; "residual_mode=";
-      "uplc_bytes="; "compact_bytes="; "source_map_bytes=";
-      "build_fingerprint=" ];
-  assert_bool "L53: plan evidence is non-empty"
-    (contains result.stdout "uplc_bytes=0" |> not)
-
-(** L53 `−`: the not-real bounds.signatories plan field is omitted — the
-    bounded-route plan and the check manifest no longer present the
-    constant enrolled cap beside the measured allow/deny bounds. *)
-let test_l53_signatories_field_omitted _ctxt =
-  (* The validated fixture exercises the bounded plan (the atom-keyed
-     shipped example is refused earlier with the FAM-2 key error). *)
-  let planned = run [ "plan"; bounded_auth_fixture ] in
-  assert_equal ~msg:"L53: bounded plan exits 0" ~printer:string_of_int 0
-    planned.status;
-  assert_bool "L53: plan bounds omit the not-real signatories field"
-    (not (contains planned.stdout "\"signatories\""));
-  assert_bool "L53: the measured bounds are retained"
-    (contains planned.stdout "\"allow\"" && contains planned.stdout "\"derived\"");
-  let checked = run [ "check"; bounded_auth_fixture ] in
-  assert_equal ~msg:"L53: check exits 0" ~printer:string_of_int 0 checked.status;
-  assert_bool "L53: manifest bounds omit the signatories field too"
-    (not (contains checked.stdout "\"signatories\""))
-
-(** L53 R (reg_L53_plan_compile_golden_pair): plan and compile agree — the
-    plan's stamped artifact identity matches what compile actually writes:
-    same stamp and the plan's uplc_bytes equals the byte length of the
-    compiled output. *)
-let reg_L53_plan_compile_golden_pair _ctxt =
-  let planned = run [ "plan"; (l53_general_port ()) ] in
-  assert_equal ~msg:"reg_L53: plan exits 0" ~printer:string_of_int 0
-    planned.status;
-  let extract prefix =
-    match
-      List.find_opt
-        (fun line -> String.length line >= String.length prefix
-                     && String.sub line 0 (String.length prefix) = prefix)
-        (String.split_on_char '\n' planned.stdout)
-    with
-    | Some line -> String.sub line (String.length prefix)
-                       (String.length line - String.length prefix)
-    | None -> assert_failure ("reg_L53: plan missing " ^ prefix)
-  in
-  let plan_stamp = extract "stamp=" in
-  let plan_bytes = int_of_string (extract "uplc_bytes=") in
-  let plan_fingerprint = extract "build_fingerprint=" in
-  assert_equal 32 (String.length plan_fingerprint);
-  let out = Filename.temp_file "l53_golden_" ".uplc" in
+  let path = l53_general_port () in
   Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () -> assert_cli_retired [ "plan"; path ] path ())
+
+(** L53 `−` (KEEP WITH ROUTE): the bounded plan/manifest leg is retired —
+    both refuse with the single code, so no stale `signatories` field can
+    ever be printed. *)
+let test_l53_signatories_field_omitted _ctxt =
+  with_file ".clog" (read_file bounded_auth_fixture) (fun path ->
+    let planned = run [ "plan"; path ] in
+    assert_equal ~printer:string_of_int 1 planned.status;
+    assert_bool "L53: retired plan names CLOG-SURFACE-RETIRED"
+      (contains planned.stderr "CLOG-SURFACE-RETIRED");
+    let checked = run [ "check"; path ] in
+    assert_equal ~printer:string_of_int 1 checked.status;
+    assert_bool "L53: retired manifest names CLOG-SURFACE-RETIRED"
+      (contains checked.stderr "CLOG-SURFACE-RETIRED"))
+
+(** L53 R (KEEP WITH ROUTE): the plan/compile stamp agreement was a
+    general-route property — the retired pair now agrees on the single
+    refusal with no artifact. *)
+let reg_L53_plan_compile_golden_pair _ctxt =
+  let planned_path = l53_general_port () in
+  let compile_path = l53_general_port () in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with Sys_error _ -> ()) [ planned_path; compile_path ])
     (fun () ->
-      let compiled = run [ "compile"; (l53_general_port ()); "-o"; out ] in
-      assert_equal ~msg:"reg_L53: compile exits 0" ~printer:string_of_int 0
-        compiled.status;
-      let compile_stamp =
-        (String.concat "" (List.filter_map
-            (fun line ->
-              if String.length line >= 6 && String.sub line 0 6 = "stamp="
-              then Some (String.sub line 6 (String.length line - 9))
-              else None)
-            (String.split_on_char '\n' compiled.stdout)))
-      in
-      assert_equal ~msg:"reg_L53: plan and compile agree on the stamp"
-        plan_stamp compile_stamp;
-      let ic = open_in_bin out in
-      let n = in_channel_length ic in
-      close_in ic;
-      (* publish_compile_artifact newline-terminates the pretty text, so the
-         file is the plan's counted UPLC plus at most one trailing newline. *)
-      assert_bool
-        (Printf.sprintf
-           "reg_L53: plan uplc_bytes matches the lowered output (plan %d, file %d)"
-           plan_bytes n)
-        (n = plan_bytes || n = plan_bytes + 1))
-    ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
+      let planned = run [ "plan"; planned_path ] in
+      assert_equal ~printer:string_of_int 1 planned.status;
+      assert_bool "reg_L53: plan names CLOG-SURFACE-RETIRED"
+        (contains planned.stderr "CLOG-SURFACE-RETIRED");
+      let out = Filename.temp_file "l53_golden_" ".uplc" in
+      Fun.protect
+        (fun () ->
+          let compiled = run [ "compile"; compile_path; "-o"; out ] in
+          assert_equal ~printer:string_of_int 1 compiled.status;
+          assert_bool "reg_L53: compile names CLOG-SURFACE-RETIRED"
+            (contains compiled.stderr "CLOG-SURFACE-RETIRED");
+          assert_no_artifact out)
+        ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ()))
 
 (* ------------------------------------------------------------------ *)
 (* M56 lane switch — cardalog's local hex decoders (surface hex_bytes,    *)
@@ -2782,52 +1729,34 @@ let reg_L53_plan_compile_golden_pair _ctxt =
 let m56_hex_literal =
   "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 
-(** M56 `+`: a valid 56-hex payment_key_hash literal decodes and compiles
-    end to end through the switched decoder (the shipped shared_signer
-    example is exactly this shape). *)
+(** M56 `+` (MOVE TO LOCKED): the locked surface spells the same key
+    with `pkh('56hex')`, and the locked signer twin contains exactly
+    `m56_hex_literal` — so it compiles end to end on the locked route. *)
 let test_m56_valid_keyhash_decodes _ctxt =
+  assert_bool "M56: the locked twin carries exactly the M56 keyhash literal"
+    (contains (read_file locked_signer_twin) m56_hex_literal);
   let out = Filename.temp_file "m56_ok_" ".uplc" in
   Fun.protect
     (fun () ->
-      let source =
-        Printf.sprintf
-          "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-           pred allow_member(payment_key_hash::in) is semidet.\n\
-           pred blocked_member(payment_key_hash::in) is semidet.\n\
-           pred authorized_now(payment_key_hash::out) is semidet.\n\
-           allow_member(\"%s\").\n\
-           authorized_now(Key) :- tx_signatory(Key), allow_member(Key),\
-             not blocked_member(Key).\n"
-          m56_hex_literal
-      in
-      with_file ".clog" source (fun path ->
-          let result = run [ "compile"; path; "-o"; out ] in
-          assert_equal ~msg:"M56: valid keyhash literal compiles"
-            ~printer:string_of_int 0 result.status;
-          assert_bool "M56: non-empty UPLC emitted"
-            (Sys.file_exists out
-            && (let ic = open_in out in
-                let n = in_channel_length ic in
-                close_in ic;
-                n > 0))))
+      let result = run [ "compile"; locked_signer_twin; "-o"; out ] in
+      assert_equal ~msg:"M56: locked twin with the valid keyhash compiles"
+        ~printer:string_of_int 0 result.status;
+      assert_bool "M56: non-empty UPLC emitted"
+        (Sys.file_exists out
+        && (let ic = open_in out in let n = in_channel_length ic in close_in ic; n > 0)))
     ~finally:(fun () -> try Sys.remove out with Sys_error _ -> ())
 
-(** M56 `−`: a 56-character non-hex literal is refused with the pinned
-    keyhash message — the switched decoder's rejection keeps the exact
-    diagnostic. *)
+(** M56 `−` (KEEP WITH ROUTE): retirement precedes keyhash decode on
+    non-locked sources, so the pinned `checked.ml` message is unreachable
+    through the CLI on this input — the refused + located + no-artifact
+    strength stays, the message pin dissolves. *)
 let test_m56_nonhex_keyhash_refused _ctxt =
   let source =
     "pred allow_member(payment_key_hash::in) is semidet.\n\
      allow_member(\"ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\").\n"
   in
   with_file ".clog" source (fun path ->
-      let result = run [ "check"; path ] in
-      assert_bool "M56: non-hex keyhash refused" (result.status <> 0);
-      assert_bool
-        "M56: the pinned keyhash message is kept"
-        (contains result.stderr
-           "quoted payment_key_hash literal must be exactly 56 hexadecimal \
-            characters (28 bytes)"))
+      assert_cli_retired [ "check"; path ] path ())
 
 (** M56 R (reg_M56_cardalog_hex_canonical_contract): the deliberate contract
     change the lane switch imports — the canonical decoder rejects empty and
@@ -2875,6 +1804,7 @@ let suite =
     "flagship compile fail closed" >:: test_flagship_compile_fail_closed;
     "bounded native arguments" >:: test_bounded_native_arguments;
     "bounded native compile" >:: test_bounded_native_compile;
+    "attached -O spelling" >:: test_attached_o_spelling;
     "bounded native CLI direct equivalence" >:: test_bounded_native_cli_direct_equivalence;
     "bounded native CLI strict arguments" >:: test_bounded_native_strict_arguments;
     "bounded native CLI no writes" >:: test_bounded_native_cli_no_writes;
@@ -2917,13 +1847,17 @@ let suite =
       >:: test_l47_manifest_failure_is_diagnostic;
     "L47 reg: manifest failure is never an unhandled exception"
       >:: reg_L47_manifest_failure_not_unhandled;
-    (* L44 — the ignored --flagship warns loudly *)
-    "L44 flagship compile still succeeds via the general route"
+    (* L44 — the --flagship overlay warns loudly (GEN-8) on the locked route *)
+    "L44 flagship fc01|fc03|fc05 compile succeeds on the locked twin"
       >:: test_l44_flagship_compile_still_succeeds;
-    "L44 ignored --flagship warns on stderr"
+    "L44 flagship overlay warns, naming the flag and GEN-8"
       >:: test_l44_flagship_compile_warns_when_ignored;
-    "L44 reg: the ignored flag is named loudly"
+    "L44 flagship .uplc and .map are byte-identical to plain compile"
+      >:: test_l44_flagship_matches_plain_artifacts;
+    "L44 reg: the validated flag is named loudly"
       >:: reg_L44_flagship_ignore_is_loud;
+    "L44 unknown --flagship value is refused with no artifact"
+      >:: test_l44_flagship_unknown_value_refused;
     (* L49 — check --family-diagnostic order-insensitive + documented *)
     "L49 check --family-diagnostic documented order"
       >:: test_l49_check_family_diagnostic_first_position;

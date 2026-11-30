@@ -503,53 +503,78 @@ let test_fc06_dispatch_vectors _ =
              ~redeemer:(U.Constr (Z.one, [ U.I Z.zero; U.I Z.one ]))
              ~signatories:[ fc06_seller ] ~lower:(fc06_deadline + 1))))
 
-(** FAM-2 (r7 B6): the split FC06 claim enrolls the validated buyer
-    key (no free atom), so it compiles on the public route. Claim-leg
-    verdicts are pinned here on the forward route with the 28-byte
-    buyer key as signatory (R2-B3 restores the five BASE assertions;
-    phase-8 rule 4: no behavioural assertion dropped). *)
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the split FC06 claim is a locked
+    module. Lane 94 r27 B2: the file faithfully ports the older-route
+    original (Spending-only, raw-bytes redeemer, enrolled buyer from
+    the frozen fact, deployed hashlock from the sidecar) — NOT the
+    dispatch claim leg, so the r25 Constr-redeemer and FAM-2
+    no-baked-key pins are replaced by the original's contract: the
+    buyer key IS enrolled (SUB-PARAM-1 forbids key hashes in sidecars),
+    redeemers are raw bytes, and verdicts match the original's data
+    (the full table lives in test_fc06_claim_faithful.ml; this cell
+    pins the applied instance end to end). *)
 let test_fc06_claim_compiles _ =
-  let source = read_file fc06_claim_path in
-  let out = Cabol_cardalog.Surface.compile ~name:fc06_claim_path source in
-  let arts =
-    match out.Compile.artifacts with
-    | Some arts -> arts
-    | None ->
+  let dir = Filename.dirname fc06_claim_path in
+  let sidecar = read_file (Filename.concat dir "claim.params.json") in
+  let params =
+    match
+      Cabol_backend.Apply_params.parse_and_bind ~declared:[ "hashlock" ]
+        ~path:"<fc06-sidecar>" ~text:sidecar
+    with
+    | Ok params -> params
+    | Error diagnostics ->
         assert_failure
-          (Printf.sprintf "r7 claim produces no artifacts: %s"
-             (String.concat "; "
-                (List.map Cabol_backend.Diagnostic.to_string
-                   out.Compile.diagnostics)))
+          ("fc06 sidecar bind failed: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string diagnostics))
   in
-  assert_bool "claim UPLC enrolls the validated buyer key"
+  let source = read_file fc06_claim_path in
+  let arts =
+    match
+      Cabol_cardalog.Locked_lower.compile_with ~script_params:params
+        ~filename:(fc06_claim_path ^ "+sidecar") source
+    with
+    | Error error ->
+        assert_failure ("fc06 claim applied refused " ^ error.code)
+    | Ok lowered -> (
+        match lowered.Cabol_cardalog.Locked_lower.outcome.Compile.artifacts with
+        | Some arts -> arts
+        | None -> assert_failure "fc06 claim applied produced no artifacts")
+  in
+  (* The original froze the buyer: the enrolled key is baked in. *)
+  assert_bool "claim UPLC carries the enrolled buyer key"
     (contains arts.uplc_text "#82fdbc92");
+  assert_bool "no baked teaching atoms"
+    (not (contains arts.uplc_text "62656e")
+    && not (contains arts.uplc_text "63757374"));
   let eval data = E.is_unit_success (E.evaluate_validator_with_data arts data) in
-  let b v = U.B v in
   assert_bool "claim + preimage and buyer"
     (eval
-       (fc06_context ~redeemer:(b fc06_preimage) ~signatories:[ fc06_buyer ]
-          ~lower:0));
+       (fc06_context ~redeemer:(U.B fc06_preimage)
+          ~signatories:[ fc06_buyer ] ~lower:0));
   assert_bool "claim -wrong preimage"
     (not
        (eval
-          (fc06_context ~redeemer:(b (Bytes.of_string "guess"))
+          (fc06_context
+             ~redeemer:(U.B (Bytes.of_string "guess"))
              ~signatories:[ fc06_buyer ] ~lower:0)));
-  assert_bool "claim -empty preimage"
-    (not
-       (eval
-          (fc06_context ~redeemer:(b Bytes.empty) ~signatories:[ fc06_buyer ]
-             ~lower:0)));
   assert_bool "claim -buyer absent"
     (not
        (eval
-          (fc06_context ~redeemer:(b fc06_preimage)
+          (fc06_context ~redeemer:(U.B fc06_preimage)
              ~signatories:[ frozen_cust ] ~lower:0)));
-  (* Supplying the digest itself must not open the lock: the residual
-     hashes the redeemer rather than comparing it. *)
+  (* Supplying the digest itself must not open the lock: the lock
+     hashes the live redeemer bytes and compares against the deployed
+     hashlock, it never compares the redeemer for equality. *)
   assert_bool "claim -digest as preimage"
+    (not (eval (fc06_context ~redeemer:(U.B fc06_hashlock)
+                   ~signatories:[ fc06_buyer ] ~lower:0)));
+  (* Constr-0 redeemers belong to the dispatch twin, not the original:
+     the raw-bytes read rejects them fail-closed. *)
+  assert_bool "claim -constr redeemer rejects"
     (not
        (eval
-          (fc06_context ~redeemer:(b fc06_hashlock) ~signatories:[ fc06_buyer ]
+          (fc06_context ~redeemer:fc06_claim_red ~signatories:[ fc06_buyer ]
              ~lower:0)))
 
 (** The split FC06 refund is a locked module enrolling the frozen seller

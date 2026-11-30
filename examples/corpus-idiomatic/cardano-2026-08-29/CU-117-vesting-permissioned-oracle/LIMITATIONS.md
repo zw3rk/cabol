@@ -133,3 +133,9 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## r31 (lane 94 r31, B5)
+- Class: PARTIAL (was RECORDED-GAP E3013), rows=8 accepts=1/2 rejects=6/6 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-117-vesting-permissioned-oracle_battery.py (verify 8-row table).
+- Change: sibling vesting_params_v1 installed (E3102 retired); E3013 carried as loud-empty body; refund leg exact.
+- Disclosure: claim leg fail-closed on the oracle ref-input datum scan (row 3). CAP-REFERENCE-INPUTS + CAP-DATUM-SCHEMA-MODULE + CAP-SIGNER-TYPED-DATUM-FIELD retired.

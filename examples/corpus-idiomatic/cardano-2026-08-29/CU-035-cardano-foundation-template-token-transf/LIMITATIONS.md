@@ -72,3 +72,19 @@ Lane uncertainties for the reviewer: TokenTransferDatumV1 is referenced per the 
 - accepted-pending-route (A6): locked forms fail today's check route (HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE); no check route was run by this lane.
 
 Lane uncertainties for the reviewer: The None-arm fail-closed posture is a CLG-17 judgment call: the arm's body is a bare accept and its guard inexpressible; I took rung (b) because an unguarded clause would also accept asset-present spends the source's signature and anti-batching conjuncts forbid. A reviewer could instead read CLG-17(c) (documented fail-open, the CU-084 case) as covering a bare accept conditional on an inexpressible guard; the alternative and my rejection reason are recorded in the artifact header. token_receiver/1 is clauseless: as authored the entry rejects every context until deployment facts extend it (CU-019 precedent) - flagged so it is not misread as designed reject-all (the CU-033 form). Checks run this session: shasum -a 256 on the source (exact match) and textual self-checks; no check route or build was run (lanes never run builds; locked forms are accepted-pending-route per A6). Sibling-lane artifacts (.abas/.karda/.pascard) sat in the unit dir; untouched.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=2/3 rejects=2/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-035-cardano-foundation-template-token-transf_battery.py.
+- Disclosure: Sidecar receiver disclosed; receiver-only gate discloses dust escape-hatch and anti-batch looseness (2 rows), 2 rejects matched.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=6 accepts=0/3 rejects=3/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-035-cardano-foundation-template-token-transf_battery.py.
+- Rewrite: the r31 receiver-gated Some-arm clause is dropped (CU-214 precedent) - its
+  anti-batching and target-token conjuncts are inexpressible (CLG-11/CLG-15) and it
+  accepted a receiver-signed foreign-departure spend the source rejects. The entry
+  predicate has no clause (fail-closed; the compiler emits the CLG-17(b) notice).
+  The three source accepts are disclosed under-accepts; every source reject rejects
+  on both sides. The r32 sentinel import (cu035_value_policy_v1, no such module) is
+  removed; no fake E3102 import is reintroduced.

@@ -41,6 +41,42 @@ module StringMap = Map.Make (String)
 
 type bound = binding StringMap.t
 
+(* Lane 94 r20 (review r18 B1): per-predicate reading positions: a
+   helper or library [(name, arity)] maps to the formal indexes that
+   may still be unbound at an aggregate/negation input, each with the
+   innermost consumer label. The two namespaces stay separate: user
+   helpers and library clauses resolve by call kind at lowering. *)
+(* Lane 94 r22 (review r20 N1): each reading position also carries
+   the callee's own later binder for the formal, if any (the first
+   goal after the reading goal that binds it, rendered like
+   `=/2`), and each predicate carries the formal indexes whose head
+   variable repeats in some clause head. Both feed [check_call_order]:
+   a call that passes its unbound variable twice, or into a repeated
+   head variable, names the true cause (the In-mode violation or the
+   callee's own later binder) instead of the caller's later goal.
+   Lane 94 r24 (review r22 B1/N2): the binder's owner (the predicate
+   whose body holds that later binder), an alias flag (the formal is
+   passed twice into one call inside the callee, so the variable is
+   bound through itself one level down), and the owner's formal name
+   at the position (so a wildcard-derived actual prints the formal
+   instead of `_`). All three propagate through intermediate callers
+   with the consumer label, so a chain names the true cause. *)
+type sens_entry = {
+  pos : int;
+  consumer : string;
+  binder : string option;
+  owner : (string * int) option;
+  alias : bool;
+  formal : string option;
+}
+
+type call_sensitivity = {
+  helper_sens : ((string * int) * sens_entry list) list;
+  library_sens : ((string * int) * sens_entry list) list;
+  helper_repeat : ((string * int) * int list) list;
+  library_repeat : ((string * int) * int list) list;
+}
+
 (* Chase aliases. Aliases only ever point at a name that was unbound
    when the alias was recorded, so the chase terminates. *)
 let rec resolve_binding bound name =
@@ -91,6 +127,18 @@ type scope = {
   (* EP-F1 M3: checked library clauses. Imported goals inline from here;
      user helpers never consult it. *)
   libraries : ((string * int) * T.clause list) list;
+  (* Lane 94 r20 (review r18 B1): per-predicate reading positions for
+     the call-site late-binding check ([check_call_order]), computed
+     once per program in [Locked_lower.compile_program]. *)
+  sens : call_sensitivity;
+  (* Lane 94 r22 (review r20 N3): display names for compiler-freshened
+     T-level variables, so no diagnostic prints an internal name.
+     Fresh name -> (source spelling, source span of the freshened
+     occurrence when it is itself in the source). Wildcard actuals
+     record (`_`, the call span); inlined body locals record (the
+     original name, no span: the reporting goal span already covers
+     the occurrence). A miss prints the name as-is. *)
+  src_names : (string, string * Syntax.span option) Hashtbl.t;
   (* R4-P1 (CLG-28, lane 91 r9): declared deployment facts, in
      declaration order. A binder of the same name rides the program's
      leading parameters ([Locked_lower] establishes them); a [K_param]
@@ -182,6 +230,22 @@ let fresh scope stem =
 let fresh_src scope stem =
   incr scope.counter;
   Printf.sprintf "_ll%s_%d" (sanitize stem) !(scope.counter)
+
+(* Lane 94 r22 (review r20 N3): record the source spelling of a
+   compiler-freshened T-level variable ([scope.src_names]). A miss
+   prints the name as-is, so a source variable that happens to spell
+   a name the compiler never generated is unaffected. *)
+let record_src_name scope fresh source span_opt =
+  Hashtbl.replace scope.src_names fresh (source, span_opt)
+
+(* The name to print for [var] in a diagnostic, with the span to
+   report: the recorded source spelling (and its span when the
+   freshened occurrence is itself in the source, e.g. a `_` actual),
+   else the variable and the reporting goal span unchanged. *)
+let display_var scope var span =
+  match Hashtbl.find_opt scope.src_names var with
+  | None -> (var, span)
+  | Some (source, span_opt) -> (source, Option.value span_opt ~default:span)
 
 (* Run a primop and hand its result variable to [f]. *)
 let with_prim scope (span : Builder.span) op args f =
@@ -1633,6 +1697,36 @@ let lower_redeemer_as_bytes scope ?(mode = Bool) (span : Builder.span)
         (Printf.sprintf
            "cannot lower: primitive `%s/2` needs (redeemer in, bytes out)" name)
 
+(* R31 (review r30 B4): the `datum_as_bytes` builtin unwraps a
+   raw-bytes datum to its byte string, mirroring `redeemer_as_bytes`
+   (G1): the datum is opaque Data; a Constr datum faults in the unwrap
+   builtin (straight PUnBData, no kind probe) — the same failure the
+   original's FromData raises on a non-bytes datum. Anything but
+   (datum in, bytes out) is a located refusal. *)
+let lower_datum_as_bytes scope ?(mode = Bool) (span : Builder.span)
+    (loc : Syntax.span) bound name args
+    (signature : Locked_core.signature) k =
+  let shape_ok =
+    match signature.Locked_core.sargs with
+    | [ (datum_typ, Locked_core.LIn); (bytes_typ, Locked_core.LOut) ] ->
+        rep_of_typ scope.env datum_typ = RData
+        && rep_of_typ scope.env bytes_typ = RBytes
+    | _ -> false
+  in
+  match args with
+  | [ datum_arg; bytes_arg ] when shape_ok ->
+      let* rep, datum_term = arg_term scope span loc bound datum_arg in
+      if rep <> RData then
+        lower_error loc
+          (Printf.sprintf "cannot lower: `%s` unwraps a datum value" name)
+      else
+        with_prim scope span C.PUnBData [ datum_term ] (fun bytes ->
+            out_unify scope ~mode span loc bound bytes_arg RBytes bytes k)
+  | _ ->
+      lower_error loc
+        (Printf.sprintf
+           "cannot lower: primitive `%s/2` needs (datum in, bytes out)" name)
+
 (* G4 (lane 91): the `input_authority_spent` builtin walks the inputs
    list and counts the inputs spent at an authority outref, succeeding
    iff exactly one matches — the FC04 one-shot mint on the locked route.
@@ -2111,7 +2205,9 @@ let term_of_literal _scope (span : Builder.span) (loc : Syntax.span)
    unwraps with unBData first — a non-bytes Data faults in the builtin
    fail-closed, the same fault the older route raises (G1: straight
    unBData, no kind probe). Atoms and impossible shapes were refused at
-   check time (E3009/E3010) or defer here (E3103, as in G5). *)
+   check time (E3009/E3010) or defer here (E3103, as in G5). A pkh
+   literal side lowers to its key bytes: a literal actual is a bound
+   value, so `K = <key>` binds K to that key (r21 N4). *)
 let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) bound
     (left : T.call_arg) (right : T.call_arg) k =
   let atom arg =
@@ -2130,10 +2226,19 @@ let lower_equal scope ?(mode = Bool) (span : Builder.span) (loc : Syntax.span) b
             match resolve_binding bound name with
             | Some resolved -> Ok resolved
             | None ->
+                (* Lane 94 r22 (review r20 N3): print the source
+                   spelling (e.g. the body local behind a freshened
+                   name), never an internal name, at the `=` span. *)
+                let shown, _ = display_var scope name loc in
                 lower_error loc
-                  (Printf.sprintf "cannot lower: `%s` is not bound before this goal" name))
-        | T.A_int _ | T.A_string _ -> term_of_literal scope span loc arg
-        | T.A_atom _ | T.A_pkh _ -> assert false
+                  (Printf.sprintf "cannot lower: `%s` is not bound before this goal" shown))
+        | T.A_int _ | T.A_string _ | T.A_pkh _ -> term_of_literal scope span loc arg
+        | T.A_atom value ->
+            (* Unreachable: the atom arm above refuses atoms before
+               [ground] runs. A located error keeps the shape
+               crash-free under future callers (r21 N4). *)
+            lower_error loc
+              (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
       in
       let is_free arg =
         match arg with
@@ -2339,6 +2444,20 @@ let rewrite_arg (rename : T.call_arg StringMap.t) (argument : T.call_arg) :
       | None -> argument)
   | T.A_int _ | T.A_string _ | T.A_atom _ | T.A_pkh _ -> argument
 
+(* Lane 94 r18 (ADDENDUM 11): rename the recorded variable-occurrence
+   spans alongside the goal. A variable the rename maps to a literal
+   (an aggregate result tested by suffix) drops out; anything unmapped
+   keeps its name. *)
+let rewrite_var_spans (rename : T.call_arg StringMap.t)
+    (var_spans : T.var_span list) : T.var_span list =
+  List.filter_map
+    (fun (entry : T.var_span) ->
+      match StringMap.find_opt entry.current rename with
+      | None -> Some entry
+      | Some (T.A_var renamed) -> Some { entry with current = renamed }
+      | Some _ -> None)
+    var_spans
+
 let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal =
   match goal with
   | T.G_call call ->
@@ -2359,15 +2478,618 @@ let rec rewrite_goal (rename : T.call_arg StringMap.t) (goal : T.goal) : T.goal 
       let inner = rewrite_goal rename aggregate.inner in
       let value = Option.map (rewrite_arg rename) aggregate.value in
       match StringMap.find_opt aggregate.result rename with
-      | None -> T.G_aggregate { aggregate with inner; value }
-      | Some (T.A_var name) -> T.G_aggregate { aggregate with inner; value; result = name }
+      | None -> T.G_aggregate { aggregate with inner; value; var_spans = rewrite_var_spans rename aggregate.var_spans }
+      | Some (T.A_var name) -> T.G_aggregate { aggregate with inner; value; var_spans = rewrite_var_spans rename aggregate.var_spans; result = name }
       | Some _ ->
           (* A literal substitute for an aggregate result is handled by
              the caller with a suffix test; the rewrite keeps the name
              and the caller freshenes it first. *)
-          T.G_aggregate { aggregate with inner; value })
+          T.G_aggregate { aggregate with inner; value; var_spans = rewrite_var_spans rename aggregate.var_spans })
   | T.G_not negation ->
-      T.G_not { negation with inner = rewrite_goal rename negation.inner }
+      T.G_not
+        {
+          negation with
+          inner = rewrite_goal rename negation.inner;
+          var_spans = rewrite_var_spans rename negation.var_spans;
+        }
+
+(* Lane 94 r18 (ADDENDUM 11, user decision 2026-11-23; review r16 N1):
+   an aggregate grouping variable or negation argument that is shared
+   with the rest of the clause must already be bound at that goal. A
+   variable bound only by a LATER goal is a located `CLOG-E3103`
+   naming the variable, the aggregate/negation, and the later binding
+   goal, with the fix suggestion.
+
+   The check runs at lowering (not at check time) because it is
+   caller-sensitive: a declared Out head variable counts as bound at
+   check time, but a caller may pass an unbound actual, in which case
+   the variable is genuinely unbound at the goal; a bound caller keeps
+   compiling with the per-key value. Variables that occur only inside
+   the aggregate/negation are local and unaffected, as are wildcards
+   (each `_` occurrence is distinct). *)
+type grouped_kind = [ `Count | `Sum | `Not ]
+
+let arg_mentions name = function
+  | T.A_var other -> String.equal name other
+  | T.A_int _ | T.A_string _ | T.A_atom _ | T.A_pkh _ -> false
+
+let rec goal_mentions goal name =
+  match goal with
+  | T.G_call { args; _ } -> List.exists (arg_mentions name) args
+  | T.G_compare { left; right; _ } ->
+      arg_mentions name left || arg_mentions name right
+  | T.G_equal { left; right; _ } ->
+      arg_mentions name left || arg_mentions name right
+  | T.G_aggregate aggregate ->
+      goal_mentions aggregate.inner name
+      || (match aggregate.value with
+         | Some value -> arg_mentions name value
+         | None -> false)
+      || String.equal aggregate.result name
+  | T.G_not negation -> goal_mentions negation.inner name
+
+(* A later goal that can bind the variable: a positive call with the
+   variable at an Out position (declared/imported signatures;
+   defined helpers and deployment facts bind every position), an
+   equality mentioning it, or an aggregate producing it. Comparisons
+   and negations bind nothing. *)
+let binds name goal =
+  match goal with
+  | T.G_call { args; kind; _ } -> (
+      if not (goal_mentions goal name) then false
+      else
+        match kind with
+        | T.K_imported signature | T.K_declared signature -> (
+            try
+              List.exists2
+                (fun arg (_, mode) ->
+                  arg_mentions name arg && mode = Locked_core.LOut)
+                args signature.Locked_core.sargs
+            with Invalid_argument _ -> true)
+        | T.K_defined | T.K_param _ -> true)
+  | T.G_equal _ -> goal_mentions goal name
+  | T.G_aggregate aggregate -> String.equal aggregate.result name
+  | T.G_compare _ | T.G_not _ -> false
+
+(* Lane 94 r20 (review r18 N2): only a goal that binds the variable is
+   ever named as the later binder. A comparison or a negation never
+   binds, so those arms are unreachable: [binds] is structurally false
+   for them. *)
+let render_binder = function
+  | T.G_call { name; arity; _ } -> Printf.sprintf "%s/%d" name arity
+  | T.G_equal _ -> "=/2"
+  | T.G_aggregate aggregate ->
+      aggregate.aggregate ^ if String.equal aggregate.aggregate "sum" then "/3" else "/2"
+  | T.G_not _ | T.G_compare _ -> assert false
+
+let check_grouping_bound bound ~(kind : grouped_kind) ~(inner : T.goal)
+    ~(var_spans : T.var_span list) ~(rest : T.goal list) :
+    (unit, error) result =
+  let agg_name, noun =
+    match kind with
+    | `Count -> ("count/2", "the aggregate")
+    | `Sum -> ("sum/3", "the aggregate")
+    | `Not -> ("not/1", "the negation")
+  in
+  match inner with
+  | T.G_call { args; span = inner_span; _ } ->
+      let inputs =
+        List.filter_map
+          (function
+            | T.A_var name when not (String.equal name "_") -> Some name
+            | _ -> None)
+          args
+      in
+      let seen = Hashtbl.create 8 in
+      let rec loop = function
+        | [] -> Ok ()
+        | name :: names ->
+            if Hashtbl.mem seen name then loop names
+            else (
+              Hashtbl.replace seen name ();
+              if
+                List.exists (fun goal -> goal_mentions goal name) rest
+                && Option.is_none (resolve_binding bound name)
+              then
+                (* Lane 94 r20 (review r18 B2, controller ruling): a
+                   variable shared with later goals but never bound by
+                   any positive goal keeps main's behaviour (each
+                   aggregate reads it as local to its inner goal, the
+                   Prolog aggregate_all reading). Refuse only when a
+                   later goal actually binds the variable; a diagnostic
+                   must never name a goal that does not bind it. *)
+                match List.find_opt (binds name) rest with
+                | None -> loop names
+                | Some goal -> (
+                    let binder = render_binder goal in
+                    let source, var_span =
+                      match
+                        List.find_opt
+                          (fun (entry : T.var_span) ->
+                            String.equal entry.current name)
+                          var_spans
+                      with
+                      | Some entry -> (entry.source, entry.span)
+                      | None -> (name, inner_span)
+                    in
+                    let message =
+                      match kind with
+                      | `Not ->
+                          Printf.sprintf
+                            "`%s` is used by negation `%s` here but bound only later by `%s`; \
+                             move the binding goal before the negation"
+                            source agg_name binder
+                      | _ ->
+                          Printf.sprintf
+                            "`%s` is grouped by `%s` here but bound only later by `%s`; \
+                             move the binding goal before %s"
+                            source agg_name binder noun
+                    in
+                    lower_error var_span message)
+              else loop names)
+      in
+      loop inputs
+  | _ -> Ok ()
+
+(* Lane 94 r20 (review r18 B1, ADDENDUM 11 + 12(1)): an In-declared (or
+   undeclared) callee head variable that receives an actual which is
+   unbound at that call in the caller must not compile silently. The
+   inlined-body check ([check_grouping_bound]) cannot see the caller's
+   later goals, so a call site needs its own check: when the callee
+   reads the formal at an aggregate/negation input while the formal is
+   still unbound in the callee, and the caller binds the actual only
+   with a LATER goal, goal order silently changes the meaning and the
+   call refuses with located `CLOG-E3103` naming the variable and the
+   later binding goal, with the fix text.
+
+   A formal "reads" an aggregate/negation input when it occurs in the
+   inner goal's arguments (the same input notion as
+   [check_grouping_bound]; an aggregate result binds instead) or when
+   it flows, still unbound, into another callee's reading position
+   (intermediate callers: the binder may live in an outer caller). A
+   callee that binds the formal itself before the reading goal (a
+   producer-first clause) is order-independent and stays silent. The
+   walk below simulates each callee body from an empty binding set with
+   the same [binds] discipline, so self-binding callees never seed or
+   propagate. The analysis is entry-independent (a bound actual never
+   fires; an unbound actual starts unbound) and pure: it allocates no
+   fresh names and mutates no lowering state, so compiling programs
+   lower to identical terms. *)
+
+(* A clause's head formals: position -> variable name for [P_var]
+   heads; anything else receives no readable variable. *)
+let head_formals (clause : T.clause) : string option list =
+  List.map
+    (function
+      | T.P_var { name; _ } -> Some name
+      | _ -> None)
+    clause.T.head
+
+(* The reading positions of one goal: the named inner-goal arguments
+   of [count]/[sum] and [not], with the consumer label. Anything else
+   (including an unknown aggregate, which the lowerer refuses) reads
+   nothing here. *)
+let reading_inputs_of_goal (goal : T.goal) : (T.call_arg list * string) option =
+  match goal with
+  | T.G_aggregate { aggregate = "count"; inner = T.G_call { args; _ }; _ } ->
+      Some (args, "count/2")
+  | T.G_aggregate { aggregate = "sum"; inner = T.G_call { args; _ }; _ } ->
+      Some (args, "sum/3")
+  | T.G_not { inner = T.G_call { args; _ }; _ } -> Some (args, "not/1")
+  | _ -> None
+
+let compute_sensitivity
+    (helpers : ((string * int) * T.clause list) list)
+    (libraries : ((string * int) * T.clause list) list) : call_sensitivity =
+  (* Keys are tagged by namespace so a user helper never shares a
+     reading position with a same-named library relation. *)
+  let direct = ref [] in
+  let edges = ref [] in
+  let repeat = ref [] in
+  let alias_direct_tbl = ref [] in
+  let note_direct key consumer binder owner formal =
+    if not (List.exists (fun (known, _) -> known = key) !direct) then
+      direct := !direct @ [ (key, (consumer, binder, owner, formal)) ]
+  in
+  let note_alias_direct key =
+    if not (List.mem key !alias_direct_tbl) then
+      alias_direct_tbl := !alias_direct_tbl @ [ key ]
+  in
+  let note_repeat key idxs =
+    let prev =
+      match List.assoc_opt key !repeat with Some prev -> prev | None -> []
+    in
+    let merged = List.sort_uniq compare (prev @ idxs) in
+    repeat := (key, merged) :: List.filter (fun (known, _) -> known <> key) !repeat
+  in
+  (* The callee's own later binder for [var]: the first goal after
+     [from_idx] that binds it, rendered (e.g. `=/2`), or [None] when
+     no later goal binds it (the never-bound exception or a binder the
+     caller supplies). *)
+  let binder_after body var from_idx =
+    let rec drop n goals =
+      match goals with
+      | [] -> []
+      | _ :: rest when n > 0 -> drop (n - 1) rest
+      | keep -> keep
+    in
+    match List.find_opt (binds var) (drop (from_idx + 1) body) with
+    | None -> None
+    | Some goal -> Some (render_binder goal)
+  in
+  let walk namespace (name, arity) (clause : T.clause) =
+    let formals = head_formals clause in
+    let formal_names = List.filter_map (fun formal -> formal) formals in
+    let formal_idx var =
+      let rec go idx = function
+        | [] -> None
+        | Some formal :: _ when String.equal formal var -> Some idx
+        | _ :: rest -> go (idx + 1) rest
+      in
+      go 0 formals
+    in
+    (* Lane 94 r22 (review r20 N1): formal indexes whose head variable
+       repeats in this head (e.g. `p2(K, K)`): actuals at those
+       positions alias at entry, so the call binds them through one
+       another. Unioned per predicate below. *)
+    let repeat_idxs =
+      List.filter_map
+        (fun (idx, formal) ->
+          match formal with
+          | Some var
+            when List.length
+                   (List.filter
+                      (function Some other -> String.equal other var | None -> false)
+                      formals)
+                 >= 2 ->
+              Some idx
+          | _ -> None)
+        (List.mapi (fun idx formal -> (idx, formal)) formals)
+    in
+    (match repeat_idxs with
+    | [] -> ()
+    | _ -> note_repeat (namespace, name, arity) repeat_idxs);
+    let bound = ref Locked_core.StringSet.empty in
+    (* Lane 94 r24 (review r22 B1): a caller formal passed as an
+       actual twice (or more) within one call goal aliases with
+       itself one level down (e.g. `r(W) :- p6(W, W)`): an unbound
+       actual at a call to this predicate is bound through that
+       self-alias, so the outer call names the in-callee binder. *)
+    let note_doubled_formals args =
+      List.iter
+        (function
+          | T.A_var var when not (String.equal var "_") -> (
+              let occurrences =
+                List.filter
+                  (function
+                    | T.A_var other -> String.equal other var
+                    | _ -> false)
+                  args
+              in
+              if List.length occurrences >= 2 then
+                match formal_idx var with
+                | Some idx when not (Locked_core.StringSet.mem var !bound) ->
+                    note_alias_direct (namespace, name, arity, idx)
+                | _ -> ())
+          | _ -> ())
+        args
+    in
+    let use_var goal_idx consumer var =
+      if not (String.equal var "_") then
+        match formal_idx var with
+        | Some idx when not (Locked_core.StringSet.mem var !bound) ->
+            let binder = binder_after clause.T.body var goal_idx in
+            let formal_name = List.nth_opt formals idx |> Option.join in
+            note_direct
+              (namespace, name, arity, idx)
+              consumer binder (Some (name, arity)) formal_name
+        | _ -> ()
+    in
+    List.iteri
+      (fun goal_idx goal ->
+        (match reading_inputs_of_goal goal with
+        | None -> ()
+        | Some (args, consumer) ->
+            List.iter
+              (function
+                | T.A_var var -> use_var goal_idx consumer var
+                | _ -> ())
+              args);
+        (match goal with
+        | T.G_call { name = callee; arity = callee_arity; args; kind; _ } -> (
+            note_doubled_formals args;
+            let target =
+              match kind with
+              | T.K_declared _ | T.K_defined ->
+                  (match List.assoc_opt (callee, callee_arity) helpers with
+                  | Some _ -> Some `Helpers
+                  | None -> None)
+              | T.K_imported _ ->
+                  (match List.assoc_opt (callee, callee_arity) libraries with
+                  | Some _ -> Some `Libraries
+                  | None -> None)
+              | T.K_param _ -> None
+            in
+            (match target with
+            | None -> ()
+            | Some target_namespace ->
+                List.iteri
+                  (fun position actual ->
+                    match actual with
+                    | T.A_var var when not (String.equal var "_") -> (
+                        match formal_idx var with
+                        | Some idx when not (Locked_core.StringSet.mem var !bound) ->
+                            edges :=
+                              !edges
+                              @ [ ( (namespace, name, arity, idx),
+                                    (target_namespace, callee, callee_arity, position)
+                                  ) ]
+                        | _ -> ())
+                    | _ -> ())
+                  args))
+        | _ -> ());
+        List.iter
+          (fun formal ->
+            if binds formal goal then bound := Locked_core.StringSet.add formal !bound)
+          formal_names)
+      clause.T.body
+  in
+  List.iter
+    (fun (pred, clauses) -> List.iter (walk `Helpers pred) clauses)
+    helpers;
+  List.iter
+    (fun (pred, clauses) -> List.iter (walk `Libraries pred) clauses)
+    libraries;
+  (* Least fixpoint: a caller formal reading through a callee's
+     reading position reads too, with the innermost consumer label
+     (first wins; the walk and edge order are deterministic). Lane 94
+     r24 (review r22 B1): the in-callee binder, its owner, the alias
+     flag and the formal name ride the same edges, so an outer call
+     through a helper chain names the true cause (the predicate whose
+     body holds the later binder) instead of the caller's later goal.
+     The alias flag only ever flips false-to-true and the key set only
+     grows, so the loop terminates. *)
+  let sens_alias = ref [] in
+  let alias_of key =
+    List.mem key !alias_direct_tbl
+    ||
+    (match List.assoc_opt key !sens_alias with Some flag -> flag | None -> false)
+  in
+  let sens = ref (List.map (fun (key, _) -> key) !direct) in
+  List.iter
+    (fun key -> sens_alias := (key, List.mem key !alias_direct_tbl) :: !sens_alias)
+    !sens;
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    List.iter
+      (fun (caller, callee) ->
+        if List.mem callee !sens then (
+          (match List.assoc_opt callee !direct with
+          | Some (consumer, binder, owner, formal) ->
+              note_direct caller consumer binder owner formal
+          | None -> ());
+          let want = List.mem caller !alias_direct_tbl || alias_of callee in
+          (match List.assoc_opt caller !sens_alias with
+          | Some true -> ()
+          | _ ->
+              sens_alias :=
+                (caller, want)
+                :: List.filter (fun (known, _) -> known <> caller) !sens_alias;
+              if want then changed := true);
+          if not (List.mem caller !sens) then (
+            sens := !sens @ [ caller ];
+            changed := true)))
+      !edges
+  done;
+  let group namespace =
+    let grouped = ref [] in
+    List.iter
+      (fun (key_namespace, name, arity, idx) ->
+        if key_namespace = namespace then
+          let consumer, binder, owner, formal =
+            match List.assoc_opt (namespace, name, arity, idx) !direct with
+            | Some quad -> quad
+            | None -> assert false
+          in
+          let key = (name, arity) in
+          let positions =
+            match List.assoc_opt key !grouped with
+            | Some positions -> positions
+            | None -> []
+          in
+          grouped :=
+            (key,
+             positions
+             @ [ { pos = idx;
+                   consumer;
+                   binder;
+                   owner;
+                   alias = alias_of (namespace, name, arity, idx);
+                   formal;
+                 } ])
+            :: List.filter (fun (known, _) -> known <> key) !grouped)
+      !sens;
+    !grouped
+  in
+  let group_repeat namespace =
+    List.filter_map
+      (fun ((key_namespace, name, arity), idxs) ->
+        if key_namespace = namespace then Some ((name, arity), idxs) else None)
+      !repeat
+  in
+  {
+    helper_sens = group `Helpers;
+    library_sens = group `Libraries;
+    helper_repeat = group_repeat `Helpers;
+    library_repeat = group_repeat `Libraries;
+  }
+
+(* The call-site half of the B1 check, run wherever the goals after a
+   call are in scope (both lowering spines): a reading formal that
+   receives an actual which is unbound at the call, while a later goal
+   in this caller binds it, refuses with located `CLOG-E3103` naming
+   the variable and the later binding goal.
+
+   Lane 94 r22 (review r20 N1): when the same call binds the variable
+   through another argument (the variable occurs twice in the call, or
+   the callee head repeats the formal), the caller's later goal is not
+   the true cause, so the diagnostic names it instead: an unbound
+   actual into an `In` position names the `In` violation; otherwise the
+   callee's own later binder (the clause-level ADDENDUM 11 rule), with
+   a fix that compiles. Lane 94 r22 (review r20 N3): the printed name
+   is the source spelling ([display_var]), never an internal fresh
+   name. *)
+let check_call_order (scope : scope) bound (goal : T.goal)
+    (rest : T.goal list) : (unit, error) result =
+  match goal with
+  | T.G_call { name; arity; args; kind; span } -> (
+      let sens_tables = scope.sens in
+      let table, repeat =
+        match kind with
+        | T.K_declared _ | T.K_defined ->
+            (sens_tables.helper_sens, sens_tables.helper_repeat)
+        | T.K_imported _ -> (sens_tables.library_sens, sens_tables.library_repeat)
+        | T.K_param _ -> ([], [])
+      in
+      let repeat_idxs =
+        match List.assoc_opt (name, arity) repeat with
+        | Some idxs -> idxs
+        | None -> []
+      in
+      let mode_at idx =
+        match kind with
+        | T.K_declared signature | T.K_imported signature -> (
+            match List.nth_opt signature.Locked_core.sargs idx with
+            | Some (_, mode) -> Some mode
+            | None -> None)
+        | T.K_defined | T.K_param _ -> None
+      in
+      let indexed_args = List.mapi (fun idx arg -> (idx, arg)) args in
+      let repeated_actual idx var =
+        List.exists
+          (fun (other_idx, arg) ->
+            other_idx <> idx
+            &&
+            match arg with
+            | T.A_var other -> String.equal other var
+            | _ -> false)
+          indexed_args
+      in
+      match List.assoc_opt (name, arity) table with
+      | None -> Ok ()
+      | Some positions ->
+          let rec loop = function
+            | [] -> Ok ()
+            | entry :: more -> (
+                let idx = entry.pos in
+                let consumer = entry.consumer in
+                match List.nth_opt args idx with
+                | Some (T.A_var var)
+                  when (not (String.equal var "_"))
+                       && Option.is_none (resolve_binding bound var) -> (
+                    match List.find_opt (binds var) rest with
+                    | None -> loop more
+                    | Some binder_goal ->
+                        (* Lane 94 r24 (review r22 N2): a wildcard-derived
+                           actual prints the callee formal at the
+                           reporting goal span (the position where the
+                           user acts) instead of `_` at the outer call
+                           span. *)
+                        let shown, shown_span =
+                          match display_var scope var span with
+                          | source, _ when String.equal source "_" -> (
+                              ( Option.value entry.formal ~default:source,
+                                span ))
+                          | named -> named
+                        in
+                        let aliased =
+                          repeated_actual idx var || List.mem idx repeat_idxs
+                          || entry.alias
+                        in
+                        let in_position =
+                          match mode_at idx with
+                          | Some Locked_core.LIn -> true
+                          | _ -> false
+                        in
+                        let message =
+                          if aliased && in_position then
+                            (* The decided rule this call breaks is the
+                               In-mode rule (check time admits it only
+                               through the declared-head
+                               approximation): an `In` argument must be
+                               bound before the call. *)
+                            Printf.sprintf
+                              "`%s` enters `%s/%d` at In position %d while unbound; \
+                               an `In` argument must be bound before the call \
+                               (bind `%s` with a positive goal before the call)"
+                              shown name arity (idx + 1) shown
+                          else if aliased then
+                            match entry.binder with
+                            | Some callee_binder ->
+                                (* The decided rule this call breaks is
+                                   the callee's own clause-level
+                                   ADDENDUM 11 order: name it, with a
+                                   fix that compiles (moving the
+                                   caller's later goal would not
+                                   help). Lane 94 r24 (review r22 B1):
+                                   through a helper chain the binder
+                                   lives in the owner predicate, so the
+                                   owner is named instead of the called
+                                   predicate (for a direct call the
+                                   owner is the callee itself). *)
+                                let owner_name, owner_arity =
+                                  match entry.owner with
+                                  | Some (owner_name, owner_arity) ->
+                                      (owner_name, owner_arity)
+                                  | None -> (name, arity)
+                                in
+                                if String.equal consumer "not/1" then
+                                  Printf.sprintf
+                                    "`%s` is used by negation `%s` in `%s/%d` here but \
+                                     `%s/%d` binds it only later by `%s`; bind `%s` \
+                                     before the negation in `%s/%d`"
+                                    shown consumer name arity owner_name
+                                    owner_arity callee_binder shown
+                                    owner_name owner_arity
+                                else
+                                  Printf.sprintf
+                                    "`%s` is grouped by `%s` in `%s/%d` here but \
+                                     `%s/%d` binds it only later by `%s`; bind `%s` \
+                                     before the aggregate in `%s/%d`"
+                                    shown consumer name arity owner_name
+                                    owner_arity callee_binder shown
+                                    owner_name owner_arity
+                            | None ->
+                                let binder = render_binder binder_goal in
+                                if String.equal consumer "not/1" then
+                                  Printf.sprintf
+                                    "`%s` is used by negation `%s` in `%s/%d` here but bound only later by `%s`; \
+                                     move the binding goal before the call"
+                                    shown consumer name arity binder
+                                else
+                                  Printf.sprintf
+                                    "`%s` is grouped by `%s` in `%s/%d` here but bound only later by `%s`; \
+                                     move the binding goal before the call"
+                                    shown consumer name arity binder
+                          else
+                            let binder = render_binder binder_goal in
+                            if String.equal consumer "not/1" then
+                              Printf.sprintf
+                                "`%s` is used by negation `%s` in `%s/%d` here but bound only later by `%s`; \
+                                 move the binding goal before the call"
+                                shown consumer name arity binder
+                            else
+                              Printf.sprintf
+                                "`%s` is grouped by `%s` in `%s/%d` here but bound only later by `%s`; \
+                                 move the binding goal before the call"
+                                shown consumer name arity binder
+                        in
+                        lower_error shown_span message)
+                | _ -> loop more)
+          in
+          loop positions)
+  | _ -> Ok ()
 
 (* Unify two entities, extending the bound map for unbound variables and
    collecting boolean test terms for the rest. [k] receives the extended
@@ -2410,6 +3132,37 @@ let unify_entities scope (span : Builder.span) (loc : Syntax.span) bound left
 
 (* {1 Inline prefix} *)
 
+(* ADDENDUM 13(2) (lane 94 r19, review r16 N3): a `_` actual is a fresh
+   anonymous variable inside the callee (Datalog/Prolog reading). Freshen
+   every `_` actual per call before unifying with the head, so the callee
+   body joins on one real variable: without this the formal substitutes
+   to literal `_` and each body occurrence freshens independently
+   downstream ([out_unify] binds a fresh name per `_`), breaking the join
+   (`p(M) :- tx_output(M, 5), tx_output(M, 6)` with `go :- p(_)` wrongly
+   accepted wherever no key has both amounts). Each `_` occurrence gets
+   its own fresh name, so `p(_, _)` means `p(W1, W2)`, exactly like a named
+   fresh variable per position. The fold spine already freshened at its
+   call sites ([freshen_wildcards] in locked_fold.ml, now this shared
+   helper); the boolean spine ([inline_clause],
+   [share_record_alternatives]) did not, which was the unsafe Accept.
+   Freshening here, the single choke point for every callee inline
+   (Bool, fold, and, through [rewrite_goal]'s [rename], calls under
+   negation and aggregate bodies, recursive or not), gives every mode
+   and inlining path the joined meaning. *)
+let freshen_wildcards scope (loc : Syntax.span) (actuals : T.call_arg list) :
+    T.call_arg list =
+  List.map
+    (function
+      | T.A_var "_" ->
+          (* Lane 94 r22 (review r20 N3): record the source spelling
+             (`_`) with the call span, so a diagnostic over the
+             freshened name prints `_` with its span. *)
+          let fresh = fresh_src scope "wild" in
+          record_src_name scope fresh "_" (Some loc);
+          T.A_var fresh
+      | actual -> actual)
+    actuals
+
 (* The head/actuals work shared by the boolean spine and the fold
    spine: freshening, substitution, the rewritten body, suffix tests
    for aggregate results that substituted to literals, pattern
@@ -2425,6 +3178,9 @@ type inline_prefix = {
 
 let inline_prefix scope (span : Builder.span) (loc : Syntax.span) bound
     (clause : T.clause) actuals : (inline_prefix, error) result =
+  (* ADDENDUM 13(2): freshen `_` actuals per call before anything else,
+     so every inlining path joins on a real variable. *)
+  let actuals = freshen_wildcards scope loc actuals in
   (* Freshen every body and pattern variable that is not a formal. *)
   let formals =
     List.filter_map
@@ -2439,7 +3195,14 @@ let inline_prefix scope (span : Builder.span) (loc : Syntax.span) bound
     List.fold_left
       (fun rename name ->
         if List.mem name formals || String.equal name "_" then rename
-        else StringMap.add name (T.A_var (fresh_src scope "h")) rename)
+        else (
+          (* Lane 94 r22 (review r20 N3): record the source spelling
+             of the inlined body local, so a diagnostic over the
+             freshened name prints the original variable. No span: the
+             reporting goal span already covers the occurrence. *)
+          let fresh = fresh_src scope "h" in
+          record_src_name scope fresh name None;
+          StringMap.add name (T.A_var fresh) rename))
       StringMap.empty freshen_names
   in
   (* Unify the head with the actuals: formals substitute, literals

@@ -1,6 +1,10 @@
 (* Lane 61: ledger-shape payload regressions for the CardaLog FC05
-   dispatch route (the public [cardalog compile] route for the
-   vault-claim-cancel dispatch).
+   dispatch route. Lane 94 r25 (ADDENDUM 12(3)(7)): the public
+   [cardalog compile] older route is retired — the shipped dispatch is a
+   locked module again, and the cells below pin the pre-rewrite Horn
+   program (inlined) through Surface.compile as an internal library
+   helper (ADDENDUM 15), evaluating the compiled dispatch with the real
+   [pluc].
 
    The claim arm reads datum fields but never the spent TxOutRef; every
    case evaluates the compiled dispatch with the real [pluc] against the
@@ -99,9 +103,11 @@ let assert_named_check label (code, stdout, stderr) =
 (** Pre-rewrite FC05 dispatch (one Constr claim/cancel Horn program). The
     shipped dispatch.clog is a locked module since the FAM-1 rewrite; this
     older-route program is byte-identical to the pre-rewrite source (verified
-    against d76427e0d^) and keeps the ledger-shape cells on the public
-    [cardalog compile] older route until parity. CARDALOG_FC05_DISPATCH
-    still overrides the source for ad-hoc runs. *)
+    against d76427e0d^). Lane 94 r25 (ADDENDUM 12(3)(7)): the public
+    [cardalog compile] older route is retired — the shipped dispatch is a
+    locked module again, and the cells keep the pre-rewrite program on
+    Surface.compile as an internal library helper (ADDENDUM 15).
+    CARDALOG_FC05_DISPATCH still overrides the source for ad-hoc runs. *)
 let legacy_dispatch_source =
   "% FC05 vault \xe2\x80\x94 one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n"
   ^ "% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:\n"

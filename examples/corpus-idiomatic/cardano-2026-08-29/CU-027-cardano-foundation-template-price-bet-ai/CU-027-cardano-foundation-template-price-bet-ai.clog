@@ -1,4 +1,6 @@
 % unit-id: CU-027-cardano-foundation-template-price-bet-ai
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0027
 % source-repo: cardano-foundation/cardano-templates
 % source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
@@ -148,16 +150,24 @@
 
 :- module(cu027_cardano_foundation_template_price_bet_ai, [price_bet_spend/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(price_bet_datum_v1).
+% REWRITE: dropped unresolvable price_bet_datum_v1 import (located CLOG-E3102).
+% Datum discrimination re-spelled positionally where the surface allows.
 
 :- plutus(v3).
 :- export_validator(price_bet_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
 
 % Tag facts for the three Action constructors in source declaration order:
 % Join = Constr 0, Win = Constr 1, Timeout = Constr 2 (lib/price_bet.ak:
 % 28-32). join_tag/1 and win_tag/1 are kept for the fail-closed legs - no
 % clause selects them (the CU-007 join_tag / CU-008 timeout_tag precedent).
+% REWRITE: helper declaration for the fail-closed owner carrier.
+:- predicate(timeout_owner_signed/2).
+:- argument(timeout_owner_signed/2, 1, tx_info, in).
+:- argument(timeout_owner_signed/2, 2, datum, in).
+:- determinism(timeout_owner_signed/2, semidet).
+
 % Tag tests consume a tag: in and semidet; the selector produces the
 % redeemer's constructor tag: out and semidet (LD-D3).
 :- predicate(join_tag/1).
@@ -196,14 +206,18 @@ price_bet_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(price_bet_datum(Owner,
-                                             _Player,
-                                             _OracleVkh,
-                                             _TargetRate,
-                                             Deadline,
-                                             _BetAmount))))
+                        just(D)))
 ) :-
+% REWRITE: Timeout leg, expressible subset. The deadline fence is real
+    % (datum_field_integer/3 positional read of field 4, price_bet.ak datum
+    % order); the owner-signer conjunct is gapped -- datum-sourced keys
+    % cannot flow into tx_signer/2 (probe-cap-datum-pkh, CLOG-E3010) -- so
+    % it calls the loud-empty carrier below and the leg stays fail-closed.
     selected_timeout(Action),
-    tx_signer(TxInfo, Owner),
+    datum_field_integer(D, 4, Deadline),
     tx_validity_start(TxInfo, From),
-    From > Deadline.
+    From > Deadline,
+    timeout_owner_signed(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+timeout_owner_signed(_, _) :- 1 = 0.

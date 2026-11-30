@@ -147,3 +147,9 @@ encoins_ledger_spend(
                    spending_script(_TxOutRef, _Datum))
 ) :-
     ledger_mint_redeemer_present(TxInfo).
+
+% LANE 94 r29 SHARD-2 REWRITE: fail-closed stubs (CLG-17 rung b) for helper
+% relations with no locked-surface spelling, mirroring the compiling
+% CU-125 precedent (claim_increment/2 :- 1 = 0). Each stubbed leg rejects;
+% legs with an expressible core keep their verdicts (see battery header).
+ledger_mint_redeemer_present(_) :- 1 = 0.

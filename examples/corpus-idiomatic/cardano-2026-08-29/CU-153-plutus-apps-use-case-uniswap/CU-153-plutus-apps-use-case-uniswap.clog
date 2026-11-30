@@ -1,4 +1,6 @@
 % unit-id: CU-153-plutus-apps-use-case-uniswap
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0153
 % source-repo: IntersectMBO/plutus-apps
 % source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
@@ -243,7 +245,10 @@
 
 :- module(cu153_plutus_apps_use_case_uniswap, [uniswap_validator/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(uniswap_datum_v1).
+% REWRITE: dropped unresolvable uniswap_datum_v1 import (would-be CLOG-E3102:
+% lane-declared pending schema product). Datum discrimination is dropped with it
+% (nested pool records have no positional reader for coin lists); heads take
+% just(_Datum) and every validation leg calls its loud-empty carrier below.
 
 :- plutus(v3).
 :- export_validator(uniswap_validator/1).
@@ -347,7 +352,7 @@ uniswap_validator(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(uniswap_factory(_Pools))))
+                        just(_Datum)))
 ) :-
     selected_create(Action),
     create_validated(TxInfo).
@@ -362,9 +367,7 @@ uniswap_validator(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(uniswap_pool(liquidity_pool(_CoinA,
-                                                        _CoinB),
-                                          _Liquidity))))
+                        just(_Datum)))
 ) :-
     selected_swap(Action),
     swap_validated(TxInfo).
@@ -378,7 +381,7 @@ uniswap_validator(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(uniswap_factory(_Pools))))
+                        just(_Datum)))
 ) :-
     selected_close(Action),
     factory_close_validated(TxInfo).
@@ -391,9 +394,7 @@ uniswap_validator(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(uniswap_pool(liquidity_pool(_CoinA,
-                                                        _CoinB),
-                                          _Liquidity))))
+                        just(_Datum)))
 ) :-
     selected_close(Action),
     factory_input_present(TxInfo).
@@ -407,9 +408,7 @@ uniswap_validator(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(uniswap_pool(liquidity_pool(_CoinA,
-                                                        _CoinB),
-                                          _Liquidity))))
+                        just(_Datum)))
 ) :-
     selected_remove(Action),
     removal_validated(TxInfo).
@@ -422,9 +421,21 @@ uniswap_validator(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(uniswap_pool(liquidity_pool(_CoinA,
-                                                        _CoinB),
-                                          _Liquidity))))
+                        just(_Datum)))
 ) :-
     selected_add(Action),
     addition_validated(TxInfo).
+
+% REWRITE: loud-empty fail-closed carriers (CU-125 precedent; located CLOG-E3013
+% on addition_validated/1 in the repo artifact). Value/output/mint reads exist
+% now but the six legs stay fail-closed: liquidity math needs multiply/divide
+% and roots (probe-cap-int-mul, probe-cap-int-sqrt), the lp-token-name sha2_256
+% derivation needs byte concat (probe-cap-bytes-concat), datum coin-list
+% membership and orientation-insensitive equality have no list algebra, and
+% the Create payload comparison rides the gapped redeemer-pattern heads.
+create_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+swap_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+factory_close_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+factory_input_present(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+removal_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+addition_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.

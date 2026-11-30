@@ -1,0 +1,17 @@
+% CAP-REDEEMER-BYTES-KEY-BIND probe (lane 94 r29 shard 2): bind a redeemer
+% bytes payload field directly as a signer key hash (Burn pkhBA class).
+% Expected: refusal (string vs payment_key_hash).
+:- module(cap_redeemer_bytes_key_bind, [probe_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+probe_spend(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    redeemer_constr_tag(Redeemer, 2),
+    redeemer_field_bytes(Redeemer, 0, Key),
+    tx_signer(TxInfo, Key).

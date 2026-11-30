@@ -204,3 +204,8 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   the recorded fail-open corners (mint cardinality, zero-diff missing
   mint entry) with the landed compositions.
 - No artifact byte change — correct posture.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=5 accepts=0/0 rejects=4/5 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-115-teddyswap-uada_battery.py.
+- Disclosure: Spending tag+datum gate only; withdrawal/NFT coupling dropped (disclosed); no honored accept (withdrawal+NPT beyond certain construction).

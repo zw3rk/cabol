@@ -37,6 +37,7 @@ Lane uncertainties for the reviewer: Parse/compile intentionally not run (lane l
 - traceIfFalse diagnostic text "not enough signatures" (source :65) has no attested relation; rejection is ordinary clause failure — the message is dropped.
 - count/2 aggregate is route-carried on the locked check route since the L2A aggregate landing (residual-closure 2026-10-05); the FC03:13 CLG-11 caveat is closed on this route.
 - `dune exec cardalog -- check` accepts the locked module surface (CLG-21; re-gated at the L2A HEAD, exit 0 — see VERIFICATION); lowering remains accepted-pending-route per A6 (`cardalog compile` still refuses locked modules, CLOG-LOCKED-ROUTE).
+- R29 (lane 94, ADDENDUM 16, supersedes the two bullets above): the unit is rewritten to the deployed instance S = {s1,s2,s3} / threshold 2 — signatories enrolled as frozen source facts (FC06 buyer precedent; SUB-PARAM-1 forbids key hashes only in sidecars), threshold via `:- param` + sidecar. `cardalog compile` (default and -O1) serves the applied instance, no audit warning. Battery `test/cardalog/corpus_batteries/CU-144-plutus-apps-use-case-multisig_battery.py`: 9 rows, b=2 d=5 disclosed=2 (datum/redeemer looseness: the source wraps both at type (), the artifact head ignores them). Class: PARTIAL.
 - Off-chain PAB legs (contract loop :58-59, lock :80-86, unlock :90-100 incl. UTxO selection and mustBeSignedBy tx assembly) have no on-chain locked-surface counterpart and are untranslated (CU-148 precedent).
 - Source states no validity-interval constraint, so none is added (no CLG-16 time-fence helper present in this source).
 
@@ -80,3 +81,13 @@ Lane uncertainties for the reviewer: 1) Sibling-lane tension: CU-025/CU-026 rule
 Lane uncertainties for the reviewer: none open. Both W1 round-1 judgment calls were adjudicated: the set-typed datum field / dotted `CountUnique … in` operand / datum-field `>=` RHS compositions were ruled unsanctioned (class 2, blocking; a6_confirmed false) and the artifact was corrected to the fail-closed placeholder posture (CU-019 pattern; battery rows rej-1of3, rej-unsigned); the PAS-17 shell-2 choice was confirmed. Round-2 review queued.
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(signatory zero-key const). Verdict battery pairs-2.json CU-144-plutus-apps-use-case-multisig agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=9 accepts=2/2 rejects=5/7 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-144-plutus-apps-use-case-multisig_battery.py.
+- Disclosure: deployed instance S={s1,s2,s3} enrolled facts + threshold 2 sidecar; datum/redeemer looseness disclosed (rows 7-8)
+
+## r34-r35 (lane 94 r34 strict-shape rewrite, clarified r35 for review-r34 N1)
+- Class: FAITHFUL tag-level, rows=9 accepts=2/2 rejects=7/7 dflt_o1_agree=True (r34: non-unit datum/redeemer reject via the tag-0 head pinning).
+- Battery: test/cardalog/corpus_batteries/CU-144-plutus-apps-use-case-multisig_battery.py (rows 7-8 match at tag-level).
+- Clarification (N1): the artifact pins the constr tag only (datum_constr_tag(D, 0), tx_redeemer_constr(0)), not arity — same-tag non-unit shapes (Constr 0 [I 1] as datum or redeemer, review-r34 Q1/Q2) accept here while the source () wrap rejects: CU-148 tag-level precedent, disclosed tag-level gap. The "fails to decode" wording is fixed: it holds for tag-level mismatches, not same-tag shapes.

@@ -1,0 +1,11 @@
+% CAP-DATUM-BYTES: an opaque bytes datum reads via datum_as_bytes/2
+% (B4; mirrors redeemer_as_bytes/2). The datum is opaque Data; a Constr
+% datum faults in the unwrap builtin (straight PUnBData, no kind probe),
+% the same failure the original's FromData raises on a non-bytes datum.
+% Needs (datum in, bytes out); semidet. Check and compile accept (rc=0).
+:- module(cap_datum_bytes, [m/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(m/1).
+m(script_context(_, _, spending_script(_, just(D)))) :-
+    datum_as_bytes(D, _S).

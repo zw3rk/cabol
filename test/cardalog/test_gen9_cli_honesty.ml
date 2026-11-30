@@ -1,11 +1,10 @@
-(** GEN-9 — CLI usage does not require [--flagship] on product compile/plan.
+(** GEN-9 — CLI usage does not require [--flagship] on product compile.
 
-    Public [cardalog compile FILE] owns lowering. [--flagship] may remain in
-    argv as an optional catalog overlay and is ignored for lowering (GEN-8).
+    Lane 94 r25 (ADDENDUM 12(3)(7)): the flagship route is retired.
+    Public [cardalog compile FILE] owns lowering of the locked twin.
     Help must not advertise [--flagship fc01|fc03|fc05] as required on the
-    product compile or plan lines. [cardalog plan FILE] of a GEN-1 [payee]/[ok]
-    signer source without [--flagship] must not be a missing-flagship error.
-    Parse/IO errors still fail-close. *)
+    product compile lines. [cardalog plan FILE] has no locked entry and
+    pins the recorded-gap refusal. Garbage still fail-closes. *)
 
 open OUnit2
 
@@ -54,6 +53,26 @@ let payee_ok_source =
      payee(\"%s\").\n\
      ok(X) :- payee(X), tx_signatory(X).\n"
     a1_hex
+
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the typed payee/ok route is
+    retired. Compile cells move to the locked twin (the enrolled model
+    program); the [plan] cell has no locked entry and becomes a
+    recorded-gap refusal pin (see lode/GAPS.md). *)
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then
+      directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let locked_payee_ok_source =
+  In_channel.with_open_bin
+    (Filename.concat project_root "examples/cardalog/shared_signer.clog")
+    In_channel.input_all
 
 let parse_error_source = "this is not a CardaLog Horn program\n"
 
@@ -163,6 +182,11 @@ let test_help_does_not_require_flagship _ = assert_help_honest ~label:"help" [ "
 let test_long_help_does_not_require_flagship _ =
   assert_help_honest ~label:"--help" [ "--help" ]
 
+(** Lane 94 r25: RECORDED GAP — [cardalog plan] has no locked entry
+    (locked modules refuse [plan] with CLOG-LOCKED-ROUTE; non-locked
+    sources refuse with located CLOG-SURFACE-RETIRED, no artifact).
+    General planning from a [.clog] policy is unavailable until a locked
+    plan route lands. See lode/GAPS.md. *)
 let test_plan_without_flagship _ =
   with_temp_source ~prefix:"cardalog-gen9-plan-payee-ok-" payee_ok_source
     (fun input ->
@@ -170,29 +194,16 @@ let test_plan_without_flagship _ =
       let text = combined stdout stderr in
       assert_equal
         ~msg:
-          ("plan FILE of a GEN-1 payee/ok source must exit 0 (same owner as \
-            compile FILE), not CLOG-LC2-E-SHAPE: stdout=" ^ stdout
+          ("plan of a non-locked source refuses retired: stdout=" ^ stdout
          ^ " stderr=" ^ stderr)
-        0 status;
-      assert_bool
-        ("plan FILE without --flagship must not be a missing-flagship error: "
-       ^ text)
-        (not (missing_flagship text));
-      assert_bool
-        ("plan FILE must not fail-close as CLOG-LC2-E-SHAPE from the \
-          bounded-auth planner: " ^ text)
-        (not (includes text "CLOG-LC2-E-SHAPE"));
-      assert_bool
-        ("plan FILE must emit a general (non-catalog) plan: stdout=" ^ stdout)
-        (includes stdout "route=general"
-        || includes stdout "stamp="
-        || includes stdout "cardalog.lc1a.plan.v1"
-        || includes stdout "cardalog.c8.plan.v1"
-        || includes stdout "\"command\": \"plan\""))
+        1 status;
+      assert_bool "plan refuses with CLOG-SURFACE-RETIRED"
+        (includes text "CLOG-SURFACE-RETIRED");
+      assert_bool "the refusal is located at 1:1" (includes text ":1:1"))
 
 let test_compile_file_without_flagship_emits_uplc _ =
-  with_temp_pair ~prefix:"cardalog-gen9-compile-payee-ok-" payee_ok_source
-    (fun input output ->
+  with_temp_pair ~prefix:"cardalog-gen9-compile-payee-ok-"
+    locked_payee_ok_source (fun input output ->
       let status, stdout, stderr = run_cli [ "compile"; input; "-o"; output ] in
       assert_equal
         ~msg:
@@ -206,9 +217,12 @@ let test_compile_file_without_flagship_emits_uplc _ =
       assert_bool "CLI must not require --flagship"
         (not (missing_flagship (combined stdout stderr))))
 
+(* B3 (review r25): the GEN-8 overlay ships, so compiling the locked
+   source WITH --flagship fc01 must still work (exit 0, real UPLC),
+   announcing the overlay loudly rather than requiring it. *)
 let test_compile_with_flagship_fc01_still_works _ =
-  with_temp_pair ~prefix:"cardalog-gen9-flagship-payee-ok-" payee_ok_source
-    (fun input output ->
+  with_temp_pair ~prefix:"cardalog-gen9-flagship-payee-ok-"
+    locked_payee_ok_source (fun input output ->
       let status, stdout, stderr =
         run_cli [ "compile"; input; "--flagship"; "fc01"; "-o"; output ]
       in
@@ -223,6 +237,8 @@ let test_compile_with_flagship_fc01_still_works _ =
         (String.length (String.trim uplc) > 0);
       assert_bool "CLI --flagship UPLC embeds decoded 56-hex"
         (includes uplc a1_hex);
+      assert_bool "CLI --flagship announces the GEN-8 overlay"
+        (includes stderr "GEN-8");
       assert_bool "CLI --flagship must not print missing-flagship"
         (not (missing_flagship (combined stdout stderr))))
 
@@ -235,9 +251,10 @@ let test_garbage_source_compile_fail_closes _ =
         (status <> 0);
       assert_bool "garbage source must not emit UPLC"
         (not (Sys.file_exists output));
-      assert_bool "garbage source must stay a parse failure"
-        (includes stderr "CLOG-LC2-E-PARSE"
-        || includes (String.lowercase_ascii stderr) "parse"))
+      assert_bool "garbage source refuses the retired surface"
+        (includes stderr "CLOG-SURFACE-RETIRED");
+      assert_bool "the refusal is located at 1:1"
+        (includes stderr ":1:1"))
 
 let () =
   run_test_tt_main
@@ -247,12 +264,12 @@ let () =
            >:: test_help_does_not_require_flagship;
            "--help product compile/plan lines do not require --flagship"
            >:: test_long_help_does_not_require_flagship;
-           "plan FILE of GEN-1 payee/ok without --flagship is not missing-flagship"
+           "plan of a non-locked source refuses retired (recorded gap)"
            >:: test_plan_without_flagship;
-           "compile FILE -o without --flagship still emits UPLC"
+           "compile locked FILE -o without --flagship still emits UPLC"
            >:: test_compile_file_without_flagship_emits_uplc;
-           "compile FILE --flagship fc01 -o of the same source still works"
+           "compile of the locked source with --flagship fc01 still works"
            >:: test_compile_with_flagship_fc01_still_works;
-           "compile of garbage source exit <> 0"
+           "compile of garbage source refuses retired"
            >:: test_garbage_source_compile_fail_closes;
          ])

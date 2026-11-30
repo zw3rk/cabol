@@ -189,3 +189,12 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=6 accepts=2/2 rejects=2/4 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-088-linked-list_battery.py.
+- Disclosure: Accept-all shell; callbacks-true disclosed; superset over gated library documented (2 disclosed rows).
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=6 accepts=0/2 rejects=4/4 dflt_o1_agree=True.
+- Rewrite: both spend gates are dropped (no linked_list/1 clause, CLG-17(b) reject-all) — the structural token-map check (:1193-1198), the update continuation and callback checks (:1216-1314), and the input-scan/authentication bodies are all inexpressible (no locked-surface relation reaches inputs, outputs, the mint field, or higher-order callbacks), and the r31 subset clause accepted 2 rows the source rejects (rows 3-4). Rows 1-2 (source ACCEPT under the disclosed always-true callback instantiation) are disclosed under-accepts; rows 3-6 reject on both sides.

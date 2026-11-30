@@ -82,7 +82,7 @@
 % fence spelled. The fence: the loan deposit is applicable only before
 % the outer timeout - once the evaluation time reaches 1929587625000
 % the when's continuation is close and the case is gone (the contract's
-% own structure, 82-83). Spelled From < 1929587625000 over the attested
+% own structure, 82-83). Spelled From <= 1929587624999 over the attested
 % lower-bound view tx_validity_start/2 (CLG-16 by-source rule: no
 % vodka/opshin helper is involved, so the source's own
 % before-the-timeout applicability decides the strict direction, the
@@ -109,7 +109,7 @@
 %
 % Repayment leg (source 56-79), the same posture. Fence: applicable
 % only before the inner timeout 1961123625000 (80-81), spelled
-% From < 1961123625000 over tx_validity_start/2. Gapped: the
+% From <= 1961123624999 over tx_validity_start/2. Gapped: the
 % BorrowerRoleToken-authorized deposit of 53000000 lovelace into the
 % borrower account (57-66) - gaps (1)+(2); the pay of the same sum to
 % party LenderRoleToken (67-78) - gap (3); the close continuation
@@ -174,7 +174,7 @@
 
 :- module(cu169_marlowe_example_zero_coupon_bond, [zero_coupon_bond_spend/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(zcb_state_v1).
+% SHARD-2 REWRITE: phantom zcb_state_v1 dropped (no schema product); stage matched by redeemer tag only (all legs fail-closed via stubs).
 
 :- plutus(v3).
 :- export_validator(zero_coupon_bond_spend/1).
@@ -240,11 +240,11 @@ zero_coupon_bond_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(zcb_state_awaiting_loan)))
+                        just(_D)))
 ) :-
     selected_lender_deposit(Action),
     tx_validity_start(TxInfo, From),
-    From < 1929587625000,
+    From <= 1929587624999,
     lender_deposit_honoured(TxInfo),
     loan_paid_to_borrower(TxInfo).
 
@@ -259,10 +259,17 @@ zero_coupon_bond_spend(
         TxInfo,
         _Redeemer,
         spending_script(_TxOutRef,
-                        just(zcb_state_awaiting_repayment)))
+                        just(_D)))
 ) :-
     selected_borrower_repay(Action),
     tx_validity_start(TxInfo, From),
-    From < 1961123625000,
+    From <= 1961123624999,
     borrower_deposit_honoured(TxInfo),
     repayment_paid_to_lender(TxInfo).
+
+% SHARD-2 REWRITE: fail-closed stubs (CLG-17 rung b) for helper relations
+% with no locked-surface spelling (CU-125 claim_increment/2 precedent).
+lender_deposit_honoured(_) :- 1 = 0.
+loan_paid_to_borrower(_) :- 1 = 0.
+borrower_deposit_honoured(_) :- 1 = 0.
+repayment_paid_to_lender(_) :- 1 = 0.

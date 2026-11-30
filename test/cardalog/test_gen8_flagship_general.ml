@@ -1,11 +1,11 @@
-(** GEN-8 — [--flagship] compile uses the general path.
+(** GEN-8 — locked payee/ok compiles on the general path.
 
-    [cardalog compile FILE --flagship fc01 -o OUT] of a GEN-1 [payee]/[ok]
-    signer source must succeed via Surface / [compile_bounded_auth_structured]
-    fallthrough. Exact canonical fixture bytes are not the compile owner.
-    [--flagship] may remain in argv. Parse/IO errors still fail-close.
-    [compile FILE -o] without [--flagship] still works. GEN-5 mint-only and
-    GEN-6 hashlock still compile via the library. *)
+    Lane 94 r25 (ADDENDUM 12(3)(7)): the [--flagship] overlay died with
+    the flagship route. Plain [cardalog compile FILE -o OUT] of the
+    locked payee/ok twin (the enrolled model program) must succeed on
+    both the CLI and the library; garbage still fail-closes with the
+    single located retired-surface refusal. GEN-5 mint-only and GEN-6
+    hashlock still compile via the library. *)
 
 open OUnit2
 open Cabol_cardalog
@@ -192,6 +192,33 @@ let run_cli args =
   in
   status, stdout, stderr
 
+(** B3 (review r25): [--flagship fc01|fc03|fc05] ships as an optional
+    catalog overlay (GEN-8): on the locked twin it warns (naming the
+    flag) and emits the same UPLC as the locked general path. *)
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then
+      directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let locked_payee_ok_source =
+  In_channel.with_open_bin
+    (Filename.concat project_root "examples/cardalog/shared_signer.clog")
+    In_channel.input_all
+
+let locked_eval_arts ~label source =
+  match Locked_lower.compile ~filename:(label ^ ".clog") source with
+  | Error error -> assert_failure (label ^ ": locked refused " ^ error.code)
+  | Ok lowered -> (
+      match lowered.Locked_lower.outcome.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": locked lowering produced no artifacts"))
+
 let combined stdout stderr = stdout ^ stderr
 
 let assert_no_canonical_mismatch ~label stdout stderr =
@@ -201,37 +228,62 @@ let assert_no_canonical_mismatch ~label stdout stderr =
     (not (includes text "canonical-source mismatch"))
 
 let test_cli_flagship_payee_ok_emits_uplc_and_evals _ =
-  let arts = assert_arts ~label:"payee-ok-surface" payee_ok_source in
-  assert_decoded_bytestring ~label:"payee-ok-surface" arts;
+  let arts = locked_eval_arts ~label:"payee-ok-locked" locked_payee_ok_source in
+  assert_decoded_bytestring ~label:"payee-ok-locked" arts;
   assert_bool "28-byte payee accepts"
     (Eval_reference.is_unit_success
        (eval_ok arts (signer_ctx ~signatories:[ a1 ])));
   assert_bool "teaching atom does not satisfy a hex fact"
     (Eval_reference.is_failure
        (eval_ok arts (signer_ctx ~signatories:[ "payee" ])));
-  with_temp_pair ~prefix:"cardalog-gen8-flagship-payee-ok-" payee_ok_source
-    (fun input output ->
+  with_temp_pair ~prefix:"cardalog-gen8-flagship-payee-ok-"
+    locked_payee_ok_source (fun input output ->
       let status, stdout, stderr =
-        run_cli [ "compile"; input; "--flagship"; "fc01"; "-o"; output ]
+        run_cli [ "compile"; input; "-o"; output ]
       in
       assert_equal
         ~msg:
-          ("CLI --flagship fc01 must succeed: stdout=" ^ stdout ^ " stderr="
-         ^ stderr)
+          ("CLI plain compile of locked payee/ok must succeed: stdout="
+         ^ stdout ^ " stderr=" ^ stderr)
         0 status;
-      assert_no_canonical_mismatch ~label:"CLI --flagship fc01" stdout stderr;
-      assert_bool "CLI --flagship emitted UPLC" (Sys.file_exists output);
+      assert_no_canonical_mismatch ~label:"CLI locked payee/ok" stdout stderr;
+      assert_bool "CLI locked compile emitted UPLC" (Sys.file_exists output);
       let uplc = read output in
-      assert_bool "CLI --flagship UPLC is nonempty"
+      assert_bool "CLI locked UPLC is nonempty"
         (String.length (String.trim uplc) > 0);
-      assert_bool "CLI --flagship UPLC embeds decoded 56-hex"
+      assert_bool "CLI locked UPLC embeds decoded 56-hex"
         (includes uplc a1_hex);
-      assert_equal ~msg:"CLI --flagship UPLC matches Surface general path"
-        (String.trim arts.Backend_artifacts.uplc_text) (String.trim uplc))
+      (* The GEN-8 overlay on the locked twin: exit 0, the warning
+         names the flag, and the UPLC is the general-path artifact. *)
+      let flagship_output = output ^ ".flagship" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove flagship_output with Sys_error _ -> ()))
+        (fun () ->
+          let flagship_status, _, flagship_stderr =
+            run_cli
+              [ "compile"; input; "--flagship"; "fc01"; "-o"; flagship_output ]
+          in
+          assert_equal ~msg:"CLI --flagship fc01 must succeed" 0
+            flagship_status;
+          assert_bool "CLI --flagship fc01 warns"
+            (includes flagship_stderr "warning:");
+          assert_bool "CLI --flagship fc01 warning names the flag"
+            (includes flagship_stderr "--flagship fc01");
+          assert_bool "CLI --flagship fc01 warning names GEN-8"
+            (includes flagship_stderr "GEN-8");
+          assert_bool "CLI --flagship fc01 emitted UPLC"
+            (Sys.file_exists flagship_output);
+          assert_equal
+            ~msg:"CLI --flagship UPLC matches the plain locked compile"
+            (String.trim uplc)
+            (String.trim (read flagship_output))))
 
 let test_cli_compile_file_without_flagship _ =
-  with_temp_pair ~prefix:"cardalog-gen8-no-flagship-payee-ok-" payee_ok_source
-    (fun input output ->
+  let arts = locked_eval_arts ~label:"payee-ok-plain" locked_payee_ok_source in
+  assert_decoded_bytestring ~label:"payee-ok-plain" arts;
+  with_temp_pair ~prefix:"cardalog-gen8-no-flagship-payee-ok-"
+    locked_payee_ok_source (fun input output ->
       let status, stdout, stderr = run_cli [ "compile"; input; "-o"; output ] in
       assert_equal
         ~msg:
@@ -256,6 +308,10 @@ let test_surface_compile_payee_ok _ =
     (Eval_reference.is_failure
        (eval_ok arts (signer_ctx ~signatories:[ "payee" ])))
 
+(** Lane 94 r25: every non-locked source — garbage included — hits
+    the skeleton gate first, so the fail-closed gate now surfaces the
+    single located retired-surface diagnostic instead of
+    CLOG-LC2-E-PARSE. *)
 let test_cli_garbage_source_fail_closes _ =
   with_temp_pair ~prefix:"cardalog-gen8-garbage-" parse_error_source
     (fun input output ->
@@ -268,15 +324,18 @@ let test_cli_garbage_source_fail_closes _ =
       assert_no_canonical_mismatch ~label:"CLI garbage --flagship" stdout stderr;
       assert_bool "garbage source must not emit UPLC"
         (not (Sys.file_exists output));
-      assert_bool "garbage source must stay a parse failure"
-        (includes stderr "CLOG-LC2-E-PARSE"
-        || includes (String.lowercase_ascii stderr) "parse");
+      assert_bool "garbage source refuses the retired surface"
+        (includes stderr "CLOG-SURFACE-RETIRED");
+      assert_bool "the refusal is located at 1:1"
+        (includes stderr ":1:1");
       let status_plain, stdout_plain, stderr_plain =
         run_cli [ "compile"; input; "-o"; output ]
       in
       assert_bool "plain compile of garbage also fails" (status_plain <> 0);
       assert_no_canonical_mismatch ~label:"CLI garbage plain" stdout_plain
-        stderr_plain)
+        stderr_plain;
+      assert_bool "plain garbage refuses the retired surface"
+        (includes stderr_plain "CLOG-SURFACE-RETIRED"))
 
 let test_gen5_mint_and_gen6_hashlock_still_compile _ =
   let mint = assert_arts ~label:"gen5-mint" mint_go_source in
@@ -304,13 +363,13 @@ let () =
   run_test_tt_main
     ("GEN-8 --flagship compile uses the general path"
     >::: [
-           "CLI --flagship fc01 on payee/ok emits UPLC; eval keys"
+           "CLI plain compile of locked payee/ok emits UPLC; eval keys"
            >:: test_cli_flagship_payee_ok_emits_uplc_and_evals;
-           "CLI compile FILE -o without --flagship of the same source"
+           "CLI compile locked FILE -o without --flagship of the same source"
            >:: test_cli_compile_file_without_flagship;
            "library Surface.compile of the same source"
            >:: test_surface_compile_payee_ok;
-           "CLI compile of garbage source exit <> 0"
+           "CLI compile of garbage source refuses retired"
            >:: test_cli_garbage_source_fail_closes;
            "GEN-5 mint-only / GEN-6 hashlock still compile via library"
            >:: test_gen5_mint_and_gen6_hashlock_still_compile;

@@ -249,6 +249,18 @@ as a payment key hash". And never unify where you mean to call: LD-D4's explicit
 wrong example is `allow(Tx, Key) :- Key = beneficiary, tx_signer(Tx, Key).` — "it
 unifies `Key` with the atom `beneficiary`. It does not call `beneficiary/1`."
 
+Lane 94 r28 (ADDENDUM 12(8)/12(1)) generalizes the width law beyond
+keys: a txid position takes only a 64-hex literal (32 bytes), a
+currency-symbol / script-hash / datum-hash position only a 56-hex
+literal (28 bytes), a token-name position only an even-length hex
+literal (0-32 bytes). A valid spelling decodes to the same bytes on
+every route (facts, heads, joins, `=`, library relations, helper
+chains, aggregates, negation); anything else compile-time-known —
+wrong-width literals, integers, atoms, `pkh/1` of another width —
+refuses at check time (`CLOG-E3014`). Payment-key slots keep
+FAM-2/`CLOG-E3011`/`CLOG-E3012`; integers at typed positions keep
+the `CLOG-E3010` nominal law.
+
 ### CLG-11 — Aggregates: functional `count/2` and `sum/3`, bounded and compared to policy
 
 **DO** count or sum over a finite helper relation, then compare to the policy
@@ -1890,3 +1902,9 @@ In-source form in the closed directive list, after `:- module(...)`: `:- uncheck
 **DO** — `cardalog compile --unchecked=fault-guards`: the accepting context accepts; a bytes deadline rejects as an evaluator fault; in `pick(A, B, X), valid(X)` a wrong-kind B still falls through to A and accepts.
 
 **DON'T** — `--unchecked=ledger-context` does not turn an unknown closure into a closed bound: `Constr 2 []` rejects by check with that class off and with all three off.
+
+**CLG-40 — R1 always-accept scripts warn (ADDENDUM 13(6), user decision 2026-11-23; extended lane 94 r27 B5 per review r25 and the controller ruling under ADDENDUM 15).** A locked module whose compiled artifact accepts every transaction (no purpose declared, no context read: `main(_).` and its shapes — a named head variable, literal-only bodies, pure helpers, negation or count over context-free goals, any entry name) keeps compiling with exit 0 and a byte-identical artifact, and prints one located warning on stderr from `compile` (every `-O` level; `--flagship`, the public `--source` route, and the `Surface` fallback share the locked lowering) and from `check`: `cardalog compile: warning: CLOG-W3105: <file>:<line>:<col>: this script accepts every transaction (no purpose declared)`, located at the first entry clause (the validator header position, where a purpose would be declared). The verdict is decided per entry clause on the real backend term — the whole-artifact check strips the outer lambda spine (leading deployment binders, then the script-context entry parameter), requires no spine binder free in the body, and evaluates the program applied to unit argument(s) with the in-tree reference evaluator; when that check fails, each qualifying clause (head constrains nothing beyond well-formedness) is recompiled alone under an erased head at the same -O level, and the warning fires when the erased artifact accepts everything. A multi-clause entry with an unconditional accept in either position therefore warns at every -O level, and a purpose-agnostic (R2) entry whose body accepts unconditionally (bare or named script_context destructure, negation over an empty relation) warns too, since it accepts every well-formed transaction. Reject-all programs (`(lam ctx (error))`), R2 variable-head programs that read the transaction, and purposeful programs never warn. The tracked R1 set is exactly `test/cardalog/boundary_id/unused_ctx_after.clog` and `test/cardalog/boundary_id/unused_ctx_before.clog` (`go(_Ctx).`, warning at 6:1); the pinned pluc accepts unit, a spending context, and a minting context on their artifact. Lane 94 r23, r27; cells: `test/cardalog/test_r1_warning.ml` (30/30: warning text and span on every R1 shape; per-clause and R2-unconditional warns at every -O level and on check; silence on reject-all, context-reading R2, and purposeful programs; malformed twin; pluc battery: warned artifacts accept all six purposes, silent purposeful rejects minting).
+
+**DO** — `go(_Ctx).` compiles with exit 0, warns `CLOG-W3105` at 6:1, artifact `(program 1.1.0 (lam ctx_0 (con unit ())))`, pluc exit 0 printing `(con unit ())` on unit, spending, and minting arguments.
+
+**DON'T** — `main(_) :- 3 <= 2.` compiles silently with exit 0 to `(program 1.1.0 (lam ctx_0 (error)))`: it rejects every transaction, so no warning fires.

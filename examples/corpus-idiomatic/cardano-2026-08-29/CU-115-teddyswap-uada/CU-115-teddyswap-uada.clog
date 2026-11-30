@@ -127,28 +127,29 @@
 % (the CU-083 gap), and the hash is a derived identity that must not be
 % fabricated as a literal (CLG-10, FAM-2).
 %
-% Posture (CLG-17). The spending branch takes rung (a), the default
-% expressible-subset faithful translation (the CU-056 spending-leg
-% disposition): one clause demanding exactly what the head can check - the
-% spending purpose, the present well-formed two-field datum, and the
-% WithdrawUAdaStakingPosition tag 1. The minting and rewarding branches
-% take rung (b), no clause: a spending_script head would swap their
-% purpose and invert the gate (forbidden - the CU-201/CU-051 minting-leg
-% disposition), no head constructor exists for them, and bare-accepting
-% them would authorize exactly the unbacked uADA mints and unverified
-% supply/treasury transitions their gapped bodies exist to prevent (rung
-% (c) fail-open is reserved for no-op-ish source accepts, which neither
-% leg is). Net acceptance relation (CLG-17): mixed - WEAKER than the
-% source on the spending leg, where a correctly tagged Withdraw spend over
-% any present, well-formed UAdaStakingPosition is accepted without the
-% gapped withdrawal-invocation (:155) and unique-NFT-in-spent-input
-% (:159-162) checks, so contexts the source rejects are accepted here;
-% and strictly STRONGER on the minting and rewarding legs, where every
-% context rejects where the source conditionally accepts (a
-% withdrawal-invoked mint; a supply-invariant and fee-conformant
-% withdrawal); net, neither weaker nor stronger than the source. The
-% widening on the spending leg is a recorded capability gap (CLG-15),
-% never a silent drop (A2).
+% Posture (CLG-17), r34: rung (b) fail-closed on all three legs, no
+% entry clause (the CU-012/CU-010/CU-016 pattern). The spending leg's
+% only acceptance condition beyond the tag+datum gate is the
+% withdrawal-invocation coupling (:155, check_withdrawal_invoked via
+% the withdrawals map :79) together with the unique-NFT-in-spent-input
+% check (:159-162): the withdrawals map has no attested locked-surface
+% relation and positional inputs reads are unexposed, so the missing
+% check is inexpressible and the leg is fail-closed rather than left
+% weakened (a weakened spending leg would accept exactly the
+% no-withdrawal spends the source rejects). The minting and rewarding
+% branches keep rung (b), no clause: a spending_script head would swap
+% their purpose and invert the gate (forbidden - the CU-201/CU-051
+% minting-leg disposition), no head constructor exists for them, and
+% bare-accepting them would authorize exactly the unbacked uADA mints
+% and unverified supply/treasury transitions their gapped bodies exist
+% to prevent (rung (c) fail-open is reserved for no-op-ish source
+% accepts, which no leg here is). Net acceptance relation (CLG-17):
+% strictly STRONGER than the source on every leg - every context
+% rejects, including the source's withdrawal-invoked mints,
+% supply-invariant and fee-conformant withdrawals, and correctly
+% coupled spending withdrawals (a disclosed liveness loss). No clause
+% selects any redeemer tag, so the compiler's CLG-17(b) "no entry
+% clauses" warning fires and every context fails closed (LD-D1).
 %
 % Parameters (CLG-19.3): parameter_auth_nft_policy_id (PolicyId, :120)
 % feeds only the rewarding leg (:187-189), whose whole body is a recorded
@@ -171,7 +172,7 @@
 % Skeleton notes (CLG-02): no traversal_bound is declared because no
 % clause enumerates signatories - the source has no signer or
 % validity-interval constraint, none is added, and unused bounds are
-% located errors (LD-D2, CLG-13). The tag facts and selected_* relation
+% located errors (LD-D2, CLG-13). The tag facts
 % carry the LD-D3 Prolog-shaped directive declarations (CLG-12:
 % authority-sanctioned supplemental forms, unattested in the canonical
 % .clog sources - noted). Tag numbering follows the source CONSTR_IDs
@@ -181,7 +182,8 @@
 % rejects under Spending, aligned with :215). contract_interaction_tag/1
 % is kept with no clause selecting it (the CU-017 pattern): it documents
 % the rewarding leg's redeemer variant, whose leg is gapped and has no
-% head constructor. The 3-argument source function + 4th context argument
+% head constructor (the spending leg's tag fact is kept the same way:
+% fail-closed, see header). The 3-argument source function + 4th context argument
 % map onto the one ground context argument of export_validator/1 (LD-D1);
 % the arity change is nominal, not semantic. The uada.onchain.util and
 % uada.onchain.utils.ext_fraction imports are library plumbing for the
@@ -209,44 +211,30 @@
 :- predicate(contract_interaction_tag/1).
 :- argument(contract_interaction_tag/1, 1, integer, in).
 :- determinism(contract_interaction_tag/1, semidet).
-:- predicate(selected_withdraw_staking_position/1).
-:- argument(selected_withdraw_staking_position/1, 1, integer, out).
-:- determinism(selected_withdraw_staking_position/1, semidet).
-
 withdraw_staking_position_tag(1).
 
-% Kept with no clause selecting it (the CU-017 pattern): it documents the
-% rewarding leg's redeemer variant, whose whole leg is gapped and has no
-% head constructor (see header).
+% Kept with no clause selecting them (the CU-017 pattern): they document
+% the spending leg's redeemer variant (fail-closed here: the
+% withdrawal-invocation coupling has no locked-surface spelling) and the
+% rewarding leg's redeemer variant (no head constructor, see header).
+% No clause selects any tag, so the module has no entry clause and the
+% compiler's CLG-17(b) "no entry clauses" warning fires (LD-D1).
 contract_interaction_tag(2).
 
-selected_withdraw_staking_position(Action) :- tx_redeemer_constr(Action), withdraw_staking_position_tag(Action).
-
-% The head exposes the complete outer V3 path the spending branch
-% constrains (uada.py:147-151): the spending purpose, and the
-% just-present UAdaStakingPosition datum (Nothing or a malformed datum is
-% ordinary clause failure - the rejection path, CLG-03/LD-D1). The
-% TxInfo (whose withdrawals field check_withdrawal_invoked reads with no
-% locked-surface relation, uada.py:155, :70-80), the redeemer (whose
-% unique_nft_input_index payload feeds only the gapped inputs read,
-% :159), the spent output reference, and the two datum fields (which feed
-% only the gapped token_present_in_output check, :160-162,
-% util.py:158-167) are named ignores, each checked by its enclosing
-% schema (LD-D1, CLG-05). A solution accepts; no solution rejects
-% (LD-D1). This branch is weaker than its source leg (see header net
-% relation) - a recorded capability gap, never a silent drop (A2).
-uada_staking(
-    script_context(
-        _TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(uada_staking_position(_PolicyId, _TokenName))))
-) :-
-    selected_withdraw_staking_position(Action).
-
+% NO ENTRY CLAUSE (r34 rewrite, CLG-17 b). The repo form guarded the
+% spending leg with the tag+datum gate alone (weaker than the source:
+% it accepted no-withdrawal spends, uada.py:155). The withdrawal
+% coupling is inexpressible (no withdrawals-map relation), so the leg
+% is carried by clause absence instead: no context matches anything
+% and every context rejects (LD-D1) - identical verdicts on the
+% rejecting rows, fail-closed on the source-accepting rows (disclosed
+% liveness loss). Recorded gaps unchanged: withdrawals map, positional
+% inputs reads, value token-quantity lookup, lovelace sums, tx mint
+% field, reference inputs, fee arithmetic, treasury payout checks,
+% self script-hash accessor (see header).
 % The minting branch (uada.py:138-145) and the rewarding branch
-% (uada.py:163-213) are intentionally given no clause and no boundary
-% here: no purpose constructor exists for them in the locked head schema
-% and a spending_script head would swap the purpose (the CU-051/CU-056
+% (uada.py:163-213) keep no clause and no boundary: no purpose
+% constructor exists for them in the locked head schema and a
+% spending_script head would swap the purpose (the CU-051/CU-056
 % disposition). The legs are carried by the header; every context rejects
 % where they would conditionally accept (CLG-17, strictly stronger).

@@ -42,6 +42,12 @@ Lane uncertainties for the reviewer: intent.ak's comment says the intent is read
 
 Lane uncertainties for the reviewer: vodka 0.1.23 helper sources are not in the pinned corpus snapshot (aiken.lock:10-12 pins sidan-lab/vodka 0.1.23; corpus search found only aiken-design-patterns hits), so inputs_with/token_minted semantics are read from funds.ak's own usage and comments; the six affected checks are inexpressible on this surface regardless, but exact helper behavior (e.g. inputs_with matching) is unverified against the library. tx_redeemer_constr/1 is used without local declaration following accepted pilot precedent (CU-017/CU-019), treated as imported from cardano_plutus_v3. date field pinned to 2026-09-22 by the ask though today is 2026-09-23. No compiler route was run per lane law; the controller owns verification (hash check WAS run: shasum -a 256 matched).
 
+r31 (lane 94, review r30 B5): the ExecuteTx leg now carries the ECDSA check
+over the intent-input relation with a tag+arity gate (`not(redeemer_field_value)`,
+Constr 0/1 nullary), so payload-carrying and tag-2 redeemers reject as the source
+does (r30 row 14 closed); intent/payment/burn conjuncts stay disclosed gaps.
+RECORDED-GAP (compile ACCEPT-MORE) upgraded to PARTIAL, 15-row battery.
+
 ## karda
 
 - Redeemer dispatch (ExecuteTx/Withdraw) has no locked construct (KRD-15(4)); both arms collapse to the shared owner-signature leg, losing per-redeemer granularity.

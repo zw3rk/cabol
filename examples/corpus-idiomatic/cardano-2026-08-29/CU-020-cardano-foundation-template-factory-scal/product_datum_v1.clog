@@ -1,0 +1,11 @@
+% cu020 product_datum_v1 — sibling datum-schema module for
+% CU-020-cardano-foundation-template-factory-scal (lane 94 r31 rewrite).
+% Resolves before the embedded stdlib (locked_schema.ml:776-784); there is
+% no embedded product_datum_v1, so this is the only source of the declaration.
+%
+% Shape (source Factory.scala:14-25, field order tag then creator):
+%   ProductDatum(tag: ByteString, creator: PubKeyHash)
+% Scalus `derives ToData` on the case class encodes Constr 0 with the two
+% fields in declaration order. tag is opaque bytes (never width-checked);
+% creator is a 28-byte payment key hash (payment_key_hash width-checked).
+:- constructor(product_datum, 0, product_datum(bytes, payment_key_hash)).

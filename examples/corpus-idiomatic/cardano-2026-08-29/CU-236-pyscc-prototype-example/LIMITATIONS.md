@@ -63,3 +63,9 @@ Lane uncertainties for the reviewer: License recorded exactly as dictated (`unkn
 - Checks run here: shasum -a 256 of the source (matched 117a7bbd…86b2) and text-level hygiene greps of the artifact (12 header tokens in order; no foreign comment forms; no cut/->/;/meta-call in program body). The cardalog check route was NOT run (prohibited; controller verifies).
 
 Lane uncertainties for the reviewer: License recorded exactly as given — unknown; CU-236 is one of the user-ruling W7 promotions with an empty corpus license record, disclosed here per the ask. Purpose spending is inferred from the three-argument datum/redeemer/context validator signature (the Plutus-model spending shape; pyscc prelude.py:150-162 ScriptPurpose union, :185 signatories) — the source has no explicit purpose assert; if the controller's row data records another purpose, only the head constructor changes. cancel_datum_v1 / cancel_datum/1 follow the sibling <datum>_v1 stand-in convention (CU-112); schema-module names are stand-ins until resolvable products exist (A6). bytes→payment_key_hash typing follows accepted precedent (field only compared against signatories). Not run: the cardalog check route (prohibited for this lane; controller verifies) — artifact is authored to the locked surface, accepted-pending-route per A6.
+
+## r31 (lane 94 r31, B6)
+- Class: PARTIAL (was RECORDED-GAP E3102), rows=6 accepts=2/3 rejects=3/3 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-236-pyscc-prototype-example_battery.py (6 rows read directly off real_sc.py).
+- Change: sibling cancel_datum_v1 installed next to the unit (E3102 retired); the pre-existing complete clause compiles unchanged (check rc=0, dflt/-O1).
+- Disclosure: non-28-byte datum key tightens (row 5 disclosed fail-closed; unreachable on chain — signatories are 28-byte key hashes). CAP-DATUM-PKH-BIND retired.

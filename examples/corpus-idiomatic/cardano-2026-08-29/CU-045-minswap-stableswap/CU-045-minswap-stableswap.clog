@@ -1,4 +1,6 @@
 % unit-id: CU-045-minswap-stableswap
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
 % corpus-row: CC-0045
 % source-repo: https://github.com/minswap/minswap-stableswap
 % source-commit: 0f093d57f158572437f7fb02b967672508867a19
@@ -259,7 +261,8 @@
 
 :- module(cu045_minswap_stableswap, [stableswap_pool/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(pool_datum_v1).
+% REWRITE: dropped unresolvable pool_datum_v1 import (located CLOG-E3102).
+% No clause consumed a datum schema (reject-all posture); tag ladder stands.
 
 :- plutus(v3).
 :- export_validator(stableswap_pool/1).

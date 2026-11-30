@@ -230,8 +230,19 @@
 (test
  (name test_ox_h11_prolog_nongoals)
  (modules test_ox_h11_prolog_nongoals)
- (libraries cabol.cardalog cabol.backend ounit2 unix str zarith yojson)
- (deps ../../src/cardalog/cardalog_main.exe)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc
+   ounit2 unix str zarith yojson)
+ (deps ../../src/cardalog/cardalog_main.exe
+   ../../examples/cardalog/bounded_auth.clog
+   ../../examples/cardalog/shared_signer.clog
+   ../../examples/cardalog/shared_signer_count.clog
+   ../../examples/cardalog/shared_paid_to.clog
+   ../../examples/cardalog/shared_valid_from.clog
+   ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog
+   ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.params.json
+   ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -315,6 +326,7 @@
              fixtures/fc05_locked_dispatch.clog
              fixtures/fc05_locked_claim.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+             ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.params.json
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog
              ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
        (package cabol))
@@ -523,6 +535,17 @@
  (name test_locked_txid)
  (modules test_locked_txid)
  (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; R28 (lane 94): unified width analysis cells per class and route
+; (facts, heads, joins, `=`, library relations, helper chains,
+; aggregates, negation) with artifact byte-identity twins.
+(test
+ (name test_locked_width_slots)
+ (modules test_locked_width_slots)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
@@ -782,6 +805,15 @@
  (libraries cabol.cardalog cabol.backend cabol.common unix ounit2 str)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
+; Lane 94 r21 (review r16 N4): pkh literal actuals reaching `=` lower to
+; key bytes (value cells at default and -O1 with the pinned pluc); every
+; other literal shape at a callee position keeps a located diagnostic.
+(test
+ (name test_locked_literal_actual)
+ (modules test_locked_literal_actual)
+ (libraries cabol.cardalog cabol.backend cabol.common unix ounit2 str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
 ; R4-P1 lane L (residual-closure 2026-10-05): the CLG-28 cardalog parameter
 ; spelling on the SUB-PARAM-1 seam — value-level applied-instance evidence
 ; through Surface.compile + Eval_reference, located BE-PARAM-* refusals
@@ -812,6 +844,18 @@
  (name test_pluc_roundtrip)
  (modules test_pluc_roundtrip)
  (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; Lane 94 r26 (ADDENDUM 12(4)): per-purpose evidence on authentic V3
+; encodings — release-CLI compiles at default and -O1, pinned-pluc
+; accept/reject cells, mutants, and the R1 warning row.
+(test
+ (name test_purpose_evidence)
+ (modules test_purpose_evidence)
+ (libraries cabol.cardalog cabol.backend cabol.uplc cabol.common cabol.kernel ounit2 zarith unix)
+ (deps ../../src/cardalog/cardalog_main.exe
+       (glob_files ../../examples/cardalog/*.clog))
+ (package cabol)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
 ; EP-F1 M1: the standard library — embedded texts, schema parsing,
@@ -864,6 +908,19 @@
  (name test_locked_range)
  (modules test_locked_range)
  (libraries cabol.cardalog cabol.common ounit2)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+; Lane 94 r23 (ADDENDUM 13(6)): the R1 always-accept located warning —
+; warning text and span on every R1 shape, absence on reject-all, R2 and
+; purposeful programs. Every file the suite reads is a stanza dep.
+(test
+ (name test_r1_warning)
+ (modules test_r1_warning)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (deps ../../test/cardalog/boundary_id/unused_ctx_after.clog
+       ../../test/cardalog/boundary_id/unused_ctx_before.clog
+       ../../test/cardalog/boundary_id/owner_wins.clog
+       ../../test/family/ledgershape/cardalog-unused-spending.clog)
+ (package cabol)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 ; EP-F1 follow-up: the purpose matrix of the locked surface.
 (test
@@ -1058,6 +1115,37 @@
        ../../test/family/ledgershape/cardalog-unused-certifying.clog
        ../../test/family/ledgershape/cardalog-unused-voting.clog
        ../../test/family/ledgershape/cardalog-unused-proposing.clog)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 94 r25: value proof for the locked-surface rewrites of the retired
+; CardaLog examples (ADDENDUM 12(3)(7)): bounded_auth allow-minus-deny,
+; shared_paid_to sum threshold, shared_signer_count 2-of-3 — accept/reject
+; at default and -O1 through the pinned pluc.
+(test
+ (name test_locked_retired_examples)
+ (modules test_locked_retired_examples)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (deps (glob_files ../../examples/cardalog/*.clog))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 94 r27 B2: the FC06 claim is a faithful port of the retired
+; older-route original (raw-bytes redeemer, frozen buyer, deployment
+; hashlock parameter): the original's accepts accept and every
+; original reject — including Constr-0 attacker redeemers and the
+; Minting/Rewarding purposes — rejects, at default and -O1 through
+; the pinned pluc.
+(test
+ (name test_fc06_claim_faithful)
+ (modules test_fc06_claim_faithful)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
+ (deps ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog
+       ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.params.json)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

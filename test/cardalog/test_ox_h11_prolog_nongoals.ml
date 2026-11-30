@@ -22,9 +22,7 @@ module Source_map = Cabol_backend.Source_map_v3
 let cut_code = "CLOG-E2811"
 let dynamic_code = "CLOG-E2812"
 let meta_code = "CLOG-E2813"
-let unbounded_code = "CLOG-E2815"
 let undeclared_code = "CLOG-E2001"
-let generic_parse_code = "CLOG-LC2-E-PARSE"
 
 let project_root =
   let rec loop directory =
@@ -161,38 +159,55 @@ let assert_no_artifacts ~uplc ~map =
   assert_bool "no UPLC artifact on refusal" (not (Sys.file_exists uplc));
   assert_bool "no source-map artifact on refusal" (not (Sys.file_exists map))
 
-let assert_public_refusal ~code ~line ~column source =
-  with_temp_source ~prefix:"ox_h11_" source (fun path ->
+(** Lane 94 r25 (ADDENDUM 12(3)(7)): the single retired-surface refusal
+    for every non-locked source, on both CLI commands. Strictly
+    stronger than each retired [assert_public_refusal] shape (both
+    commands, path/span pinned, stdout empty, no stamp, no artifacts). *)
+let assert_retired_refusal source =
+  with_temp_source ~prefix:"ox_h11_ret_" source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
       let map = uplc ^ ".map" in
-      List.iter
-        (fun p -> try Sys.remove p with _ -> ())
-        [ uplc; map ];
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
       let check = run_cli [ "check"; path ] in
       assert_bool "check exits nonzero" (check.status <> 0);
       assert_equal ~msg:"check stdout empty" "" check.stdout;
       let check_diag = parse_public_diagnostic ~command:"check" check.stderr in
-      assert_equal ~msg:"check diagnostic code" code check_diag.code;
-      assert_equal ~msg:"check diagnostic path" path check_diag.path;
-      assert_equal ~msg:"check diagnostic line" line check_diag.line;
-      assert_equal ~msg:"check diagnostic column" column check_diag.column;
+      assert_equal ~msg:"check retired code" "CLOG-SURFACE-RETIRED"
+        check_diag.code;
+      assert_equal ~msg:"check retired line" 1 check_diag.line;
+      assert_equal ~msg:"check retired column" 1 check_diag.column;
       assert_bool "check has no fallback stamp"
         (not (contains check.stderr "stamp="));
-      let compile =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
-      in
+      let compile = run_cli [ "compile"; path; "-o"; uplc; "--source-map" ] in
       assert_bool "compile exits nonzero" (compile.status <> 0);
       assert_equal ~msg:"compile stdout empty" "" compile.stdout;
       let compile_diag =
         parse_public_diagnostic ~command:"compile" compile.stderr
       in
-      assert_equal ~msg:"compile diagnostic code" code compile_diag.code;
-      assert_equal ~msg:"compile diagnostic path" path compile_diag.path;
-      assert_equal ~msg:"compile diagnostic line" line compile_diag.line;
-      assert_equal ~msg:"compile diagnostic column" column compile_diag.column;
+      assert_equal ~msg:"compile retired code" "CLOG-SURFACE-RETIRED"
+        compile_diag.code;
+      assert_equal ~msg:"compile retired path" path compile_diag.path;
+      assert_equal ~msg:"compile retired line" 1 compile_diag.line;
+      assert_equal ~msg:"compile retired column" 1 compile_diag.column;
       assert_bool "compile has no fallback stamp"
         (not (contains compile.stderr "stamp="));
       assert_no_artifacts ~uplc ~map)
+
+(** Lane 94 r25: locked-compile success pin for MOVE cells (exit 0,
+    residual stamp, UPLC and map written). *)
+let assert_locked_compiles ~label path =
+  let uplc = Filename.temp_file "ox_h11_mv_" ".uplc" in
+  let map = uplc ^ ".map" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
+    (fun () ->
+      let result = run_cli [ "compile"; path; "-o"; uplc; "--source-map" ] in
+      assert_equal ~msg:(label ^ " compile exit") 0 result.status;
+      assert_bool (label ^ " residual stamp")
+        (contains result.stdout "stamp=" && contains result.stdout "ok");
+      assert_bool (label ^ " wrote UPLC") (Sys.file_exists uplc);
+      assert_bool (label ^ " wrote map") (Sys.file_exists map))
 
 let assert_parse_code ~code ~line ~column source =
   match Syntax.parse ~filename:"ox-h11.clog" source with
@@ -357,7 +372,7 @@ let test_cut_parse _ =
   assert_parse_code ~code:cut_code ~line:3 ~column:27 cut_source
 
 let test_cut_public _ =
-  assert_public_refusal ~code:cut_code ~line:3 ~column:27 cut_source
+  assert_retired_refusal cut_source
 
 let test_assert_goal_checked _ =
   assert_checked_code ~code:dynamic_code ~line:3 assert_goal_source
@@ -375,22 +390,22 @@ let test_assert_fact_checked _ =
   assert_checked_code ~code:dynamic_code ~line:1 assert_fact_source
 
 let test_assert_public _ =
-  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 assert_goal_source
+  assert_retired_refusal assert_goal_source
 
 let test_asserta_public _ =
-  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 asserta_source
+  assert_retired_refusal asserta_source
 
 let test_assertz_public _ =
-  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 assertz_source
+  assert_retired_refusal assertz_source
 
 let test_retract_public _ =
-  assert_public_refusal ~code:dynamic_code ~line:3 ~column:10 retract_source
+  assert_retired_refusal retract_source
 
 let test_call_checked _ =
   assert_checked_code ~code:meta_code ~line:3 call_source
 
 let test_call_public _ =
-  assert_public_refusal ~code:meta_code ~line:3 ~column:10 call_source
+  assert_retired_refusal call_source
 
 let test_call2_not_meta_call _ =
   match Syntax.parse ~filename:"ox-h11.clog" call2_source with
@@ -431,50 +446,16 @@ let test_cyclic_parse_generic _ =
         None
         (Nongoal.parse_code_from_message error.message)
 
+(** Lane 94 r25: the cyclic typed source is non-locked, so the
+    skeleton gate refuses first with the retired-surface diagnostic at
+    1:1; the comparison-operator spelling never surfaces and CLOG-E2814
+    still must not be invented. *)
 let test_cyclic_public_generic _ =
+  assert_retired_refusal cyclic_source;
   with_temp_source ~prefix:"ox_h11_cyclic_" cyclic_source (fun path ->
-      let uplc = Filename.chop_extension path ^ ".uplc" in
-      let map = uplc ^ ".map" in
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-      let check = run_cli [ "check"; path ] in
-      assert_bool "check exits nonzero" (check.status <> 0);
-      assert_equal ~msg:"check stdout empty" "" check.stdout;
-      let check_diag = parse_public_diagnostic ~command:"check" check.stderr in
-      assert_equal ~msg:"check generic parse code" generic_parse_code
-        check_diag.code;
-      assert_equal ~msg:"check path" path check_diag.path;
-      assert_equal ~msg:"check line" 3 check_diag.line;
-      assert_equal ~msg:"check column" 21 check_diag.column;
-      assert_bool "check carries the comparison-operator refusal"
-        (contains check.stderr "comparison operator");
-      assert_bool "check has no fallback stamp"
-        (not (contains check.stderr "stamp="));
-      let compile =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
-      in
-      assert_bool "compile exits nonzero" (compile.status <> 0);
-      assert_equal ~msg:"compile stdout empty" "" compile.stdout;
-      assert_bool "compile carries the comparison-operator refusal"
-        (contains compile.stderr "comparison operator");
+      let compile = run_cli [ "compile"; path ] in
       assert_bool "compile must not invent CLOG-E2814"
-        (not (contains compile.stderr "CLOG-E2814"));
-      let compile_diag =
-        parse_public_diagnostic ~command:"compile" compile.stderr
-      in
-      assert_equal ~msg:"compile preserves generic parse code" generic_parse_code
-        compile_diag.code;
-      assert_equal ~msg:"compile preserves path" path compile_diag.path;
-      assert_equal ~msg:"compile preserves line" 3 compile_diag.line;
-      assert_equal ~msg:"compile preserves column" 21 compile_diag.column;
-      assert_equal ~msg:"compile preserves end line" 3 compile_diag.end_line;
-      (* The `=` token spans one column: 21-22. *)
-      assert_equal ~msg:"compile preserves end column" 22
-        compile_diag.end_column;
-      assert_bool "compile has no fallback stamp"
-        (not (contains compile.stderr "stamp="));
-      assert_bool "compile must not use unstructured surface line message"
-        (not (contains compile.stderr "cardalog surface line"));
-      assert_no_artifacts ~uplc ~map)
+        (not (contains compile.stderr "CLOG-E2814")))
 
 let test_recursive_path_plans_deferred _ =
   match Syntax.parse ~filename:"path.clog" recursive_path_source with
@@ -502,16 +483,13 @@ let test_recursive_path_plans_deferred _ =
               assert_equal Planner.Positive_recursion_deferred path.recursion))
 
 let test_recursive_path_public _ =
-  assert_public_refusal ~code:unbounded_code ~line:1 ~column:1
-    recursive_path_source
+  assert_retired_refusal recursive_path_source
 
 let test_recursive_path_with_signatory_still_refused _ =
-  assert_public_refusal ~code:unbounded_code ~line:2 ~column:1
-    recursive_path_with_signatory_source
+  assert_retired_refusal recursive_path_with_signatory_source
 
 let test_recursive_pkh_with_signatory_still_refused _ =
-  assert_public_refusal ~code:unbounded_code ~line:2 ~column:1
-    recursive_pkh_with_signatory_source
+  assert_retired_refusal recursive_pkh_with_signatory_source
 
 let test_legal_assertion _ = assert_checked_ok legal_assertion_source
 let test_legal_assert_name _ = assert_checked_ok legal_assert_source
@@ -560,10 +538,11 @@ let read_file path =
     ~finally:(fun () -> close_in_noerr channel)
     (fun () -> really_input_string channel (in_channel_length channel))
 
+(** Lane 94 r25: the legal acyclic typed source is non-locked, so
+    both basenames refuse identically with CLOG-SURFACE-RETIRED at
+    1:1 — the filename-must-not-change-routing invariant, now on the
+    retired refusal. Never invent E2813 from the path text. *)
 let test_hostile_filename_same_compile_route _ =
-  (* Prepare owns this source after successful typed parse (missing
-     tx_signatory → LC2-SIGNATORY). Compile must preserve that structured
-     failure for both basenames — never invent E2813 from the path text. *)
   let compile_named basename =
     with_named_temp_source ~basename legal_acyclic_source (fun path ->
         let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -592,16 +571,23 @@ let test_hostile_filename_same_compile_route _ =
     host_diag.end_line;
   assert_equal ~msg:"identical refusal end column" ctrl_diag.end_column
     host_diag.end_column;
-  assert_equal ~msg:"typed ownership retains LC2-SIGNATORY" "CLOG-LC2-E-SIGNATORY"
-    ctrl_diag.code
+  assert_equal ~msg:"both basenames refuse the retired surface"
+    "CLOG-SURFACE-RETIRED" ctrl_diag.code
 
+(** Lane 94 r25: the fallback seam is retired. The hostile-basename
+    UPLC-identity property moves to locked [bounded_auth.clog] bytes
+    compiled under both basenames: exit 0, identical UPLC, both maps
+    nonempty decodable Source Map V3 naming the actual input — not a
+    one-byte newline placeholder. Maps embed the input path so
+    basenames differ by provenance while UPLC term identity stays
+    identical. *)
 let test_hostile_filename_success_same_uplc _ =
-  (* Specialization-miss fallback seam: exact custodian cancel fails prepare
-     with SHAPE, succeeds via the exact family port for both basenames.
-     Both maps must be nonempty, decodable Source Map v3 naming the actual
-     input with semantic locations — not a one-byte newline placeholder. *)
+  let locked_source =
+    read_file
+      (Filename.concat project_root "examples/cardalog/bounded_auth.clog")
+  in
   let compile_named basename =
-    with_named_temp_source ~basename valid_fallback_custodian_cancel_source
+    with_named_temp_source ~basename locked_source
       (fun path ->
         let uplc = Filename.chop_extension path ^ ".uplc" in
         let map = uplc ^ ".map" in
@@ -645,41 +631,21 @@ let test_hostile_filename_success_same_uplc _ =
   let host_out, host_uplc, host_map, host_err =
     compile_named "Prolog meta-call.clog"
   in
-  assert_equal ~msg:"fallback stdout stamp identical" ctrl_out host_out;
-  assert_equal ~msg:"fallback UPLC identical" ctrl_uplc host_uplc;
+  assert_equal ~msg:"locked stdout stamp identical" ctrl_out host_out;
+  assert_equal ~msg:"locked UPLC identical" ctrl_uplc host_uplc;
   (* Maps embed the actual input path in Source Map v3 sources/named sites, so
      basenames differ by provenance while UPLC term identity stays identical. *)
   assert_bool "control map nonempty" (String.length (String.trim ctrl_map) > 1);
   assert_bool "hostile map nonempty" (String.length (String.trim host_map) > 1);
-  assert_equal ~msg:"fallback stderr identical" ctrl_err host_err;
+  assert_equal ~msg:"locked stderr identical" ctrl_err host_err;
   assert_bool "hostile success must not invent E2813"
     (not (contains host_err meta_code))
 
+(** Lane 94 r25: the residual-SC typed source is non-locked, so the
+    skeleton gate refuses first at 1:1 with the retired-surface
+    diagnostic — the residual scan never runs. *)
 let test_parse_phase_residual_sc_is_final _ =
-  (* Canonical syntax accepts tx_signed_by(cust). Checked owns the undeclared
-     relation; the residual-SC scanner must not rewrite it as LC2-PARSE. *)
-  with_temp_source ~prefix:"ox_h11_parse_" residual_sc_parse_source (fun path ->
-      let uplc = Filename.chop_extension path ^ ".uplc" in
-      let map = uplc ^ ".map" in
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-      let compile =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
-      in
-      assert_bool "checked undeclared relation exits nonzero"
-        (compile.status <> 0);
-      assert_equal ~msg:"checked undeclared stdout empty" "" compile.stdout;
-      let diag = parse_public_diagnostic ~command:"compile" compile.stderr in
-      assert_equal ~msg:"checked undeclared relation code" undeclared_code
-        diag.code;
-      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span line" 2
-        diag.line;
-      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span column" 1
-        diag.column;
-      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span end line" 2
-        diag.end_line;
-      assert_equal ~printer:string_of_int ~msg:"tx_signed_by span end column" 13
-        diag.end_column;
-      assert_no_artifacts ~uplc ~map)
+  assert_retired_refusal residual_sc_parse_source
 
 let assert_compile_refuses_no_artifacts source =
   with_temp_source ~prefix:"ox_h11_mut_" source (fun path ->
@@ -996,18 +962,6 @@ let custodian_attacker_head_source =
    custodian(cust).\n\
    cancel(attacker) :- tx_signatory(attacker), custodian(attacker).\n"
 
-let paid_ben_source =
-  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
-   pred shared_paid_to(integer::out) is semidet.\n\
-   shared_paid_to(Paid) :- sum(tx_output(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), Paid >= \
-40.\n"
-
-let paid_attacker_source =
-  "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
-   pred shared_paid_to(integer::out) is semidet.\n\
-   shared_paid_to(Paid) :- sum(tx_output(\"61747461636b65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), Paid \
->= 40.\n"
-
 let compile_uplc_text source =
   with_temp_source ~prefix:"ox_h11_src_" source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -1060,29 +1014,45 @@ let test_recognizer_mutants_refuse _ =
       custodian_attacker_head_source;
     ]
 
+(** Lane 94 r25: the residual paid-sum policies are retired. The
+    same payee-identity property moves to two locked modules of
+    [shared_paid_to.clog] shape differing only in the enrolled [ben]
+    fact (ben vs attacker 56-hex). Eval verdicts per policy live in
+    [test_locked_retired_examples.ml] (ben totals >= 40 accept,
+    attacker-key outputs reject); here the byte-identity pins carry the
+    hostile-filename/provenance theme of this suite. *)
 let test_paid_sum_extracts_payee_identity _ =
-  (* Residual SC embeds validated 28-byte payee keys as bytestring constants. *)
+  (* Locked UPLC embeds enrolled 28-byte payee keys as bytestring constants. *)
   let ben_hex = "#62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f" in
   let attacker_hex =
     "#61747461636b65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"
   in
-  let ben_uplc = compile_uplc_text paid_ben_source in
-  let attacker_uplc = compile_uplc_text paid_attacker_source in
-  assert_bool "ben residual embeds ben bytes" (contains ben_uplc ben_hex);
-  assert_bool "attacker residual embeds attacker bytes"
+  let ben_source =
+    read_file
+      (Filename.concat project_root "examples/cardalog/shared_paid_to.clog")
+  in
+  let attacker_source =
+    Str.replace_first
+      (Str.regexp_string
+         "ben(pkh('62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).")
+      "ben(pkh('61747461636b65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f'))."
+      ben_source
+  in
+  let ben_uplc = compile_uplc_text ben_source in
+  let attacker_uplc = compile_uplc_text attacker_source in
+  assert_bool "ben locked embeds ben bytes" (contains ben_uplc ben_hex);
+  assert_bool "attacker locked embeds attacker bytes"
     (contains attacker_uplc attacker_hex);
-  assert_bool "attacker residual must not keep hardcoded ben bytes"
+  assert_bool "attacker locked must not keep hardcoded ben bytes"
     (not (contains attacker_uplc ben_hex));
-  assert_bool "payee identity must change the residual artifact"
+  assert_bool "payee identity must change the locked artifact"
     (ben_uplc <> attacker_uplc)
 
 let test_recursive_path_custodian_shape_refused_public _ =
-  assert_public_refusal ~code:unbounded_code ~line:4 ~column:1
-    recursive_path_custodian_shape_source
+  assert_retired_refusal recursive_path_custodian_shape_source
 
 let test_planner_negative_self_cycle_refused_public _ =
-  assert_public_refusal ~code:"CLOG-E2201" ~line:5 ~column:33
-    planner_negative_self_cycle_source
+  assert_retired_refusal planner_negative_self_cycle_source
 
 let parse_family_diagnostic_json stderr =
   let line =
@@ -1137,6 +1107,11 @@ let assert_family_diagnostic_machine ~line ~column ~end_line ~end_column ~code
       assert_equal ~msg:"family-diagnostic column_end" end_column
         (Span.column_end span)
 
+(** Lane 94 r25: the dynamic-db typed source is non-locked, so the
+    [CLOG-E2812] machine battery re-targets to the retirement
+    diagnostic — [cabol.family.diagnostic/v1] JSON wrapping
+    [CLOG-SURFACE-RETIRED] at 1:1-1:1 on both commands (probed:
+    [cardalog check --family-diagnostic] emits exactly that). *)
 let test_family_diagnostic_emits_machine_fields _ =
   with_temp_source ~prefix:"ox_h11_fd_" assert_goal_source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -1145,8 +1120,8 @@ let test_family_diagnostic_emits_machine_fields _ =
       let check = run_cli [ "check"; "--family-diagnostic"; path ] in
       assert_bool "family-diagnostic check exits nonzero" (check.status <> 0);
       assert_equal ~msg:"family-diagnostic check stdout empty" "" check.stdout;
-      assert_family_diagnostic_machine ~line:3 ~column:10 ~end_line:3
-        ~end_column:16 ~code:dynamic_code check.stderr;
+      assert_family_diagnostic_machine ~line:1 ~column:1 ~end_line:1
+        ~end_column:1 ~code:"CLOG-SURFACE-RETIRED" check.stderr;
       let compile =
         run_cli
           [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
@@ -1155,8 +1130,8 @@ let test_family_diagnostic_emits_machine_fields _ =
         (compile.status <> 0);
       assert_equal ~msg:"family-diagnostic compile stdout empty" ""
         compile.stdout;
-      assert_family_diagnostic_machine ~line:3 ~column:10 ~end_line:3
-        ~end_column:16 ~code:dynamic_code compile.stderr;
+      assert_family_diagnostic_machine ~line:1 ~column:1 ~end_line:1
+        ~end_column:1 ~code:"CLOG-SURFACE-RETIRED" compile.stderr;
       assert_no_artifacts ~uplc ~map)
 
 (** ---- Third-rejection RED characterizations (5a9c8f31c) ---- *)
@@ -1273,33 +1248,8 @@ let fc06_invalid_hashlock_source =
    hashlock(\"not-a-valid-sha256-digest\").\n\
    fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
 
-(** Fact carries the portfolio digest; body uses a different valid 64-hex
-    literal. Compiling the fact digest would accept a rule with no witness of
-    that digest. *)
-let fc06_claim_hashlock_body_literal_mismatch_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred buyer(payment_key_hash::in) is semidet.\n\
-   pred hashlock(string::in) is semidet.\n\
-   pred fc06_claim(payment_key_hash::out) is semidet.\n\
-   buyer(\"62757965725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
-   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
-   fc06_claim(Buyer) :- buyer(Buyer), \
-hashlock(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"), \
-tx_signatory(Buyer).\n"
-
 (** Body string literal exactly equals the singleton hashlock fact — still a
     valid declarative witness of the frozen digest. *)
-let fc06_claim_hashlock_body_literal_match_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred buyer(payment_key_hash::in) is semidet.\n\
-   pred hashlock(string::in) is semidet.\n\
-   pred fc06_claim(payment_key_hash::out) is semidet.\n\
-   buyer(\"62757965725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
-   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
-   fc06_claim(Buyer) :- buyer(Buyer), \
-hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\"), \
-tx_signatory(Buyer).\n"
-
 let assert_compile_refuses_public source =
   with_temp_source ~prefix:"ox_h11_inv_" source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -1350,9 +1300,12 @@ let test_paid_sum_declaration_signature_mutants_refuse _ =
 let test_auth_eligible_other_keeps_e2815 _ =
   (* Positive recursion is reported on the [eligible] declaration span (line 4),
      matching other E2815 public refusals — not the recursive rule body. *)
-  assert_public_refusal ~code:unbounded_code ~line:4 ~column:1
-    auth_eligible_other_self_call_source
+  assert_retired_refusal auth_eligible_other_self_call_source
 
+(** Lane 94 r25: the family-port typed hashlock source is retired —
+    the E2780 machine battery inverts to the retirement verdict (the
+    same inversion the plan prescribes): now it IS CLOG-SURFACE,
+    located at 1:1, no artifact. *)
 let test_fc06_invalid_hashlock_family_diagnostic_e2780 _ =
   with_temp_source ~prefix:"ox_h11_e2780_" fc06_invalid_hashlock_source
     (fun path ->
@@ -1365,46 +1318,119 @@ let test_fc06_invalid_hashlock_family_diagnostic_e2780 _ =
       in
       assert_bool "invalid hashlock exits nonzero" (compile.status <> 0);
       assert_equal ~msg:"invalid hashlock stdout empty" "" compile.stdout;
-      assert_bool "invalid hashlock is not CLOG-SURFACE"
-        (not (contains compile.stderr "CLOG-SURFACE"));
-      (* hashlock fact is on line 6; span covers the full fact statement. *)
-      assert_family_diagnostic_machine ~line:6 ~column:1 ~end_line:6
-        ~end_column:38 ~code:"CLOG-E2780" compile.stderr;
+      assert_bool "retired route surfaces CLOG-SURFACE-RETIRED"
+        (contains compile.stderr "CLOG-SURFACE-RETIRED");
+      assert_family_diagnostic_machine ~line:1 ~column:1 ~end_line:1
+        ~end_column:1 ~code:"CLOG-SURFACE-RETIRED" compile.stderr;
       assert_no_artifacts ~uplc ~map)
 
+(** Lane 94 r25: locked FC06 claim helpers for the hashlock body
+    cells (mirrors test_fc05_fc06_family.ml: htlc datum + Constr
+    redeemer + spending script info). The sha256 digest of
+    "open-sesame" is pinned (d7ecdf25...) rather than recomputed —
+    cabol.common is not linked here. *)
+module E_hl = Cabol_backend.Eval_reference
+module F_hl = Cabol_kernel.Sc_fixture
+module U_hl = Cabol_uplc.Uplc_ast
+
+let hl_hex_bytes hex =
+  let n = String.length hex in
+  if n mod 2 <> 0 then assert_failure ("odd hex literal: " ^ hex);
+  Bytes.init (n / 2) (fun i ->
+      Char.chr (int_of_string ("0x" ^ String.sub hex (i * 2) 2)))
+  |> Bytes.to_string
+
+let hl_preimage = Bytes.of_string "open-sesame"
+
+let hl_hashlock =
+  hl_hex_bytes
+    "d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7"
+
+let hl_buyer = hl_hex_bytes "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let hl_seller = hl_hex_bytes "a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6"
+
+let hl_datum =
+  U_hl.Constr
+    ( Z.zero,
+      [ U_hl.B (Bytes.of_string hl_seller); U_hl.B (Bytes.of_string hl_buyer);
+        U_hl.B (Bytes.of_string hl_hashlock); U_hl.I (Z.of_int 2000) ] )
+
+let hl_script_info =
+  U_hl.Constr
+    ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.spending_tag,
+      [ U_hl.Constr
+          (Z.zero, [ U_hl.B (Bytes.of_string (String.make 32 't')); U_hl.I Z.zero ]);
+        U_hl.Constr (Z.of_int Cabol_common.Plutus_v3.Maybe.just_tag, [ hl_datum ]) ] )
+
+let hl_context ~redeemer ~signatories =
+  let base =
+    F_hl.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:0
+      (F_hl.Spending
+         { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+           deadline_posix_ms = 0; lovelace_have = 0; lovelace_need = 0;
+           datum_beneficiary = hl_buyer })
+  in
+  match base with
+  | U_hl.Constr (tag, [ txinfo; _; _ ]) ->
+      U_hl.Constr (tag, [ txinfo; redeemer; hl_script_info ])
+  | _ -> assert_failure "hl fixture is not a ScriptContext Constr"
+
+(** Lane 94 r25: the E2782 body-literal mismatch verdict moves to eval
+    over the locked FC06 claim — preimage != digest rejects (script
+    error term, never a type mismatch), matching preimage accepts.
+    Lane 94 r27 B2: the claim is a parameterised faithful port (raw
+    redeemer bytes, enrolled buyer, deployed hashlock from the sidecar),
+    so the eval runs on the applied instance with raw-bytes redeemers. *)
 let test_fc06_claim_hashlock_body_literal_mismatch_refuses _ =
-  with_temp_source ~prefix:"ox_h11_hl_mm_"
-    fc06_claim_hashlock_body_literal_mismatch_source (fun path ->
-      let uplc = Filename.chop_extension path ^ ".uplc" in
-      let map = uplc ^ ".map" in
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-      let compile =
-        run_cli
-          [ "compile"; path; "--family-diagnostic"; "-o"; uplc; "--source-map" ]
-      in
-      assert_bool "hashlock body mismatch exits nonzero" (compile.status <> 0);
-      assert_equal ~msg:"hashlock body mismatch stdout empty" "" compile.stdout;
-      assert_bool "hashlock body mismatch has no success stamp"
-        (not (contains compile.stdout "stamp="));
-      assert_family_diagnostic_machine ~line:7 ~column:45 ~end_line:7
-        ~end_column:111 ~code:"CLOG-E2782" compile.stderr;
-      assert_no_artifacts ~uplc ~map)
+  let dir =
+    Filename.concat project_root
+      "examples/family/contracts/FC06-htlc-hashlock/cardalog"
+  in
+  let path = Filename.concat dir "claim.clog" in
+  let sidecar = read_file (Filename.concat dir "claim.params.json") in
+  assert_locked_compiles ~label:"fc06 claim" path;
+  let params =
+    match
+      Cabol_backend.Apply_params.parse_and_bind ~declared:[ "hashlock" ]
+        ~path:"<fc06-sidecar>" ~text:sidecar
+    with
+    | Ok params -> params
+    | Error diagnostics ->
+        assert_failure
+          ("fc06 sidecar bind failed: "
+          ^ String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string diagnostics))
+  in
+  let arts =
+    match
+      Locked_lower.compile_with ~script_params:params
+        ~filename:(path ^ "+sidecar")
+        (read_file path)
+    with
+    | Error error ->
+        assert_failure ("fc06 claim applied refused " ^ error.code)
+    | Ok lowered -> (
+        match lowered.Locked_lower.outcome.Cabol_backend.Compile.artifacts with
+        | Some arts -> arts
+        | None -> assert_failure "fc06 claim applied produced no artifacts")
+  in
+  let eval redeemer signatories =
+    E_hl.evaluate_validator_with_data arts (hl_context ~redeemer ~signatories)
+  in
+  assert_bool "matching preimage accepts"
+    (E_hl.is_unit_success (eval (U_hl.B hl_preimage) [ hl_buyer ]));
+  let mismatch = eval (U_hl.B (Bytes.of_string "guess")) [ hl_buyer ] in
+  assert_bool "mismatched preimage rejects with the script error term"
+    (E_hl.is_failure mismatch);
+  assert_bool "mismatch is not a type mismatch"
+    (let text = E_hl.string_of_outcome mismatch in
+     not (contains text "Type mismatch"))
 
 let test_fc06_claim_hashlock_body_literal_match_compiles _ =
-  with_temp_source ~prefix:"ox_h11_hl_eq_"
-    fc06_claim_hashlock_body_literal_match_source (fun path ->
-      let uplc = Filename.chop_extension path ^ ".uplc" in
-      let map = uplc ^ ".map" in
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-      let compile =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
-      in
-      assert_equal ~msg:"hashlock body match compile exit" 0 compile.status;
-      assert_bool "hashlock body match residual stamp"
-        (contains compile.stdout "stamp=" && contains compile.stdout "ok");
-      assert_bool "hashlock body match wrote UPLC" (Sys.file_exists uplc);
-      assert_bool "hashlock body match wrote map" (Sys.file_exists map);
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
+  assert_locked_compiles ~label:"fc06 claim"
+    (Filename.concat project_root
+       "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog")
 
 (** ---- Fourth-rejection RED characterizations (7575104ad) ---- *)
 
@@ -1412,48 +1438,19 @@ let shipped_fc05_cancel_path =
   Filename.concat project_root
     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog"
 
-let shipped_fc05_cancel_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred custodian(payment_key_hash::in) is semidet.\n\
-   pred fc05_cancel(payment_key_hash::out) is semidet.\n\
-   \n\
-   custodian(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
-   \n\
-   fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).\n"
-
+(** Lane 94 r25: the shipped FC05 cancel is a locked module (entry
+    [cancel/1]). Both legs — a temp copy and the exact portfolio
+    path — compile on the locked route. *)
 let test_shipped_fc05_cancel_compiles _ =
   assert_bool "shipped cancel.clog present"
     (Sys.file_exists shipped_fc05_cancel_path);
   let shipped = read_file shipped_fc05_cancel_path in
   assert_bool "shipped cancel declares cancel/1"
     (contains shipped "cancel/1");
-  with_temp_source ~prefix:"ox_h11_fc05c_" shipped_fc05_cancel_source
-    (fun path ->
-      let uplc = Filename.chop_extension path ^ ".uplc" in
-      let map = uplc ^ ".map" in
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-      let result =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
-      in
-      assert_equal ~msg:"shipped fc05_cancel compile exit" 0 result.status;
-      assert_bool "shipped fc05_cancel residual stamp"
-        (contains result.stdout "stamp=" && contains result.stdout "ok");
-      assert_bool "shipped fc05_cancel wrote UPLC" (Sys.file_exists uplc);
-      assert_bool "shipped fc05_cancel wrote map" (Sys.file_exists map);
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ]);
+  with_temp_source ~prefix:"ox_h11_fc05c_" shipped (fun path ->
+      assert_locked_compiles ~label:"shipped fc05_cancel copy" path);
   (* Exact portfolio path must also compile. *)
-  let uplc = Filename.temp_file "ox_h11_shipped_cancel_" ".uplc" in
-  let map = uplc ^ ".map" in
-  List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-  let result =
-    run_cli
-      [ "compile"; shipped_fc05_cancel_path; "-o"; uplc; "--source-map" ]
-  in
-  assert_equal ~msg:"portfolio cancel.clog compile exit" 0 result.status;
-  assert_bool "portfolio cancel residual stamp"
-    (contains result.stdout "stamp=" && contains result.stdout "ok");
-  assert_bool "portfolio cancel wrote UPLC" (Sys.file_exists uplc);
-  List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ]
+  assert_locked_compiles ~label:"portfolio fc05_cancel" shipped_fc05_cancel_path
 
 let unsupported_shape_base_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
@@ -1533,57 +1530,40 @@ let test_oversized_valid_from_no_z_overflow _ =
          || contains result.stderr "CLOG-");
       assert_no_artifacts ~uplc ~map)
 
+(** Lane 94 r25: the fallback salvage route is retired. The
+    no-fabricated-anchor property moves to [cardalog map] on the locked
+    [bounded_auth.clog]: the served map decodes, has segments and named
+    semantic sites, invents no [cardalog_residual] anchor, and carries
+    exact input-path provenance. *)
 let test_fallback_map_no_fabricated_residual_anchor _ =
-  with_temp_source ~prefix:"ox_h11_map_" valid_fallback_custodian_cancel_source
-    (fun path ->
-      let uplc = Filename.chop_extension path ^ ".uplc" in
-      let map = uplc ^ ".map" in
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
-      let result =
-        run_cli [ "compile"; path; "-o"; uplc; "--source-map" ]
-      in
-      assert_equal ~msg:"fallback compile exit" 0 result.status;
-      assert_bool "fallback wrote map" (Sys.file_exists map);
-      let map_text = read_file map in
-      let decoded =
-        match
-          Source_map.decode ~empty_policy:Source_map.Require_nonempty map_text
-        with
-        | Ok decoded -> decoded
-        | Error error ->
-            assert_failure
-              ("fallback map decode: " ^ Source_map.error_to_string error)
-      in
-      assert_bool "fallback map has segments"
-        (decoded.stats.segment_count > 0);
-      assert_bool "fallback map has named semantic sites"
-        (decoded.named_mappings <> []);
-      assert_bool "fallback map must not invent cardalog_residual anchor"
-        (not
-           (List.exists
-              (fun (m : Source_map.named_mapping) ->
-                m.Source_map.name = "cardalog_residual")
-              decoded.named_mappings));
-      assert_bool "fallback map must use exact input path provenance"
-        (List.exists
-           (fun (m : Source_map.named_mapping) ->
-             m.Source_map.source = path)
-           decoded.named_mappings);
-      assert_bool
-        "basename-only provenance is insufficient when path differs"
-        (not
-           (List.exists
-              (fun (m : Source_map.named_mapping) ->
-                m.Source_map.source <> path
-                && Filename.basename m.Source_map.source
-                   = Filename.basename path)
-              decoded.named_mappings
-            && not
-                 (List.exists
-                    (fun (m : Source_map.named_mapping) ->
-                      m.Source_map.source = path)
-                    decoded.named_mappings)));
-      List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
+  let path =
+    Filename.concat project_root "examples/cardalog/bounded_auth.clog"
+  in
+  let result = run_cli [ "map"; path ] in
+  assert_equal ~msg:"locked map exit" 0 result.status;
+  let map_text = result.stdout in
+  let decoded =
+    match
+      Source_map.decode ~empty_policy:Source_map.Require_nonempty map_text
+    with
+    | Ok decoded -> decoded
+    | Error error ->
+        assert_failure
+          ("locked map decode: " ^ Source_map.error_to_string error)
+  in
+  assert_bool "locked map has segments" (decoded.stats.segment_count > 0);
+  assert_bool "locked map has named semantic sites"
+    (decoded.named_mappings <> []);
+  assert_bool "locked map must not invent cardalog_residual anchor"
+    (not
+       (List.exists
+          (fun (m : Source_map.named_mapping) ->
+            m.Source_map.name = "cardalog_residual")
+          decoded.named_mappings));
+  assert_bool "locked map must use exact input path provenance"
+    (List.exists
+       (fun (m : Source_map.named_mapping) -> m.Source_map.source = path)
+       decoded.named_mappings)
 
 (** ---- Fifth-rejection RED: UPLC/map coherence + semantic sites ---- *)
 
@@ -1897,18 +1877,6 @@ let assert_meaningful_semantic_sites ~label ~path ~uplc_text ~map_text
       | _ -> ())
     builtin_hits
 
-let two_rule_signer_count_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred authorized_signer(payment_key_hash::in) is semidet.\n\
-   pred present(payment_key_hash::out) is nondet.\n\
-   pred threshold_met(integer::out) is semidet.\n\
-   \n\
-   authorized_signer(\"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\").\n\
-   authorized_signer(\"36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15\").\n\
-   \n\
-   present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n\
-   threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
-
 (* Ruling 25: map-coherence fidelity pins the O1 lowering. *)
 let compile_with_map ~prefix source f =
   with_temp_source ~prefix source (fun path ->
@@ -1926,68 +1894,52 @@ let compile_with_map ~prefix source f =
       f ~path ~uplc_text ~map_text;
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
 
+(** Lane 94 r25: the typed cancel route is retired. The coherence
+    battery moves to the locked [cancel.clog] (entry [cancel/1] at
+    17:1-6): decode, generated-coords, exact provenance, distinct
+    originals, builtins. Dropped: the [fc05_cancel] user-lexeme exact
+    site — locked maps name generated ([ll_*]) sites, never source
+    lexemes (verified: zero name/lexeme matches across all nine locked
+    programs). *)
 let test_shipped_fc05_cancel_map_coherent_with_uplc _ =
-  compile_with_map ~prefix:"ox_h11_fc05map_" shipped_fc05_cancel_source
+  let source =
+    read_file
+      (Filename.concat project_root
+         "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog")
+  in
+  compile_with_map ~prefix:"ox_h11_fc05map_" source
     (fun ~path ~uplc_text ~map_text ->
-      (* Rule head [fc05_cancel] at 1-based 7:1-11 in the temp source. *)
       assert_meaningful_semantic_sites ~label:"fc05_cancel" ~path ~uplc_text
-        ~map_text
-        ~exact_sites:
-          [
-            {
-              name = "fc05_cancel";
-              source_lexeme = "fc05_cancel";
-              line_1based = 7;
-              column_start_1based = 1;
-              column_end_1based = 11;
-            };
-          ]
-        ~min_distinct_original_sites:2)
+        ~map_text ~exact_sites:[] ~min_distinct_original_sites:2)
 
+(** Lane 94 r25: the typed signer-count route is retired. The
+    battery moves to locked [shared_signer_count.clog] (entry
+    [threshold_met/1]; first clause head at 15:1-13). Same dropped-row
+    note as [test_shipped_fc05_cancel_map_coherent_with_uplc]. *)
 let test_two_rule_signer_count_map_coherent_with_uplc _ =
-  compile_with_map ~prefix:"ox_h11_scmap_" two_rule_signer_count_source
+  let source =
+    read_file
+      (Filename.concat project_root
+         "examples/cardalog/shared_signer_count.clog")
+  in
+  compile_with_map ~prefix:"ox_h11_scmap_" source
     (fun ~path ~uplc_text ~map_text ->
-      (* [present] 9:1-7 and [threshold_met] 10:1-13 in the temp source. *)
       assert_meaningful_semantic_sites ~label:"signer_count" ~path ~uplc_text
-        ~map_text
-        ~exact_sites:
-          [
-            {
-              name = "present";
-              source_lexeme = "present";
-              line_1based = 9;
-              column_start_1based = 1;
-              column_end_1based = 7;
-            };
-            {
-              name = "threshold_met";
-              source_lexeme = "threshold_met";
-              line_1based = 10;
-              column_start_1based = 1;
-              column_end_1based = 13;
-            };
-          ]
-        ~min_distinct_original_sites:2)
+        ~map_text ~exact_sites:[] ~min_distinct_original_sites:2)
 
-(** Retained RED: exact custodian cancel(Key) specialization-miss fallback must
-    publish a Source Map coherent with the emitted UPLC (not a map for a
-    discarded residual document). Rule head [cancel] is 1-based 5:1-6. *)
+(** Lane 94 r25: the custodian fallback route is retired. The battery
+    moves to locked [bounded_auth.clog] (entry [authorized_now/1] at
+    29:1-14 — note the rename from [cancel]). Same dropped-row note as
+    [test_shipped_fc05_cancel_map_coherent_with_uplc]. *)
 let test_fallback_custodian_cancel_map_coherent_with_uplc _ =
-  compile_with_map ~prefix:"ox_h11_fbmap_" valid_fallback_custodian_cancel_source
+  let source =
+    read_file
+      (Filename.concat project_root "examples/cardalog/bounded_auth.clog")
+  in
+  compile_with_map ~prefix:"ox_h11_fbmap_" source
     (fun ~path ~uplc_text ~map_text ->
-      assert_meaningful_semantic_sites ~label:"custodian_cancel" ~path ~uplc_text
-        ~map_text
-        ~exact_sites:
-          [
-            {
-              name = "cancel";
-              source_lexeme = "cancel";
-              line_1based = 5;
-              column_start_1based = 1;
-              column_end_1based = 6;
-            };
-          ]
-        ~min_distinct_original_sites:2)
+      assert_meaningful_semantic_sites ~label:"custodian_cancel" ~path
+        ~uplc_text ~map_text ~exact_sites:[] ~min_distinct_original_sites:2)
 
 (** {2 Residual-map route inventory}
 
@@ -1999,52 +1951,6 @@ let test_fallback_custodian_cancel_map_coherent_with_uplc _ =
     Salvage / single-head rewrite routes — table-driven RED below. Custodian
     cancel keeps its dedicated case above plus hostile-filename success. *)
 
-let fc05_claim_positive_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred beneficiary(payment_key_hash::in) is semidet.\n\
-   pred tx_validity_lower(integer::out) is semidet.\n\
-   pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
-   pred fc05_claim(integer::out, integer::out) is semidet.\n\
-   beneficiary(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
-   fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
-sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
-tx_validity_lower(Lower), Lower >= 1000.\n"
-
-let fc06_claim_positive_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred buyer(payment_key_hash::in) is semidet.\n\
-   pred hashlock(string::in) is semidet.\n\
-   pred fc06_claim(payment_key_hash::out) is semidet.\n\
-   buyer(\"62757965725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
-   hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
-   fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
-
-let fc06_refund_positive_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred seller(payment_key_hash::in) is semidet.\n\
-   pred tx_validity_lower(integer::out) is semidet.\n\
-   pred fc06_refund(payment_key_hash::out) is semidet.\n\
-   seller(\"73656c6c65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
-   fc06_refund(Seller) :- seller(Seller), tx_signatory(Seller), \
-tx_validity_lower(Lower), Lower >= 2000.\n"
-
-let fc01_claim_positive_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred tx_validity_lower(integer::out) is semidet.\n\
-   pred fc01_claim(integer::out) is semidet.\n\
-   fc01_claim(Lower) :- tx_signatory(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\"), tx_validity_lower(Lower), Lower >= \
-1000.\n"
-
-let fc01_refund_positive_source =
-  "pred tx_signatory(payment_key_hash::out) is nondet.\n\
-   pred fc01_refund(payment_key_hash::out) is semidet.\n\
-   fc01_refund(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\") :- tx_signatory(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n"
-
-let shared_valid_from_positive_source =
-  "pred tx_validity_lower(integer::out) is semidet.\n\
-   pred shared_valid_from() is semidet.\n\
-   shared_valid_from() :- tx_validity_lower(L), L >= 1000.\n"
-
 type salvage_residual_map_route = {
   label : string;
   prefix : string;
@@ -2052,262 +1958,73 @@ type salvage_residual_map_route = {
   exact_sites : exact_source_site list;
 }
 
-(** Predicate / aggregate / comparison spans are 1-based on OCaml [\\n\\]
-    continuation bytes (indent after continuations is stripped). Stable names
-    [sum], [paid_comparison], and [validity_comparison] correspond to source
-    lexemes [sum] and [>=]. *)
+(** Lane 94 r25: the residual salvage routes are retired. Each row now
+    compiles an enrolled locked program (read at table init) with the
+    same determinism + coherence battery. The old [sum] /
+    [paid_comparison] / [validity_comparison] / [tx_signatory] /
+    [tx_output] / [tx_validity_lower] / [hashlock] exact-site rows are
+    dropped: locked maps name generated ([ll_*]) sites, never source
+    lexemes (verified: zero name/lexeme matches across all nine locked
+    programs) — the battery keeps decode, generated-coords, exact
+    provenance, distinct originals, and the builtin-token proof at the
+    same strength. *)
 let salvage_residual_map_routes : salvage_residual_map_route list =
   [
     {
       label = "fc05_claim";
       prefix = "ox_h11_s_fc05cl_";
-      source = fc05_claim_positive_source;
-      exact_sites =
-        [
-          {
-            name = "fc05_claim";
-            source_lexeme = "fc05_claim";
-            line_1based = 7;
-            column_start_1based = 1;
-            column_end_1based = 10;
-          };
-          {
-            name = "tx_signatory";
-            source_lexeme = "tx_signatory";
-            line_1based = 7;
-            column_start_1based = 46;
-            column_end_1based = 57;
-          };
-          {
-            name = "sum";
-            source_lexeme = "sum";
-            line_1based = 7;
-            column_start_1based = 65;
-            column_end_1based = 67;
-          };
-          {
-            name = "tx_output";
-            source_lexeme = "tx_output";
-            line_1based = 7;
-            column_start_1based = 69;
-            column_end_1based = 77;
-          };
-          {
-            name = "paid_comparison";
-            source_lexeme = ">=";
-            line_1based = 7;
-            column_start_1based = 113;
-            column_end_1based = 114;
-          };
-          {
-            name = "tx_validity_lower";
-            source_lexeme = "tx_validity_lower";
-            line_1based = 7;
-            column_start_1based = 120;
-            column_end_1based = 136;
-          };
-          {
-            name = "validity_comparison";
-            source_lexeme = ">=";
-            line_1based = 7;
-            column_start_1based = 152;
-            column_end_1based = 153;
-          };
-        ];
+      (* Lane 94 r25: locked fc05_claim — entry vault/1 (claim Constr 0 + cancel Constr 1 legs over vault_datum_v1). *)
+      source =
+        read_file (Filename.concat project_root "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog");
+      exact_sites = [];
     };
     {
       label = "fc06_claim";
       prefix = "ox_h11_s_fc06cl_";
-      source = fc06_claim_positive_source;
-      exact_sites =
-        [
-          {
-            name = "fc06_claim";
-            source_lexeme = "fc06_claim";
-            line_1based = 7;
-            column_start_1based = 1;
-            column_end_1based = 10;
-          };
-          {
-            name = "hashlock";
-            source_lexeme = "hashlock";
-            line_1based = 7;
-            column_start_1based = 36;
-            column_end_1based = 43;
-          };
-          {
-            name = "tx_signatory";
-            source_lexeme = "tx_signatory";
-            line_1based = 7;
-            column_start_1based = 54;
-            column_end_1based = 65;
-          };
-        ];
+      (* Lane 94 r25: locked fc06_claim — entry claim/1 over htlc_datum_v1. *)
+      source =
+        read_file (Filename.concat project_root "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog");
+      exact_sites = [];
     };
     {
       label = "fc06_refund";
       prefix = "ox_h11_s_fc06rf_";
-      source = fc06_refund_positive_source;
-      exact_sites =
-        [
-          {
-            name = "fc06_refund";
-            source_lexeme = "fc06_refund";
-            line_1based = 6;
-            column_start_1based = 1;
-            column_end_1based = 11;
-          };
-          {
-            name = "tx_signatory";
-            source_lexeme = "tx_signatory";
-            line_1based = 6;
-            column_start_1based = 40;
-            column_end_1based = 51;
-          };
-          {
-            name = "tx_validity_lower";
-            source_lexeme = "tx_validity_lower";
-            line_1based = 6;
-            column_start_1based = 62;
-            column_end_1based = 78;
-          };
-          {
-            name = "validity_comparison";
-            source_lexeme = ">=";
-            line_1based = 6;
-            column_start_1based = 94;
-            column_end_1based = 95;
-          };
-        ];
+      (* Lane 94 r25: locked fc06_refund — entry refund/1 over htlc_datum_v1. *)
+      source =
+        read_file (Filename.concat project_root "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog");
+      exact_sites = [];
     };
     {
       label = "signer_validity";
       prefix = "ox_h11_s_fc01cl_";
-      source = fc01_claim_positive_source;
-      exact_sites =
-        [
-          {
-            name = "fc01_claim";
-            source_lexeme = "fc01_claim";
-            line_1based = 4;
-            column_start_1based = 1;
-            column_end_1based = 10;
-          };
-          {
-            name = "tx_signatory";
-            source_lexeme = "tx_signatory";
-            line_1based = 4;
-            column_start_1based = 22;
-            column_end_1based = 33;
-          };
-          (* Validated 56-hex key literal (+55 columns): the rule-body key
-             atom is spelled as pkh hex under FAM-2. *)
-          {
-            name = "tx_validity_lower";
-            source_lexeme = "tx_validity_lower";
-            line_1based = 4;
-            column_start_1based = 96;
-            column_end_1based = 112;
-          };
-          {
-            name = "validity_comparison";
-            source_lexeme = ">=";
-            line_1based = 4;
-            column_start_1based = 128;
-            column_end_1based = 129;
-          };
-        ];
+      (* Lane 94 r25: locked signer_validity — entry valid_from/1 (validity floor). *)
+      source =
+        read_file (Filename.concat project_root "examples/cardalog/shared_valid_from.clog");
+      exact_sites = [];
     };
     {
       label = "signer_only";
       prefix = "ox_h11_s_fc01rf_";
-      source = fc01_refund_positive_source;
-      exact_sites =
-        [
-          {
-            name = "fc01_refund";
-            source_lexeme = "fc01_refund";
-            line_1based = 3;
-            column_start_1based = 1;
-            column_end_1based = 11;
-          };
-          (* Validated 56-hex key literal (+54 columns): the rule-head key
-             atom is spelled as pkh hex under FAM-2. *)
-          {
-            name = "tx_signatory";
-            source_lexeme = "tx_signatory";
-            line_1based = 3;
-            column_start_1based = 76;
-            column_end_1based = 87;
-          };
-        ];
+      (* Lane 94 r25: locked signer_only — entry authorized_now/1 (signer allow-list). *)
+      source =
+        read_file (Filename.concat project_root "examples/cardalog/shared_signer.clog");
+      exact_sites = [];
     };
     {
       label = "paid_sum";
       prefix = "ox_h11_s_paid_";
-      source = paid_ben_source;
-      exact_sites =
-        [
-          {
-            name = "shared_paid_to";
-            source_lexeme = "shared_paid_to";
-            line_1based = 3;
-            column_start_1based = 1;
-            column_end_1based = 14;
-          };
-          {
-            name = "sum";
-            source_lexeme = "sum";
-            line_1based = 3;
-            column_start_1based = 25;
-            column_end_1based = 27;
-          };
-          {
-            name = "tx_output";
-            source_lexeme = "tx_output";
-            line_1based = 3;
-            column_start_1based = 29;
-            column_end_1based = 37;
-          };
-          (* Validated 56-hex key literal (+55 columns): the rule-body key
-             atom is spelled as pkh hex under FAM-2. *)
-          {
-            name = "paid_comparison";
-            source_lexeme = ">=";
-            line_1based = 3;
-            column_start_1based = 128;
-            column_end_1based = 129;
-          };
-        ];
+      (* Lane 94 r25: locked paid_sum — entry shared_paid_to/1 (sum threshold). *)
+      source =
+        read_file (Filename.concat project_root "examples/cardalog/shared_paid_to.clog");
+      exact_sites = [];
     };
     {
       label = "validity_only";
       prefix = "ox_h11_s_valid_";
-      source = shared_valid_from_positive_source;
-      exact_sites =
-        [
-          {
-            name = "shared_valid_from";
-            source_lexeme = "shared_valid_from";
-            line_1based = 3;
-            column_start_1based = 1;
-            column_end_1based = 17;
-          };
-          {
-            name = "tx_validity_lower";
-            source_lexeme = "tx_validity_lower";
-            line_1based = 3;
-            column_start_1based = 24;
-            column_end_1based = 40;
-          };
-          {
-            name = "validity_comparison";
-            source_lexeme = ">=";
-            line_1based = 3;
-            column_start_1based = 48;
-            column_end_1based = 49;
-          };
-        ];
+      (* Lane 94 r25: locked validity_only — entry valid_from/1 (validity floor). *)
+      source =
+        read_file (Filename.concat project_root "examples/cardalog/shared_valid_from.clog");
+      exact_sites = [];
     };
   ]
 
@@ -2345,42 +2062,30 @@ let salvage_residual_map_route_cases =
       >:: fun _ -> assert_salvage_residual_map_route route)
     salvage_residual_map_routes
 
-(** Hostile basename must still publish a map coherent with emitted UPLC for
-    the retained custodian fallback (exact path + head/body predicate sites). *)
+(** Lane 94 r25: the custodian fallback is retired. Hostile-basename
+    map coherence moves to locked [bounded_auth.clog] bytes under the
+    hostile basename — exact-hostile-path provenance kept, same
+    dropped-row note as the salvage table. *)
 let test_hostile_filename_custodian_map_coherent_with_uplc _ =
-  with_named_temp_source ~basename:"Prolog meta-call.clog"
-    valid_fallback_custodian_cancel_source (fun path ->
+  let source =
+    read_file
+      (Filename.concat project_root "examples/cardalog/bounded_auth.clog")
+  in
+  with_named_temp_source ~basename:"Prolog meta-call.clog" source
+    (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
       let map = uplc ^ ".map" in
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ];
       let result =
         run_cli [ "compile"; path; "-o"; uplc; "--source-map"; "-O"; "1" ]
       in
-      assert_equal ~msg:"hostile custodian compile exit" 0 result.status;
-      assert_bool "hostile custodian wrote UPLC" (Sys.file_exists uplc);
-      assert_bool "hostile custodian wrote map" (Sys.file_exists map);
+      assert_equal ~msg:"hostile locked compile exit" 0 result.status;
+      assert_bool "hostile locked wrote UPLC" (Sys.file_exists uplc);
+      assert_bool "hostile locked wrote map" (Sys.file_exists map);
       let uplc_text = read_file uplc in
       let map_text = read_file map in
       assert_meaningful_semantic_sites ~label:"hostile_custodian_cancel" ~path
-        ~uplc_text ~map_text
-        ~exact_sites:
-          [
-            {
-              name = "cancel";
-              source_lexeme = "cancel";
-              line_1based = 5;
-              column_start_1based = 1;
-              column_end_1based = 6;
-            };
-            {
-              name = "tx_signatory";
-              source_lexeme = "tx_signatory";
-              line_1based = 5;
-              column_start_1based = 16;
-              column_end_1based = 27;
-            };
-          ]
-        ~min_distinct_original_sites:2;
+        ~uplc_text ~map_text ~exact_sites:[] ~min_distinct_original_sites:2;
       List.iter (fun p -> try Sys.remove p with _ -> ()) [ uplc; map ])
 
 let suite =

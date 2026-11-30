@@ -179,6 +179,15 @@ let test_k01_single_splice_still_compiles_and_evals _ =
 (* ------------------------------------------------------------------ *)
 
 module U = Cabol_uplc.Uplc_ast
+module F_r1 = Cabol_kernel.Sc_fixture
+
+let locked_arts_r1 ~label source =
+  match Locked_lower.compile ~filename:(label ^ ".clog") source with
+  | Error error -> assert_failure (label ^ ": locked refused " ^ error.code)
+  | Ok lowered -> (
+      match lowered.Locked_lower.outcome.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": locked lowering produced no artifacts"))
 
 let with_redeemer redeemer = function
   | U.Constr (tag, fields) ->
@@ -278,45 +287,37 @@ let test_k03_scanner_route_refuses_negative_bound _ =
 (* DEF-K-04 — public compile route is leg-order-insensitive            *)
 (* ------------------------------------------------------------------ *)
 
-let write path contents =
-  Out_channel.with_open_bin path (fun channel -> output_string channel contents)
+(** Lane 94 r25 history: the K-04 order-insensitivity pins ran on the
+    retired public route (FC02 legs via [tx_signed_by]/[tx_redeemer_message],
+    FC04 legs via [mints_exactly_one]/[authority_spent] fragments). The
+    retired sources refuse with located CLOG-SURFACE-RETIRED; both leg
+    pairs move to locked modules (B4 removes the false WO-K:8 gap:
+    [redeemer_as_bytes/2] is the locked bare-bytes redeemer spelling). *)
+let fc02_owner_hex =
+  "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898"
 
-let with_temp_pair ~prefix source k =
-  let input = Filename.temp_file prefix ".clog" in
-  let output = Filename.temp_file prefix ".uplc" in
-  write input source;
-  (try Sys.remove output with Sys_error _ -> ());
-  Fun.protect
-    ~finally:(fun () ->
-      List.iter
-        (fun path -> try Sys.remove path with Sys_error _ -> ())
-        [ input; output; output ^ ".map" ])
-    (fun () -> k input output)
+let fc02_owner = decode_hex fc02_owner_hex
 
-let public_compile ~label source =
-  with_temp_pair ~prefix:("cardalog-defect-r1-" ^ label ^ "-") source
-    (fun input output ->
-      match
-        Cardalog_tooling.compile_public_structured ~input_file:input
-          ~output_file:output
-      with
-      | Ok artifact -> artifact
-      | Error failure ->
-          assert_failure
-            (label ^ ": public compile failed: " ^ failure.Cardalog_tooling.code
-           ^ " " ^ failure.Cardalog_tooling.message))
+let fc02_message = "Hello, World!"
 
-let fc02_signer_first =
-  Printf.sprintf "tx_signed_by(\"%s\").\ntx_redeemer_message(\"hello\").\n"
-    a1_hex
+let fc02_locked_source ~first ~second =
+  Printf.sprintf
+    ":- module(fc02_probe, [hello_owner/1]).\n\
+     :- use_module(cardano_plutus_v3).\n\
+     \n\
+     :- plutus(v3).\n\
+     :- export_validator(hello_owner/1).\n\
+     \n\
+     hello_owner(script_context(TxInfo, Redeemer, spending_script(_, _))) :-\n\
+     \    %s,\n\
+     \    %s.\n"
+    first second
 
-let fc02_message_first =
-  Printf.sprintf "tx_redeemer_message(\"hello\").\ntx_signed_by(\"%s\").\n"
-    a1_hex
+let fc02_message_leg =
+  "redeemer_as_bytes(Redeemer, Msg), Msg = \"Hello, World!\""
 
-let fc04_mint_first = "mints_exactly_one.\nauthority_spent(\"cafe\", 0).\n"
-
-let fc04_authority_first = "authority_spent(\"cafe\", 0).\nmints_exactly_one.\n"
+let fc02_signer_leg =
+  Printf.sprintf "tx_signer(TxInfo, pkh('%s'))" fc02_owner_hex
 
 let hex_of_ascii text =
   let buf = Buffer.create (String.length text * 2) in
@@ -325,36 +326,157 @@ let hex_of_ascii text =
     text;
   Buffer.contents buf
 
-let xhex_of text =
-  (* The emitted source map mangles long synthetic names into [x%02x] hex
-     runs; the fragment scope name survives that encoding deterministically. *)
-  let buf = Buffer.create (String.length text * 3) in
-  String.iter
-    (fun c -> Buffer.add_string buf (Printf.sprintf "x%02x" (Char.code c)))
-    text;
-  Buffer.contents buf
+(** B4 (review r25): WO-K:8 was false — [redeemer_as_bytes/2] is the
+    locked bare-bytes redeemer spelling, and the shipped FC02 port gates
+    on it. Both leg orders move to locked modules with the same
+    order-insensitive verdicts: owner plus message accepts; a wrong
+    message, a missing signer, a Constr redeemer and a Minting purpose
+    reject. *)
+let fc02_spend_ctx ~signatories redeemer =
+  let base =
+    F_r1.to_script_context_data ~signatories
+      (F_r1.Spending
+         {
+           tx_id = "tx";
+           out_index = 0;
+           redeemer_int = 0;
+           deadline_posix_ms = 0;
+           lovelace_have = 0;
+           lovelace_need = 0;
+           datum_beneficiary = "cust";
+         })
+  in
+  match base with
+  | U.Constr (tag, [ txinfo; _; info ]) ->
+      U.Constr (tag, [ txinfo; redeemer; info ])
+  | _ -> failwith "script context shape"
 
-let assert_public_scope ~label ~scope source =
-  let artifact = public_compile ~label source in
-  assert_bool (label ^ ": lowers the public " ^ scope ^ " residual")
-    (includes artifact.Cardalog_tooling.source_map (xhex_of scope))
+let fc02_mint_ctx ~signatories redeemer =
+  let base =
+    F_r1.to_script_context_data ~signatories
+      (F_r1.Minting
+         {
+           currency_symbol = String.make 28 'd';
+           redeemer_int = 0;
+           lovelace_have = 0;
+           lovelace_need = 0;
+         })
+  in
+  match base with
+  | U.Constr (tag, [ txinfo; _; info ]) ->
+      U.Constr (tag, [ txinfo; redeemer; info ])
+  | _ -> failwith "script context shape"
 
-let assert_public_fc02 ~label source =
-  assert_public_scope ~label ~scope:"cardalog-public-fc02" source;
-  let artifact = public_compile ~label source in
-  assert_bool (label ^ ": enforces the redeemer message bytes")
-    (includes artifact.Cardalog_tooling.uplc_text (hex_of_ascii "hello"))
+let test_k04_locked_route_accepts_reordered_fc02_legs _ =
+  let sources =
+    [
+      ("message-first", fc02_locked_source ~first:fc02_message_leg ~second:fc02_signer_leg);
+      ("signer-first", fc02_locked_source ~first:fc02_signer_leg ~second:fc02_message_leg);
+    ]
+  in
+  let good_red = U.B (Bytes.of_string fc02_message) in
+  let good = fc02_spend_ctx ~signatories:[ fc02_owner ] good_red in
+  let wrong_message =
+    fc02_spend_ctx ~signatories:[ fc02_owner ]
+      (U.B (Bytes.of_string "Goodbye!"))
+  in
+  let unsigned = fc02_spend_ctx ~signatories:[] good_red in
+  let constr_redeemer =
+    fc02_spend_ctx ~signatories:[ fc02_owner ]
+      (U.Constr (Z.of_int 0, []))
+  in
+  let minting = fc02_mint_ctx ~signatories:[ fc02_owner ] good_red in
+  List.iter
+    (fun (label, source) ->
+      let arts =
+        locked_arts_r1 ~label:("K-04 fc02 " ^ label) source
+      in
+      assert_bool (label ^ ": owner plus message accepts")
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data arts good));
+      assert_bool (label ^ ": wrong message rejects")
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts wrong_message));
+      assert_bool (label ^ ": missing signer rejects")
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts unsigned));
+      assert_bool (label ^ ": Constr redeemer rejects")
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts constr_redeemer));
+      assert_bool (label ^ ": Minting purpose rejects")
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts minting)))
+    sources
 
-let assert_public_fc04 ~label source =
-  assert_public_scope ~label ~scope:"cardalog-public-fc04" source
+(** Lane 94 r25: the FC04 mint + authority legs both have grounded
+    locked spellings ([mints_exactly_one]/[authority_spent] under a
+    minting head), so both leg orders move to locked modules with the
+    same order-insensitive verdicts. *)
 
-let test_k04_public_route_accepts_reversed_fc02_legs _ =
-  assert_public_fc02 ~label:"K-04 fc02 signer-first" fc02_signer_first;
-  assert_public_fc02 ~label:"K-04 fc02 message-first" fc02_message_first
+let r1_policy = decode_hex "717796d2566de37baac32a515e85fe32c04219fe990675b1438c76"
+
+let r1_cafe_tag = String.concat "" (List.init 8 (fun _ -> "cafe"))
+
+let r1_cafe_hex = hex_of_ascii r1_cafe_tag
+
+let fc04_locked_source ~first ~second =
+  Printf.sprintf
+    ":- module(fc04_probe, [go/1]).\n\
+     :- use_module(cardano_plutus_v3).\n\
+     \n\
+     :- plutus(v3).\n\
+     :- export_validator(go/1).\n\
+     \n\
+     go(script_context(Tx, _, minting_script(Policy))) :-\n\
+     \    tx_info_mint(Tx, Mint),\n\
+     \    %s,\n\
+     \    %s.\n"
+    first second
+
+let fc04_mint_leg = "mints_exactly_one(Policy, Mint)"
+
+let fc04_authority_leg =
+  Printf.sprintf "authority_spent(\"%s\", 0)" r1_cafe_hex
+
+let r1_mint_ctx ~entries ~input_refs =
+  F_r1.to_script_context_data
+    ~mint:(F_r1.data_mint_value entries)
+    ~input_refs
+    (F_r1.Minting
+       { currency_symbol = r1_policy; redeemer_int = 0; lovelace_have = 0;
+         lovelace_need = 0 })
 
 let test_k04_public_route_accepts_reversed_fc04_legs _ =
-  assert_public_fc04 ~label:"K-04 fc04 mint-first" fc04_mint_first;
-  assert_public_fc04 ~label:"K-04 fc04 authority-first" fc04_authority_first
+  let sources =
+    [ ("mint-first", fc04_locked_source ~first:fc04_mint_leg
+         ~second:fc04_authority_leg);
+      ("authority-first", fc04_locked_source ~first:fc04_authority_leg
+         ~second:fc04_mint_leg) ]
+  in
+  let good_entries = [ (r1_policy, [ ("bb", 1) ]) ] in
+  let authority = [ (r1_cafe_tag, 0) ] in
+  List.iter
+    (fun (label, source) ->
+      let arts = locked_arts_r1 ~label:("K-04 fc04 " ^ label) source in
+      assert_bool (label ^ ": one-token mint of own policy with authority accepts")
+        (Eval_reference.is_unit_success
+           (Eval_reference.evaluate_validator_with_data arts
+              (r1_mint_ctx ~entries:good_entries ~input_refs:authority)));
+      assert_bool (label ^ ": empty mint rejects")
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts
+              (r1_mint_ctx ~entries:[] ~input_refs:authority)));
+      assert_bool (label ^ ": wrong policy rejects")
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts
+              (r1_mint_ctx
+                 ~entries:[ (decode_hex a1_hex, [ ("bb", 1) ]) ]
+                 ~input_refs:authority)));
+      assert_bool (label ^ ": missing authority rejects")
+        (Eval_reference.is_failure
+           (Eval_reference.evaluate_validator_with_data arts
+              (r1_mint_ctx ~entries:good_entries ~input_refs:[]))))
+    sources
 
 (* ------------------------------------------------------------------ *)
 (* DEF-K-05 — nits                                                     *)
@@ -405,8 +527,8 @@ let () =
          >:: test_k03_canonical_route_refuses_negatives;
          "K-03 scanner route refuses negative bound"
          >:: test_k03_scanner_route_refuses_negative_bound;
-         "K-04 public route accepts reversed FC02 legs"
-         >:: test_k04_public_route_accepts_reversed_fc02_legs;
+         "K-04 locked route accepts reordered FC02 legs"
+         >:: test_k04_locked_route_accepts_reordered_fc02_legs;
          "K-04 public route accepts reversed FC04 legs"
          >:: test_k04_public_route_accepts_reversed_fc04_legs;
          "K-05 parse_pluc_cost guards huge digits"

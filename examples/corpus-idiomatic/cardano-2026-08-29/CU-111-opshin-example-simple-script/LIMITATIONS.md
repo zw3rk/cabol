@@ -96,3 +96,28 @@ Lane uncertainties for the reviewer: SimpleScriptV1 module resolution is assumed
 
 Lane uncertainties for the reviewer: No sibling-language artifacts for CU-111 exist yet in examples/corpus-idiomatic/cardano-2026-08-29/ (checked 2026-09-23), so PAS-20 cross-language subject reconciliation is controller-owned and pending. Purpose comes from opshin's default (the file states none), matching accepted sibling CU-112. The parse gate (dune exec pascard -- parse) was NOT run: the ask forbids running parsers/builds; every written form has a register precedent (shell 2 = CU-019:37-44; SignedBy-const = FC02:3,5), so route-register parse is expected but unverified here. PAS-21(3)'s default relocation target is the datum; the placeholder const was chosen because datum relocation would change the trust model (per-output policy choice vs build-time fix) and add a datum the source never reads — a reviewer could prefer the datum variant.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(vkeyhash zero-key const). Verdict battery pairs-2.json CU-111-opshin-example-simple-script agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=13 accepts=6/7 rejects=4/6 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-111-opshin-example-simple-script_battery.py.
+- Disclosure: Before-leg rewrite over tx_validity_end/2; 3 disclosed rows: open-bound 1ms slack x2, -inf-upper reject
+
+## r31 (lane 94, review r30 B5)
+- Class: PARTIAL, rows=41 accepts=14/14 rejects=19/27 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-111-opshin-example-simple-script_battery.py (per-form sidecars .sig/.after/.before).
+- Disclosure: per-form deployment discipline (BE-PARAM-ARITY refuses one form;
+  idle legs bind unreachable sentinels, idle Sig binds dead key 00*28). Sig form
+  exact (15 rows). After/Before: 1ms open-bound slack x2 per leg, +inf-lower /
+  -inf-upper narrowing, dead-key class (8 rows). All four r30 CROSS over-accepts
+  reject under every form.
+
+## r32 (lane 94, review r31 B2)
+- Class: PARTIAL, rows=41 accepts=14/14 rejects=25/27 dflt_o1_agree=True.
+- Rewrite: RequireAfter/RequireBefore legs read the RAW bound with its
+  closed/opened flag (after_lower_ok/2, before_upper_ok/2 over
+  tx_info_range/2; CU-214 raw-bound precedent), closing the 1ms open-bound
+  slack x4. The Sig clause carries sentinel guards (idle After >= 2^64-1,
+  idle Before <= 0), confining it to the Sig-form sidecar and closing the
+  dead-key over-accept x2. Only the +inf-lower / -inf-upper narrowings
+  remain disclosed (2 under-accept rows); nothing the source rejects is
+  accepted.

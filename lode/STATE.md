@@ -367,6 +367,62 @@ suites green post-deletion (`suite-postdel-force.log`). Per ADDENDUM
 already recorded in `lode/GAPS.md` and `lode/DEBT.md`). Gap rows for the
 retired-only capabilities live in `lode/GAPS.md` (2026-11-23 lane 88
 r22 section); deletion rows in `lode/DEBT.md`.
+### 2026-11-25 — CardaLog review-r25 REVISE B1-B5 (lane 94 r27, shipped)
+Closes the r25 corpus findings. B1 purpose-gates `bounded_auth`,
+`shared_paid_to`, `shared_signer_count` on Spending (the r25 rewrites
+accepted Minting/Rewarding the originals reject; Minting/Rewarding
+reject cells in `test_locked_retired_examples.ml`, 31/31 with the N3
+distinctness rows). B2 re-ports the FC06 claim faithfully
+(Spending-only, raw-bytes redeemer, enrolled buyer, deployed hashlock
+from `claim.params.json`; `test_fc06_claim_faithful.ml`, 25/25 on the
+original's data). B3 restores the `--flagship fc01|fc03|fc05` success
+pins on a locked module (exit 0, GEN-8 warning, byte-identical .uplc
+and .map; unknown value refused). B4 moves the K-04 leg-order cell to
+the locked FC02 port in both orders and removes the false WO-K:8 gap
+(`redeemer_as_bytes/2` ships) and its DEBT row. B5 decides R1/R2
+per entry clause on the artifact at every -O level (erased-head single
+probes reusing the classifier): multi-clause programs with an
+unconditional clause warn anywhere, and purpose-agnostic R2 programs
+with unconditional bodies warn too (controller ruling); USAGE and
+CLG-40 corrected. Nonblocking N3 re-ports `shared_signer_count` to the
+natural declarative count (N2 old-line-syntax dead facts left to the
+controller backlog). Evidence: purpose-evidence 14/14; tracked-source
+sweep 556 cells (278 sources x default/-O1) with 8 byte-moves confined
+to the 4 intended files; route sweep 775/775 HOLD, 0 REGRESS; suites
+`@test/cardalog/runtest --force` 103/103 OK and `@test/family/runtest
+--force` 4/4 OK; native-identity, parity-audit, coverage self-test +
+audit all exit 0; whole-tree `dune build @install -j 1` exit 0. Census
+re-pinned for the 4 changed sources (cell evidence regenerated; 8
+policy_roots re-pinned after the r26 SPEC-count re-pin).
+### 2026-11-25 — CardaLog CLI spelling, governance audit, purpose evidence (lane 94 r26)
+Attached `-O0`/`-O1`/`-O2`/`-O3` restored in shared
+`extract_optimization_flags` (all four hand-rolled CLIs accept them
+byte-identical to the split twins; CABOL unchanged). Field-index audit
+of every CardaLog purpose/governance read vs Plutus V3: no
+deposit/index confusion; one declaration-only fix (`tx_info` pos1
+reference inputs are `tx_in_info`). Seven new locked-library
+governance readers and seven `examples/cardalog/` per-purpose evidence
+programs (real conditions on authentic V3 encodings, pluc exit-6
+rejects, mutants fail, R1 `CLOG-W3105`), pinned by
+`test_purpose_evidence.ml` (`make test-cardalog-purpose-evidence`).
+`test/cardalog` (102 suites) and `test/family` green uncached; 271-source
+default/`-O1` sweep 542 cells 0 moves vs r25 HEAD; ledgershape route
+sweep 212 programs / 12256 rows 0 head-vs-base mismatches; census
+re-pinned at 160 sources (CardaLog frontend 22).
+### 2026-11-24 — CardaLog older-route retirement (lane 94 r25)
+Only the locked surface ships: locked modules (`:- module …`) through
+the `cardalog` executable (`check`, `compile`, `cost`, `map`). Every
+older route refuses with located `CLOG-SURFACE-RETIRED` (no artifact);
+the OCaml library is internal (ADDENDUM 15). Six tracked examples
+rewritten to locked modules with value proofs (accept/reject at default
+and `-O 1` on original-shaped data through the pinned pluc; corrected
+in r27 — see the 2026-11-25 r27 section: the B1 purpose gates and the
+B2 faithful FC06 parameterised port); three recorded gaps (GEN-9:2
+locked `plan`, WO-K:8 bare redeemer bytes — removed as false in r27
+B4, B05:8/11 narrowing source-map attribution — `lode/GAPS.md`).
+`test/cardalog` (101 suites) and `test/family` green; 271-source
+default/`-O 1` sweep: 210 byte-identical, 12 rewritten-example diffs,
+14 retired-fixture flips, 102 refusals now carrying the single code.
 
 ### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
 

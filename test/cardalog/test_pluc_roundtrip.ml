@@ -276,36 +276,49 @@ let test_guard_leaf_depth_var_builtin_error _ =
         | None -> false))
     leaves
 
-(* Lane 91 r14 (controller ruling 2026-11-21, option A): an Apply
-   spine counts ONE level — pluc counts each flat [...] application
-   bracket once however wide, and the printer spells a left-nested
-   spine as one bracket. A 1022-wide flat bracket loads; nested
-   brackets refuse past 1024; the lam/delay/force single-chain
-   boundaries and 0 leaves are unchanged (cells above). *)
-let test_guard_apply_spine_counts_one _ =
+(* Lane 94 r31: every Apply node counts one level — the r14
+   spine-collapse assumption is refuted at the encode stage. A
+   1022-wide flat application bracket loads and a 1023-wide one fails
+   "Term nesting too deep in flat encode" (pinned pluc): each argument
+   adds one nesting level, so the 1022-wide boundary measures exactly
+   1024 (loads). The lam/delay/force single-chain boundaries and 0
+   leaves are unchanged (cells above). *)
+let test_guard_apply_spine_counts_every_node _ =
   let head = U.Builtin U.AddInteger in
   let arg i = U.Constant (U.Integer (Z.of_int i)) in
   let rec spine term = function
     | 0 -> term
     | n -> spine (U.Apply (term, arg n)) (n - 1)
   in
-  (* [addInteger 3 2 1]: one bracket over leaves costing 1. *)
-  assert_equal 3
+  (* [addInteger 3 2 1]: three nested Applies over leaves. *)
+  assert_equal 5
     (Opt.program_nesting_depth (spine head 3))
-    ~msg:"a 3-wide spine measures program depth 3 (one bracket level)";
+    ~msg:"a 3-wide spine measures program depth 5 (one level per Apply)";
   (* A 1022-wide flat bracket loads in pluc: the metric must agree. *)
   let wide1022 = spine head 1022 in
-  assert_equal 3
+  assert_equal 1024
     (Opt.program_nesting_depth wide1022)
-    ~msg:"a 1022-wide spine measures program depth 3 (loads)";
+    ~msg:"a 1022-wide spine measures program depth 1024 (loads)";
   assert_bool "a 1022-wide spine returns physically unchanged"
     (match Opt.ensure_encodable_depth wide1022 with
     | Some identical -> identical == wide1022
-    | None -> false)
+    | None -> false);
+  (* A 1023-wide flat bracket does not load: the guard routes it to
+     rescue, which has nothing to share or fold here, and refuses
+     loudly instead of emitting an unloadable artifact. *)
+  let wide1023 = spine head 1023 in
+  assert_equal 1025
+    (Opt.program_nesting_depth wide1023)
+    ~msg:"a 1023-wide spine measures program depth 1025 (refused)";
+  assert_bool "a 1023-wide spine is refused, never passed through"
+    (match Opt.ensure_encodable_depth wide1023 with
+    | Some term -> term != wide1023
+    | None -> true)
 
 (* Nested ifThenElse quads: [(builtin ifThenElse) c <hole> e] nested k
    deep in the middle argument — the canonical shape of a wide-bracket
-   ladder. Each rung is one bracket over a con leaf. *)
+   ladder. Each rung is three nested Applies with shallow arms, adding
+   two levels. *)
 let rec nested_quads k hole =
   if k <= 0 then hole
   else
@@ -319,26 +332,39 @@ let rec nested_quads k hole =
 
 let test_guard_nested_quad_boundary _ =
   let leaf = U.Constant (U.Integer Z.zero) in
-  (* k=511: the true misfire shape — binary folding measured 1025
-     (refuse) while pluc loads; the recalibrated metric says 513. *)
-  assert_equal 513
-    (Opt.program_nesting_depth (nested_quads 511 leaf))
-    ~msg:"511 nested quads measure 513 (loads)";
-  (* The pluc boundary: 1022 nested quads load, 1023 do not. *)
-  assert_equal 1024
-    (Opt.program_nesting_depth (nested_quads 1022 leaf))
-    ~msg:"1022 nested quads measure 1024 (loads)";
+  (* Lane 94 r31: every Apply node counts, so a quad rung adds two
+     levels (the constant arms are shallow): quads-k measures 2k+3.
+     The old 1022-loads folklore was never pluc-verified; only the
+     fitting case below is asserted unchanged, and test 9 pins the
+     pluc-verified 400-quad load. *)
+  assert_equal 23
+    (Opt.program_nesting_depth (nested_quads 10 leaf))
+    ~msg:"10 nested quads measure 23 (fits)";
   assert_equal 1025
+    (Opt.program_nesting_depth (nested_quads 511 leaf))
+    ~msg:"511 nested quads measure 1025 (over the limit)";
+  assert_equal 2047
+    (Opt.program_nesting_depth (nested_quads 1022 leaf))
+    ~msg:"1022 nested quads measure 2047 (over the limit)";
+  assert_equal 2049
     (Opt.program_nesting_depth (nested_quads 1023 leaf))
-    ~msg:"1023 nested quads measure 1025 (refused)";
+    ~msg:"1023 nested quads measure 2049 (over the limit)";
   let fitting = nested_quads 10 leaf in
   assert_bool "fitting nested quads return physically unchanged"
     (match Opt.ensure_encodable_depth fitting with
     | Some identical -> identical == fitting
-    | None -> false)
+    | None -> false);
+  assert_bool "over-limit nested quads never pass through unchanged"
+    (List.for_all
+       (fun k ->
+         let term = nested_quads k leaf in
+         match Opt.ensure_encodable_depth term with
+         | Some rescued -> rescued != term
+         | None -> true)
+       [511; 1022; 1023])
 
-(* The metric mirrors the printer's spine walk including TLocated
-   transparency: a located inner spine still prints as one bracket. *)
+(* TLocated transparency is kept: a located inner Apply still counts
+   its node. [(addInteger) 1 2]: two nested Applies over constants. *)
 let test_guard_spine_sees_through_located _ =
   let loc = Cabol_common.Ast.dummy_loc in
   let inner =
@@ -348,16 +374,16 @@ let test_guard_spine_sees_through_located _ =
     U.Apply
       (U.TLocated (loc, inner), U.Constant (U.Integer (Z.of_int 2)))
   in
-  assert_equal 3 (Opt.program_nesting_depth term)
-    ~msg:"a located inner spine still measures one bracket level"
+  assert_equal 4 (Opt.program_nesting_depth term)
+    ~msg:"a located inner Apply still counts its node"
 
 (* End to end: 400 nested quads printed by the real printer load in
-   the pinned pluc and pass the guard physically unchanged. Binary
-   folding measured 803 (a rewrite); pluc sees 402. *)
+   the pinned pluc and pass the guard physically unchanged. Each rung
+   adds two levels: 400 quads measure 803. *)
 let test_guard_wide_spine_artifact_loads _ =
   let term = nested_quads 400 (U.Constant (U.Integer Z.zero)) in
-  assert_equal 402 (Opt.program_nesting_depth term)
-    ~msg:"400 nested quads measure 402";
+  assert_equal 803 (Opt.program_nesting_depth term)
+    ~msg:"400 nested quads measure 803";
   let text =
     Format.asprintf "%a"
       Cabol_uplc.Uplc_pp.pp_program
@@ -477,8 +503,8 @@ let suite =
          "guard counts pair type nesting" >:: test_guard_type_nesting_pair;
          "guard counts var builtin error leaves as zero"
          >:: test_guard_leaf_depth_var_builtin_error;
-         "guard counts an apply spine as one bracket"
-         >:: test_guard_apply_spine_counts_one;
+         "guard counts every apply node"
+         >:: test_guard_apply_spine_counts_every_node;
          "guard nested quad boundary" >:: test_guard_nested_quad_boundary;
          "guard spine sees through located"
          >:: test_guard_spine_sees_through_located;

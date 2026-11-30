@@ -31,7 +31,11 @@
 % bound L to L+1 (LD-D1), so From > LockUntil is exact for both bound
 % kinds — the strict CLG-16/CU-041 spelling, not the fixture's inclusive
 % >=. The source else arm is that predicate's complement, LockUntil >=
-% From, exact as well (finite bounds).
+% From, exact as well (finite bounds). Infinite bounds have no endpoint
+% row (lower_endpoint/upper_endpoint fail closed): the -inf lower arm is
+% the lower_is_neginf clause below; a +inf lower bound would take the
+% source's beneficiary leg but no reachable transaction carries one (a
+% +inf lower bound is never satisfiable), so it stays unrendered.
 %
 % Branch mapping: the source if/else (source lines 22-28) becomes two
 % alternative clauses of the entry predicate, the locked-surface branch
@@ -42,15 +46,24 @@
 % (main takes datum and ctx only); _Redeemer and _TxOutRef are named
 % ignores checked completely by their enclosing schemas (CLG-04, CLG-05).
 %
-% Datum and signer: the datum fields bind in source field order from the
-% just-present datum; a Nothing datum fails the head match (CLG-03,
-% CLG-04). The datum schema types the two key hashes as payment key hashes
-% and lockUntil as the POSIX integer, as CU-041/CU-112 type theirs. The
-% imported datum module time_lock_datum_v1 carries the three fields in the
-% <contract>_datum_v1 sibling convention; datum schema modules are not yet
-% resolvable products at the base commit (accepted-pending-route, A6,
-% CLG-15). tx.is_signed_by (source lines 24, 27) is the imported
-% tx_signer/2 relation (CLG-06) under the fixture's traversal bound.
+% Datum and signer (r32 reclassification, review r31 B1): the original
+% Datum is a Helios 0.10.6 multi-field struct, which the pinned compiler
+% (@hyperionbt/helios 0.10.6, package-lock.json:23) lowers to a plain Data
+% LIST List [I lockUntil, B owner, B beneficiary] (validator.hl:3-7; Helios
+% changelog 2022/11/25: "use []Data instead of ConstrData for structs with
+% more than one field"), NOT Constr 0 [...] as the r31 schema declared.
+% The locked surface has no positional list-datum destructure (no list
+% index/head/tail builtins; list_member/2 is membership-only and
+% datum_as_bytes/2 unwraps B only), so the three fields are unreadable.
+% The decoder is therefore the unwritten list-datum schema module
+% time_lock_list_datum_v1 (CLOG-E3102, route compile): `check` accepts the
+% import by inference and `compile` refuses at both levels. The sibling
+% constructor module time_lock_datum_v1 is retired from the import list
+% (the retired sibling file is deleted; nothing references it) - the
+% r31 Constr-0 schema was the wrong wire shape. No artifact ships;
+% nothing here accepts what the original rejects. A Nothing datum fails
+% the head match (CLG-03, CLG-04). tx.is_signed_by (source lines 24, 27)
+% is the imported tx_signer/2 relation (CLG-06, fixture traversal bound).
 %
 % Elisions with no on-chain policy: traceIfFalse (source lines 9-16)
 % prints a message and returns its test unchanged — instrumentation the
@@ -64,7 +77,7 @@
 
 :- module(cu208_helios_time_lock, [time_lock/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(time_lock_datum_v1).
+:- use_module(time_lock_list_datum_v1).
 
 :- plutus(v3).
 :- export_validator(time_lock/1).
@@ -87,7 +100,9 @@ time_lock(
 
 % Before the time lock: the time range does not start after lockUntil —
 % the exact complement of the strict guard above — and the owner signs
-% (source lines 25-28).
+% (source lines 25-28). Infinite lower bounds have no endpoint row, so
+% the -inf case rides a second clause matching the bound head
+% (lower_endpoint/upper_endpoint fail closed on infinite bounds).
 time_lock(
     script_context(
         TxInfo,
@@ -97,4 +112,29 @@ time_lock(
 ) :-
     tx_validity_start(TxInfo, From),
     LockUntil >= From,
+    tx_signer(TxInfo, Owner).
+
+% Before the time lock with no finite lower bound (source lines 25-28,
+% NegInf -> false arm): the range starts at -inf and the owner signs.
+:- predicate(lower_is_neginf/1).
+:- argument(lower_is_neginf/1, 1, validity_range, in).
+:- determinism(lower_is_neginf/1, semidet).
+lower_is_neginf(interval(bound(neg_inf, _), _)).
+
+% List-datum schema import (CLOG-E3102, route compile): time_lock_list_datum_v1
+% is the unwritten schema module for the Helios 0.10.6 List wire shape
+% List [I lockUntil, B owner, B beneficiary] (validator.hl:3-7) - no file
+% and no embedded copy exist, so `check` accepts it by inference and
+% `compile` refuses at both levels. The constructor heads below keep the
+% intended field binding (source field order) for a future surface with a
+% positional list-datum destructure; they never compile today.
+time_lock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(time_lock_datum(_LockUntil, Owner, _Beneficiary))))
+) :-
+    tx_info_range(TxInfo, Range),
+    lower_is_neginf(Range),
     tx_signer(TxInfo, Owner).

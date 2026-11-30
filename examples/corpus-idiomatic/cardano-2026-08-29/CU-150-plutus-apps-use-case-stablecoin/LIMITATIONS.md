@@ -96,3 +96,7 @@ Lane uncertainties for the reviewer: BankStateV1 is imported per the CU-135/CU-1
 - Minting half is the library forwarding policy (forwardingMintingPolicyHash stored in the datum, initialState 161), not a policy defined in the source file - purpose stays spending, never swapped
 
 Lane uncertainties for the reviewer: The newtype IsData encoding of BC/SC/RC under unstableMakeIsData (bare integer vs wrapped constr) is not pinned; immaterial because all four BankState fields stay schema-checked named ignores. SignedMessage/Observation on-chain encodings live in Oracle.hs (97-101, 111-117), not the translated file; described as nested payload without asserting their constr tags. The nested-tag reading assumes tx_redeemer_constr/1 yields only the top-level redeemer tag (the attested FC05/FC06, CU-142/145/149 reading); if the product surface later exposes nested-constructor views, the two legs could gain real selectors and the kept tag facts would become live. Datum module stablecoin_state_v1 is lane-declared in comments only, pending resolvable schema products (A6). Per the work order no build/parser/compiler was run — route verification is the controller's.
+
+## r31 (lane 94 r31, B5)
+- Class: RECORDED-GAP stands, gapdemo PASS rows=4.
+- Re-verified on the locked compiler (agent-verify-w1w3 5-row table): ed25519, Rational math, mint settlement relock unspellable; delegation leg reject-all.

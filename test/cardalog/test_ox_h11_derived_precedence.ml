@@ -202,6 +202,12 @@ let test_owned_checker_and_planner_failures_dominate _ =
     ]
 
 let test_extra_signatory_mutant_public_tooling_no_artifacts _ =
+  (* Lane 94 r25 (ADDENDUM 12(3)(7)): the bounded-auth route is retired,
+     so the public tooling entry refuses the mutant with the located
+     CLOG-SURFACE-RETIRED diagnostic. The E2815 recursion refusal itself
+     is still pinned at the plan level by
+     test_extra_signatory_mutant_is_e2815; this cell keeps the entry's
+     no-artifact contract at the same strength. *)
   let source = extra_signatory_mutant_source (read fixture) in
   with_temp_source ~prefix:"ox_h11_der_mut_" source (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -210,8 +216,8 @@ let test_extra_signatory_mutant_public_tooling_no_artifacts _ =
       (match Tooling.compile_bounded_auth_structured ~params_sidecar:None ~input_file:path with
        | Ok _ -> assert_failure "mutant must not compile"
        | Error failure ->
-           assert_equal ~printer:Fun.id "CLOG-E2815" failure.code;
-           assert_equal Tooling.Phase_recursion failure.phase);
+           assert_equal ~printer:Fun.id "CLOG-SURFACE-RETIRED" failure.code;
+           assert_equal Tooling.Phase_parse failure.phase);
       assert_bool "no uplc artifact" (not (Sys.file_exists uplc));
       assert_bool "no map artifact" (not (Sys.file_exists map)))
 

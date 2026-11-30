@@ -76,3 +76,14 @@ Lane uncertainties for the reviewer: Main judgment: rendering the settle arm exa
 Lane uncertainties for the reviewer: Redeemer ABI (accept=0/refund=1/settle=2, recover shares 0) is taken from the repo's own pinned offchain driver comment naming recover plus acceptRedeemer/refundRedeemer/settleRedeemer builders (escrow.ts:12-17,45-47), not from compiled UPLC I inspected. ValuePaidToAtLeast aggregation semantics (first-match vs total-per-recipient) are not pinned by the style guide; the recorded split-payment divergence holds under any reading because first-match selection is inexpressible. The effective-bound normalization (open n -> n+1 ms) follows the Phase 8 locked text and the CU-211 sibling's pinned reading; I re-verified preludeTypesSrc.ts:220-233 (Finite/boundary shapes, isInclusive present) but did not execute anything. Net acceptance relation (neither weaker nor stronger; per-branch directions in the header): refund/settle/redeemer/mint arms agree with the source (rows acc-refund-after-deadline, acc-refund-after-deadline-openub, acc-settle-both, rej-refund-at-deadline, rej-refund-neginf, rej-refund-datum-wrong-tag, rej-refund-seller-signed, rej-settle-buyer-only, rej-settle-wrong-pair, rej-redeemer-constr3, rej-mint-purpose-twin); accept and recover arms are dropped fail-closed (FAILCLOSED-accept-arm-dropped, FAILCLOSED-recover-malformed-datum-constr0). Parse gate NOT run: the ask forbids running parsers/builds; shell 1 is a parse-expected route-register form per the style guide's parse-gate note.
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(seller), SignedBy(buyer), StartsAfter(deadline); 3-arm constr dispatch. Verdict battery pairs-4.json CU-212 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
+
+## r29 (lane 94, ADDENDUM 16)
+- Class: PARTIAL, rows=16 accepts=3/4 rejects=7/12 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-212-pebble-two-party-escrow_battery.py.
+- Disclosure: Accept fenced + refund/settle exact; sibling-input/datum-pin/first-match accept-more disclosed; recover fail-closed; 1-tick open-bound slack disclosed.
+
+## r31 (lane 94 r31, B6)
+- Class: PARTIAL, rows=26 accepts=5/6 rejects=12/20 dflt_o1_agree=True.
+- Battery: test/cardalog/corpus_batteries/CU-212-pebble-two-party-escrow_battery.py (rewritten: reviewer 23+3-row table).
+- Changes: own-credential input count added (CAP-INPUT-COUNT retired, row A10 closed); absent-datum recover accepts (row V1 closed, `nothing` head).
+- Disclosure: 1-tick open-bound slack x2 (A3/R3), spent-ref datum pin x5 (A8/A9/A13/A14/A15), first-match x1 (A11) accept-more; malformed-present-datum recover x1 (A12) fail-closed. CAP-DATUM-EQ + CAP-OUTPUT-INDEX stand.

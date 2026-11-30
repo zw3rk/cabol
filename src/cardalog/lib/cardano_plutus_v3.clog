@@ -50,7 +50,7 @@
 % mint, certificates, withdrawals, validity range, signatories,
 % redeemers, datums, tx id, votes, proposals, treasury, donation.
 :- constructor(tx_info, 0,
-    tx_info(list(tx_in_info), list(tx_out_ref), list(tx_out), integer,
+    tx_info(list(tx_in_info), list(tx_in_info), list(tx_out), integer,
             map(currency_symbol, map(token_name, integer)), list(tx_cert),
             map(staking_credential, integer), validity_range,
             list(payment_key_hash), map(script_purpose, redeemer),
@@ -714,6 +714,69 @@ own_script_hash(Hash) :-
     rewarding_credential(Info, Cred),
     credential_script_hash(Cred, Hash).
 
+% Certifying: the TxCert the purpose carries (CertifyingScript field 1)
+% and its constructor tag — the certificate kind (Conway ledger:
+% reg-staking 0, unreg-staking 1, deleg-staking 2, reg-deleg 3,
+% reg-drep 4, update-drep 5, unreg-drep 6, pool-register 7,
+% pool-retire 8, auth-hot-committee 9, resign-cold-committee 10;
+% src/common/purpose_payload.ml keeps the bound).
+:- predicate(certifying_cert/2).
+:- argument(certifying_cert/2, 1, script_info, in).
+:- argument(certifying_cert/2, 2, certificate, out).
+:- determinism(certifying_cert/2, semidet).
+
+certifying_cert(certifying_script(_, Cert), Cert).
+
+:- predicate(certificate_constr_tag/2).
+:- argument(certificate_constr_tag/2, 1, certificate, in).
+:- argument(certificate_constr_tag/2, 2, integer, out).
+:- determinism(certificate_constr_tag/2, semidet).
+:- primitive(certificate_constr_tag/2, data_constr_tag).
+
+% Voting: the Voter the purpose carries (VotingScript field 0) and its
+% constructor tag — the voter role (committee 0, drep 1, pool 2).
+:- predicate(voting_voter/2).
+:- argument(voting_voter/2, 1, script_info, in).
+:- argument(voting_voter/2, 2, voter, out).
+:- determinism(voting_voter/2, semidet).
+
+voting_voter(voting_script(Voter), Voter).
+
+:- predicate(voter_constr_tag/2).
+:- argument(voter_constr_tag/2, 1, voter, in).
+:- argument(voter_constr_tag/2, 2, integer, out).
+:- determinism(voter_constr_tag/2, semidet).
+:- primitive(voter_constr_tag/2, data_constr_tag).
+
+% Proposing: the ProposalProcedure the purpose carries (ProposingScript
+% field 1, Constr 0 [deposit, returnAddress, governanceAction]) and the
+% deposit at procedure field 0. The deposit is ProposalProcedure field
+% 0, NOT ScriptInfo field 0 — that position is the proposal index
+% (lane 94 r26 item B; the AdaBasic r26 wrong-compile read the index
+% as the deposit, so the index is bound here and never used as money).
+:- predicate(proposing_proposal/2).
+:- argument(proposing_proposal/2, 1, script_info, in).
+:- argument(proposing_proposal/2, 2, proposal, out).
+:- determinism(proposing_proposal/2, semidet).
+
+proposing_proposal(proposing_script(_, Proposal), Proposal).
+
+:- predicate(proposal_field_integer/3).
+:- argument(proposal_field_integer/3, 1, proposal, in).
+:- argument(proposal_field_integer/3, 2, integer, in).
+:- argument(proposal_field_integer/3, 3, integer, out).
+:- determinism(proposal_field_integer/3, semidet).
+:- primitive(proposal_field_integer/3, data_constr_field).
+
+:- predicate(proposal_deposit/2).
+:- argument(proposal_deposit/2, 1, script_info, in).
+:- argument(proposal_deposit/2, 2, integer, out).
+:- determinism(proposal_deposit/2, semidet).
+
+proposal_deposit(Info, Deposit) :-
+    proposing_proposal(Info, Proposal),
+    proposal_field_integer(Proposal, 0, Deposit).
+
 % Output datums: raw Constr reads. tx_output_datum enumerates
 % (party, tag) over pubkey outputs carrying an inline datum; the
 % field reads take the ground (party, tag, index) key. Outputs with
@@ -766,6 +829,17 @@ output_inline_datum(tx_out(_, _, output_datum(D), _), D).
 :- argument(redeemer_as_bytes/2, 2, string, out).
 :- determinism(redeemer_as_bytes/2, semidet).
 :- primitive(redeemer_as_bytes/2, redeemer_as_bytes).
+
+% R31 (review r30 B4): raw-bytes datum read, mirroring redeemer_as_bytes.
+% The datum is opaque Data; a Constr datum faults in the unwrap builtin
+% (straight unBData, no kind probe) — the same failure a typed validator
+% framework raises decoding a non-bytes datum. A leg that ignores its
+% datum value still calls this to hold the wire shape.
+:- predicate(datum_as_bytes/2).
+:- argument(datum_as_bytes/2, 1, datum, in).
+:- argument(datum_as_bytes/2, 2, string, out).
+:- determinism(datum_as_bytes/2, semidet).
+:- primitive(datum_as_bytes/2, datum_as_bytes).
 
 tx_output_datum(Pkh, Tag) :-
     own_tx_info(Tx),

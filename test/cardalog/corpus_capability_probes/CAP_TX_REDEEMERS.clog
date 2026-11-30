@@ -1,0 +1,10 @@
+% CAP-TX-REDEEMERS probe (lane 94 r29 shard 2): read the transaction-level
+% redeemers map (CU-051 has_key(rdmrs, Mint(policyId)) family).
+% Expected: refusal (no tx-redeemers accessor: only the current script's
+% redeemer is attested via context_redeemer/2 + tx_redeemer_constr/1).
+:- module(cap_tx_redeemers, [probe_t/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_t/1).
+probe_t(script_context(Tx, _R, spending_script(_Ref, _D))) :-
+    tx_info_redeemers(Tx, _Rdmrs).

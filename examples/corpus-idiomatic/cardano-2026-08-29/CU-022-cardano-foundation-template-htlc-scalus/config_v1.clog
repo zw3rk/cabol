@@ -1,0 +1,14 @@
+% cu022 config_v1 — sibling datum-schema module for
+% CU-022-cardano-foundation-template-htlc-scalus (lane 94 r31 rewrite).
+% Resolves before the embedded stdlib (locked_schema.ml:776-784); there is
+% no embedded config_v1, so this is the only source of the declaration.
+%
+% Shape (source HtlcValidator.scala:14-20, field order confirmed by the
+% off-chain driver HtlcTransactions.scala:30):
+%   Config(committer: PubKeyHash, receiver: PubKeyHash, image: ByteString,
+%          timeout: PosixTime)
+% Scalus `derives ToData` on the case class encodes Constr 0 with the four
+% fields in declaration order. committer/receiver are 28-byte key hashes
+% (payment_key_hash width-checked); image is an arbitrary ByteString
+% (sha3_256 digest, 32 bytes on the ledger); timeout a POSIX integer.
+:- constructor(config, 0, config(payment_key_hash, payment_key_hash, bytes, integer)).
