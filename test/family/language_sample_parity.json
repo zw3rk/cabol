@@ -135,10 +135,11 @@
    "language_version": "0.1.0-rc1",
    "source_discovery": {
     "extension": ".pascard",
-    "recursive_count": 48,
-    "public_top_level_count": 7,
+    "recursive_count": 54,
+    "public_top_level_count": 13,
     "make_target": "examples-pascard",
     "human_sources": [
+     "examples/pascard/always_accept.pascard",
      "examples/pascard/canonical_claim_v2.pascard",
      "examples/pascard/canonical_recovery_vault.pascard",
      "examples/pascard/canonical_threshold_v2.pascard",
@@ -183,13 +184,18 @@
      "examples/pascard/legacy/wirth_case_of.pascard",
      "examples/pascard/legacy/wirth_minting_scalar.pascard",
      "examples/pascard/legacy/wirth_variant_portfolio.pascard",
+     "examples/pascard/purpose_certifying.pascard",
+     "examples/pascard/purpose_minting.pascard",
+     "examples/pascard/purpose_proposing.pascard",
+     "examples/pascard/purpose_rewarding.pascard",
+     "examples/pascard/purpose_voting.pascard",
      "examples/pascard/shared_paid_to.pascard",
      "examples/pascard/shared_signer.pascard",
      "examples/pascard/shared_signer_count.pascard",
      "examples/pascard/shared_valid_from.pascard"
     ],
     "supplemental_family_count": 12,
-    "total_language_source_count": 60,
+    "total_language_source_count": 66,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
      "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
@@ -289,8 +295,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 48995,
-      "sha256": "0081ebd4ddf8a0186cbee9fdc51310f78558593163498940c0f4ee892c240d75"
+      "length": 48168,
+      "sha256": "70bad476c80a034f412a8ab82e72037c76c06e7e9cd00bbb14c07647b96a9b9e"
      },
      "version_command": {
       "argv": [
@@ -351,8 +357,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 141602,
-      "sha256": "80e6bd2b1efc2db753a2d3e50c8cb63a84a62b15c338803d2cf041992eadf419"
+      "length": 140500,
+      "sha256": "6eec065b9121aa03a06a9b75f11d03d44cf58c52c6c68aadbf7fd73037d37f2f"
      },
      "version_command": {
       "argv": [
@@ -385,11 +391,12 @@
    "language_version": "0.0.0",
    "source_discovery": {
     "extension": ".abas",
-    "recursive_count": 18,
-    "public_top_level_count": 3,
+    "recursive_count": 24,
+    "public_top_level_count": 9,
     "make_target": "examples-adabasic",
     "human_sources": [
      "examples/adabasic/always_accept.abas",
+     "examples/adabasic/certifying_credential.abas",
      "examples/adabasic/identity/multisig_fc03.abas",
      "examples/adabasic/identity/recovery_vault_fc05.abas",
      "examples/adabasic/identity/vesting_fc01.abas",
@@ -405,11 +412,16 @@
      "examples/adabasic/legacy/vault_host_fold.abas",
      "examples/adabasic/legacy/vault_s3_cancel.abas",
      "examples/adabasic/legacy/vault_s3_residual_sc.abas",
+     "examples/adabasic/mint_once.abas",
+     "examples/adabasic/proposing_deposit.abas",
+     "examples/adabasic/rewarding_credential.abas",
      "examples/adabasic/shared_signer.abas",
-     "examples/adabasic/shared_valid_from.abas"
+     "examples/adabasic/shared_valid_from.abas",
+     "examples/adabasic/spending_signer.abas",
+     "examples/adabasic/voting_credential.abas"
     ],
     "supplemental_family_count": 13,
-    "total_language_source_count": 31,
+    "total_language_source_count": 37,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
      "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
@@ -472,7 +484,7 @@
       "expected_exit": 0,
       "stdout": {
        "mode": "exact",
-       "value": "uplc_text length: 11289 mode=residual stamp=[RESIDUAL-SC] ok\n"
+       "value": "uplc_text length: 11125 mode=residual stamp=[RESIDUAL-SC] ok\n"
       },
       "stderr": {
        "mode": "exact",
@@ -484,8 +496,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 11290,
-      "sha256": "3303eb648396c886924ad0e96114371ea4254544bdbeb36e9087eb0d4102969f"
+      "length": 11126,
+      "sha256": "655232146763b5b94511018ddad23e7a4c4cbd6ff285faea75fd210882f27f5e"
      },
      "version_command": {
       "argv": [
@@ -507,7 +519,7 @@
       }
      },
      "route_evidence": {
-      "compile_stdout": "uplc_text length: 11289 mode=residual stamp=[RESIDUAL-SC] ok\n"
+      "compile_stdout": "uplc_text length: 11125 mode=residual stamp=[RESIDUAL-SC] ok\n"
      }
     },
     {
@@ -536,7 +548,7 @@
       "expected_exit": 0,
       "stdout": {
        "mode": "exact",
-       "value": "uplc_text length: 71122 mode=residual stamp=[RESIDUAL-SC] ok\n"
+       "value": "uplc_text length: 70529 mode=residual stamp=[RESIDUAL-SC] ok\n"
       },
       "stderr": {
        "mode": "exact",
@@ -548,8 +560,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 71123,
-      "sha256": "e23e5b6ef737711b89702ee74469f4f7dd7278df0a1106ae7fe71a28e2c42ab0"
+      "length": 70530,
+      "sha256": "6f92a5a035238919e77390bfad47fa53a8ab294d27759ac795009030eb1ab399"
      },
      "version_command": {
       "argv": [
@@ -571,7 +583,7 @@
       }
      },
      "route_evidence": {
-      "compile_stdout": "uplc_text length: 71122 mode=residual stamp=[RESIDUAL-SC] ok\n"
+      "compile_stdout": "uplc_text length: 70529 mode=residual stamp=[RESIDUAL-SC] ok\n"
      }
     }
    ]
@@ -685,8 +697,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 24760,
-      "sha256": "b56900de8229968a82825b82f861838f4b116cbd2da47a3953845f527e864674"
+      "length": 24185,
+      "sha256": "7bdcbee0c0d0db95a7d775f18d026526589f410e878cabacb1803b47b3846d24"
      },
      "version_command": {
       "argv": [
@@ -806,8 +818,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 14487,
-      "sha256": "1503ab520fffde09b312a9331d3ccb4e919943b613dff472965cea740e2a6783"
+      "length": 14310,
+      "sha256": "6585f22bdc17a33e9af66517bac46c7df34dfb7427db5fefe1b81e3411ff7a14"
      },
      "version_command": {
       "argv": [
@@ -870,8 +882,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 81007,
-      "sha256": "a5944a1acab8d7105b1b5a0047773318e1f6d445e99d2d03b374404cef0564bf"
+      "length": 80079,
+      "sha256": "e5ce48c6b7cd25f6fbd590b1e65e76590d9dcd37f575c89b31877c37fa326a41"
      },
      "version_command": {
       "argv": [
@@ -1219,7 +1231,7 @@
       "examples/pascard/canonical_recovery_vault.pascard"
      ],
      "test_only_paths": [
-      "test/pascard/test_recovery_vault.ml"
+      "test/pascard/test_ep_int_dispatch.ml"
      ],
      "selector": "compile",
      "language_version": "0.1.0-rc1 / default-v1 parser route",
@@ -1335,7 +1347,7 @@
       },
       {
        "command": "make test-pascard",
-       "path": "test/pascard/test_recovery_vault.ml"
+       "path": "test/pascard/test_ep_int_dispatch.ml"
       }
      ]
     }

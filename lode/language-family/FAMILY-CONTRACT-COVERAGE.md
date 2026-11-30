@@ -8,13 +8,10 @@ Declared implementation levels are derived from recorded evidence, not asserted:
 
 ## Inventory
 
-- Frontend sources by language (canonical family ports and current public samples): PasCard 21, AdaBasic 20, Karda 15, CardaLog 15.
+- Frontend sources by language (canonical family ports and current public samples): PasCard 21, AdaBasic 20, Karda 21, CardaLog 22.
 - Language showcases (native demos and historical sources): PasCard 45, AdaBasic 17, Karda 7, CardaLog 17.
-- Frontend sources total: 71.
-- CABOL references: 8; Aiken references: 15; total source rows: 165.
-- Frontend sources by language (canonical family ports and current public samples): PasCard 15, AdaBasic 14, Karda 15, CardaLog 22.
-- Frontend sources total: 66.
-- CABOL references: 8; Aiken references: 15; total source rows: 160.
+- Frontend sources total: 84.
+- CABOL references: 8; Aiken references: 15; total source rows: 178.
 - Equality groups: 0; implementations: 40; cells: 32.
 
 ## Semantic kernel

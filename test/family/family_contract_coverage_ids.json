@@ -163,5 +163,18 @@
  "examples/pascard/shared_paid_to.pascard": "source-149",
  "examples/pascard/shared_signer.pascard": "source-150",
  "examples/pascard/shared_signer_count.pascard": "source-151",
- "examples/pascard/shared_valid_from.pascard": "source-152"
+ "examples/pascard/shared_valid_from.pascard": "source-152",
+ "examples/karda/always_accept.karda": "source-165",
+ "examples/karda/purpose_certify.karda": "source-166",
+ "examples/karda/purpose_mint.karda": "source-167",
+ "examples/karda/purpose_propose.karda": "source-168",
+ "examples/karda/purpose_reward.karda": "source-169",
+ "examples/karda/purpose_vote.karda": "source-170",
+ "examples/cardalog/certifying_kind.clog": "source-171",
+ "examples/cardalog/minting_one_shot.clog": "source-172",
+ "examples/cardalog/proposing_deposit.clog": "source-173",
+ "examples/cardalog/r1_always_accept.clog": "source-174",
+ "examples/cardalog/rewarding_credential.clog": "source-175",
+ "examples/cardalog/spending_paid_to.clog": "source-176",
+ "examples/cardalog/voting_role.clog": "source-177"
 }
