@@ -751,6 +751,113 @@ let call_valid_from_v_receiver _ =
       \       END CONTRACT DEC86.\n"
     ~arg:(context_lower 123) ~expected:(int_result "1230")
 
+(* Lane 86 r35 (review r34 B3'): ledger integer CALLs into
+   V-scaled receivers align at the receiver's own scale; integer
+   receivers keep the raw ledger integer (the main value). The mint
+   below carries one asset (policy 0xbb * 28, name 0x01, quantity 7),
+   so count-mint-assets reads 1, count-mint-assets-under-policy
+   reads 1, and value-of-mint-asset reads 7. A 9(9)V9 receiver stores
+   the aligned raw (10 / 70); a 9(9) receiver stores the raw ledger
+   integer (1 / 7), exactly as main. The r34 bind kept the raw
+   integer in V receivers (1 where COBOL and main-after-alignment
+   give 10; 7 where they give 70). *)
+(** A mint-bearing variant of [context_lower]: exactly the same
+    skeleton (so the same envelope accepts it), with the mint field
+    holding one asset (policy 0xbb * 28, name 0x01, quantity 7). *)
+let context_mint () =
+  let base = context_lower 0 in
+  let mint =
+    Printf.sprintf "Map [(B #%s, Map [(B #01, I 7)])]" (String.make 56 'b')
+  in
+  (* The mint field is the [Map []] right after the fee [I 0]:
+     replace only that occurrence. *)
+  let needle = "I 0, Map [], List []" in
+  let replacement = "I 0, " ^ mint ^ ", List []" in
+  let len_n = String.length needle in
+  let len_b = String.length base in
+  let rec find i =
+    if i + len_n > len_b then base
+    else if String.sub base i len_n = needle then
+      String.sub base 0 i ^ replacement
+      ^ String.sub base (i + len_n) (len_b - i - len_n)
+    else find (i + 1)
+  in
+  find 0
+
+let mint_prog receiver_call =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n\
+    \       CONTRACT-ID. DEC86.\n\
+    \       SCRIPT-PURPOSE. ANY.\n\
+    \       ENVIRONMENT DIVISION.\n\
+    \       CONFIGURATION SECTION.\n\
+    \       COMPILER-TARGET. CARDANO-UPLC-V3.\n\
+    \       DATA DIVISION.\n\
+    \       WORKING-STORAGE SECTION.\n\
+    \       01 WS-L PIC S9(18) VALUE 0.\n\
+    \       01 WS-M PIC 9(9)V9 VALUE 0.\n\
+    \       01 WS-N PIC 9(9) VALUE 0.\n\
+    \       01 POL PIC X(28) VALUE X\"%s\".\n\
+    \       01 TNAME PIC X(1) VALUE X\"01\".\n\
+    \       LINKAGE SECTION.\n\
+    \       01 SCRIPT-CONTEXT.\n\
+    \          05 FILLER PIC X(1).\n\
+    \       PROCEDURE DIVISION.\n\
+    \       MAIN-LOGIC.\n\
+     %s\n\
+    \           GOBACK RETURNING WS-L.\n\
+    \       END CONTRACT DEC86.\n"
+    (String.make 56 'b')
+    receiver_call
+
+let count_mint_assets_v _ =
+  check_value_arg ~label:"count-mint-assets-V"
+    ~source:
+      (mint_prog
+         "           CALL \"count-mint-assets\" RETURNING WS-M.\n\
+         \           COMPUTE WS-L = WS-M * 10.")
+    ~arg:(context_mint ()) ~expected:(int_result "10")
+
+let count_mint_assets_int _ =
+  check_value_arg ~label:"count-mint-assets-int"
+    ~source:
+      (mint_prog
+         "           CALL \"count-mint-assets\" RETURNING WS-N.\n\
+         \           COMPUTE WS-L = WS-N * 10.")
+    ~arg:(context_mint ()) ~expected:(int_result "10")
+
+let value_of_mint_asset_v _ =
+  check_value_arg ~label:"value-of-mint-asset-V"
+    ~source:
+      (mint_prog
+         "           CALL \"value-of-mint-asset\" USING POL TNAME RETURNING WS-M.\n\
+         \           COMPUTE WS-L = WS-M * 10.")
+    ~arg:(context_mint ()) ~expected:(int_result "70")
+
+let value_of_mint_asset_int _ =
+  check_value_arg ~label:"value-of-mint-asset-int"
+    ~source:
+      (mint_prog
+         "           CALL \"value-of-mint-asset\" USING POL TNAME RETURNING WS-N.\n\
+         \           COMPUTE WS-L = WS-N * 10.")
+    ~arg:(context_mint ()) ~expected:(int_result "70")
+
+let count_mint_assets_under_policy_v _ =
+  check_value_arg ~label:"count-mint-assets-under-policy-V"
+    ~source:
+      (mint_prog
+         "           CALL \"count-mint-assets-under-policy\" USING POL RETURNING WS-M.\n\
+         \           COMPUTE WS-L = WS-M * 10.")
+    ~arg:(context_mint ()) ~expected:(int_result "10")
+
+let count_mint_assets_under_policy_int _ =
+  check_value_arg ~label:"count-mint-assets-under-policy-int"
+    ~source:
+      (mint_prog
+         "           CALL \"count-mint-assets-under-policy\" USING POL RETURNING WS-N.\n\
+         \           COMPUTE WS-L = WS-N * 10.")
+    ~arg:(context_mint ()) ~expected:(int_result "10")
+
 let suite =
   "decimal-align"
   >::: [
@@ -798,6 +905,14 @@ let suite =
          "varying-by-reread" >:: varying_by_reread;
          "table-to-table-cross-scale" >:: table_to_table_cross_scale;
          "call-valid-from-v-receiver" >:: call_valid_from_v_receiver;
+         "count-mint-assets-V" >:: count_mint_assets_v;
+         "count-mint-assets-int" >:: count_mint_assets_int;
+         "value-of-mint-asset-V" >:: value_of_mint_asset_v;
+         "value-of-mint-asset-int" >:: value_of_mint_asset_int;
+         "count-mint-assets-under-policy-V"
+         >:: count_mint_assets_under_policy_v;
+         "count-mint-assets-under-policy-int"
+         >:: count_mint_assets_under_policy_int;
        ]
 
 let _ = run_test_tt_main suite

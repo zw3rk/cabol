@@ -11628,33 +11628,36 @@ let rec repair_joins bound t =
           Utils.cbl84_carry_binder ~from:t ~to_:t';
           t'
   | TApp (f, args) -> (
-      (* Lane 86 r34 (review r33 B2): the loop-kernel binders are
-         lambda applications ([TApp (lambda, [param; body])]). Without
-         tracking the parameter, [bound] misses every kernel-carried
-         name, so a lane-86 join whose arm stores a loop-carried value
-         the body reads (rational-intermediate COMPUTE and ROUNDED
-         with division inside any loop) never grows the parameter and
-         the store goes dead. Mirror [res_tail]'s lambda descent. *)
-      match strip_located_term f, args with
-      | TValue (VBuiltin "lambda"), [ varg; inner ] -> (
-          match strip_located_term varg with
-          | TVar v ->
-              let f' = repair_joins bound f in
-              let varg' = repair_joins bound varg in
-              let inner' = repair_joins (VarSet.add v bound) inner in
-              if f' == f && varg' == varg && inner' == inner then t
-              else
-                let t' = TApp (f', [ varg'; inner' ]) in
-                Utils.cbl84_carry_binder ~from:t ~to_:t';
-                t'
-          | _ ->
-              let f' = repair_joins bound f in
-              let args' = List.map (repair_joins bound) args in
-              if f' == f && List.for_all2 ( == ) args args' then t
-              else
-                let t' = TApp (f', args') in
-                Utils.cbl84_carry_binder ~from:t ~to_:t';
-                t')
+      (* Lane 86 r34 (review r33 B2) + r35 (review r34 B6): the
+         loop-kernel binders are lambda applications ([TApp (lambda,
+         [param; body])]) under a [fix] spine. Tracking every
+         enclosing lambda parameter in [bound] (r34) misses nothing
+         but makes straight-line EVALUATE/IF joins over lambda-bound
+         stores grow parameters (amm_demo, amm_stage2,
+         marketplace_listing(_cip68) bloat). Track only the
+         kernel-carried names: at a [fix] spine, add its
+         [kernel_params] to [bound] for the whole subtree, so a
+         lane-86 join inside any loop whose arm stores a loop-carried
+         value the body reads (rational-intermediate COMPUTE and
+         ROUNDED with division inside a loop arm) still grows the
+         parameter and the store stays live. Ordinary lambdas keep
+         the r33 shape (no binder added), so straight-line joins see
+         exactly the r33 [bound] and stay byte-identical. Loops are
+         the only producers of [fix] applications. *)
+      match strip_located_term f with
+      | TValue (VBuiltin "fix") ->
+          let bound' =
+            List.fold_left
+              (fun s v -> VarSet.add v s)
+              bound (kernel_params t)
+          in
+          let f' = repair_joins bound' f in
+          let args' = List.map (repair_joins bound') args in
+          if f' == f && List.for_all2 ( == ) args args' then t
+          else
+            let t' = TApp (f', args') in
+            Utils.cbl84_carry_binder ~from:t ~to_:t';
+            t'
       | _ ->
           let f' = repair_joins bound f in
           let args' = List.map (repair_joins bound) args in

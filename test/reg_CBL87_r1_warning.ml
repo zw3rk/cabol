@@ -363,6 +363,169 @@ let no_mint_guard_source =
        END CONTRACT R1-NOMINT-PROBE.
 |}
 
+(** Lane 86 r35 (review r34 B4'): hostile guards over fresh
+    constants stay silent. The r34 oracle only knew the r33 probe
+    constants, so an input-count limit, a deadline at 3 000 000, and
+    a blacklist on a different signer all warned. The
+    artifact-constant-driven synthesis reads each guard's own
+    constants out of the optimized artifact — counts 4/5/6 reject the
+    input-count guard, validity bounds 2999999/3000000/3000001 reject
+    the deadline guard, and a signatory list carrying the harvested
+    0xcc signer rejects the blacklist guard — so all three stay
+    silent, at default and -O1. Shapes mirror the review probes. *)
+
+let input_count_guard_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-COUNT-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 N PIC 9(4) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "count-tx-inputs" RETURNING N.
+           IF N > 5 REJECT BECAUSE "too many inputs" END-IF.
+           ACCEPT.
+       END CONTRACT R1-COUNT-PROBE.
+|}
+
+let late_deadline_guard_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-LATE-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-NOW PIC 9(12) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "tx-valid-from" RETURNING WS-NOW.
+           IF WS-NOW > 3000000 REJECT BECAUSE "too late" END-IF.
+           ACCEPT.
+       END CONTRACT R1-LATE-PROBE.
+|}
+
+let other_signer_guard_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-OTHERSIGNER-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 K PIC X(28) VALUE X"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TXN.
+             10 TX-SIG FIELD-INDEX SIGNATORIES PIC X(28) OCCURS 10 TIMES.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           IF TX-SIG CONTAINS K REJECT BECAUSE "blacklisted" END-IF.
+           ACCEPT.
+       END CONTRACT R1-OTHERSIGNER-PROBE.
+|}
+
+(** Controls: guards that accept every probed well-formed
+    transaction still warn — a count limit above every synthesized
+    count (list sizes are capped at 64 members per probe) and a
+    context-independent dead guard. The synthesis only adds contexts;
+    it can never turn an accept-everywhere guard into a
+    reject-somewhere one. *)
+
+let huge_count_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-HUGECOUNT-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 N PIC 9(4) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "count-tx-inputs" RETURNING N.
+           IF N > 500 REJECT BECAUSE "too many inputs" END-IF.
+           ACCEPT.
+       END CONTRACT R1-HUGECOUNT-PROBE.
+|}
+
+(** A finite deadline rejects some well-formed transaction no matter
+    how far out it is: the synthesis always probes validity [maxC+1]
+    past the largest harvested constant, so even a 999999999999999
+    deadline rejects its extreme member and stays silent. This pins
+    the sound direction — only guards no well-formed transaction can
+    violate may warn. *)
+let huge_deadline_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-HUGEDEADLINE-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-NOW PIC 9(18) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "tx-valid-from" RETURNING WS-NOW.
+           IF WS-NOW > 999999999999999 REJECT BECAUSE "too late" END-IF.
+           ACCEPT.
+       END CONTRACT R1-HUGEDEADLINE-PROBE.
+|}
+
+let dead_guard_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-DEADGUARD-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FLAG PIC 9 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           IF 1 > 2 REJECT BECAUSE "dead" END-IF.
+           ACCEPT.
+       END CONTRACT R1-DEADGUARD-PROBE.
+|}
+
+let test_guard_warns name source _ =
+  let src = write_temp_source source in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src with Sys_error _ -> ()))
+    (fun () ->
+      List.iter
+        (fun args ->
+          let label = name ^ " " ^ String.concat " " args in
+          let code, _, err = compile_to_file args src in
+          assert_equal ~msg:("exit 0: " ^ label) 0 code;
+          assert_equal ~msg:("one CBL-W87 for " ^ label) 1
+            (List.length (warning_lines err)))
+        [ []; [ "-O"; "1" ] ])
+
 let test_guard_stays_silent name source _ =
   let src = write_temp_source source in
   Fun.protect
@@ -394,6 +557,17 @@ let suite =
          >:: test_guard_stays_silent "blacklist" blacklist_guard_source;
          "no_mint_guard_stays_silent"
          >:: test_guard_stays_silent "no-mint" no_mint_guard_source;
+         "input_count_guard_stays_silent"
+         >:: test_guard_stays_silent "input-count" input_count_guard_source;
+         "late_deadline_guard_stays_silent"
+         >:: test_guard_stays_silent "late-deadline" late_deadline_guard_source;
+         "other_signer_guard_stays_silent"
+         >:: test_guard_stays_silent "other-signer" other_signer_guard_source;
+         "huge_count_guard_warns"
+         >:: test_guard_warns "huge-count" huge_count_source;
+         "huge_deadline_guard_stays_silent"
+         >:: test_guard_stays_silent "huge-deadline" huge_deadline_source;
+         "dead_guard_warns" >:: test_guard_warns "dead-guard" dead_guard_source;
        ]
 
 let () = run_test_tt_main suite
