@@ -53,10 +53,14 @@
 % a non-unit datum or redeemer fails the () decode before validate runs
 % (validate ... _ _ p, source lines 62-63), and a missing datum fails
 % the spend decode. The head therefore requires a present datum
-% (just(D)) with constr tag 0, and tx_redeemer_constr(0) requires the
-% unit redeemer (CU-148 strict-shape precedent); the spent output
-% reference rides as the named ignore (CLG-05). No datum module is
-% imported: the source defines no datum schema, only the () envelope.
+% (just(D)) with constr tag 0, and tx_redeemer_constr(0) pins the
+% redeemer tag (CU-148 tag-level strict-shape precedent): tag-level
+% mismatches (bytes datum, Constr 5 redeemer) reject exactly where the
+% source () wrap fails to decode, but same-tag non-unit shapes
+% (Constr 0 [I 1] as datum or redeemer) accept here while the source
+% rejects - a disclosed tag-level gap; FAITHFUL is tag-level. The spent
+% output reference rides as the named ignore (CLG-05). No datum module
+% is imported: the source defines no datum schema, only the () envelope.
 %
 % The remainder of the source is off-chain PAB logic with no on-chain
 % locked-surface counterpart: the contract endpoint loop (source lines
@@ -123,7 +127,8 @@ enough_signatures(TxInfo) :-
     Count >= Min.
 
 % The head exposes the complete outer V3 path used by this validator:
-% strict () datum/redeemer shape (CU-148 precedent, source lines 66-68)
+% tag-level () datum/redeemer shape (CU-148 precedent, source lines
+% 66-68; same-tag non-unit shapes accept here, disclosed above)
 % plus the signature count (source lines 64-65).
 multisig_spend(
     script_context(

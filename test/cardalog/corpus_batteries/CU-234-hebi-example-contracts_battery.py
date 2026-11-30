@@ -18,9 +18,10 @@
 #     (check_single_utxo_spent :39-48, applied :61)
 #   unlist: datum.owner in signatories (:51-52, applied :64-65)
 #   other purpose / other redeemer: assert False (:66-69)
-#   disclosed approximation: the pubkey-vendor clause reads only the
-#     payment credential, so a vendor key with a foreign staking part
-#     accepts here while whole-address == rejects (row B5)
+#   disclosed approximation (r35): the whole buy leg is dropped
+#     fail-closed (neither the payment-key nor the script-hash read
+#     fences the staking credential, review-r34 Z1), so honest buys
+#     (rows 1, 15, 17) reject here while the source accepts
 #   open question: M3 feeds vendor = I 0 on the unlist path (which reads
 #     only datum.owner); both sides accept under the lazy-decode reading.
 #     The strict-decode alternative (hebi dataclass decode rejects a
@@ -30,7 +31,7 @@
 #   (row 7 negative control: absent datum; row 8 negative control: int datum I 5: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ marketplace.py:14-26 | Constr(tags=2;arity=0) @ marketplace.py:66-67
 #   (row 12 negative control: redeemer tag 2: both REJECT)
-#   row 1: marketplace.py:29-36,55-63 (buy, pubkey vendor paid = price: source ACCEPT; artifact REJECT: disclosed under-accept, pubkey-buy leg dropped r34)
+#   row 1: marketplace.py:29-36,55-63 (buy, pubkey vendor paid = price: source ACCEPT; artifact REJECT: disclosed under-accept, buy leg dropped r35)
 #   row 2: marketplace.py:33 (buy, vendor paid price-1: both REJECT)
 #   row 3: marketplace.py:31-36 (buy, nothing paid to vendor: both REJECT)
 #   row 4: marketplace.py:39-48,61 (buy, two own-script inputs: both REJECT)
@@ -44,15 +45,18 @@
 #   row 12: marketplace.py:66-67 (redeemer Constr 2: both REJECT)
 #   row 13: marketplace.py:68-69 (minting purpose: both REJECT)
 #   row 14: marketplace.py:65 (unlist, vendor I 0, owner-only read: both ACCEPT under lazy decode, UNVERIFIED strict alternative)
-#   row 15: marketplace.py:33 (buy, script vendor paid whole address: both ACCEPT)
-"""Battery CU-234-hebi-example-contracts (PARTIAL: 14/15 match, B1 disclosed under-accept).
+#   row 15: marketplace.py:33 (buy, script vendor paid whole address: source ACCEPT; artifact REJECT: disclosed under-accept, buy leg dropped r35)
+#   row 16: marketplace.py:29-36 (buy Z1, datum vendor script addr+stake, paid to script hash w/o stake: source REJECT whole-address ==; artifact REJECT leg dropped r35)
+#   row 17: marketplace.py:29-36 (buy Z2, datum vendor script addr+stake, paid to same whole address: source ACCEPT; artifact REJECT: disclosed under-accept, buy leg dropped r35)
+#   row 18: marketplace.py:31-35 (buy Z3, price split over two script outputs: source REJECT any single output; artifact REJECT)
+"""Battery CU-234-hebi-example-contracts (PARTIAL: 15/18 match, Rows 1, 15 and 17 disclosed under-accepts).
 
 Oracle: pinned original marketplace.py @ c598196f (reviewer 15-row table,
 review-r30 q3/B/cu234/probe.log: rewrite closes 5 of 6 over-accepts).
-Lane 94 r34 drops the pubkey-vendor buy leg (output staking parts are
-invisible to tx_output/2, so the payment-key-only read cannot fence the
-whole-address ==): B1 is a disclosed under-accept and B5 now rejects
-exactly as the source. 15 rows, dflt/-O1 agree, zero over-accepts.
+Lane 94 r35 drops the whole buy leg fail-closed (neither the payment-key
+nor the script-hash read fences the staking credential, review-r34 Z1):
+B1, B9 and Z2 are disclosed under-accepts and B5, Z1 and Z3 reject
+exactly as the source. 18 rows, dflt/-O1 agree, zero over-accepts.
 """
 import os
 import sys
@@ -83,6 +87,24 @@ def staked_out(h, amt):
         h, "ab" * 28, value({("", ""): amt}))
 
 
+STK = "ab" * 28
+
+
+def saddr_staked(h):
+    return "Constr 0 [Constr 1 [B #%s], Constr 0 [Constr 0 [Constr 0 [B #%s]]]]" % (h, STK)
+
+
+def saddr_plain(h):
+    return "Constr 0 [Constr 1 [B #%s], Constr 1 []]" % h
+
+
+def out_at(a, amt):
+    return "Constr 0 [%s, %s, Constr 0 [], Constr 1 []]" % (a, value({("", ""): amt}))
+
+
+DAT_S = "Constr 0 [I %d, %s, B #%s]" % (PRICE, saddr_staked(VEND), OWNR)
+
+
 def c(red, outputs=None, inputs=None, sigs=(), datum=DAT, purpose=None):
     return (ctxv(inputs=inputs or [OWNIN, FEEIN], outputs=outputs if outputs is not None else [txout(VEND, PRICE)],
                  sigs=sigs, redeemer=red, purpose=purpose or spend(OWN, 0, datum)),
@@ -90,11 +112,11 @@ def c(red, outputs=None, inputs=None, sigs=(), datum=DAT, purpose=None):
 
 
 rows = [
-  ("B1 buy: 1 own input, pubkey vendor paid = price (source ACCEPT; artifact REJECT: disclosed under-accept, leg dropped r34)", "Accept", "Reject", c(BUY), ORIG + ":29-36,55-63"),
+  ("B1 buy: 1 own input, pubkey vendor paid = price (source ACCEPT; artifact REJECT: disclosed under-accept, leg dropped r35)", "Accept", "Reject", c(BUY), ORIG + ":29-36,55-63"),
   ("B2 buy: vendor paid price-1", "Reject", "Reject", c(BUY, outputs=[txout(VEND, PRICE - 1)]), ORIG + ":33"),
   ("B3 buy: nothing paid to vendor", "Reject", "Reject", c(BUY, outputs=[txout(SX, PRICE)]), ORIG + ":31-36"),
   ("B4 buy: two own-script inputs", "Reject", "Reject", c(BUY, inputs=[OWNIN, SIBIN, FEEIN]), ORIG + ":39-48,61"),
-  ("B5 buy: paid to vendor key w/ other staking cred (source REJECT; artifact REJECT: leg dropped r34)", "Reject", "Reject", c(BUY, outputs=[staked_out(VEND, PRICE)]), ORIG + ":33 whole address =="),
+  ("B5 buy: paid to vendor key w/ other staking cred (source REJECT; artifact REJECT: leg dropped r35)", "Reject", "Reject", c(BUY, outputs=[staked_out(VEND, PRICE)]), ORIG + ":33 whole address =="),
   ("B6 buy: price split over two vendor outputs", "Reject", "Reject", c(BUY, outputs=[txout(VEND, PRICE // 2), txout(VEND, PRICE // 2)]), ORIG + ":31-35 any single output"),
   ("B7 buy: absent datum", "Reject", "Reject", c(BUY, datum=None), ORIG + ":55 datum: Listing"),
   ("B8 buy: datum I 5", "Reject", "Reject", c(BUY, datum="I 5"), ORIG + ":63 datum.vendor on non-Constr"),
@@ -104,7 +126,10 @@ rows = [
   ("M1 redeemer Constr 2 []", "Reject", "Reject", c("Constr 2 []", sigs=[OWNR]), ORIG + ":66-67"),
   ("M2 minting purpose", "Reject", "Reject", c(BUY, sigs=[OWNR], purpose="Constr 0 [B #%s]" % CS), ORIG + ":68-69"),
   ("M3 unlist: vendor field not an Address (I 0) [OPEN]", "Accept", "Accept", c(UNL, sigs=[OWNR], datum="Constr 0 [I %d, I 0, B #%s]" % (PRICE, OWNR)), ORIG + ":65 reads only datum.owner (UNVERIFIED hebi decode)"),
-  ("B9 buy: datum vendor is script addr, paid whole script addr", "Accept", "Accept", c(BUY, outputs=["Constr 0 [%s, %s, Constr 0 [], Constr 1 []]" % (addr(VEND, script=True), value({("", ""): PRICE}))], datum="Constr 0 [I %d, %s, B #%s]" % (PRICE, addr(VEND, script=True), OWNR)), ORIG + ":33 whole address"),
+  ("B9 buy: datum vendor is script addr, paid whole script addr (source ACCEPT; artifact REJECT disclosed under-accept)", "Accept", "Reject", c(BUY, outputs=["Constr 0 [%s, %s, Constr 0 [], Constr 1 []]" % (addr(VEND, script=True), value({("", ""): PRICE}))], datum="Constr 0 [I %d, %s, B #%s]" % (PRICE, addr(VEND, script=True), OWNR)), ORIG + ":33 whole address"),
+  ("Z1 buy: datum vendor script addr+stake, paid to script hash w/o stake (source REJECT whole-address ==)", "Reject", "Reject", c(BUY, outputs=[out_at(saddr_plain(VEND), PRICE)], datum=DAT_S), ORIG + ":29-36"),
+  ("Z2 buy: datum vendor script addr+stake, paid to same whole address (source ACCEPT; artifact REJECT disclosed under-accept)", "Accept", "Reject", c(BUY, outputs=[out_at(saddr_staked(VEND), PRICE)], datum=DAT_S), ORIG + ":29-36"),
+  ("Z3 buy: datum vendor script addr (no stake), price split over two script outputs (source REJECT any single output)", "Reject", "Reject", c(BUY, outputs=[out_at(saddr_plain(VEND), PRICE // 2), out_at(saddr_plain(VEND), PRICE // 2)], datum="Constr 0 [I %d, %s, B #%s]" % (PRICE, saddr_plain(VEND), OWNR)), ORIG + ":31-35"),
 ]
 
 if __name__ == "__main__":

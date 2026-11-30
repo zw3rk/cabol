@@ -76,3 +76,8 @@ Lane uncertainties for the reviewer: none open. Both W1 round-1 judgment calls w
 - Class: PARTIAL, rows=9 accepts=2/2 rejects=5/7 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-144-plutus-apps-use-case-multisig_battery.py.
 - Disclosure: deployed instance S={s1,s2,s3} enrolled facts + threshold 2 sidecar; datum/redeemer looseness disclosed (rows 7-8)
+
+## r34-r35 (lane 94 r34 strict-shape rewrite, clarified r35 for review-r34 N1)
+- Class: FAITHFUL tag-level, rows=9 accepts=2/2 rejects=7/7 dflt_o1_agree=True (r34: non-unit datum/redeemer reject via the tag-0 head pinning).
+- Battery: test/cardalog/corpus_batteries/CU-144-plutus-apps-use-case-multisig_battery.py (rows 7-8 match at tag-level).
+- Clarification (N1): the artifact pins the constr tag only (datum_constr_tag(D, 0), tx_redeemer_constr(0)), not arity — same-tag non-unit shapes (Constr 0 [I 1] as datum or redeemer, review-r34 Q1/Q2) accept here while the source () wrap rejects: CU-148 tag-level precedent, disclosed tag-level gap. The "fails to decode" wording is fixed: it holds for tag-level mismatches, not same-tag shapes.

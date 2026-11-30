@@ -39,11 +39,12 @@ traceIfFalse "not enough signatures".
 
 The artifact instantiates the deployed MultiSig value S = {s1,s2,s3},
 threshold 2 (see header). All 9 rows match: rows 1-6 and 9 on the policy
-check and purpose, rows 7-8 on the () decode (the source wraps
+check and purpose, rows 7-8 on the tag-level () shape (the source wraps
 datum/redeemer at type () (ValidatorTypes :66-68), so a non-unit datum or
-redeemer fails to decode in the original; the artifact enforces the same
-shape with the just(D) + datum_constr_tag(D, 0) head and
-tx_redeemer_constr(0), CU-148 strict-shape precedent).
+redeemer fails to decode in the original; the artifact pins the tag only
+with the just(D) + datum_constr_tag(D, 0) head and tx_redeemer_constr(0),
+CU-148 tag-level precedent: same-tag non-unit shapes accept here while
+the source rejects, a disclosed tag-level gap; FAITHFUL is tag-level).
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os

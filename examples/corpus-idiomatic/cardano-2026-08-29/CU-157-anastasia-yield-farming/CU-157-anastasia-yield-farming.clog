@@ -34,25 +34,21 @@
 % pubkey-credentialed and the signature semantics coincide; the
 % script-credential perror leg has no separate carrier on this surface.
 %
-% HarvestRewards leg (136-154), CLG-17(a) expressible subset: the
-% signedByOwner conjunct (149-152) is exactly the tx_signer/2 relation
-% (CLG-06). The correctOutput conjunct (144-145, 153) is approximated:
-% the continuation output sits at the input's address carrying the same
-% datum, so the clause demands some pubkey output to the owner key
-% carrying an inline datum with the datum tag 0 (tx_output_datum/2);
-% the ownIndex selection and the byte-equality of the datum are
-% inexpressible (no inputs walk, no output-datum equality):
-% the continuation output is txInfo.outputs at the redeemer-carried
-% ownIndex (145) and must sit at the input's address carrying a
-% byte-identical raw datum - no attested relation reads tx inputs or
-% exposes script outputs or output datums (the CU-103 census, gaps
-% 2/3/8; redeemer payload is unreachable without a redeemer-pattern
-% head, CLG-15). The clause therefore checks the owner signature alone:
-% a recorded weakening, bounded by the Terminate class - the loosened
-% admits are owner-signed spends, and the owner signature is
-% Terminate's only demand (129-134), so the farm UTxO's spending
-% authority is unchanged; against source-Harvest(1) tags it is a
-% disclosed weakening, never a silence.
+% HarvestRewards leg (136-154), CLG-17(b) fail-closed (r35): the
+% whole leg is DROPPED - no clause selects harvest_tag(1), so every
+% Harvest context rejects (LD-D1). The r34 tx_output_datum/2 coupling
+% both over-accepted (a pubkey output to the owner carrying an inline
+% tag-0 datum with no continuation at the script address accepted here
+% while the source's whole-address equality at 153 rejects) and
+% under-accepted (the honest continuation at the script address with
+% the byte-identical datum rejected: tx_output_datum/2 enumerates
+% pubkey outputs only). The ownIndex selection (145) and the
+% byte-equality of the datum (153) are inexpressible - no attested
+% relation reads tx inputs at an index or exposes script outputs or
+% output datums (the CU-103 census, gaps 2/3/8; redeemer payload is
+% unreachable without a redeemer-pattern head, CLG-15) - so no guard
+% closes the gap. Fail-closed is a disclosed liveness loss for
+% harvests; owner-signed closes still go through Terminate (129-134).
 %
 % AddRewards leg (156-175), CLG-17(b) fail-closed: every conjunct is
 % gapped - correctIdx, the spending input sitting at ownIndex with its
@@ -88,18 +84,16 @@
 % named ignores in the head and shape-only fields in the datum module
 % (CLG-05).
 %
-% Net acceptance relation against the source (CLG-17), mixed
-% directions: Terminate is equal on the surface's datum domain;
-% HarvestRewards is weaker than the source exactly by the approximated
-% continuing-output equality (tag-0 inline-datum output to the owner;
-% ownIndex selection and datum byte-equality dropped), bounded by the
-% Terminate class above;
-% AddRewards is strictly stronger - it rejects every transaction while
-% the source admits batcher-authorized, value-growing top-ups, a
-% disclosed liveness loss for depositors. A redeemer outside the three
-% constructors matches no tag fact and rejects, as the source's
-% redeemer pmatch fails (178-182). The artifact is therefore neither
-% uniformly weaker nor uniformly stronger than the source.
+% Net acceptance relation against the source (CLG-17), r35:
+% Terminate is equal on the surface's datum domain; HarvestRewards and
+% AddRewards are strictly stronger - every Harvest/AddRewards context
+% rejects while the source admits owner-signed harvests carrying the
+% continuing output and batcher-authorized, value-growing top-ups, a
+% disclosed liveness loss for harvests and deposits. A redeemer
+% outside the three constructors matches no tag fact and rejects, as
+% the source's redeemer pmatch fails (178-182). The artifact accepts
+% nothing the source rejects (zero over-accepts by construction: the
+% only accepting clause is the source-equal Terminate).
 %
 % ptryOwnInput (109-117) and pcountOfUniqueTokens (37-47) are helper
 % plumbing whose every call site sits in a gapped leg; pheadSingleton
@@ -118,7 +112,7 @@
 % the locked surface (CLG-15). Local helpers use the LD-D3
 % Prolog-shaped directive forms (CLG-12: authority-sanctioned
 % supplemental, not fixture-attested). traversal_bound/2 is declared
-% because two clauses enumerate signatories (CLG-13). Locked-form
+% because the surviving clause enumerates signatories (CLG-13). Locked-form
 % artifact: accepted-pending-route per A6 - today's check route still
 % rejects the locked fixture surface (style guide read-first item 1,
 % HARNESS.md baseline 2026-09-22); per the work order this lane ran no
@@ -135,11 +129,10 @@
 % Redeemer tag facts carry the source's explicit wire indices
 % (makeIsDataIndexed, source lines 86-91): Terminate 0, HarvestRewards
 % 1, AddRewards 2. Tag tests consume a tag: in and semidet; the
-% selectors produce the redeemer's constructor tag: out and semidet
-% (LD-D3, the CU-017/CU-142 pattern). The two carriers stand for the
-% gapped AddRewards conjunct sets recorded in the header; they consume
-% the tx info (in) and have no defining clauses, so they yield no
-% solutions (the CU-138/CU-142 carrier framing, CLG-17 b).
+% selector produces the redeemer's constructor tag: out and semidet
+% (LD-D3, the CU-017/CU-142 pattern). harvest_tag(1) and
+% add_rewards_tag(2) have no selecting clause (both legs fail closed,
+% r35 and r29); they document the wire indices only.
 :- predicate(terminate_tag/1).
 :- argument(terminate_tag/1, 1, integer, in).
 :- determinism(terminate_tag/1, semidet).
@@ -152,22 +145,16 @@
 :- predicate(selected_terminate/1).
 :- argument(selected_terminate/1, 1, integer, out).
 :- determinism(selected_terminate/1, semidet).
-:- predicate(selected_harvest/1).
-:- argument(selected_harvest/1, 1, integer, out).
-:- determinism(selected_harvest/1, semidet).
-
 terminate_tag(0).
 harvest_tag(1).
 add_rewards_tag(2).
 
 % Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+% harvest_tag(1) and add_rewards_tag(2) document the source's explicit
+% wire indices but no clause selects them (both legs fail closed).
 selected_terminate(Action) :-
     tx_redeemer_constr(Action),
     terminate_tag(Action).
-
-selected_harvest(Action) :-
-    tx_redeemer_constr(Action),
-    harvest_tag(Action).
 
 % Terminate (source lines 129-134): the farm closes when the owner's
 % key signs; nothing else is consulted. The head exposes the complete
@@ -184,23 +171,13 @@ yield_farm(
     selected_terminate(Action),
     tx_signer(TxInfo, Owner).
 
-% HarvestRewards (source lines 136-154), expressible subset: the owner
-% signature conjunct (149-152) is the tx_signer/2 relation (CLG-06),
-% plus a continuing-output coupling - some pubkey output to the owner
-% key carrying an inline datum with tag 0 (the continuation datum's
-% tag). The ownIndex selection and datum byte-equality (144-145, 153)
-% stay recorded gaps - this clause is weaker than the source exactly
-% by them, bounded by the Terminate class (header).
-yield_farm(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(yield_farming_datum(Owner, _LpCs, _LpTn))))
-) :-
-    selected_harvest(Action),
-    tx_signer(TxInfo, Owner),
-    tx_output_datum(Owner, 0).
+% HarvestRewards (source lines 136-154): NO entry clause (r35 drop).
+% Fail-closed, CLG-17(b): the r34 tx_output_datum/2 clause both
+% over-accepted (pubkey output to the owner, no continuation) and
+% under-accepted (honest script-address continuation), and the
+% ownIndex/datum-equality conjuncts are inexpressible (header), so no
+% clause selects harvest_tag(1); every Harvest context rejects
+% (LD-D1) - identical shape to the AddRewards drop below.
 
 % AddRewards (source lines 156-175): NO entry clause (r29 rewrite). The
 % repo form guarded this leg with clauseless carriers (fail-closed,

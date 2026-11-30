@@ -6,10 +6,10 @@
 
 | class | units | rows | accepts | rejects |
 | --- | ---: | ---: | --- | --- |
-| FAITHFUL | 12 | 129 | 37/37 | 92/92 |
-| PARTIAL | 30 | 344 | 72/106 | 238/238 |
+| FAITHFUL | 11 | 123 | 36/36 | 87/87 |
+| PARTIAL | 31 | 360 | 72/111 | 249/249 |
 | RECORDED-GAP | 113 | 301 | 0/85 | 216/216 |
-| total | 155 | 774 | 109/228 | 546/546 |
+| total | 155 | 784 | 108/232 | 552/552 |
 
 ## RELEASE-NOTES table
 
@@ -85,7 +85,7 @@
 | CU-097-mesh-swap | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-IMPORT |
 | CU-103-opshin-example-liquidity-pool | PARTIAL | 6 | 0/2 | 4/4 |  |
 | CU-104-opshin-example-lp-minting-policy | RECORDED-GAP | 5 | 0/3 | 2/2 |  |
-| CU-105-opshin-example-marketplace | PARTIAL | 9 | 1/2 | 7/7 | CAP-DATUM-PRODUCT |
+| CU-105-opshin-example-marketplace | PARTIAL | 12 | 1/3 | 9/9 | CAP-DATUM-PRODUCT |
 | CU-106-opshin-example-micropayments | PARTIAL | 6 | 2/2 | 4/4 | CAP-ED25519 |
 | CU-107-opshin-example-nft-marketplace-validator | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-LOCAL-DATUM-SCHEMA |
 | CU-108-opshin-example-nft-minting-policy | RECORDED-GAP | 7 | 0/1 | 6/6 |  |
@@ -127,7 +127,7 @@
 | CU-152-plutus-apps-use-case-token-account | RECORDED-GAP | 6 | 0/3 | 3/3 |  |
 | CU-153-plutus-apps-use-case-uniswap | RECORDED-GAP | 4 | 0/2 | 2/2 | CAP-INT-MUL,CAP-INT-SQRT,CAP-BYTES-CONCAT |
 | CU-154-plutus-apps-use-case-vesting | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-NOCLAUSE-CARRIER |
-| CU-157-anastasia-yield-farming | FAITHFUL | 6 | 1/1 | 5/5 |  |
+| CU-157-anastasia-yield-farming | PARTIAL | 10 | 1/3 | 7/7 |  |
 | CU-159-cardano-open-oracle-protocol | RECORDED-GAP | 6 | 0/0 | 6/6 |  |
 | CU-160-wsc-programmable-token-proof-of-concept | RECORDED-GAP | 5 | 0/2 | 3/3 |  |
 | CU-161-plinth-plutarch-comparison-smart-tokens- | RECORDED-GAP | 5 | 0/2 | 3/3 |  |
@@ -167,7 +167,7 @@
 | CU-231-pluto-assembler-examples | PARTIAL | 12 | 3/4 | 8/8 |  |
 | CU-232-purus-example-contracts | RECORDED-GAP | 6 | 0/1 | 5/5 |  |
 | CU-233-julc-java-examples | FAITHFUL | 6 | 2/2 | 4/4 |  |
-| CU-234-hebi-example-contracts | PARTIAL | 15 | 3/4 | 11/11 |  |
+| CU-234-hebi-example-contracts | PARTIAL | 18 | 2/5 | 13/13 |  |
 | CU-235-imperator-proof-of-concept-contracts | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE,CAP-SIGNER-TYPED-DATUM-FIELD |
 | CU-236-pyscc-prototype-example | PARTIAL | 6 | 2/3 | 3/3 |  |
 

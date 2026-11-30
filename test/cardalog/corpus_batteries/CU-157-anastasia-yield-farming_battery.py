@@ -25,22 +25,30 @@
 #   row 4: YieldFarming.hs:136-154 (Harvest, stranger signs: both REJECT)
 #   row 5: YieldFarming.hs:156-175 (AddRewards, degenerate: both REJECT; source-accepting topups need batcher token + strict growth: disclosed in docstring)
 #   row 6: YieldFarming.hs:179 (spend-only validator, minting purpose: both REJECT)
+#   row 7: YieldFarming.hs:144-145,153 (Harvest P1, owner signs, pubkey output to OWNER with inline farm datum, no script continuation: source REJECT address mismatch; artifact REJECT leg dropped r35)
+#   row 8: YieldFarming.hs:144-145,153 (Harvest P2, owner signs, pubkey output to OWNER with inline Constr 0 [I 1], no continuation: source REJECT; artifact REJECT)
+#   row 9: YieldFarming.hs:149-154 (Harvest P3, owner signs, continuation at script address with identical inline datum: source ACCEPT; artifact REJECT disclosed under-accept, leg dropped r35)
+#   row 10: YieldFarming.hs:149-154 (Harvest P4, P3 plus undatumed change output to OWNER: source ACCEPT; artifact REJECT disclosed under-accept)
 #!/usr/bin/env python3
-"""Battery CU-157-anastasia-yield-farming (FAITHFUL: 6/6 match; the AddRewards topup gap is documented, not row-proven).
+"""Battery CU-157-anastasia-yield-farming (PARTIAL: 8/10 match; Terminate honored, Harvest/AddRewards dropped fail-closed).
 
 Oracle: pinned original src/YieldFarming.hs @ ec10ce6 (fetched e088f24e...
 bytes). Terminate accepts on the owner's signature alone (:129-134).
-HarvestRewards adds the continuing-output equality and ownIndex selection
-(:136-154); the artifact couples the leg to a tag-0 inline-datum output
-to the owner (tx_output_datum/2), so harvest with no continuation output
-rejects exactly as the source. AddRewards (batcher authorization,
-datum/address equality, strict value growth, five-token bound, :156-175)
-has no entry clause (r29 restructure of the repo's clauseless-carrier
-clause; identical verdicts).
+HarvestRewards (owner signature plus continuing-output equality with
+ownIndex selection and datum byte-equality, :136-154) has no entry
+clause (r35: the r34 tx_output_datum/2 coupling over-accepted
+pubkey-output harvests and under-accepted honest continuations, and the
+index/equality conjuncts are inexpressible), so every Harvest context
+rejects, including the source-accepting harvests that carry the
+continuing output (rows 9-10, disclosed under-accepts). AddRewards
+(batcher authorization, datum/address equality, strict value growth,
+five-token bound, :156-175) has no entry clause (r29 restructure of
+the repo's clauseless-carrier clause; identical verdicts).
 
-The AddRewards acceptance gap is documented, not row-proven. The datum
-owner is the lane-coarsened payment_key_hash (CU-017 convention), not
-the source Address; disclosed here and in LIMITATIONS.md.
+The Harvest/AddRewards acceptance gaps are documented, not row-proven
+beyond rows 9-10. The datum owner is the lane-coarsened
+payment_key_hash (CU-017 convention), not the source Address;
+disclosed here and in LIMITATIONS.md.
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -61,6 +69,7 @@ STRANGER = bytes.fromhex("5b" * 28)
 LPCS = bytes.fromhex("5c" * 28)
 LPTN = b"LP"
 TXID = bytes.fromhex("aa" * 32)
+SH = bytes.fromhex("77" * 28)
 
 DAT = C.Constr(0, (C.b(OWNER), C.b(LPCS), C.b(LPTN)))
 TERMINATE = C.Constr(0, ())
@@ -76,6 +85,26 @@ def ctx(signers, redeemer, datum_obj=DAT, purpose=None):
     return C.script_context(info, redeemer, si)
 
 
+def farm_script_addr(h):
+    return C.Constr(0, (C.Constr(1, (C.b(h),)), C.nothing()))
+
+
+def farm_out(addr, lovelace, datum=None):
+    od = C.Constr(0, ()) if datum is None else C.Constr(2, (datum,))
+    return C.Constr(0, (addr, C.ada_value(lovelace), od, C.nothing()))
+
+
+def hctx(signers, outputs, own_addr):
+    own_in = C.Constr(0, (C.tx_out_ref(TXID, 0),
+                          farm_out(own_addr, 5_000_000, DAT)))
+    info = C.tx_info(inputs=[own_in], outputs=outputs,
+                     signatories=list(signers))
+    return C.script_context(info, HARVEST,
+                            C.spending_script_info(TXID, 0, DAT))
+
+
+P2_DATUM = C.Constr(0, (C.i(1),))
+
 cases = [
     ("terminate owner signs (source ACCEPT)", ctx([OWNER], TERMINATE), DAT, TERMINATE, "accept", "accept"),  # YieldFarming.hs:129-134
     ("terminate stranger (source REJECT)", ctx([STRANGER], TERMINATE), DAT, TERMINATE, "reject", "reject"),  # YieldFarming.hs:129-134
@@ -83,6 +112,10 @@ cases = [
     ("harvest stranger (source REJECT)", ctx([STRANGER], HARVEST), DAT, HARVEST, "reject", "reject"),  # YieldFarming.hs:136-154
     ("add-rewards degenerate (source REJECT)", ctx([OWNER], ADD), DAT, ADD, "reject", "reject"),  # YieldFarming.hs:156-175
     ("minting purpose (source REJECT)", ctx([OWNER], TERMINATE, purpose=MINT), DAT, TERMINATE, "reject", "reject"),  # YieldFarming.hs:179
+    ("harvest P1 pubkey output to OWNER with inline farm datum, no continuation (source REJECT; artifact REJECT)", hctx([OWNER], [farm_out(C.ledger_address(OWNER), 2_000_000, DAT)], farm_script_addr(SH)), DAT, HARVEST, "reject", "reject"),  # YieldFarming.hs:144-145,153
+    ("harvest P2 pubkey output to OWNER with inline Constr 0 [I 1], no continuation (source REJECT; artifact REJECT)", hctx([OWNER], [farm_out(C.ledger_address(OWNER), 2_000_000, P2_DATUM)], farm_script_addr(SH)), DAT, HARVEST, "reject", "reject"),  # YieldFarming.hs:144-145,153
+    ("harvest P3 continuation at script address with identical inline datum (source ACCEPT; artifact REJECT disclosed under-accept)", hctx([OWNER], [farm_out(farm_script_addr(SH), 5_000_000, DAT)], farm_script_addr(SH)), DAT, HARVEST, "accept", "reject"),  # YieldFarming.hs:149-154
+    ("harvest P4 P3 plus undatumed change to OWNER (source ACCEPT; artifact REJECT disclosed under-accept)", hctx([OWNER], [farm_out(farm_script_addr(SH), 5_000_000, DAT), farm_out(C.ledger_address(OWNER), 1_000_000)], farm_script_addr(SH)), DAT, HARVEST, "accept", "reject"),  # YieldFarming.hs:149-154
 ]
 
 if __name__ == "__main__":
