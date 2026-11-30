@@ -11365,6 +11365,67 @@ let rec term_contains_phys needle hay =
   | THalt t -> term_contains_phys needle t
   | TValue _ | TVar _ | TError _ -> false
 
+(** Paragraph names of PERFORM markers occurring anywhere in a term
+    (walk order, duplicates kept — callers deduplicate). Markers hide
+    the performed paragraph's reads and writes from the syntactic free
+    variables, so a join built over a tail holding markers (lane 86
+    r37, review r36 B7) must expand them to see the names the pasted
+    body or the shared call will read. *)
+let rec markers_in_term acc t =
+  match t with
+  | TLocated (_, t) -> markers_in_term acc t
+  | TVar v -> (
+      match perform_marker_name v with
+      | Some name -> name :: acc
+      | None -> acc)
+  | TLet (_, e, body) ->
+      markers_in_term (markers_in_term acc e) body
+  | TLetCont (_, _, c, a) ->
+      markers_in_term (markers_in_term acc c) a
+  | TApp (f, args) ->
+      List.fold_left markers_in_term (markers_in_term acc f) args
+  | TContApp (_, args) | TPrimApp (_, args, _) ->
+      List.fold_left markers_in_term acc args
+  | TIf (c, th, el) ->
+      markers_in_term (markers_in_term (markers_in_term acc c) th) el
+  | TSelect (e, _) -> markers_in_term acc e
+  | THalt x -> markers_in_term acc x
+  | TValue _ | TError _ -> acc
+
+(** WORKING-STORAGE names the entry preamble TLet-binds around the
+    procedure body: every DataDescription name at any level (bare),
+    plus the outermost-qualified spelling of every subordinate. Mirrors
+    [Transform_perf.build_var_init_list]'s naming exactly (bare binding
+    for every entry, qualified binding alongside for subordinates with
+    the outermost group kept through nesting), so the repair's bound
+    set agrees with the binders the preamble will install. Condition
+    names (88s) are never TLet-bound and are excluded, exactly like
+    the preamble builder skips them. *)
+let preamble_ws_bound_names ctx =
+  let rec collect ?qualifier acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.Cabol_common.Ast.node with
+        | Cabol_common.Ast.DataDescription desc ->
+            let acc = desc.name :: acc in
+            let acc =
+              match qualifier with
+              | Some q ->
+                  Transform_perf.qualified_field_name q desc.name :: acc
+              | None -> acc
+            in
+            let sub_qualifier =
+              match qualifier with
+              | Some q -> q
+              | None -> desc.name
+            in
+            collect ~qualifier:sub_qualifier acc desc.subordinates
+        | Cabol_common.Ast.ConditionName _ -> acc)
+      acc entries
+  in
+  List.sort_uniq String.compare
+    (collect [] ctx.Transform_context.working_storage_entries)
+
 (** Lane 86 r34 (review r33 B2): repair lane-86 join continuations
     ([lane86join_k_*], built by [lane86_share_join_rest]) over a fully
     lowered body. Extracted from [resolve_function_markers] (which keeps
@@ -11375,7 +11436,9 @@ let rec term_contains_phys needle hay =
     state (rational-intermediate COMPUTE and ROUNDED with division inside
     any loop form). Joins with no dropped marker and an empty [need] keep
     their term physically unchanged. *)
-let repair_lane86_joins (funcs : func_entry list) ?(seed = []) term =
+let repair_lane86_joins (funcs : func_entry list) ?(seed = [])
+    ?(repair_bound = []) ?(marker_reads = None) ?(marker_writes = None)
+    term =
   let find name =
     List.find_opt (fun e -> e.spec.pname = name) funcs
   in
@@ -11500,19 +11563,29 @@ let rec repair_joins bound t =
            arms as lets) or shared (their call is built later, at
            resolution — notably at call budget 0, where no handler
            body is pasted): collect the result names of every marked
-           callee occurring in the arms. *)
+           callee occurring in the arms. Lane 86 r37 (review r36 B7):
+           on the entry route (no shared functions) the same stores
+           arrive through the later paste, so markers without a shared
+           entry fall back to the caller-supplied transitive writes
+           ([marker_writes]) instead of contributing nothing. *)
+        let arm_marker_writes name =
+          match find name with
+          | Some e -> e.spec.results
+          | None -> (
+              match marker_writes with
+              | Some lookup -> (
+                  match lookup name with Some ws -> ws | None -> [])
+              | None -> [])
+        in
         let rec arm_callee_results acc t =
           match t with
           | TLocated (_, t) -> arm_callee_results acc t
           | TVar v -> (
               match perform_marker_name v with
-              | Some name -> (
-                  match find name with
-                  | Some e ->
-                      List.fold_left
-                        (fun s p -> VarSet.add p s)
-                        acc e.spec.results
-                  | None -> acc)
+              | Some name ->
+                  List.fold_left
+                    (fun s p -> VarSet.add p s)
+                    acc (arm_marker_writes name)
               | None -> acc)
           | TLet (_, e, b) ->
               arm_callee_results (arm_callee_results acc e) b
@@ -11542,6 +11615,34 @@ let rec repair_joins bound t =
         let bound_here =
           List.fold_left (fun s p -> VarSet.add p s) bound kept
         in
+        (* Lane 86 r37 (review r36 B7): a PERFORM marker in the join
+           body hides the paragraph's reads (the receiver a checked
+           arm stores, read only inside the pasted paragraph or the
+           shared call). Expand every body marker to the names its
+           resolution will read: the shared call's parameters when the
+           callee has a shared entry, else the caller-supplied
+           transitive reads ([marker_reads]) for the later paste. The
+           expanded names join the body's read set, so a stored-then-
+           performed receiver becomes a join parameter instead of
+           reading the stale outer store. *)
+        let body_marker_reads name =
+          match find name with
+          | Some e -> e.spec.params
+          | None -> (
+              match marker_reads with
+              | Some lookup -> (
+                  match lookup name with Some rs -> rs | None -> [])
+              | None -> [])
+        in
+        let body_reads =
+          List.fold_left
+            (fun s name ->
+              List.fold_left
+                (fun s v -> VarSet.add v s)
+                s (body_marker_reads name))
+            (free_vars VarSet.empty c')
+            (markers_in_term [] c')
+        in
         let need =
           List.filter
             (fun v ->
@@ -11549,7 +11650,7 @@ let rec repair_joins bound t =
               && perform_marker_name v = None
               && VarSet.mem v bound_here
               && VarSet.mem v arm_rebound)
-            (VarSet.elements (free_vars VarSet.empty c'))
+            (VarSet.elements body_reads)
         in
         let ps' = kept @ need in
         (* No marker dropped and nothing to add: the repair is a
@@ -11691,8 +11792,19 @@ let rec repair_joins bound t =
       if x' == x then t else THalt x'
   | (TValue _ | TVar _ | TError _) as t -> t
   in
+  (* Lane 86 r37 (review r36 B7): [repair_bound] names count as
+     bound above every join. The entry preamble TLet-binds declared
+     WORKING-STORAGE names only after this repair runs, so without
+     them a stored-then-performed receiver (bound above in the final
+     term, but not by any binder this walk has crossed) could never
+     join [need]. Names only matter when an arm also rebinds them and
+     the body reads them, and every added jump argument sits under
+     the arm's own binding — so an over-approximate entry stays
+     value-preserving. *)
   let bound0 =
-    List.fold_left (fun s v -> VarSet.add v s) VarSet.empty seed
+    List.fold_left
+      (fun s v -> VarSet.add v s)
+      VarSet.empty (seed @ repair_bound)
   in
   repair_joins bound0 term
 
@@ -11743,7 +11855,8 @@ let rec entry_has_loop t =
     semantics. *)
 
 let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
-    ?(scc_info = []) term =
+    ?(scc_info = []) ?(repair_bound = []) ?(marker_reads = None)
+    ?(marker_writes = None) term =
   let find name =
     List.find_opt (fun e -> e.spec.pname = name) funcs
   in
@@ -13277,5 +13390,12 @@ let resolve_function_markers ~ctx ~funcs ~top_hole ?(seed = [])
   let bound0 =
     List.fold_left (fun s v -> VarSet.add v s) VarSet.empty seed
   in
-  let term = repair_lane86_joins funcs ~seed term in
+  (* Lane 86 r37 (review r36 B7): the join repair runs before
+     marker resolution, so markers are still visible for expansion;
+     [repair_bound]/[marker_reads]/[marker_writes] default to today's
+     shape (seed only, shared entries only, arm results only). *)
+  let term =
+    repair_lane86_joins funcs ~seed ~repair_bound ~marker_reads
+      ~marker_writes term
+  in
   res_tail bound0 term top_hole None

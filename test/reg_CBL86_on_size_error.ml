@@ -3634,6 +3634,198 @@ let f6_r11_n1_array_move_raw _ =
           \           GOBACK RETURNING WS-R.")
     ~expected:(int_result "900")
 
+(* ------------------------------------------------------------------ *)
+(* B7 (lane 86 r37, review r36): stale PERFORM read across exact      *)
+(* COMPUTE and ON SIZE ERROR joins. A receiver stored by an          *)
+(* exact-path COMPUTE or by an ON/NOT ON SIZE ERROR arm and read      *)
+(* only inside a paragraph PERFORMed afterwards must read the stored  *)
+(* value: the join carries the receiver as a parameter instead of    *)
+(* leaving the join body on the stale pre-statement binding. Covers  *)
+(* transitive nesting (the read sits two PERFORMs deep) at O3, O1    *)
+(* and O0, each at the default budget (pasted route) and call budget *)
+(* 0 (shared route).                                                  *)
+(* ------------------------------------------------------------------ *)
+
+(** B7 value assertion at O3, O1 and O0, each at the default budget
+    and at call budget 0 (shared PERFORM path) in a forked child. *)
+let check_b7 ~label ~source ~expected =
+  require_pluc ();
+  List.iter
+    (fun (level, budget) ->
+      let uplc = compile_isolated ~label ~source ~budget level in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_equal ~msg:(label ^ ": pluc exit") 0 status;
+      let first =
+        match String.split_on_char '\n' out with
+        | h :: _ -> String.trim h
+        | [] -> ""
+      in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "%s (%s, budget %s): value" label
+             (Opt.to_string level)
+             (match budget with None -> "default" | Some n -> string_of_int n))
+        expected first)
+    [ (Opt.O3, None); (Opt.O1, None); (Opt.O0, None);
+      (Opt.O3, Some 0); (Opt.O1, Some 0); (Opt.O0, Some 0) ]
+
+let b7_ws =
+  "       01 WS-N PIC S9(18) VALUE 0.\n\
+   \       01 WS-A PIC S9(4) VALUE 7.\n\
+   \       01 WS-B PIC S9(4) VALUE 2.\n\
+   \       01 WS-R PIC S9(9) VALUE 0.\n\
+   \       01 WS-M PIC S9(18) VALUE 0.\n\
+   \       01 WS-F PIC 9 VALUE 0."
+
+(* B7 core: exact-path COMPUTE stores 7/2*2 = 7, read only in the
+   PERFORMed paragraph (review r36 reproducer). Stale route gives 0. *)
+let b7_compute_exact _ =
+  check_b7 ~label:"b7-compute-exact"
+    ~source:
+      (prog b7_ws
+         "       MAIN.\n\
+          \           COMPUTE WS-R = WS-A / WS-B * 2.\n\
+          \           PERFORM SHOW-R.\n\
+          \           GOBACK RETURNING WS-N.\n\
+          \       SHOW-R.\n\
+          \           MOVE WS-R TO WS-N.")
+    ~expected:(int_result "7")
+
+(* B7 ROUNDED: 7/2 = 3.5 rounds to 4, read only in the paragraph. *)
+let b7_compute_rounded _ =
+  check_b7 ~label:"b7-compute-rounded"
+    ~source:
+      (prog b7_ws
+         "       MAIN.\n\
+          \           COMPUTE WS-R ROUNDED = WS-A / WS-B.\n\
+          \           PERFORM SHOW-R.\n\
+          \           GOBACK RETURNING WS-N.\n\
+          \       SHOW-R.\n\
+          \           MOVE WS-R TO WS-N.")
+    ~expected:(int_result "4")
+
+(* B7 V receiver: 7/2*2 = 7.00 into 9(3)V99 reads back scaled. *)
+let b7_compute_v _ =
+  check_b7 ~label:"b7-compute-v"
+    ~source:
+      (prog
+         "       01 WS-N PIC S9(9)V99 VALUE 0.\n\
+          \       01 WS-A PIC S9(4) VALUE 7.\n\
+          \       01 WS-B PIC S9(4) VALUE 2.\n\
+          \       01 WS-V PIC S9(3)V99 VALUE 0."
+         "       MAIN.\n\
+          \           COMPUTE WS-V = WS-A / WS-B * 2.\n\
+          \           PERFORM SHOW-V.\n\
+          \           GOBACK RETURNING WS-N.\n\
+          \       SHOW-V.\n\
+          \           MOVE WS-V TO WS-N.")
+    ~expected:(int_result "700")
+
+(* B7 ADD with handler: the fit store (WS-N = 1) is read only in the
+   PERFORMed paragraph. *)
+let b7_add_receiver _ =
+  check_b7 ~label:"b7-add-receiver"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 0.\n\
+          \       01 WS-M PIC S9(18) VALUE 0.\n\
+          \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+          \           ADD 1 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE \
+           ERROR MOVE 1 TO WS-F END-ADD.\n\
+          \           PERFORM SHOW-N.\n\
+          \           GOBACK RETURNING WS-M.\n\
+          \       SHOW-N.\n\
+          \           MOVE WS-N TO WS-M.")
+    ~expected:(int_result "1")
+
+(* B7 ON handler store: overflow sets WS-F = 7, read only in the
+   PERFORMed paragraph. *)
+let b7_on_flag _ =
+  check_b7 ~label:"b7-on-flag"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 999.\n\
+          \       01 WS-M PIC S9(18) VALUE 0.\n\
+          \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+          \           ADD 1 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F END-ADD.\n\
+          \           PERFORM SHOW-F.\n\
+          \           GOBACK RETURNING WS-M.\n\
+          \       SHOW-F.\n\
+          \           MOVE WS-F TO WS-M.")
+    ~expected:(int_result "7")
+
+(* B7 NOT handler store: the fit path sets WS-F = 9, read only in
+   the PERFORMed paragraph. *)
+let b7_not_flag _ =
+  check_b7 ~label:"b7-not-flag"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 0.\n\
+          \       01 WS-M PIC S9(18) VALUE 0.\n\
+          \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+          \           ADD 1 TO WS-N NOT ON SIZE ERROR MOVE 9 TO WS-F END-ADD.\n\
+          \           PERFORM SHOW-F.\n\
+          \           GOBACK RETURNING WS-M.\n\
+          \       SHOW-F.\n\
+          \           MOVE WS-F TO WS-M.")
+    ~expected:(int_result "9")
+
+(* B7 COMPUTE with handler: overflow keeps WS-N at 999 and sets
+   WS-F = 7, read only in the PERFORMed paragraph. *)
+let b7_compute_on_flag _ =
+  check_b7 ~label:"b7-compute-on-flag"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 999.\n\
+          \       01 WS-K PIC 9(3) VALUE 999.\n\
+          \       01 WS-M PIC S9(18) VALUE 0.\n\
+          \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+          \           COMPUTE WS-N = WS-K + 1 ON SIZE ERROR MOVE 7 TO WS-F \
+           END-COMPUTE.\n\
+          \           PERFORM SHOW-F.\n\
+          \           GOBACK RETURNING WS-M.\n\
+          \       SHOW-F.\n\
+          \           MOVE WS-F TO WS-M.")
+    ~expected:(int_result "7")
+
+(* B7 transitive nesting: SHOW-R PERFORMs SHOW-R2, which alone reads
+   the exact-path receiver. Stale route gives 0 at both depths. *)
+let b7_nested _ =
+  check_b7 ~label:"b7-nested"
+    ~source:
+      (prog b7_ws
+         "       MAIN.\n\
+          \           COMPUTE WS-R = WS-A / WS-B * 2.\n\
+          \           PERFORM SHOW-R.\n\
+          \           GOBACK RETURNING WS-N.\n\
+          \       SHOW-R.\n\
+          \           PERFORM SHOW-R2.\n\
+          \       SHOW-R2.\n\
+          \           MOVE WS-R TO WS-N.")
+    ~expected:(int_result "7")
+
+(* B7 control: the entry tail also reads the receiver, so the join
+   already carries it — this shape always worked and must keep
+   working. *)
+let b7_tail_also_reads _ =
+  check_b7 ~label:"b7-tail-also-reads"
+    ~source:
+      (prog
+         (b7_ws ^ "\n\
+          \       01 WS-X PIC S9(9) VALUE 0.")
+         "       MAIN.\n\
+          \           COMPUTE WS-R = WS-A / WS-B * 2.\n\
+          \           MOVE WS-R TO WS-X.\n\
+          \           PERFORM SHOW-R.\n\
+          \           GOBACK RETURNING WS-N.\n\
+          \       SHOW-R.\n\
+          \           MOVE WS-R TO WS-N.")
+    ~expected:(int_result "7")
+
 let suite =
   "cbl86-on-size-error"
   >::: [
@@ -3776,9 +3968,20 @@ let suite =
          "search-on-handler-in-loop" >:: search_on_handler_in_loop;
          "search-on-handler-in-varying" >:: search_on_handler_in_varying;
          "rounded-word-is-phrase" >:: rounded_word_is_phrase;
+         "b7-compute-exact" >:: b7_compute_exact;
+         "b7-compute-rounded" >:: b7_compute_rounded;
+         "b7-compute-v" >:: b7_compute_v;
+         "b7-add-receiver" >:: b7_add_receiver;
+         "b7-on-flag" >:: b7_on_flag;
+         "b7-not-flag" >:: b7_not_flag;
+         "b7-compute-on-flag" >:: b7_compute_on_flag;
+         "b7-nested" >:: b7_nested;
+         "b7-tail-also-reads" >:: b7_tail_also_reads;
        ]
 
 let () = run_test_tt_main suite
 
 (* TEMP r4 bisect only; WILL RESTORE: keep unregistered cells referenced. *)
-let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, unbounded_alphanumeric_receiver, unbounded_undeclared_receiver, edited_sign_minus, edited_sign_trailing, edited_sign_plus, edited_sign_cr, edited_sign_db, edited_float_minus, edited_float_dollar_fit, edited_point_overflow, edited_comma_fit, edited_trailing_sign_expr, edited_point_neg_unsigned, edited_no9_zzz_overflow, edited_no9_star_overflow, edited_no9_add_overflow, edited_no9_neg_unsigned, search_on_handler_in_loop, search_on_handler_in_varying, rounded_word_is_phrase, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_nested_div_nonzero_data, f6_b1_ta_outer_until_trail, f6_b1_ta_outer_varying_trail, f6_b2_takeless_data_recv, f6_n3_trailing_p_neg, f6_n4_literal_zero_nested, f6_n7_dangling_not, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_times_div_store, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)
+let _ = (add_fit, add_overflow, add_overflow_flag, add_boundary_exact, subtract_fit, subtract_unsigned_negative, subtract_signed_fit, subtract_signed_overflow, compute_fit, compute_overflow, compute_multi_partial, compute_multi_partial_b, compute_multi_partial_f, compute_multi_fit, divide_dynamic_zero, divide_dynamic_zero_n, divide_literal_zero, divide_fit, divide_one_by_one, divide_neg_one_by_zero, not_only_fit, not_only_overflow, on_only_fit, on_only_overflow, nested_handlers, nested_handlers_m, loop_fit, loop_overflow, loop_until_overflow, loop_times_overflow, loop_test_after_overflow, performed_over_budget_n, performed_over_budget_f, malformed_twin, performed_bump, performed_bump_flag, comp5_wide_overflow, comp5_wide_fit, vpic_overflow, vpic_fit, pic_repeat_overflow, pic_repeat_boundary, pic_repeat_mixed_overflow, pic_repeat_mixed_boundary, pic_repeat_signed_overflow, pic_repeat_signed_boundary, pic_repeat_unsigned_negative, data_zero_guard, data_zero_guard_single, data_nonzero_fit, usage_data_receiver, unbounded_alphanumeric_receiver, unbounded_undeclared_receiver, edited_sign_minus, edited_sign_trailing, edited_sign_plus, edited_sign_cr, edited_sign_db, edited_float_minus, edited_float_dollar_fit, edited_point_overflow, edited_comma_fit, edited_trailing_sign_expr, edited_point_neg_unsigned, edited_no9_zzz_overflow, edited_no9_star_overflow, edited_no9_add_overflow, edited_no9_neg_unsigned, search_on_handler_in_loop, search_on_handler_in_varying, rounded_word_is_phrase, divide_zero_no_clause_faults, stmt002_not_only_runtime, stmt002_bare, stmt002_with_clause, array_receiver, f6_blocking_loop, f6_blocking_stale_loop, f6_blocking_partial, f6_blocking_notonly, f6_blocking_data_add, f6_data_arith_add, f6_f2_fit, f6_f2_sub, f6_f2_neg, f6_f2_signed, f6_f2_signed_neg, f6_f2_add, f6_f4_leading_pp9, f6_f4_p29, f6_f4_p9, f6_f4_pp9, f6_f4_vpp9, f6_f4_pp9_fit, f6_f4_9pp, f6_loop_after, f6_loop_after_multi, f6_loop_nested_after, f6_loop_nested3_after, f6_loop_nested_div0, f6_loop_nested_div_nonzero_data, f6_b1_ta_outer_until_trail, f6_b1_ta_outer_varying_trail, f6_b2_takeless_data_recv, f6_n3_trailing_p_neg, f6_n4_literal_zero_nested, f6_n7_dangling_not, f6_loop_div0_depth1, f6_loop_nested_div_const, f6_loop_nested_div_literal, f6_loop_nested_div_both, f6_loop_nested_div_notonly, f6_loop_nested_div_zero, f6_loop_nested_div_runtime, f6_loop_seq_two, f6_loop_nested_multi_inner, f6_loop_nested_multi_recv, f6_loop_nested_on_only, f6_loop_nested_idata_handler, f6_loop_nested_after_rest, f6_outpara_8, f6_multi_mn_m_handler, b7_compute_exact,
+  b7_compute_rounded, b7_compute_v, b7_add_receiver, b7_on_flag, b7_not_flag,
+  b7_compute_on_flag, b7_nested, b7_tail_also_reads, f6_multi_mn_n_handler, f6_multi_mn_n_rest, f6_multi_mn_m_rest, f6_multi_nm_m_handler, f6_multi_nm_n_handler, f6_multi_nm_n_rest, f6_multi_nm_m_rest, f6_loop_after_multi_bc, f6_loop_nested_after_bc, f6_loop_times_div_store, f6_loop_before, f6_loop_times, f6_loop_varying, f6_loop_nested_times, f6_loop_nested_varying, f6_loop_out_times, f6_outpara_9, f6_outpara_10, f6_data_0, f6_f1_noclause_group, f6_odd_12)

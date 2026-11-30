@@ -13006,6 +13006,55 @@ let transform_procedure ctx proc_div =
              are callable from anywhere, so Unknown stays their
              join-safe entry fallback. *)
           let entry_body = transform_stmts ctx entry_stmts in
+          (* Lane 86 r37 (review r36 B7): repair lane-86 joins over
+             the still-marked entry body before substitution pastes
+             paragraph bodies into it. A receiver stored by an
+             exact-path COMPUTE or an ON/NOT ON SIZE ERROR arm and
+             read only inside a PERFORMed paragraph is invisible to
+             the join's parameter set (the marker is the parameter,
+             not the receiver) and the post-substitution repair below
+             cannot see it either (loop-gated since r36, and bound to
+             in-term binders). Expand body markers through the
+             transitive reads and arm markers through the transitive
+             writes, counting preamble-bound WORKING-STORAGE names as
+             bound above. Marker-free bodies skip the pass entirely,
+             so they keep today's term physically unchanged. *)
+          let entry_body =
+            if Transform_perform.contains_marker entry_body then (
+              let reads_tbl =
+                Transform_perform.transitive_reads ctx.paragraph_names
+                  para_stmts raw_bodies ctx
+              in
+              let writes_tbl =
+                Transform_perform.transitive_writes ctx.paragraph_names
+                  para_stmts ctx.condition_values
+              in
+              (* Marker names are definition-site spellings up to case;
+                 the transitive tables are keyed by paragraph-table
+                 spellings — exact hit first, case-insensitive
+                 fallback (values keep their exact lowered spelling). *)
+              let lookup tbl name =
+                match Hashtbl.find_opt tbl name with
+                | Some _ as found -> found
+                | None ->
+                    Hashtbl.fold
+                      (fun k v acc ->
+                        match acc with
+                        | Some _ -> acc
+                        | None ->
+                            if Transform_expr.same_ident k name then
+                              Some v
+                            else None)
+                      tbl None
+              in
+              Transform_perform.repair_lane86_joins []
+                ~repair_bound:
+                  (Transform_perform.preamble_ws_bound_names ctx)
+                ~marker_reads:(Some (lookup reads_tbl))
+                ~marker_writes:(Some (lookup writes_tbl))
+                entry_body)
+            else entry_body
+          in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           (* Lane 86 r34 (review r33 B2): the main entry body never passes
              through marker resolution, so repair its lane-86 joins here:
@@ -13187,6 +13236,8 @@ let transform_procedure ctx proc_div =
                 Transform_perform.resolve_function_markers ~ctx:ctx_ext
                   ~funcs:(member_entries @ tab) ~top_hole:(Some kapp)
                   ~seed:(group.gtag :: spec.params @ [ spec.kname ])
+                  ~repair_bound:
+                    (Transform_perform.preamble_ws_bound_names ctx_ext)
                   ~scc_info:selection.scc_info body
               in
               let chunk_loc =
@@ -13490,6 +13541,8 @@ let transform_procedure ctx proc_div =
                     Transform_perform.resolve_function_markers ~ctx:ctx_ext
                       ~funcs:(entry :: tab) ~top_hole:(Some kapp)
                       ~seed:(spec.params @ [ spec.kname ])
+                      ~repair_bound:
+                        (Transform_perform.preamble_ws_bound_names ctx_ext)
                       ~scc_info:selection.scc_info body
                   in
                   let chunk_loc =
@@ -13631,6 +13684,8 @@ let transform_procedure ctx proc_div =
             Transform_perform.resolve_function_markers ~ctx:ctx_ext
               ~funcs:func_tab
               ~top_hole:(Some (Utils.mk_value VUnit))
+              ~repair_bound:
+                (Transform_perform.preamble_ws_bound_names ctx_ext)
               ~scc_info:selection.scc_info entry_resolved
           in
           let program_body =
