@@ -3,16 +3,32 @@
       * battery: close-shaped
       * capability: continuation tag
       * expect: refuse (locked route cannot read continuation tags)
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CAP-03-CONTINUATION-TAG.
-       PROCEDURE DIVISION.
       * Negative probe: reading the continuation output datum tag
       * is unprobeable on the locked surface, so this program must
       * be refused. A compiling probe falsifies the CU-183
       * close-shaped gap claim.
-       READ CONTINUATION OUTPUT DATUM TAG INTO TAG-FIELD.
-           IF TAG-FIELD = CLOSE-TAG
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-03-CONTINUATION-TAG.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the continuation tag read
+      * has no spelling on the locked surface.
+           READ CONTINUATION OUTPUT DATUM TAG INTO TAG-FIELD
+           IF WS-PROBE-FLAG = 1
                ACCEPT
            ELSE
-               REJECT "continuation tag unprobeable".
-       END-PROBE.
+               REJECT BECAUSE "continuation tag unprobeable"
+           END-IF.
+       END CONTRACT CAP-03-CONTINUATION-TAG.

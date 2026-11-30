@@ -3,16 +3,32 @@
       * battery: buy-dropped
       * capability: inputs_at proceeds fee check
       * expect: refuse (locked route has no proceeds aggregation)
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CAP-06-PROCEEDS-FEE-CHECK.
-       PROCEDURE DIVISION.
       * Negative probe: the payment verification inputs_at proceeds
       * fee check is inexpressible on the locked surface, so this
       * program must be refused. A compiling probe falsifies the
       * CU-094 buy-dropped gap claim.
-       AGGREGATE INPUTS_AT PROCEEDS LESS FEE INTO NET-PROCEEDS.
-           IF NET-PROCEEDS >= ASK-PRICE
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-06-PROCEEDS-FEE-CHECK.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the inputs_at proceeds fee
+      * check has no spelling on the locked surface.
+           AGGREGATE INPUTS_AT PROCEEDS LESS FEE INTO NET-PROCEEDS
+           IF WS-PROBE-FLAG = 1
                ACCEPT
            ELSE
-               REJECT "inputs_at proceeds fee check inexpressible".
-       END-PROBE.
+               REJECT BECAUSE "inputs_at proceeds fee check inexpressible"
+           END-IF.
+       END CONTRACT CAP-06-PROCEEDS-FEE-CHECK.

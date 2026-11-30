@@ -3,18 +3,32 @@
       * battery: buy-shaped
       * capability: no list-of-records spelling
       * expect: refuse (locked route has no record-list spelling)
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CAP-10-LIST-OF-RECORDS.
-       PROCEDURE DIVISION.
       * Negative probe: payout/output-datum legs over a
       * list-of-records have no spelling on the locked surface, so
       * this program must be refused. A compiling probe falsifies
       * the CU-047 buy-shaped gap claim.
-       FOR EACH SALE-RECORD IN SALE-LIST
-               PAY SELLER-PRICE TO SELLER
-               WRITE OUTPUT-DATUM FOR TOKEN.
-           IF ALL-PAID
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-10-LIST-OF-RECORDS.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the list-of-records walk has
+      * no spelling on the locked surface.
+           FOR EACH SALE-RECORD IN SALE-LIST PAY SELLER
+           IF WS-PROBE-FLAG = 1
                ACCEPT
            ELSE
-               REJECT "no list-of-records spelling".
-       END-PROBE.
+               REJECT BECAUSE "no list-of-records spelling"
+           END-IF.
+       END CONTRACT CAP-10-LIST-OF-RECORDS.

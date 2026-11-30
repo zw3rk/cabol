@@ -4855,27 +4855,46 @@ escape on input-free contexts), pinned by checker rule CABOL-CR-014
 plus the module import self-check and bite tests. Closes when the
 batteries are re-executed at both levels with zero mismatches (Task 2).
 
-### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; CORRECTED by execution in Task 2)
+### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; r3 PARTIAL reversed by r4)
 
-**CORRECTED (Task 2, 2026-11-30).** CU-225-hydrozoa shipped PARTIAL on
-a `resolve` row whose input-free context the source rejects. The r3
-battery guessed that with the own input present the artifact rejects
-(ACCEPT/REJECT gap, class RECORDED GAP) — live re-execution falsified
-it: the artifact ACCEPTs the own-input context at both levels
-(`rows: 118 failures: 2`, both the CU-225 `resolve` rows reading `want
-REJECT got ACCEPT`). `resolve` is therefore restored to an
-ACCEPT/ACCEPT wire row carrying the own input, class PARTIAL via the
-generator, with the net-acceptance bullet in `LIMITATIONS.md`
-corrected. Lesson: gap expectations must be executed before they are
-recorded — the runner is the backstop, and it caught this one.
+**RECORDED GAP (r4, 2026-12-01; supersedes the r3 Task-2 PARTIAL).**
+The r3 PARTIAL rested on a misdiagnosis and is reversed. The r3
+`resolve` context (own input at a pubkey address carrying ADA only,
+treasury holding ADA only) is rejected by the Hydrozoa source on two
+of r2's three legs: the own input must carry exactly one non-ADA
+asset (source 553-554 `onlyNonAdaAsset`) and the treasury must hold
+the CIP-67 head beacon (source 558-572 `ResolveTreasurySpent`) — so
+`expect_original = ACCEPT` was never supported. Worse, no
+source-accepting context can pass the shipped artifact: its Resolve
+arm compares the treasury datum headMp to the unresolved
+WS-HEAD-POLICY empty placeholder, which a real 28-byte headMp never
+equals, so every source-accepting Resolve rejects as-shipped while
+only placeholder-keyed contexts (which the source rejects) ACCEPT.
+The r2 REJECT was a placeholder address collision (own input placed
+at `script_address(b"")`, colliding with the unresolved treasury
+placeholder count), not a semantic result. `resolve` is now an
+ACCEPT/REJECT gap row on a source-shaped context (real 28-byte
+headMp, one-asset own input, beacon-carrying treasury), class
+RECORDED GAP via the generator, with the net-acceptance bullet in
+`LIMITATIONS.md` corrected. Lesson: an artifact ACCEPT proves source
+fidelity only on a source-accepting context — placeholder-keyed
+ACCEPTs prove nothing.
 
-### DEBT-L86-R3-CAP-PROBES: capability probes are static-only (recorded 2026-11-30)
+### DEBT-L86-R3-CAP-PROBES: capability probes are static-only (recorded 2026-11-30; made genuine in r4)
 
-**RECORDED.** The 11 CAP-* negative probes
+**GENUINE (r4, 2026-12-01).** The 11 CAP-* negative probes
 (`scripts/cabol_cap_probes/`, pinned by checker rule CABOL-CR-013 per
-lang-lane-common rule 19) are enforced statically: files exist, each
-names its capability tag, each tag is quoted in its gap note, and every
-missing-capability claim is covered. Compile-negativity (a compiling
-probe falsifies the claim) is not yet gated — no make target runs the
-probes through the release CLI. Closes when a probe-compile gate exists
-and all 11 probes are refused by the locked route.
+lang-lane-common rule 19) were vacuous in r3: every file was refused
+with the identical syntax error at bare `PROCEDURE DIVISION.` before
+any capability construct parsed, so none could falsify its gap claim.
+All 11 are rewritten as minimal well-formed CABOL programs (valid
+divisions, `PROCEDURE DIVISION USING SCRIPT-CONTEXT`, declared fields,
+valid tail, `END CONTRACT`) whose single refusal diagnostic points at
+the capability-targeted construct (verified: `_build/default/src/cabol.exe
+compile` exits 1 on each, error line = the construct line, never the
+`PROCEDURE DIVISION` header; per-probe diagnostics in
+`.controller/muse/cabol-corpus-r4/task1_commit.md`). A new bite test
+asserts the form durably (header well-formed, capability construct in
+the procedure body). Compile-negativity as a make-gated check is still
+open — no make target runs the probes through the release CLI. Closes
+when a probe-compile gate exists.

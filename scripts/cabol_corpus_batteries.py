@@ -2523,28 +2523,43 @@ BATTERIES["CU-167-plinth-plutarch-comparison-voting-hot-co"] = [
         "total reject non-voting; source errors"),
 ]
 
-# --- CU-225 hydrozoa (spending; Resolve exact, Vote stronger) ----------------
+# --- CU-225 hydrozoa (spending; Resolve recorded gap, Vote stronger) -----
 # VoteDatum is Constr 0 [key, link, voteStatus] with integer key/link.
 _CU225_DATUM = C.Constr(0, (C.i(0), C.i(0), C.i(0)))
-# Unresolved deployment placeholders are empty bytes (VALUE SPACES
-# parses to the empty literal): the treasury UTxO sits at the
-# unresolved WS-TREASURY-SCRIPT hash carrying an Unresolved datum
-# (Constr 0 [headMp, deadlineVoting, versionMajor]) whose headMp
-# equals the unresolved WS-HEAD-POLICY.
-_CU225_TREASURY_DATUM = C.Constr(0, (C.b(b""), C.i(1000), C.i(1)))
-_CU225_TREASURY_IN = tx_in_value(TXID_B, 1, K_ALICE,
-                                 C.ada_value(2000000),
-                                 _CU225_TREASURY_DATUM,
-                                 addr=script_address(b""))
+# A source-accepting Resolve carries a real 28-byte headMp: the own
+# (vote) input holds exactly one non-ADA asset (Hydrozoa source
+# 553-554 onlyNonAdaAsset) and the spent treasury input holds the
+# CIP-67 head beacon (source 558-572 ResolveTreasurySpent) under an
+# Unresolved datum (source 575-579) whose headMp matches the vote's
+# (source 584). The shipped artifact keys both legs to the unresolved
+# WS-HEAD-POLICY / WS-TREASURY-SCRIPT empty placeholders (VALUE
+# SPACES), so it ACCEPTs only placeholder-keyed contexts — which the
+# source rejects — and REJECTs every source-accepting context here
+# with "TREASURY DATUM MUST MATCH VOTE HEAD POLICY".
+# Honest class: RECORDED GAP (r3/r4 review).
+_CU225_HEADMP = bytes.fromhex("68" * 28)
+_CU225_BEACON = bytes.fromhex("01349900") + bytes(28)
+_CU225_TREASURY_DATUM = C.Constr(0, (C.b(_CU225_HEADMP), C.i(1000),
+                                      C.i(1)))
+_CU225_TREASURY_IN = tx_in_value(
+    TXID_B, 1, K_ALICE,
+    val(2000000, ((_CU225_HEADMP, _CU225_BEACON, 1),)),
+    _CU225_TREASURY_DATUM,
+    addr=script_address(b""))
 BATTERIES["CU-225-hydrozoa"] = [
     row("resolve",
         spend(datum=_CU225_DATUM, redeemer=C.Constr(2, ()),
               signatories=(K_ALICE,),
-              inputs=(own_input(val(2000000), _CU225_DATUM),
+              inputs=(own_input(val(2000000,
+                                     ((POLICY_P, b"vote", 1),)),
+                                 _CU225_DATUM),
                       _CU225_TREASURY_IN,)),
-        "ACCEPT", "ACCEPT", "wire",
-        "Resolve ~exact with own input present (executed ACCEPT "
-        "both levels, r3; r2 review)"),
+        "ACCEPT", "REJECT", "gap",
+        "Resolve recorded gap: source-accepting Resolve carries a "
+        "real 28-byte headMp (own input with one non-ADA asset, "
+        "treasury holding the CIP-67 head beacon); the artifact "
+        "compares the treasury headMp to the unresolved "
+        "WS-HEAD-POLICY empty placeholder and rejects"),
     row("vote-shaped",
         spend(datum=_CU225_DATUM,
               redeemer=C.Constr(0, (C.b(K_ALICE),)),

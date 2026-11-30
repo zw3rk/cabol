@@ -3,16 +3,32 @@
       * battery: revoke-fail-closed
       * capability: reference-input token scan
       * expect: refuse (locked route has no reference-input scan)
-       IDENTIFICATION DIVISION.
-       CONTRACT-ID. CAP-01-REFERENCE-INPUT-TOKEN-SCAN.
-       PROCEDURE DIVISION.
       * Negative probe: scanning reference inputs for an authority
       * token is inexpressible on the locked surface, so this
       * program must be refused. A compiling probe falsifies the
       * CU-014 revoke-fail-closed gap claim.
-       SCAN-REFERENCE-INPUTS FOR TOKEN-PLCY TOKEN-NAME.
-           IF TOKEN-FOUND
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-01-REFERENCE-INPUT-TOKEN-SCAN.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the reference-input token
+      * scan has no spelling on the locked surface.
+           SCAN-REFERENCE-INPUTS FOR TOKEN-PLCY TOKEN-NAME
+           IF WS-PROBE-FLAG = 1
                ACCEPT
            ELSE
-               REJECT "reference-input token scan inexpressible".
-       END-PROBE.
+               REJECT BECAUSE "reference-input token scan inexpressible"
+           END-IF.
+       END CONTRACT CAP-01-REFERENCE-INPUT-TOKEN-SCAN.

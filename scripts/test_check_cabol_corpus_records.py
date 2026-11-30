@@ -755,24 +755,101 @@ class TestBites(unittest.TestCase):
         assert rec["unit_id"] not in B.OWN_INPUT_UNITS
         C.check_own_input_presence(rec)
 
-    def test_cu225_resolve_executed_wire(self):
-        # Task 2 correction: the r3 battery guessed resolve REJECTs
-        # once the own input joins the context; live re-execution
-        # ACCEPTs at both levels, so the row is an ACCEPT/ACCEPT
-        # wire row carrying TXID_A#0 and the record agrees.
+    def test_cu225_resolve_recorded_gap(self):
+        # r4 honesty: the shipped Resolve arm compares the treasury
+        # datum headMp to the unresolved WS-HEAD-POLICY empty
+        # placeholder, so every source-accepting Resolve (real
+        # 28-byte headMp, one-asset own input, beacon treasury)
+        # rejects as-shipped. The row is an ACCEPT/REJECT gap row,
+        # the record class is RECORDED GAP, and both executed
+        # verdicts are REJECT. A PARTIAL/wire ACCEPT here would
+        # re-ship the r3 misdiagnosis (placeholder-keyed ACCEPTs
+        # prove nothing about source fidelity).
         rows = [r for r in B.BATTERIES["CU-225-hydrozoa"]
                 if r["battery"] == "resolve"]
         assert len(rows) == 1
         assert (rows[0]["expect_original"], rows[0]["expect_cabol"],
-                rows[0]["kind"]) == ("ACCEPT", "ACCEPT", "wire")
+                rows[0]["kind"]) == ("ACCEPT", "REJECT", "gap")
         assert B.row_has_own_input(rows[0]["ctx"])
         rec = real_record("CU-225-hydrozoa")
+        assert rec["class"] == "RECORDED GAP"
         rb = [b for b in rec["batteries"] if b["battery"] == "resolve"]
         assert len(rb) == 1
         assert (rb[0]["expect_original"], rb[0]["expect_cabol"],
-                rb[0]["kind"]) == ("ACCEPT", "ACCEPT", "wire")
+                rb[0]["kind"]) == ("ACCEPT", "REJECT", "gap")
         assert (rb[0]["verdict_default"],
-                rb[0]["verdict_o1"]) == ("ACCEPT", "ACCEPT")
+                rb[0]["verdict_o1"]) == ("REJECT", "REJECT")
+
+    def test_cap_probes_genuine_form(self):
+        # r4: every capability probe is a minimal well-formed CABOL
+        # program whose refusal must fire at the capability
+        # construct, never at a generic PROCEDURE DIVISION header.
+        # The r3 probes were vacuous (bare PROCEDURE DIVISION with
+        # no USING clause, refused before any construct parsed).
+        for pid, p in sorted(B.CAP_PROBES.items()):
+            path = os.path.join(REPO, "scripts", "cabol_cap_probes",
+                                p["probe"])
+            with open(path) as f:
+                lines = f.read().splitlines()
+            code = [l for l in lines
+                    if not l.strip().startswith("*")]
+            proc = [i for i, l in enumerate(code)
+                    if l.strip().upper().startswith(
+                        "PROCEDURE DIVISION")]
+            assert len(proc) == 1, pid + ": want one PROCEDURE DIVISION"
+            assert "USING" in code[proc[0]].upper(), \
+                pid + ": bare PROCEDURE DIVISION header"
+            assert re.search(r"(?im)^\s*END\s+CONTRACT\s+\S+\s*\.\s*$",
+                             "\n".join(code)), \
+                pid + ": missing END CONTRACT"
+            body = "\n".join(code[proc[0] + 1:])
+            norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+            assert norm(p["capability"]) in norm(body), \
+                pid + ": capability construct not in procedure body"
+
+    def test_cap_probes_refuse_at_construct(self):
+        # r4: compile every probe and prove each refusal diagnostic
+        # points strictly inside the procedure body (past the
+        # PROCEDURE DIVISION ... USING header line), so no probe
+        # fails vacuously at a generic header error.
+        import subprocess
+        exe = os.path.join(REPO, "_build", "default", "src", "cabol.exe")
+        if not os.path.isfile(exe):
+            self.skipTest("no built cabol.exe")
+        for pid, p in sorted(B.CAP_PROBES.items()):
+            path = os.path.join(REPO, "scripts", "cabol_cap_probes",
+                                p["probe"])
+            with open(path) as f:
+                lines = f.read().splitlines()
+            code = [l for l in lines
+                    if not l.strip().startswith("*")]
+            proc = [i for i, l in enumerate(code)
+                    if l.strip().upper().startswith(
+                        "PROCEDURE DIVISION")]
+            assert len(proc) == 1, pid
+            header_no = None
+            for i, l in enumerate(lines):
+                if (not l.strip().startswith("*") and
+                        l.strip().upper().startswith(
+                            "PROCEDURE DIVISION")):
+                    header_no = i + 1
+            pr = subprocess.run([exe, "compile", path],
+                                capture_output=True, text=True,
+                                timeout=120)
+            assert pr.returncode != 0, \
+                pid + ": probe compiled (falsifies the gap claim)"
+            diag = pr.stdout + pr.stderr
+            hits = []
+            m = re.search(r"CABOL-SYNTAX-ERROR\] [^:\n]+:(\d+):(\d+)",
+                          diag)
+            if m:
+                hits.append(int(m.group(1)))
+            hits += [int(n) for n in
+                     re.findall(r"(?m)^\s+(\d+) \|", diag)]
+            assert hits, pid + ": no diagnostic line numbers"
+            assert min(hits) > header_no, \
+                pid + ": refusal at/above the PROCEDURE DIVISION " \
+                "header (vacuous probe)"
 
     def test_real_units_structural(self):
         for uid in ("CU-111-opshin-example-simple-script",
