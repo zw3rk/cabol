@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): claim amount/schedule/continuation legs need Ctx.TxOutputs (index.pebble:42-101); the surface refuses the projection below.
 ' unit-id: CU-211-pebble-linear-vesting
 ' corpus-row: CC-0211
 ' source-repo: HarmonicLabs/pebble
@@ -24,19 +25,19 @@
 ' input may share a continuing output (double-satisfaction guard,
 ' counted by payment credential).
 '
-' The locked AdaBasic surface exposes no redeemer access beyond
+' The locked AdaBasic surface exposes no redeemer access beyond the scalar key views that spell per probe ABA-08-redeemer-key-view.abas
 ' bare SELECT CASE variant selection (the claim amount rides in
-' the redeemer), no transaction input/output inspection (the
+' the redeemer), no transaction input/output inspection (ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas) (the
 ' own-input lookup, the payment-credential script-input count, the
 ' continuation-output search and its exactly-one count), no value
-' or lovelace predicates, no integer arithmetic or clamped
+' or lovelace predicates beyond the attested threshold shapes that spell per probe ABA-20-value-predicate.abas, no integer arithmetic beyond the legacy SELECT bodies that spell per probe ABA-20-let-arith.abas, or clamped
 ' division for vested(t), and no inline-datum decode of a
 ' continuation output. The entitlement and re-lock legs are the
 ' contract's whole point; a signature-only claim would let the
 ' beneficiary drain the full UTxO ahead of the schedule, which is
-' an unverified state transition, so the claim arm fails closed
-' and no partial policy is rendered (posture ladder rung b,
-' ABA-22; CU-017 posture).
+' an unverified state transition, so the claim arm below is a REJECT
+' record and no partial policy is rendered (ABA-22 rung b record;
+' CU-017 posture).
 '
 ' Expressible legs recorded, not rendered: signer membership
 ' (ABA-15) and the validity lower-bound projection
@@ -44,13 +45,18 @@
 ' amount they bound nothing. The source's Finite destructuring
 ' rejects an open lower bound (index.pebble:49-52); the locked
 ' projection instead maps a finite open bound to t + 1 ms and
-' rejects only infinite or malformed bounds (LD-A3) -- moot under
-' fail-closed, recorded as a deviation.
+' rejects only infinite or malformed bounds (LD-A3) -- moot now that
+' the unit ships no artifact, recorded as a deviation.
 '
-' Net acceptance relation: the artifact accepts nothing; the
-' source accepts a non-empty subset of transactions, so the
-' artifact is strictly stronger on every (datum, redeemer, tx)
-' triple.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 82
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.TxOutputs projection (DIM VestingOutputs AS Integer =
+' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard, (probe ABA-08-ctx-outputs.abas)
+' the claim amount/schedule/continuation legs still need
+' Ctx.TxOutputs; the source guard stands. The source accepts a
+' non-empty subset of transactions; no acceptance is claimed
+' here.
 '
 ' Schema note: USES VestingDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products
@@ -73,6 +79,7 @@ TYPE Claim AS CONSTR 0 ()
 VALIDATOR LinearVesting
     SPENDING CONTEXT Ctx
     DIM VestingState AS VestingDatum = Ctx.Datum
+    DIM VestingOutputs AS Integer = Ctx.TxOutputs
 
     SELECT CASE REDEEMER
         CASE Claim

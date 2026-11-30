@@ -1,19 +1,12 @@
-(* L36 — the legacy double-parse in [Surface.parse_and_compile].
+(* L36 — the legacy double-parse in [Surface.parse_and_compile], retired.
 
    The Legacy_program branch parsed the source twice: once for the
-   cardano-policy projection (discarding parse errors) and once more for
-   the fallback compile. The double-parse is dead code now — the CLI
-   rejects legacy sources before reaching it — so the WO's R is n/a
-   (dead code); the pins below prove the single-parse branch keeps the
-   exact same outcomes on both of its reachable paths. − is n/a: the
-   refactor introduces no new refusal (noted in the WO report).
-
-   {ul
-   {- {b +} the legacy teaching route still compiles end to end (one parse
-      feeding policy projection and fallback);}
-   {- {b −} n/a (no new refusal);}
-   {- {b R} [reg_L36_single_parse_legacy_routes] pins both fallback paths:
-      a cardano-policy legacy source and a plain host-fold legacy source.}) *)
+   cardano-policy projection and once more for the fallback compile. Lane
+   99 r22 (B1, ruling option (a)): the whole branch retires — no older
+   route ships in any entry point — so both former outcomes (a
+   cardano-policy compile, a host-fold compile, a located ABAS-PARSE for
+   a broken source) are now the one located ABAS-SURFACE-RETIRED refusal
+   with no artifact. The pins below prove every legacy shape retires. *)
 
 open OUnit2
 open Cabol_adabasic
@@ -55,38 +48,41 @@ let test_legacy_cardano_policy_route _ =
            out.diagnostics)
   | _ -> assert_failure "cardano-policy legacy route carried no diagnostic")
 let test_legacy_host_fold_route _ =
-  (* A plain host-fold legacy source: no policy legs, so the same parse
-     feeds the [compile_program] fallback. *)
+  (* A plain host-fold legacy source retired with the whole branch: the
+     [compile_program] fallback is deleted, so this refuses with the
+     located ABAS-SURFACE-RETIRED diagnostic and no artifact. *)
   let src =
     "PROGRAM Hello\nDIM amount AS INT = 5\nREQUIRE amount > 0\nACCEPT\n"
   in
   let out = Surface.parse_and_compile src in
-  match out.artifacts with
-  | Some _ -> ()
-  | None ->
-      assert_failure
-        ("host-fold legacy route lost artifacts: "
-        ^ String.concat "; "
-            (List.map Diagnostic.to_string out.diagnostics))
+  assert_bool "host-fold legacy route must retire, got artifacts"
+    (out.artifacts = None);
+  assert_bool
+    "host-fold legacy route refuses with ABAS-SURFACE-RETIRED"
+    (List.exists
+       (fun (d : Cabol_backend.Diagnostic.t) ->
+         d.Cabol_backend.Diagnostic.code = "ABAS-SURFACE-RETIRED")
+       out.diagnostics)
 
 let reg_L36_single_parse_legacy_routes _ =
   test_legacy_cardano_policy_route ();
   test_legacy_host_fold_route ();
-  (* A legacy source that fails the parse still refuses with the located
-     ABAS-PARSE diagnostic (the fallback path's error arm). *)
+  (* A legacy source that fails the parse retires with the same located
+     ABAS-SURFACE-RETIRED refusal (the parse-error arm is deleted with
+     the branch). *)
   let out = Surface.parse_and_compile "PROGRAM Broken\nBOGUS LINE\n" in
   assert_bool "broken legacy source has no artifacts"
     (out.artifacts = None);
   assert_bool
-    "broken legacy source refuses with ABAS-PARSE"
-    (List.exists (fun (d : Cabol_backend.Diagnostic.t) -> d.code = "ABAS-PARSE") out.diagnostics)
+    "broken legacy source refuses with ABAS-SURFACE-RETIRED"
+    (List.exists (fun (d : Cabol_backend.Diagnostic.t) -> d.code = "ABAS-SURFACE-RETIRED") out.diagnostics)
 
 let suite =
   "adabasic-l36-single-parse"
   >::: [
-         "legacy cardano-policy route compiles"
+         "legacy cardano-policy route retires"
          >:: test_legacy_cardano_policy_route;
-         "legacy host-fold route compiles" >:: test_legacy_host_fold_route;
+         "legacy host-fold route retires" >:: test_legacy_host_fold_route;
          "reg_L36_single_parse_legacy_routes"
          >:: reg_L36_single_parse_legacy_routes;
        ]

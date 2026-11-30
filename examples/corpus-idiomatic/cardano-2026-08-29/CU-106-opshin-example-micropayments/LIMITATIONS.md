@@ -6,17 +6,19 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Micropayments leg fails closed (REJECT "micropayments cannot be verified"): payment-list iteration (nonce monotonicity, amount>0), ed25519 signature checks, balance folding, and continuation-output state equality are all inexpressible on the locked surface.
-- TearDown leg fails closed (REJECT "teardown cannot be verified"): either-party signer disjunction and per-recipient output lovelace summation with payout>=datum-balance asserts are inexpressible.
+- Micropayments leg fails closed (REJECT "micropayments cannot be verified"): payment-list iteration (nonce monotonicity, amount>0), ed25519 signature checks, balance folding, and continuation-output state equality are all inexpressible on the locked surface. (probe ABA-13-foreach.abas)
+- TearDown leg fails closed (REJECT "teardown cannot be verified"): either-party signer disjunction spells (probe ABA-20-or-and.abas) but per-recipient output lovelace summation with payout>=datum-balance asserts are inexpressible.
 - Boolean OR unattested on locked surface (ABA-20): the either-signer check is unspellable; not approximated by two REQUIREs, which would silently change either to both.
 - No crypto predicate on locked surface (only pre-lock SHA2_256_EQ, ABA-20): verify_ed25519_signature is a recorded capability gap.
 - No transaction output/address/value/continuation-datum context projections sanctioned (ABA-08/ABA-20): continuation output, locked-value non-decrease, inline-datum requirement, and exact-state equality are recorded gaps.
 - Net acceptance relation vs source: reject-all — strictly stronger; the validator accepts nothing while the source accepts well-signed teardowns and payment sequences.
 - Datum decodes via USES PaymentChannelV1 but no field-level policy is expressible, so no datum field is referenced in code (mirrors accepted CU-017 shape).
-- Source's implicit setup (line 64: send UTxO with correct datum/value to the channel address) has no validator leg; nothing to translate.
+- Source's implicit setup (line 64: send UTxO with correct datum/value to the channel address) is an off-chain funding step; nothing on-chain translates it.
 - Deviation by omission only: source's nonce/amount/signature/balance policy and teardown payout policy are preserved verbatim in the artifact's arm comments; no amounts, hashes, or signers are altered (none are hard-coded in the source).
 
 Lane uncertainties for the reviewer: Parse route NOT run — the ask forbids builds/parsers for this lane (controller verifies); per the style guide's verification protocol the artifact is accepted-pending-route (the campaign-base route rejects even the locked fixture, A5/A6). USES PaymentChannelV1 follows the campaign schema-convention (<SourceDatumName>V1, as accepted CU-112 VestingDatumV1 / CU-017 EscrowDatumV1); I did not consult any concrete schema registry. CASE labels Micropayments/TearDown mirror the source constructor names, following the CU-017 precedent for LD-A4's sanctioned SELECT CASE shape. Reject-all posture is ABA-22 rung (b); both legs' owed policy and the net relation (reject-all) are stated in the artifact comment block for the senior reviewer.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-106-opshin-example-micropayments.abas:46:25 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

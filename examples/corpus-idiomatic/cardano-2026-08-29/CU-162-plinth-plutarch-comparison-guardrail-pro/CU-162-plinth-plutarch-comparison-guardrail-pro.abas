@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): proposing envelope + sorted merge-join + ParamValue predicates unobservable (ConstitutionSorted.hs:197-265); the surface refuses the projection below.
 ' unit-id: CU-162-plinth-plutarch-comparison-guardrail-pro
 ' corpus-row: CC-0162
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -5,11 +6,18 @@
 ' source-path: src/Constitution/Contracts/ConstitutionSorted.hs
 ' source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
 ' license: BSD-3-Clause
-' purpose: proposing (source validator has no spending purpose; the guardrail leg is recorded fail-closed on a spending shell)
+' purpose: proposing (the source validator's purpose lies outside spending; the guardrail leg is an unshipped REJECT record on a spending shell; nothing ships)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0162-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 96 (`DIM ProposalInputs AS Integer = Ctx.Inputs`);
+' the proposing-envelope and merge-join legs named there are unspellable
+' per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Constitution guardrail for governance proposals
 ' (seungheonoh/plinth-plutarch-comparison,
@@ -47,17 +55,17 @@
 '   nothing on withdrawals -- and every other action index errors
 '   (:265).
 '
-' None of that is expressible on this surface. Only
-' SPENDING CONTEXT is sanctioned and the source has no spending
-' purpose (ABA-20), so this contract is a fail-closed record of
-' the owed policy and must not be deployed in the source's place.
+' None of that is expressible on this surface. The source's purpose is proposing, not spending:
+' PROPOSING CONTEXT shells spell (probe ABA-20-proposing.abas), but the proposing envelope and governance-action dispatch exceed those pins (the script-info projection is unexposed, ABA-08),
+' so this file records the owed policy as unshipped REJECT records -- record only; nothing ships (see the
+' lane-99-r27 note above).
 ' The script-info projection that carries the proposing envelope
 ' and the governance action is unexposed (ABA-08), so the action
 ' dispatch (:250-265) is unobservable. The configuration rides in
 ' the script-argument position of the source's two-argument shape
 ' (the repo's own harness applies [config, ctx] directly,
 ' test/Constitution/Test/ConstitutionSorted.hs:232-239); the
-' source has no spending datum and no schema module resolves for
+' source defines no spending datum and no schema module resolves for
 ' the entry types, and a stand-in datum module would fabricate a
 ' construct with no source counterpart (ABA-03), so no USES and
 ' no DIM are declared (CU-060/CU-085/CU-086/CU-087 posture).
@@ -70,28 +78,26 @@
 ' redeemer constructors at all; its dispatch is on script info,
 ' so there is no SELECT CASE ladder to mirror (CU-060 posture).
 '
-' Net acceptance relation: this validator accepts nothing (empty
-' acceptance set; strictly stronger than the source on any shared
-' input, and exercised on a different purpose than the source's
-' proposing boundary). The source accepts a proposal when the
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than the
+' source's proposing boundary). The source accepts a proposal when the
 ' governance action is TreasuryWithdrawals -- unconditionally
 ' (:263) -- or a ParameterChange whose every changed parameter is
 ' covered by a configuration entry whose ParamValue validates the
 ' changed value; it refuses every other action index, every
 ' non-proposing invocation, and any uncovered or failing change.
-' The source's own unconditional withdrawals arm is a fail-open
-' leg of the source, not a license to accept here.
 
 CONTRACT FamilyConstitutionGuardrail
 TARGET PlutusV3
 
 VALIDATOR Guardrail
     SPENDING CONTEXT Ctx
+    DIM ProposalInputs AS Integer = Ctx.Inputs
 
     ' The guardrail policy -- the proposing envelope, the action
     ' dispatch, the sorted merge-join over the configuration, and
     ' the recursive ParamValue predicates -- is unspellable here;
-    ' nothing is authorized without it.
+    ' the REJECT below authorizes nothing without it (intended).
     REJECT "constitution guardrail cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

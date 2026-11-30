@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): element transitions need tx.inputs/outputs + mint (linked-list.ak); the surface refuses the projection below.
 ' unit-id: CU-088-linked-list
 ' corpus-row: CC-0088
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -30,6 +31,7 @@ TARGET PlutusV3
 
 VALIDATOR ElementSpend
     SPENDING CONTEXT Ctx
+    DIM TransitionInputs AS Integer = Ctx.Inputs
 
     ' The source library owes the following policy.
     '
@@ -75,34 +77,44 @@ VALIDATOR ElementSpend
     ' one or exactly two authentic elements and to locate the anchor
     ' by output reference.
     '
-    ' None of that is expressible on this surface. There is no
-    ' iteration or fold (ABA-13) for the input scanners; no
-    ' functions, parameters or higher-order callbacks (ABA-20) to
-    ' carry root_validator, additional_validations or the info
-    ' continuations; no generic types for Element<a, b> or the
-    ' ElementEval reader aliases; no context projection for inputs,
-    ' outputs, mint value, addresses, credentials, output references
-    ' or datums-in-context - only Ctx.Signers and Ctx.ValidityStart
-    ' are sanctioned (ABA-08); no bytearray, asset-name, Option or
-    ' Data-constructor values, so the node-namespace take/drop, the
-    ' key ordering and the Link decode are unspellable; no policy-id,
-    ' root-key or node-prefix constant spelling (FAM-2 open decision,
-    ' ABA-16); and no Data pattern match - bare SELECT CASE REDEEMER
-    ' is the only sanctioned constructor selection and the source
-    ' inspects no redeemer (ABA-12, ABA-20). The minting half of the
-    ' boundary has no endpoint here either: only SPENDING CONTEXT is
-    ' sanctioned (ABA-20).
+    ' None of that is rendered by this file. Input iteration refuses
+    ' (probe ABA-13-foreach-inputs.abas) and general per-output
+    ' decomposition refuses (probe ABA-13-foreach.abas) for the input
+    ' scanners; the bounded paid-to+SUM scan spells (probe
+    ' ABA-13-foreach-ok.abas) but cannot carry ledger-ordered scans.
+    ' Named FUNCTIONs spell (probe ABA-20-function-ok.abas) but
+    ' cannot carry the validator-valued parameters, continuations or
+    ' higher-order callbacks; no generic types for Element<a, b> or
+    ' the ElementEval reader aliases. Ctx.Signers, Ctx.ValidityStart
+    ' and Ctx.ValidityEnd spell (probe ABA-21-validity-end-fence.abas);
+    ' inputs, outputs, mint value, address, credential, output-reference
+    ' and datum-in-context projections refuse (probes
+    ' ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas). No bytearray,
+    ' asset-name, Option or Data-constructor values, so the
+    ' node-namespace take/drop, the key ordering and the Link decode
+    ' are unspellable; scalar key/bytes CONSTs spell (probes
+    ' ABA-16-const-key.abas, ABA-16-const-bytes.abas) but cannot wire
+    ' policy-id pins (FAM-2 open decision). Constructor selection,
+    ' scalar redeemer views and record-field reads spell (probes
+    ' ABA-08-redeemer-key-view.abas, ABA-08-redeemer-field.abas), and
+    ' the source inspects no redeemer so no redeemer gap is recorded.
+    ' The minting half of the
+' boundary has no endpoint rendered in this file beyond MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary):
+' MINTING CONTEXT validators spell and evaluate on this surface.
     '
     ' The source's checks are expect-based aborts on both halves of
-    ' the boundary. This validator therefore fails closed rather
-    ' than accept a list transition whose structural proof is owed
-    ' to the unrenderable mint policy (ABA-22(b)).
+    ' the boundary (recorded source policy, not shipped behavior).
     '
-    ' Net acceptance relation: the artifact accepts no spends at
-    ' all - it is strictly stronger (accepts strictly fewer
-    ' transactions) than any correctly wired spend script embedding
-    ' the module's helpers, which do accept well-formed structural
-    ' spends and continuations.
+    ' The module's helpers accept well-formed structural spends and
+    ' continuations (recorded source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 34. Needs
+    ' source guard per line-1 comment: element transitions over
+    ' tx.inputs/outputs plus mint remain unproven here, so no spend is
+    ' authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
     REJECT "linked-list structural transition cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

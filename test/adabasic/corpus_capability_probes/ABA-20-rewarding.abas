@@ -1,0 +1,17 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: lane-authored r32 B8 (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. REWARDING CONTEXT + WITH PAYLOAD + REWARD_PAYS_TO_KEY compiles; only the delegated-policy legs are missing.
+CONTRACT RewProbe
+TARGET PlutusV3
+TYPE RewPayload AS RECORD
+  RewardKey AS PaymentKeyHash
+END TYPE
+VALIDATOR V
+    REWARDING CONTEXT Ctx
+    WITH PAYLOAD AS RewPayload
+        REQUIRE REWARD_PAYS_TO_KEY(RewardKey)
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT

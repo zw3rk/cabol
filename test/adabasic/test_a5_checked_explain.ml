@@ -401,7 +401,8 @@ let test_manual_core_seam _ =
   in
   let output_binding =
     { A.Basic_core.declared_name = "Output"; typ = A.Basic_core.TxOutput;
-      kind = A.Basic_core.Loop_variable; span }
+      kind = A.Basic_core.Loop_variable; span;
+      origin = A.Basic_core.Origin_dynamic }
   in
   let iterable =
     { A.Basic_core.node =
@@ -419,7 +420,7 @@ let test_manual_core_seam _ =
         [ { A.Basic_core.id = 0; span;
             node = A.Basic_core.Bind
               ({ declared_name = "Value"; typ = A.Basic_core.Integer;
-                 kind = A.Basic_core.Let; span }, positive) };
+                 kind = A.Basic_core.Let; span; origin = A.Basic_core.Origin_dynamic }, positive) };
           { A.Basic_core.id = 1; span;
             node = A.Basic_core.For_each (output_binding, iterable, []) } ];
       span }

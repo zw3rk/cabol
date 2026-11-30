@@ -8,6 +8,12 @@
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r32 B5): the unit ships no artifact. `adabasic check`
+  and `adabasic compile` (default and -O1) refuse with the ledger diagnostic
+  ([ABAS-E2279] at the DIM line: the encoder tag 1441327542 has no checked
+  lowering); no artifact is written.
+- (r30-r31 PARTIAL record withdrawn: the tag-0 twin's parsed-clean state and
+  battery evidence below are history, not current claims.)
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
 - exit: 0
 - mechanical state: parsed-clean

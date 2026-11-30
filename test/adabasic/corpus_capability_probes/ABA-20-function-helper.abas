@@ -1,0 +1,19 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n22-cu112-function-helper.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Helper FUNCTION over Ctx projections passed as arguments compiles.
+' r31 probe: CU-112 LIM bullet 1 - helper FUNCTIONs over Ctx projections passed as arguments
+CONTRACT N22
+TARGET PlutusV3
+USES VestingParamsV1
+FUNCTION DeadlineReached(Start AS PosixTime, Deadline AS PosixTime) AS Boolean
+    RETURN Start >= Deadline
+END FUNCTION
+VALIDATOR Vesting
+    SPENDING CONTEXT Ctx
+    DIM Params AS VestingParams = Ctx.Datum
+    REQUIRE Params.Beneficiary IN Ctx.Signers
+    REQUIRE DeadlineReached(Ctx.ValidityStart, Params.Deadline)
+    ACCEPT
+END VALIDATOR
+END CONTRACT

@@ -6,20 +6,32 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- All three redeemer arms fail closed (ABA-22 rung b): every source accept path is guarded by value/input legs this surface cannot express, so the artifact accepts no spends - strictly stronger than source (net relation stated in artifact comments).
-- No transaction input/output/value access on locked surface: repayment legs (Cancel traces 2-6, :91-105), beneficiary payout (:122), treasury fee equality (:125) untranslated; folded into per-arm REJECTs.
-- Iteration gap (ABA-13): inputs.any (:71), inputs.find (:79-82), inputs.filter + fold (:108-115), txOutIds.any (:109-112) have no locked loop construct.
-- Function/arithmetic/constants gap (ABA-20): getServiceFeeAmnt (:41-49) incl. minServiceFeePercent=3 / minServiceFeeLovelace=3000000 and the 2000000 floor (:93) untranslatable; no CONST spelling exists (FAM-2 open decision).
+- Datum wire shape (lane 99 r29 B3): the source struct Datum (EscrowContract.hl:5-14, eight fields) decodes on-chain as a List (Helios unListData field getters); the Constr-2-field EscrowDatumV1 assumption ([contributor, deadline]) is wrong-kind as well as wrong-arity. The unit stays refused at the unknown Helios field ([ABAS-E2218] at CU-210-helios-escrow.abas:109:33, pinned by WP2); do not "fix" with a Constr re-decode, which would accept Constr datums the source rejects and reject every List datum the source accepts.
+- All three redeemer arms fail closed (ABA-22 rung b): every source accept path is guarded by value/input legs this surface cannot express, so the text would reject every spend (unreached -- refuses at :109:33, no
+artifact ships) - strictly stronger than source (net relation stated in artifact
+comments).
+- No transaction input/output field access on the locked surface (probes ABA-08-ctx-outputs.abas, ABA-08-ctx-inputs.abas refuse the fields); value only via the asset thresholds that spell per probe ABA-20-value-predicate.abas: repayment legs (Cancel traces 2-6, :91-105), beneficiary payout (:122), treasury fee equality (:125) untranslated; folded into per-arm REJECTs.
+- Iteration gap (ABA-13): inputs.any (:71), inputs.find (:79-82), inputs.filter + fold (:108-115), txOutIds.any (:109-112) need a general per-output scan; bounded sanctioned-body loops spell (probe
+ABA-13-foreach-ok.abas) but not over these operands.
+- Function/arithmetic/constants gap (ABA-20): getServiceFeeAmnt (:41-49) incl. minServiceFeePercent=3 / minServiceFeeLovelace=3000000 and the 2000000 floor (:93) untranslatable over unreadable operands (named FUNCTIONs, Int arithmetic and
+CONST literals spell -- probes ABA-20-function-ok.abas, ABA-20-let-arith.abas,
+ABA-16-const-bytes.abas -- but only for spellable operands, per the FAM-2 open
+decision on instance-decided values).
 - Cancel-window containment (:78,:86) unexpressed: Helios TimeRange::new/contains inclusivity not locally verifiable (ABA-21 requires helper-pinned ground); folded into the Cancel REJECT, datum window bounds readable but unused.
-- Redeemer payload binding gap (ABA-20): Cancel{txId,utxoIdx} and Complete{txOutIds} payloads unbindable; only bare REDEEMER selection spelled.
-- Treasury signer (:129) unexpressed: TREASURY_PKH is a hard-coded ByteArray constant with no sanctioned key-hash literal (ABA-16/FAM-2); datum relocation would change the trust model, so recorded as gap per ABA-24(3).
-- Recycle one-year fence (:131) unexpressed: Time + Duration arithmetic (Duration::new(1000*60*60*24*365), :72) has no locked spelling.
-- Beta-tester-token detection (:35,:51-53,:71) unexpressed: needs input-value MPS predicate + iteration; only affects the inexpressible fee legs.
-- Cancel party-signer dispatch (:87,:98,:100) not spelled as control flow: every dispatch leaf guards inexpressible legs, so the branch structure is disclosed in comments only, not as dead IF/ELSE.
-- now = tx.time_range.start (:70) mapped to Ctx.ValidityStart per LD-A3; infinite/malformed lower bounds reject at evaluation here - a fail-closed corner relative to the source.
+- Redeemer payload binding gap (ABA-20): Cancel{txId,utxoIdx} and Complete{txOutIds} payloads unbindable (scalar key/time views spell in REQUIRE positions, probe
+ABA-08-redeemer-key-view.abas, but not record payloads); only bare REDEEMER
+selection spelled for these shapes.
+- Treasury signer (:129) unexpressed: TREASURY_PKH is a hard-coded ByteArray constant (key-hash CONSTs spell, probe
+ABA-20-keyhash-eq.abas, but baking this instance key is a trust-model change per
+ABA-16/FAM-2); datum relocation would change the trust model, so recorded as gap per ABA-24(3).
+- Recycle one-year fence (:131) unexpressed: Time + Duration arithmetic (Duration::new(1000*60*60*24*365), :72) has no locked spelling beyond Int arithmetic in legacy SELECT bodies (ABA-20-let-arith).
+- Beta-tester-token detection (:35,:51-53,:71) unexpressed: needs input-value MPS predicate + iteration; only affects the fee legs inexpressible beyond the attested threshold predicates that spell per probe ABA-20-value-predicate.abas.
+- Cancel party-signer dispatch (:87,:98,:100) not spelled as control flow: every dispatch leaf guards legs inexpressible on the input/value side (ABA-08-ctx-inputs, ABA-08-ctx-outputs), so the branch structure is disclosed in comments only, not as dead IF/ELSE.
+- now = tx.time_range.start (:70) mapped to Ctx.ValidityStart per LD-A3; infinite/malformed lower bounds would reject at evaluation here (unreached record -- refuses at :109:33, no
+artifact ships) - a fail-closed corner relative to the source.
 - Datum fields re-spelled PascalCase (BeneficiaryPkh, ..., PaymentTokens) per ABA-17 in the EscrowDatumV1 schema; PaymentTokens is carried by the decode but unread by policy, exactly as in the source main.
 
-Lane uncertainties for the reviewer: Helios pinned-version semantics of tx.time_range.start and TimeRange::new/contains (open vs closed bounds) are not locally verifiable - no Helios compiler exists in the corpus; the two kept fences use the source's own strict > operators so only the now->ValidityStart effective-bound mapping (LD-A3) is load-bearing. getServiceFeeAmnt's third arm reads lovelacePayout * (minServiceFeePercent / 100) (:47); under integer division that appears to compute payout * 0 = 0 (likely upstream bug) - the fee legs are inexpressible here either way, but the controller may want the quirk in the unit dossier. Parse route NOT run (ask forbids parsers/compilers): artifact verifies per checklist A5/A6 accepted-pending-route, controller-owned; USES EscrowDatumV1 module naming follows the CU-017/CU-208 sibling convention.
+Lane uncertainties for the reviewer: Helios pinned-version semantics of tx.time_range.start and TimeRange::new/contains (open vs closed bounds) are not locally verifiable - no Helios compiler exists in the corpus; the two kept fences use the source's own strict > operators so only the now->ValidityStart effective-bound mapping (LD-A3) is load-bearing. getServiceFeeAmnt's third arm reads lovelacePayout * (minServiceFeePercent / 100) (:47); under integer division that appears to compute payout * 0 = 0 (likely upstream bug) - the fee legs are inexpressible here either way (at-least value predicates spell per probe ABA-20-value-predicate.abas, but fee-amount arithmetic does not), but the controller may want the quirk in the unit dossier. Parse route NOT run (ask forbids parsers/compilers): artifact verifies per checklist A5/A6 accepted-pending-route, controller-owned; USES EscrowDatumV1 module naming follows the CU-017/CU-208 sibling convention.
 
 ## cabol
 

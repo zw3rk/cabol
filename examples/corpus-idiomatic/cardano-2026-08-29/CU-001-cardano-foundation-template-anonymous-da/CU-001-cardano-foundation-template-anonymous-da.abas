@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): reveal needs own-input lookup, single-token value check, signer scan + blake2b_256 of pkh||nonce (anonymous-data.ak:40-62); the surface refuses the projection below.
 ' unit-id: CU-001-cardano-foundation-template-anonymous-da
 ' corpus-row: CC-0001
 ' source-repo: cardano-foundation/cardano-templates
@@ -24,14 +25,18 @@
 ' pkh concatenated with the nonce redeemer; the datum is ignored.
 '
 ' Only the spending (reveal) half has a boundary on this surface:
-' the locked grammar sanctions SPENDING CONTEXT alone, so the
-' mint/commit policy cannot be written here at all.
+' SPENDING CONTEXT is one of several sanctioned purpose shells (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the
+' mint/commit policy is not expressible as a full leg here (the commit output/datum pins need ABA-08-ctx-outputs.abas access).
 
 CONTRACT FamilyAnonymousData
 TARGET PlutusV3
 
 VALIDATOR Reveal
     SPENDING CONTEXT Ctx
+    DIM RevealInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 36 above;
+    ' the reveal-projection gap needs a source guard per the line-1 comment.
     ' The reveal policy owes: (1) own-input lookup by output
     ' reference; (2) the spent input's value holding exactly one
     ' non-ada token of quantity 1, whose asset name is taken as the
@@ -40,11 +45,11 @@ VALIDATOR Reveal
     ' signer pkh with blake2b_256(pkh || nonce) equal to the
     ' committed id, scanned over the transaction's signatories.
     ' None is expressible here: no own-input or value/token
-    ' projection, no typed redeemer binding, no iteration over
+' projection and no typed redeemer binding (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, but record-field binding does not); no signer-set iteration over
     ' Ctx.Signers, no byte concatenation, and no blake2b-256
-    ' hashing. Accepting an unverifiable reveal would let any
-    ' spender claim any commitment, so the reveal path fails
-    ' closed.
+    ' hashing. As written the reveal path ends in REJECT, but the unit
+    ' ships nothing (see the gap note at the DIM above), so no fail-closed
+    ' posture is deployed.
     REJECT "anonymous-data reveal cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

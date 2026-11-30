@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): exampleConsumer needs ref-input value/datum/map legs (Plutus.hs:608-682); the surface refuses the projection below.
 ' unit-id: CU-159-cardano-open-oracle-protocol
 ' corpus-row: CC-0159
 ' source-repo: mlabs-haskell/cardano-open-oracle-protocol
@@ -10,6 +11,13 @@
 ' date: 2026-09-29
 ' lane: w5-cu-159-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 144 (`DIM OracleInputs AS Integer = Ctx.Inputs`);
+' the reference-input value/datum/map legs named there are unspellable
+' per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Cardano Open Oracle Protocol (COOP) -- the pinned module
 ' coop-plutus/src/Coop/Plutus.hs is the on-chain core of the
@@ -99,17 +107,19 @@
 ' reference-input access or list-head selection, no value or
 ' currency predicate (ABA-20), no reference-output datum decode,
 ' no map lookup or Data-shape inspection, no iteration (ABA-13),
-' no bytestring/hash values or literal spelling for byte strings,
-' currency symbols or token names (FAM-2, ABA-16), and no crypto
-' predicates (blake2b_256 is pre-lock). The subject exercises all
-' of these; the companions additionally need input/output/mint
+' ByteString literals spell (ABA-16-const-bytes.abas), but hash predicates, map lookup
+' and Data-shape inspection do not; currency symbols and token names carry no
+' predicate-usable literal spelling (FAM-2, ABA-16-const-key.abas). The only hashing
+' predicate on the surface is SHA2_256_EQ; the blake2b_256 seal checks are
+' inexpressible, with no broader hash support beyond the SHA2 shape that spells per probe ABA-20-sha2-ok.abas. The subject
+' exercises all of these; the companions additionally need input/output/mint
 ' access and address equality.
 '
-' The trustedCs parameter is deployment-time configuration: the
-' surface has no parameter construct and no sanctioned
-' constant-literal spelling (FAM-2, ABA-16), and relocating it
-' into a spender-supplied datum would move trusted-oracle
-' selection into transaction data, changing the policy (ABA-24);
+' The trustedCs parameter is deployment-time configuration, recorded here rather
+' than spelled (a ByteString CONST spells the bytes per ABA-16-const-bytes.abas but
+' cannot select the trusted oracle); relocating it into a spender-supplied datum
+' would move trusted-oracle selection into transaction data, changing the policy
+' (ABA-24);
 ' it is recorded, not relocated (CU-064/CU-060/CU-227 precedent).
 ' No USES module is declared and no DIM is written: the source
 ' binds its spent datum and redeemer unused (:610), and the
@@ -119,28 +129,25 @@
 ' posture).
 '
 ' The source's checks are expect-based gates: every one aborts the
-' transaction on failure. This validator therefore fails closed
-' rather than authorize consuming an unauthenticated oracle
-' payload (ABA-22 rung b).
+' transaction on failure (intended record; nothing ships -- see the
+' lane-99-r27 note above).
 '
-' Net acceptance relation: this validator accepts nothing (empty
-' acceptance set; strictly stronger than the source on any shared
-' input). The source accepts a spending execution when the
+' Net acceptance relation: the source accepts a spending execution when the
 ' transaction's first reference input carries the trusted oracle's
 ' currency symbol and its datum decodes to an FsDatum whose fd'fs
 ' map asserts all nine recorded payload shapes; the five companion
-' scripts' acceptance conditions are as mapped above, and none is
-' rendered on this surface.
+' scripts' acceptance conditions are as mapped above.
 
 CONTRACT FamilyOpenOracle
 TARGET PlutusV3
 
 VALIDATOR Consumer
     SPENDING CONTEXT Ctx
+    DIM OracleInputs AS Integer = Ctx.Inputs
 
     ' Every leg of the oracle-authentication policy documented
-    ' above is unspellable here; nothing is authorized without
-    ' them.
+    ' above is unspellable here; the REJECT below authorizes nothing
+    ' without them (intended record).
     REJECT "fact statement consumption cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

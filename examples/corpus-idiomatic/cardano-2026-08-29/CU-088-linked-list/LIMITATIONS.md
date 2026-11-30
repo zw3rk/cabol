@@ -46,11 +46,13 @@ Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting
 
 ## adabasic
 
-- Minting-policy half unrenderable: only SPENDING CONTEXT sanctioned (ABA-20); the source's authentication boundary (init/deinit/insert/remove/fold mint branches) has no endpoint here — spend side rendered, mint side disclosed, no swap.
-- Whole policy inexpressible on this surface -> fail-closed single REJECT (ABA-22(b)); net acceptance relation: artifact accepts no spends, strictly stronger than any correctly wired spend script embedding the module's helpers.
-- No iteration/fold (ABA-13): validate_singular_authentic_input (:1552) and validate_dual_authentic_inputs (:1627) ledger-order scans unspellable.
-- No functions/parameters/higher-order callbacks/generic types (ABA-20): root_validator, additional_validations and info continuations, and Element<a,b>/ElementEval readers unrepresentable.
-- No context projections beyond Ctx.Signers/Ctx.ValidityStart (ABA-08): inputs, outputs, mint value, addresses, credentials, output references, contextual datums unspellable.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 34 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is element transitions over tx.inputs/outputs + mint per the header.
+- Minting-policy half unrendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm; the source's authentication boundary (init/deinit/insert/remove/fold mint branches) has no endpoint here — spend side rendered, mint side disclosed, no swap.
+- Recorded gap (ABA-22(b)): whole policy inexpressible on this surface; the single REJECT sits below the check refusal (unreached; line 34) and the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it.
+- Iteration/fold gap: validate_singular_authentic_input (:1552) and validate_dual_authentic_inputs (:1627) ledger-order scans need general iteration (refuses per probe ABA-13-foreach.abas) and folds (recursion refuses per probe ABA-20-recursion.abas); the bounded paid-to+SUM scan spells (probe ABA-13-foreach-ok.abas) but cannot carry ledger-order scans.
+- Named FUNCTIONs spell (probe ABA-20-function-ok.abas) but cannot carry root_validator, additional_validations, info continuations or higher-order callbacks; generic Element<a,b>/ElementEval readers have no spelling.
+- Context projections: Ctx.Signers, Ctx.ValidityStart and Ctx.ValidityEnd spell (probe ABA-21-validity-end-fence.abas); inputs, outputs, mint value, addresses, credentials, output references and contextual datums refuse (probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas, ABA-08-ctx-withdrawals.abas).
 - No bytearray/asset-name/Option/Data-constructor values: node-namespace take/drop, key_fits_between ordering, Link decode, Root/Node datum match unspellable; SELECT CASE REDEEMER not applicable (source inspects no redeemer) (ABA-12).
 - No constant-literal spelling for list policy id, root key, node prefix (FAM-2 open decision, ABA-16).
 - No USES module: source defines no concrete application datum schema (Element is generic in raw Data) — follows CU-084/CU-086/CU-087 same-repo precedent (ABA-03).

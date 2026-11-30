@@ -138,7 +138,7 @@ let make_reader taken base (sample : Core.expr) =
   let declared_name = pick_name taken base in
   ( String_set.add (key declared_name) taken,
     { Core.declared_name; typ = sample.Core.typ; kind = Core.Parameter;
-      span = sample.Core.span } )
+      span = sample.Core.span; origin = Core.Origin_dynamic } )
 
 (* Rewrite one body: splice DATUM blocks, point context reads at the
    generated reader names, and record which decoders must run. Raises
@@ -361,6 +361,16 @@ let lower_to_input
                   Pure.enum_index = Pure.enum_index_of contract }
               in
               let span = validator.Core.span in
+              (* Lane 99 r32 B1 (controller correction of r31 C1):
+                 the locked AdaBasic contract says "Nothing, a
+                 malformed datum ... rejects at the DIM statement", so
+                 the typed datum DIM decodes eagerly with its
+                 full-shape check (presence, tag, arity) before policy
+                 execution, and the redeemer tag/int/bytes views decode
+                 eagerly too. ONLY the optional validity lower bound
+                 (which may be infinite) decodes per use via
+                 [lower_reader] below, so a NegInf lower bound rejects
+                 only on paths that evaluate the read (CU-117 class). *)
               let with_datum decoded body_of =
                 match needs.datum with
                 | None -> body_of []
@@ -376,6 +386,14 @@ let lower_to_input
                       ~record
                       ~body:body_of
               in
+              let lazy_reader flag
+                  (binding : Core.binding option)
+                  (run : (Cps.var -> Cps.term) -> Cps.term) =
+                match flag, binding with
+                | true, Some binding ->
+                    [ (key binding.Core.declared_name, run) ]
+                | _ -> []
+              in
               let with_signers decoded body_of =
                 if needs.signers then
                   Decode.with_signers ~policy:check_policy supply span
@@ -384,13 +402,13 @@ let lower_to_input
                     ~body:body_of
                 else body_of ""
               in
-              let with_lower decoded body_of =
-                if needs.validity_start then
-                  Decode.with_validity_lower ~policy:check_policy supply span
-                    ~txinfo_fields:decoded.Decode.txinfo_fields
-                    ~range_tail:decoded.Decode.txinfo_range_tail
-                    ~body:body_of
-                else body_of ""
+              let lower_reader decoded =
+                lazy_reader needs.validity_start start_binding (fun k ->
+                    Decode.with_validity_lower ~policy:check_policy supply
+                      span
+                      ~txinfo_fields:decoded.Decode.txinfo_fields
+                      ~range_tail:decoded.Decode.txinfo_range_tail
+                      ~body:k)
               in
               let with_upper decoded body_of =
                 if needs.validity_end then
@@ -400,12 +418,6 @@ let lower_to_input
                     ~body:body_of
                 else body_of "" ""
               in
-              let with_redeemer decoded body_of =
-                if needs.redeemer then
-                  Decode.with_redeemer_tag ~policy:check_policy supply span
-                    ~redeemer:decoded.Decode.redeemer ~body:body_of
-                else body_of ""
-              in
               (* Lane 89 r2: the redeemer value views and the script field
                  projections bind from the already-decoded context with
                  the same raw projections the residual routes use. The
@@ -413,6 +425,12 @@ let lower_to_input
                  checker gates them to SPENDING (ref) and MINTING
                  (policy), so a missing field list here is a lowering
                  defect, refused located rather than crashing. *)
+              let with_redeemer decoded body_of =
+                if needs.redeemer then
+                  Decode.with_redeemer_tag ~policy:check_policy supply span
+                    ~redeemer:decoded.Decode.redeemer ~body:body_of
+                else body_of ""
+              in
               let with_redeemer_int decoded body_of =
                 if needs.redeemer_int then
                   Decode.with_redeemer_int supply span
@@ -454,85 +472,88 @@ let lower_to_input
                   ~purpose:validator.Core.purpose ~ctx_var:"ctx"
                   ~check_payload:true
                   ~body:(fun decoded ->
+                    (* Lane 99 r32 B1: datum and redeemer views decode
+                       eagerly above; only the validity lower bound
+                       stays a per-use reader (CU-117: infinite bound
+                       faults only where evaluated). *)
+                    let readers =
+                      List.fold_left
+                        (fun map (name, run) ->
+                          Pure.String_map.add name run map)
+                        Pure.String_map.empty
+                        (lower_reader decoded)
+                    in
                     with_datum decoded (fun field_vars ->
                         with_signers decoded (fun signers_var ->
-                            with_lower decoded (fun start_var ->
-                                with_upper decoded (fun end_value end_infinite ->
-                                    with_redeemer decoded (fun tag_var ->
-                                    with_redeemer_int decoded (fun rint_var ->
-                                    with_redeemer_bytes decoded (fun rbytes_var ->
-                                    with_ref_id decoded (fun ref_id_var ->
-                                    with_policy decoded (fun policy_var ->
-                                    let vars =
-                                      List.fold_left
-                                        (fun vars (field_name, var) ->
-                                          Pure.String_map.add (key field_name)
-                                            (Pure.Assigned var) vars)
-                                        Pure.empty_env.Pure.vars field_vars
-                                    in
-                                    let vars, signers =
-                                      match signers_binding with
-                                      | None -> (vars, None)
-                                      | Some binding ->
-                                          ( Pure.String_map.add
-                                              (key binding.Core.declared_name)
-                                              (Pure.Assigned signers_var) vars,
-                                            Some signers_var )
-                                    in
-                                    let vars =
-                                      match start_binding with
-                                      | None -> vars
-                                      | Some binding ->
-                                          Pure.String_map.add
-                                            (key binding.Core.declared_name)
-                                            (Pure.Assigned start_var) vars
-                                    in
-                                    let vars =
-                                      match tag_binding with
-                                      | None -> vars
-                                      | Some binding ->
-                                          Pure.String_map.add
-                                            (key binding.Core.declared_name)
-                                            (Pure.Assigned tag_var) vars
-                                    in
-                                    let add_reader vars
-                                        (binding : Core.binding option) var =
-                                      match binding with
-                                      | None -> vars
-                                      | Some binding ->
-                                          Pure.String_map.add
-                                            (key binding.Core.declared_name)
-                                            (Pure.Assigned var) vars
-                                    in
-                                    let vars =
-                                      add_reader vars rint_binding rint_var
-                                      |> (fun vars ->
-                                           add_reader vars rbytes_binding
-                                             rbytes_var)
-                                      |> (fun vars ->
-                                           add_reader vars ref_id_binding
-                                             ref_id_var)
-                                      |> (fun vars ->
-                                           add_reader vars policy_binding
-                                             policy_var)
-                                    in
-                                    let env =
-                                      { Pure.vars = vars;
-                                        Pure.signers = signers;
-                                        Pure.validity_end =
-                                          (if needs.validity_end then
-                                             Some (end_value, end_infinite)
-                                           else None) }
-                                    in
-                                    let _, falls, mk_body =
-                                      Pure.lower_block info env body
-                                    in
-                                    if falls then
-                                      raise (Falls_through span)
-                                    else
-                                      mk_body
-                                        (Builder.unit
-                                           (Runtime.builder_span span))))))))))))
+                            with_upper decoded (fun end_value end_infinite ->
+                                with_redeemer decoded (fun tag_var ->
+                                with_redeemer_int decoded (fun rint_var ->
+                                with_redeemer_bytes decoded (fun rbytes_var ->
+                                with_ref_id decoded (fun ref_id_var ->
+                                with_policy decoded (fun policy_var ->
+                                let vars =
+                                  List.fold_left
+                                    (fun vars (field_name, var) ->
+                                      Pure.String_map.add (key field_name)
+                                        (Pure.Assigned var) vars)
+                                    Pure.empty_env.Pure.vars field_vars
+                                in
+                                let vars, signers =
+                                  match signers_binding with
+                                  | None -> (vars, None)
+                                  | Some binding ->
+                                      ( Pure.String_map.add
+                                          (key binding.Core.declared_name)
+                                          (Pure.Assigned signers_var) vars,
+                                        Some signers_var )
+                                in
+                                let vars =
+                                  match tag_binding with
+                                  | None -> vars
+                                  | Some binding ->
+                                      Pure.String_map.add
+                                        (key binding.Core.declared_name)
+                                        (Pure.Assigned tag_var) vars
+                                in
+                                let add_reader vars
+                                    (binding : Core.binding option) var =
+                                  match binding with
+                                  | None -> vars
+                                  | Some binding ->
+                                      Pure.String_map.add
+                                        (key binding.Core.declared_name)
+                                        (Pure.Assigned var) vars
+                                in
+                                let vars =
+                                  add_reader vars rint_binding rint_var
+                                  |> (fun vars ->
+                                       add_reader vars rbytes_binding
+                                         rbytes_var)
+                                  |> (fun vars ->
+                                       add_reader vars ref_id_binding
+                                         ref_id_var)
+                                  |> (fun vars ->
+                                       add_reader vars policy_binding
+                                         policy_var)
+                                in
+                                let env =
+                                  { Pure.vars = vars;
+                                    Pure.signers = signers;
+                                    Pure.validity_end =
+                                      (if needs.validity_end then
+                                         Some (end_value, end_infinite)
+                                       else None);
+                                    Pure.readers = readers }
+                                in
+                                let _, falls, mk_body =
+                                  Pure.lower_block info env body
+                                in
+                                if falls then
+                                  raise (Falls_through span)
+                                else
+                                  mk_body
+                                    (Builder.unit
+                                       (Runtime.builder_span span)))))))))))
               in
               let program =
                 Builder.program ~name:contract.Core.name ~params:[ "ctx" ]
@@ -578,10 +599,54 @@ let try_compile_with ?requested_optimization
           lower_to_input ~check_policy ~output_file ~filename ~source contract
             validator
         with
-        | input ->
-            Compiled
-              (Compile.compile_from_cps ?requested_optimization
-                 (backend_config ()) input)
+        | input -> (
+            let outcome =
+              Compile.compile_from_cps ?requested_optimization
+                (backend_config ()) input
+            in
+            (* Lane 99 r25 (controller ruling under ADDENDUM 15): the R2
+               always-accept warning — the same code and text as the R1
+               [ABAS-W2406]. It fires exactly when the validator is
+               purpose-agnostic ([Core.Any]) and the body is
+               unconditionally accepting (the [Pure.statement_accept_only]
+               analysis: no REQUIRE and no REJECT on any path, every
+               bound/tested/scrutinized expression total): the checker
+               refuses every context read under ANY, so such a body
+               inspects ctx only through the envelope decode, and the
+               lowered script accepts every well-formed ledger
+               transaction. Purposeful validators never carry [Core.Any];
+               guarded R2 bodies carry a REQUIRE or REJECT and stay
+               silent. Artifacts and exit status are untouched (a Warning
+               never trips [Cabol_backend.Diagnostic.has_error]), at every
+               -O level. *)
+            let functions =
+              List.fold_left
+                (fun map (definition : Core.function_definition) ->
+                  Pure.String_map.add
+                    (Pure.key definition.Core.signature.Core.name)
+                    definition.Core.body map)
+                Pure.String_map.empty contract.Core.functions
+            in
+            if
+              validator.Core.purpose = Some Core.Any
+              && List.for_all
+                   (Pure.statement_accept_only functions [])
+                   validator.Core.body
+            then
+              let warning =
+                Cabol_backend.Diagnostic.warning ~code:Pure.r1_warning_code
+                  ~message:Pure.r1_warning_text
+                  ~primary:(Runtime.builder_span validator.Core.span)
+                  ~origin:Cabol_backend.Diagnostic.Lowering
+                  ~language_id:"adabasic" ()
+              in
+              Compiled
+                {
+                  outcome with
+                  Compile.diagnostics =
+                    outcome.Compile.diagnostics @ [ warning ];
+                }
+            else Compiled outcome)
         | exception Decline -> Not_applicable
         | exception Pure.Unlowered _ -> Not_applicable
         | exception Falls_through span ->

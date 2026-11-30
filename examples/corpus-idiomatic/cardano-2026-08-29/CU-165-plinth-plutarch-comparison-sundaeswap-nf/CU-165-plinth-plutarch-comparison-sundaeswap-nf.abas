@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): settings/treasury multisig + continuation-output/datum/value envelope unspellable (Settings.hs:198-288); the surface refuses the projection below.
 ' unit-id: CU-165-plinth-plutarch-comparison-sundaeswap-nf
 ' corpus-row: CC-0165
 ' source-repo: https://github.com/seungheonoh/plinth-plutarch-comparison
@@ -10,6 +11,13 @@
 ' date: 2026-09-30
 ' lane: w7-cu-0165-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 160 (`DIM SettingsInputs AS Integer = Ctx.Inputs`);
+' the settings/treasury multisig and continuation-output/datum/value legs
+' named there are unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' The SundaeSwap-style protocol settings contract of the
 ' seungheonoh/plinth-plutarch-comparison repo (the Plutarch side of
@@ -85,7 +93,7 @@
 ' datum (pfindSettingsOutput :360-380, payload unused :372). This
 ' is the one-shot bootstrap that threads the settings NFT.
 '
-' Only SPENDING CONTEXT is sanctioned on this surface (ABA-20), so
+' MINTING CONTEXT shells spell on this surface (probe ABA-20-minting-own.abas), but the owed mint legs exceed those pins, so
 ' the artifact is built as spending and the whole minting half is a
 ' recorded capability gap, not a rewrite; this validator is not
 ' deployable as the minting policy's replacement (CU-052, CU-113,
@@ -112,33 +120,30 @@
 ' mapping is spelled.
 '
 ' The script parameter bootUtxo (:408-409) is recorded, not
-' relocated: there is no parameter construct, no decoded datum
+' relocated: there is no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas; no decoded datum
 ' position to receive it (no USES/DIM below), no sanctioned
 ' constant-literal spelling (ABA-16, FAM-2), and its only consumer
-' sits in the inexpressible minting arm (CU-161, CU-150, CU-062
+' sits in the minting arm unrendered beyond MINTING CONTEXT inspection (ABA-20-minting-own.abas) (CU-161, CU-150, CU-062
 ' precedent). No USES module and no DIM: the spending datum type is
 ' real but lives in the same-commit sibling module, no schema
 ' module resolves at this campaign base, and since every leg below
-' fails closed nothing reads the datum as a typed record; the
-' source's missing-datum error (PDNothing -> perror, :418) is
-' subsumed by the empty acceptance set (CU-062, CU-142, CU-150
-' precedent). The CASE labels below are the source's own redeemer
+' is an unshipped REJECT record (record only) nothing reads the datum
+' as a typed record; the source's missing-datum error (PDNothing ->
+' perror, :418) has no checker to reach it (the file is refused at the (probe ABA-03-bare-datum.abas)
+' DIM; CU-062, CU-142, CU-150 precedent). The CASE labels below are the source's own redeemer
 ' constructor names in LD-A4's bare SELECT CASE shape (ABA-12,
 ' CU-052 posture); the source's match over PSettingsRedeemer is
 ' total, and the explicit CASE ELSE records that totality (LD-A4).
 '
-' Net acceptance relation vs the source: this validator accepts
-' nothing. The source accepts a spending invocation when the
+' Net acceptance relation vs the source (intended record; nothing ships --
+' see the lane-99-r27 note above; minting half unexercised on this surface,
+' different purpose). The source accepts a spending invocation when the
 ' envelope holds - the first output sits at the script's own
 ' address, the value is unchanged outside the lovelace column, the
 ' mint is empty - and the redeemer's admin multisig is satisfied by
 ' signatures, validity range and withdrawals with the owed fields
 ' unchanged; or a minting invocation that bootstraps exactly one
-' "settings" token from bootUtxo into a settings-script output. The
-' artifact is strictly stronger than the source on any shared
-' spending input (fail-closed rather than manufacture an accept),
-' and the minting half is not exercised at all on this surface
-' (different purpose).
+' "settings" token from bootUtxo into a settings-script output.
 
 CONTRACT FamilySettings
 TARGET PlutusV3
@@ -152,6 +157,7 @@ TYPE TreasuryAdminUpdate AS CONSTR 1 ()
 
 VALIDATOR Settings
     SPENDING CONTEXT Ctx
+    DIM SettingsInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE SettingsAdminUpdate

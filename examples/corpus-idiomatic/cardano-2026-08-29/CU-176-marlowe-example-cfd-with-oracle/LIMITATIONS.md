@@ -31,15 +31,17 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids buil
 
 ## adabasic
 
-- All four redeemer arms fail closed — the artifact accepts nothing; net acceptance relation (strictly stronger, rejects strictly more) recorded in the artifact.
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 191 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM MarginDeposits AS Integer = Ctx.Inputs); the gap is margin deposits and oracle choices (input scan) per the line-1 header guard.
+- All four redeemer arms below are REJECT records. The source conditionally accepts the scenario's input events at their stages (record, not a claim). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
 - Role-token authorization and stage discrimination: no role construct on the surface, stage state rides the unobservable Marlowe datum; signer-leg substitution refused (CU-146 rule, FAM-2/ABA-16).
 - Redeemer payload binding (choice name/number, deposit account/amount/token) beyond LD-A4 bare-REDEEMER selection: recorded gap.
 - Settlement algebra (Lets, scaled multiply/divide by 1e12, choice observations, gt/lt, min-capped pays): needs state/value/output access the surface does not expose (ABA-08/ABA-20).
-- Six POSIX-ms timeout fences: only Ctx.ValidityStart exposed, full validity interval unspelled, no sanctioned constant-literal spelling — recorded gaps, not rendered dead guards (CU-169 rule).
+- Six POSIX-ms timeout fences: only Ctx.ValidityStart exposed, the ValidityEnd<bound fence attests per ABA-21-validity-end-fence.abas but the literal-bound timeout combinations go beyond it, no sanctioned constant-literal spelling for the POSIX-ms bounds (FAM-2) — recorded gaps, not rendered dead guards (CU-169 rule).
 - Role-payout redemptions (the test's Withdraw operations :323,:335) spend the role-payout PlutusV2 validator (marlowe/src/Language/Marlowe/Scripts.hs:12-14; typed as a spending validator in marlowe/test/response-to-audit-report.md:2071-2090) — a second spending boundary outside this single-validator stand-in: recorded gap (ABA-20 capability gap, not a purpose gap). The role-token mint (:25-32) is a minting-purpose gap. Both disclosed in the purpose header.
-- Parser route not run per lane law; verification is the controller's (no build/parser/compiler by lanes for this ask).
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 191; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: Posture and shape mirror the in-flight same-repo sibling CU-171 (deposits+choices contract => IDeposit/IChoice/INotify arms); the controller reconciles the unit's five languages. Reject-message texts reuse CU-171's leg-level texts — shared message texts across same-family units are CU-169/CU-175 precedent. W6 cells carry no per-cell VERIFICATION.md/LIMITATIONS.md (only the five language files, controller-owned records); gap disclosure lives in the provenance comments per sibling convention. Parse route not run (lane law forbids it): accepted-pending-route posture, all forms fixture/authority-sanctioned and byte-matching CU-171's code block.
+Lane uncertainties for the reviewer: Posture and shape mirror the in-flight same-repo sibling CU-171 (deposits+choices contract => IDeposit/IChoice/INotify arms); the controller reconciles the unit's five languages. Reject-message texts reuse CU-171's leg-level texts — shared message texts across same-family units are CU-169/CU-175 precedent. W6 cells carry no per-cell VERIFICATION.md/LIMITATIONS.md (only the five language files, controller-owned records); gap disclosure lives in the provenance comments per sibling convention. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 191; no artifact ships. All forms fixture/authority-sanctioned and byte-matching CU-171's code block.
 
 ## karda
 

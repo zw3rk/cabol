@@ -7,16 +7,18 @@ deviation — never a silent simplification.
 ## adabasic
 
 - Mint purpose (INIT/MINT arms, proxy.ak:38-148) cannot be written: locked surface sanctions SPENDING CONTEXT only (ABA-20); recorded as purpose gap, disclosed in the header as spending/minting — never swapped.
-- Net acceptance relation (ABA-22): the artifact is stronger — it accepts nothing (every spending leg REJECTs); the source accepts owner-signed state-UTxO pointer rotations (UPDATE) and delegated non-state spends (SPEND).
+- Net acceptance relation (ABA-22): the artifact is stronger — it rejects every spend (every spending leg REJECTs); the source accepts owner-signed state-UTxO pointer rotations (UPDATE) and delegated non-state spends (SPEND).
 - UPDATE leg fails closed: state-token presence in input/output, output-datum new-owner read (the source imposes no pointer-equality leg — UPDATE rotates the pointer; proxy.ak:217-226 binds script_pointer unused in both decodes), owner opt-in disjunction (OR unattested), and the seed-parameter sha3_256 token-name derivation have no locked construct (ABA-20).
 - SPEND leg fails closed: the non-state-UTxO token check, the reference-input datum read, and the withdrawal-from-pointed-script delegation have no locked construct (ABA-20).
 - Seed validator parameter utxo_ref was NOT relocated into the datum (ABA-24(3)): relocation would let the datum holder redefine the state-token identity (trust-model change); recorded as a gap; no CONST spelling invented (ABA-16/FAM-2 open decision).
 - The one expressible conjunct, the old owner's signature (IN Ctx.Signers, ABA-15), is deliberately not a live REQUIRE: enforcing a subset while accepting would be fail-open; the leg fails closed instead; disclosed in the artifact comments.
-- The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact accepts nothing.
-- State-token name derivation (sha3_256(concat(tx id, decimal output index))) is inexpressible — no hashing, byte concat, or int-to-string construct exists on the locked surface; recorded gap.
+- The DIM decode is a mild strengthening for the SPEND arm, whose source deliberately ignores the spent datum (Option<Data>, _datum) and reads the pointer from a reference input; disclosed in the comments (CU-019 precedent); the net relation is unaffected since the artifact rejects every spend.
+- State-token name derivation (sha3_256(concat(tx id, decimal output index))) is inexpressible — no hashing, byte concat, or int-to-string construct exists on the locked surface; recorded gap. (probe ABA-20-crypto-sha3.abas)
 - Parse route (dune exec adabasic -- parse) NOT run — the ask forbids running parsers/compilers; conformance verified by reading the fixture/authority/style guide plus grep checks (header token order 12/12; foreign and invented-syntax scans over comment and live-code lines, clean).
 
 Lane uncertainties for the reviewer: CASE labels spell the source's SCREAMING_CASE variants SPEND/UPDATE as PascalCase Spend/Update per house naming (ABA-17; CU-019 precedent) — the locked surface binds no nominal redeemer schema, so label spelling is nominal and left for reviewer confirmation. The purpose value order 'spending/minting' follows the CU-001 sibling convention, not source declaration order (mint is declared first, proxy.ak:38). Schema module name ProxyDatumV1 follows the sibling convention (FactoryDatumV1, EscrowDatumV1); the real schema registry is controller-owned and was not consulted. The parse route was intentionally not run (the ask forbids running parsers); accepted-pending-route disposition is the controller's A5/A6 call. Reviewer left 'queued'; the senior review is pending and was never self-accepted.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-037-cardano-foundation-template-upgradable-p.abas:72:23 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

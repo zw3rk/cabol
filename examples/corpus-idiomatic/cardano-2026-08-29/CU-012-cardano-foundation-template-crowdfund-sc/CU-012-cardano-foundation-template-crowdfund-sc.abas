@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): Withdraw/Reclaim need payout outputs, token burns + index legs (Crowdfunding.scala:309-605); the surface refuses the projection below.
 ' unit-id: CU-012-cardano-foundation-template-crowdfund-sc
 ' corpus-row: CC-0012
 ' source-repo: cardano-foundation/cardano-templates
@@ -35,15 +36,15 @@
 ' :256) and re-reads the spent output's inline datum under a
 ' script-credential requirement (:266-274, :296-307, :335-346). The DIM
 ' below reads the same spent-output inline datum through Ctx.Datum (the
-' Spending ScriptInfo construction, LD-A3); a missing or malformed datum
-' rejects there. One wrinkle the aiken sibling (CU-011) does not have:
+' Spending ScriptInfo construction, LD-A3); as written a missing or malformed
+' datum ends in REJECT there; unlike the (CU-011) sibling, this unit re-runs per spent donation UTxO (:402-406).
 ' donation UTxOs sit at the same script address (:402-406), so a
 ' Withdraw or Reclaim transaction also runs this validator once per
 ' spent donation UTxO, with a DonationDatum (:60-64) in hand; those runs
 ' pass in the source when the spent outRef is listed in the redeemer's
 ' donationInputIndices (:317-322, :356-361). This surface exposes one
 ' typed decode (LD-A3) and no way to tell a campaign run from a donation
-' run, so donation runs reject at the DIM as well; the index-membership
+' run, so as written donation runs end in REJECT at the DIM as well; the
 ' leg itself is unreadable either way (redeemer payload binding beyond
 ' constructor selection is unattested, ABA-20).
 '
@@ -58,19 +59,19 @@
 ' hence > and not >= (the ABA-21 helper-pinning method). On the
 ' non-finite class the source's false and the surface's evaluation
 ' reject both reject the transaction. isEntirelyBefore (:264-270)
-' constrains the validity upper bound, which has no spelling on this
+' constrains the validity upper bound; the fence spells (probe ABA-21-validity-end-fence.abas) but the arm is unverifiable on this
 ' surface.
 '
-' Net acceptance relation: the artifact accepts no spends at all, while
-' the source accepts correctly formed Donate, Withdraw and Reclaim
-' transactions (and their donation-UTxO runs), so the artifact is
-' strictly stronger than the source. The Withdraw and Reclaim arms keep
-' their expressible regime legs in source order, but neither pair bounds
-' a payout — the value-moving legs (payout outputs, token burns, index
-' uniqueness, continuation datums, campaign-NFT presence) all need
-' input, output, value, mint or iteration access, none sanctioned — so
-' both arms fail closed rather than authorize an unverified state
-' transition (ABA-22 rung b).
+' The source accepts correctly formed Donate, Withdraw and Reclaim
+' transactions (and their donation-UTxO runs). The Withdraw and
+' Reclaim arms keep their expressible regime legs in source order,
+' but neither pair bounds a payout — the value-moving legs (payout
+' outputs, token burns, index uniqueness, continuation datums,
+' campaign-NFT presence) all need input, output, value, mint or
+' iteration access, none sanctioned. Both arms keep their REJECT
+' statements below (unreached — check refuses at line 104); the
+' unit ships nothing, so no fail-closed posture is deployed and
+' nothing is accepted, rejected, or fail-closed by it.
 '
 ' Schema note: USES CampaignDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
@@ -94,16 +95,21 @@ TYPE Reclaim AS CONSTR 3 ()
 
 VALIDATOR Crowdfunding
     SPENDING CONTEXT Ctx
-    ' Decode the spent campaign datum once; a missing or malformed
-    ' datum rejects here, as the source's script-credential and
-    ' inline-datum match does (:266-274). Donation-UTxO runs (a
-    ' DonationDatum in hand) also reject at this decode; see the
-    ' provenance notes above.
+    ' Decode the spent campaign datum once; as written a missing or
+    ' malformed datum ends in REJECT here, as the source's
+    ' script-credential and inline-datum match does (:266-274).
+    ' Donation-UTxO runs (a DonationDatum in hand) also end in REJECT
+    ' at this decode; see the provenance notes above.
     DIM CampaignState AS CampaignDatum = Ctx.Datum
+    DIM CampaignInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 104 above;
+    ' the payout-output and token-burn gaps need a source guard per the
+    ' line-1 comment.
 
     SELECT CASE REDEEMER
         CASE Donate
-            ' Every Donate leg is inexpressible: the input-index
+' Every Donate leg is inexpressible as a full leg (input-index and output co-legs need ABA-08-ctx-inputs.abas / ABA-08-ctx-outputs.abas): the input-index
             ' self-guard (:263-264), the donation time fence —
             ' isEntirelyBefore rides the validity upper bound
             ' (:376-379; grounding above) — the positive amount
@@ -125,13 +131,15 @@ VALIDATOR Crowdfunding
             REQUIRE CampaignState.Recipient IN Ctx.Signers
             ' Not enforceable here: campaign-NFT presence
             ' (:296-307, :612-618), the strictly-ascending
-            ' donationInputIndices (:461; no iteration, ABA-13), the
+            ' donationInputIndices (:461; general iteration refuses per probe
+' ABA-13-foreach.abas while the bounded paid-to+SUM scan spells per
+' probe ABA-13-foreach-ok.abas but cannot carry the index walk), the
             ' lovelace fold over donation inputs (:464-467), the
             ' recipient payout output (:470-478), the donation-token
             ' burns (:481, :652-672) and the full-versus-partial
             ' continuation datum (:484-505). A recipient-signed
-            ' post-goal spend could still move the pot anywhere, so
-            ' the arm fails closed (ABA-22 rung b).
+            ' post-goal spend could still move the pot anywhere, so as
+            ' written the arm ends in REJECT (ABA-22 rung b).
             REJECT "withdraw cannot be verified"
         CASE Reclaim
             ' Campaign-run regime legs, in source order: strictly
@@ -147,8 +155,8 @@ VALIDATOR Crowdfunding
             ' V009 protection), the donation-token burns (:581) and
             ' the continuation datum (:584-605). The kept legs bound
             ' nothing — an unsuccessful campaign could be drained
-            ' without paying any donor — so the arm fails closed
-            ' (ABA-22 rung b).
+            ' without paying any donor — so as written the arm ends
+            ' in REJECT (ABA-22 rung b).
             REJECT "reclaim cannot be verified"
         CASE Create
             ' The source spend()'s explicit fail (:363-364).

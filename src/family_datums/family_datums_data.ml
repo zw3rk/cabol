@@ -115,7 +115,7 @@ let census_rows : (string * string * string) list = [
   ("ABAS", "CU-204-vesting", "VestingDatumV1");
   ("ABAS", "CU-205-donation", "DonationDatumV1");
   ("ABAS", "CU-207-gimbalabs-helios-faucet", "FaucetDatumV1");
-  ("ABAS", "CU-208-helios-time-lock", "VestingDatumV1");
+  ("ABAS", "CU-208-helios-time-lock", "TimeLockDatumV1");
   ("ABAS", "CU-210-helios-escrow", "EscrowDatumV1");
   ("ABAS", "CU-211-pebble-linear-vesting", "VestingDatumV1");
   ("ABAS", "CU-212-pebble-two-party-escrow", "TwoPartyEscrowDatumV1");

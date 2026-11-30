@@ -1,0 +1,19 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n01-keyhash-eq-if.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. PaymentKeyHash CONSTs and scalar = over key hashes compile.
+' r31 probe: key-hash equality (claim: CU-058 abas:44-45, LIM:36)
+CONTRACT N01
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
+    CONST Other AS PaymentKeyHash = PaymentKeyHash("bebebebebebebebebebebebebebebebebebebebebebebebebebebebe")
+    IF Owner = Other THEN
+        REJECT "same"
+    ELSE
+        REQUIRE Owner IN Ctx.Signers
+    END IF
+    ACCEPT
+END VALIDATOR
+END CONTRACT

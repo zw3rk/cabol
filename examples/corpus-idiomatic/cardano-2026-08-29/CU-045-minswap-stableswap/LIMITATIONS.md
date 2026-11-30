@@ -48,8 +48,8 @@ Lane uncertainties for the reviewer: License recorded verbatim as the row states
 ## adabasic
 
 - ApplyPool fully inexpressible (pool UTxO continuity, NFT/value shape, license window, order walk, stableswap invariant, mint equality) — fail-closed REJECT (ABA-22 rung b); net relation: accepts nothing, strictly stronger than source
-- WithdrawAdminFee fully inexpressible (single-script check, datum unchanged, surplus withdrawal to fee_to_index, admin asset, no-mint) — fail-closed REJECT
-- UpdateAmpOrStakeCredential fully inexpressible (only-amp-changes, value balances unchanged, admin asset, no-mint) — fail-closed REJECT
+- WithdrawAdminFee fully inexpressible (single-script check, datum unchanged, surplus withdrawal to fee_to_index, admin asset, no-mint) — fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
+- UpdateAmpOrStakeCredential fully inexpressible (only-amp-changes, value balances unchanged, admin asset, no-mint) — fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
 - CASE ELSE REJECT "invalid pool redeemer" added for surface totality (ABA-12); the source covers the same shapes via its total when plus typed redeemer decode failure
 - PoolParams (10 config fields) not carried: no sanctioned constant-literal spelling (ABA-16/ABA-24) and datum relocation would change the trust model (params pinned at deployment vs spend datum rewritten by every ApplyPool) — recorded gap
 - Redeemer payload fields (input_indexes, license_index, admin_index, fee_to_index) unreadable — locked surface sanctions only bare SELECT CASE REDEEMER selection (ABA-20)
@@ -66,6 +66,8 @@ Lane uncertainties for the reviewer: License recorded verbatim as the row states
 - Parser route not run (lanes forbidden builds/parsers this wave); conformance is static self-check only — controller verifies per A5/A6
 
 Lane uncertainties for the reviewer: License: header records GPL-3.0-only exactly as the ask directed (user-ruling W7 promotion); I did not read the repo's LICENSE.md and did not consult or upgrade any corpus license record — the controller owns registry reconciliation and the promotion disclosure. Reviewer stays 'queued' (never self-accept); senior review pending. date 2026-09-30 recorded as the ask pinned (matches sibling W7 artifacts; today is 2026-10-02). Parser route (dune exec adabasic -- parse) NOT run — forbidden for lanes this wave; the artifact is accepted-pending-route material for the controller's A5/A6 verification. Stand-in module name PoolDatumV1 follows the accepted CU-110 precedent; only the USES/DIM spelling changes if the schema registry names it differently.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-045-minswap-stableswap.abas:149:22 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

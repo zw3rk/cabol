@@ -8,15 +8,17 @@ deviation — never a silent simplification.
 
 - sha2_256 preimage-to-secret hash checks (crypto predicate + bytestring equality, source :88,:132,:192,:206,:224,:247,:262,:279) inexpressible (ABA-20); commit-reveal core untranslated.
 - Redeemer payload access (preimage bytes, winnerOutputIdx) beyond bare SELECT CASE constructor selection inexpressible (ABA-20/LD-A4).
-- Datum lotteryState enum (Empty/PlayerOneRevealed/PlayerTwoRevealed, payload fields) not decodable; the state-machine gating selecting each leg's policy (:84,:186,:241) is inexpressible.
-- Output/value inspection inexpressible: continuation outputs and inline datum (:91-103,:136-147), indexed winner output and credential match (:210-215,:265-270), paysAtLeast scan (:299-305), own-input lovelace pot sizing (:77); no loop exists on the surface anyway (ABA-13).
-- Integer arithmetic inexpressible: preimage-length binding and mod-2 parity winner pick (:108,:200-201,:256-257), lovelace comparisons (:217-219,:271-273).
-- isEntirelyBefore reveal deadline upper-bound tests (:196-199,:252-255) have no surface spelling (only the ValidityStart lower bound is exposed) — recorded gap.
+- Datum lotteryState enum (Empty/PlayerOneRevealed/PlayerTwoRevealed, payload fields) selects each leg's policy (:84,:186,:241); the gated legs are inexpressible on output inspection (probe ABA-08-ctx-outputs.abas), so the gating selects nothing enforceable.
+- Output/value inspection inexpressible: continuation outputs and inline datum (:91-103,:136-147), indexed winner output and credential match (:210-215,:265-270), paysAtLeast scan (:299-305), own-input lovelace pot sizing (:77); general iteration refuses (probe ABA-13-foreach.abas) while the bounded paid-to+SUM scan spells (probe ABA-13-foreach-ok.abas).
+- Integer arithmetic over unattested operands: preimage-length binding and the int decode behind the mod-2 parity pick (:108,:200-201,:256-257) have no spelling (MOD spells, probe ABA-20-int-mod.abas); lovelace comparisons (:217-219,:271-273) need exact pins where only minimum-amount predicates spell (probe ABA-20-value-predicate.abas).
+- isEntirelyBefore reveal deadline upper-bound tests (:196-199,:252-255) spell as ValidityEnd fences (probe ABA-21-validity-end-fence.abas); the Reveal legs stay untranslated on preimage, redeemer-payload, and payout co-legs (probes ABA-08-redeemer-key-view.abas, ABA-08-ctx-outputs.abas) — recorded gap.
 - Timeout legs fail closed (REJECT) though the deadline fence alone is expressible (Ctx.ValidityStart > RevealDeadline, strict): without the preimage proof and payout pinning the subset inverts the leg (ABA-22(b)). Net acceptance relation: artifact accepts strictly fewer spends than the source (it accepts none); all four legs REJECT.
 - USES StateV1 / DIM GameState AS State is a campaign datum-module stand-in (no schema products resolve at this base); the LotteryState enum field is not a decodable member of the stand-in shape.
 - No semantic-equivalence claim; parser not run (forbidden for this lane, controller verifies) — artifact is in accepted-pending-route territory per checklist A5/A6.
 
 Lane uncertainties for the reviewer: Adjudication call: the Timeout deadline fence (Ctx.ValidityStart > GameState.RevealDeadline) is expressible, but the leg fails closed because the preimage hash is the source's only player authentication (:231-233) and paysAtLeast its only pot pinning; deadline alone would accept pot theft in any state including Empty, where the source fails Timeout outright (:174-175). A reviewer could argue rung (a) keep-fence-and-accept (CU-008's Timeout kept an expressible subset); I followed sibling CU-023, where the same lottery family's timeout legs failed closed because the subset would invert the leg. USES StateV1 / DIM GameState are campaign stand-in spellings per the CU-008/CU-023 precedent. The strict isEntirelyAfter reading was verified directly in the pinned scalus3/scalus ea3f939bdc3b copy, not taken on faith from the sibling.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-024-cardano-foundation-template-lottery-scal.abas:101:22 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

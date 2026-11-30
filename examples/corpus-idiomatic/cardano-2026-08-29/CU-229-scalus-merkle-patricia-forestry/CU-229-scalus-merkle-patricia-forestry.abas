@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): proof walks need hash/bytestring ops, equality and recursion (MerklePatriciaForestry.scala:51-107); the surface refuses the projection below.
 ' unit-id: CU-229-scalus-merkle-patricia-forestry
 ' corpus-row: CC-0229
 ' source-repo: scalus3/scalus
@@ -71,17 +72,18 @@
 ' None of that policy is expressible on this surface. There is no hash
 ' builtin spelling -- crypto predicates are pre-lock (ABA-20; the
 ' CU-086 record) -- and blake2b_256 is the library's core operation.
-' There is no byte-string primitive at all: no length read (:112), no
+' Byte-string length/index/slice/append stay outside the attested CONST boundary
+' (probe ABA-16-const-bytes.abas covers ByteString CONSTs): no length read (:112), no
 ' byte index (inside every nibble read), no slice (:65,:75-76,
 ' :165-168), no append (:208,:230,:239), no cons (:225,:231), and no
 ' sanctioned constant-literal spelling exists to carry a root, a
 ' neighbor hash, or the all-zero NullHash itself (FAM-2, ABA-16). The
 ' proof walk is recursion over the proof list (doIncluding :119-148,
-' doCombined :201-268): no function form exists (ABA-20) and no loop
-' exists (ABA-13), and the walk's trip count is data-derived -- the
+' doCombined :201-268): named non-recursive FUNCTIONs spell (probes ABA-20-function-ok.abas, ABA-20-function-ctx.abas) but recursion refuses
+' (probe ABA-20-recursion.abas), and general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas), and the walk's trip count is data-derived -- the
 ' proof's own length -- so no constant-bound unrolling spells it
 ' either. The integer cursor arithmetic (cursor + 1 + skip, :131,:136,
-' :141) has no expression home: the surface attests comparison and
+' :141) has no expression home in CONTEXT-arm position (Int arithmetic spells only in legacy SELECT bodies per probe ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas): the surface attests comparison and
 ' membership only -- the fixture's >= and IN -- and equality is
 ' unattested in code across the accepted artifacts (the CU-085
 ' record), which also strips the root equalities (:52,:57,:66,:77,
@@ -94,7 +96,7 @@
 '
 ' root, key, value, oldValue, newValue and the proof are
 ' caller-supplied arguments, not validator parameters: this surface
-' has no parameter construct, and relocating them into a
+' has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas, and relocating them into a
 ' spender-supplied datum would move trie configuration into
 ' transaction data -- a trust-model change (ABA-24) -- so they are
 ' recorded, not relocated (the CU-063/CU-085 posture). No USES module
@@ -105,27 +107,31 @@
 ' The source's checks are require-based: they fail the transaction
 ' when a proof is malformed, a neighbor nibble collides with the
 ' branch, or a recomputed root does not match. This validator
-' therefore fails closed (ABA-22 rung b) rather than accept a spend
-' whose trie proof is unproven.
+' is therefore a REJECT record (ABA-22 rung b) rather than an accept
+' of a spend whose trie proof is unproven.
 '
-' Net acceptance relation: this validator accepts nothing. The source
-' accepts exactly when the proof walk recomputes the expected root --
-' membership via including(key, value, proof) == root (:52,:57,:101),
-' non-membership / insert / delete via the matching 32-byte half of
-' the combined pass (:66,:77,:89) -- under its well-formedness gates
-' (a 32-byte root, :112; branch/nibble disjointness, :182). It is
-' strictly stronger -- accepts strictly fewer transactions -- than any
-' validator embedding the source helpers, and must not be deployed in
-' the source's place.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 130
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM TrieInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, the proof walks (probe ABA-20-recursion.abas)
+' still need hash/bytestring ops, equality, and recursion; the
+' source guard stands. The source's acceptance class (record, not a
+' claim) is proof walks that recompute the expected root -- membership via
+' including(key, value, proof) == root (:52,:57,:101),
+' non-membership / insert / delete via the matching 32-byte half
+' of the combined pass (:66,:77,:89) -- under its well-formedness
+' gates; no acceptance is claimed here.
 
 CONTRACT FamilyMerklePatriciaForestry
 TARGET PlutusV3
 
 VALIDATOR VerifyProof
     SPENDING CONTEXT Ctx
+    DIM TrieInputs AS Integer = Ctx.Inputs
 
     ' The blake2b_256 hashing, the nibble-cursor proof walk, the
-    ' 16-way sparse merges and every root equality have no
+' 16-way sparse merges (iteration only per ABA-20-recursion.abas) and every root equality beyond the SHA2 shape that spells per probe ABA-20-sha2-ok.abas have no
     ' locked-surface reading; nothing is authorized without them.
     REJECT "merkle patricia forestry proofs cannot be verified on this surface"
 END VALIDATOR

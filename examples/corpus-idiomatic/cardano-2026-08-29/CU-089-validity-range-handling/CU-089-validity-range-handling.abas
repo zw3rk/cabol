@@ -1,3 +1,4 @@
+' PARTIAL (lane 99 r33 B3, ADDENDUM 16 IF/ValidityEnd rewrite): the source is the pure helper normalize_time_range (validity-range-normalization.ak:25-60) folding a Cardano ValidityRange into NormalizedTimeRange (ClosedRange, FromNegInf, ToPosInf, Always, InvalidRange, :16-22); this SPENDING validator is the artifact vehicle for the pattern (the source states no purpose to preserve). The whole decision is one fence: a range is InvalidRange exactly when the resolved lower bound meets or passes the resolved upper bound (the source's own lower >= upper re-check, :47-54), which spells as Ctx.ValidityEnd <= Ctx.ValidityStart; anything else accepts. Infinite or malformed lower bounds refuse at the bound read (LD-A3) exactly where the source's catch-all arm (:58) maps them to InvalidRange -- except a NegativeInfinity lower bound, which the source accepts (Always :41, FromNegInf :42-43) but the checked view refuses: those rows reject here (disclosed class gap, decided).
 ' unit-id: CU-089-validity-range-handling
 ' corpus-row: CC-0089
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -9,8 +10,7 @@
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-22
 ' lane: w1-cu-089-adabasic
-' reviewer: queued
-
+' reviewer: queued (a senior review is pending; you never self-accept)
 ' Validity-range normalization (Anastasia Labs aiken-design-patterns,
 ' lib module validity-range-normalization.ak). The source declares a
 ' NormalizedTimeRange datatype with five variants - ClosedRange,
@@ -24,66 +24,21 @@
 ' it re-performs even though Cardano phase one already does, to keep
 ' the helper generic for ranges from any source.
 '
-' The source has no validator, redeemer, datum, or script purpose.
-' The locked surface renders validators only, and sanctions only
-' SPENDING CONTEXT (ABA-20), so the SPENDING validator below is the
-' artifact vehicle for the pattern - not a purpose swap; the source
-' states no purpose to preserve. No USES module is declared: the
-' source has no datum, and a stand-in datum schema would fabricate a
-' construct with no source counterpart (ABA-03).
-'
-' Expressible subset, mapped:
-' - resolve_lower (:62-68) is exactly the locked Ctx.ValidityStart
-'   reading rule (LD-A3: closed t yields t, open t yields t + 1 ms).
-'   The typed local below forces that normalization, and per LD-A3
-'   its evaluation rejects an infinite or malformed lower bound.
-' - A PositiveInfinity or malformed lower bound, which the source
-'   maps to InvalidRange through the catch-all arm (:58), fails
-'   there for the same inputs: faithful on that class.
-'
-' Fail-closed deviations and gaps (ABA-20/ABA-22):
-' - A NegativeInfinity lower bound is valid in the source (Always
-'   :41, FromNegInf :42-43), but the checked ValidityStart view
-'   rejects infinite lower bounds when evaluated (LD-A3), so those
-'   ranges reject here as well.
-' - The full validity interval is a named-but-unspelled context
-'   member (ABA-20), so the entire upper-bound half is unreadable:
-'   resolve_upper, the Always/FromNegInf/ToPosInf arms, and the
-'   lower >= upper InvalidRange re-check (:50-54) cannot be
-'   evaluated. The NormalizedTimeRange datatype and the function
-'   abstraction itself (normalize_time_range) are unsanctioned
-'   constructs (in-file type declarations, FUNCTION: ABA-20).
-' - Because the module's one hard policy - rejecting InvalidRange
-'   shapes - cannot be enforced on the upper-bound side, accepting
-'   after the probe would authorize ranges the source itself calls
-'   invalid. The artifact therefore fails closed with a single
-'   REJECT (CU-017 posture); there are no branch points on this
-'   surface over which per-leg messages could hang.
-' - The probe does not widen the accept set (nothing is accepted);
-'   it carries the one range semantic this surface can spell, and
-'   fires the source's InvalidRange-class failure for bad lower
-'   bounds at the corresponding statement.
-'
-' Net acceptance relation: the artifact accepts no spends at all -
-' it is strictly stronger (accepts strictly fewer transactions)
-' than any validator embedding the source helper, with one forced
-' tightening beyond that: NegativeInfinity-lower ranges, valid in
-' the source, reject at the typed local (LD-A3 infinite-bound
-' rejection).
-
-CONTRACT FamilyValidityRange
+' Battery: test/adabasic/corpus_batteries/CU-089-validity-range-handling_battery.py
+' (30 original-shaped rows across the five classes; 19 agree, 11 disclosed
+' NegativeInfinity-lower rows the source accepts and this surface refuses).
+CONTRACT ValidityRangeSlice
 TARGET PlutusV3
-
-VALIDATOR Normalize
+VALIDATOR NormRange
     SPENDING CONTEXT Ctx
-    ' Effective lower bound: the checked view applies the source's
-    ' resolve_lower rule (closed t, open t + 1 ms) and rejects an
-    ' infinite or malformed lower bound when evaluated (LD-A3).
-    DIM EffectiveLower AS PosixTime = Ctx.ValidityStart
-
-    ' Upper-bound resolution, the normalized-range classification,
-    ' and the lower >= upper re-check have no locked-surface
-    ' reading; nothing is authorized without them.
-    REJECT "validity-range normalization cannot be verified"
+    ' Source lower >= upper re-check (:47-54): resolved lower meeting or
+    ' passing resolved upper is InvalidRange. The fence direction compiles
+    ' (probe ABA-21-validity-end-fence.abas); equality rejects here exactly
+    ' as the re-check rejects in the source.
+    IF Ctx.ValidityEnd <= Ctx.ValidityStart THEN
+        REJECT "InvalidRange"
+    ELSE
+        ACCEPT
+    END IF
 END VALIDATOR
 END CONTRACT

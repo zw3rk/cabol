@@ -1,0 +1,17 @@
+' Capability probe ABA-03/constr-tag (lane 99 r33 B3): a source-declared datum type
+' (in-file CONSTR with a non-zero tag, no USES module) has no checked lowering.
+' Mirror of the attested zero-field USES record DIM (probe ABA-03-zero-field-datum.abas)
+' with the USES record replaced by a source-declared CONSTR type, so every
+' other leg is valid and the only refusal is the declared datum type. Must
+' refuse; if it ever compiles, every source-declared-datum gap claim is false.
+CONTRACT ProbeConstrTag
+TARGET PlutusV3
+TYPE VestingParams AS CONSTR 1441327542 (Beneficiary AS PaymentKeyHash, Deadline AS Integer)
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM D AS VestingParams = Ctx.Datum
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

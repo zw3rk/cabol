@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): paired-mint redeemer proof needs TxInfo.redeemers (encoins.ak:172-184); the surface refuses the projection below.
 ' unit-id: CU-051-encoins-core-aiken
 ' corpus-row: CC-0051
 ' source-repo: encryptedcoins/encoins-core-aiken
@@ -39,48 +40,53 @@
 ' minted or burnt quantity has abs == 1 (lines 154-161). (2) The Ledger
 ' spending validator ledgerValidatorCheck (lines 172-184), parameterized
 ' by EncoinsLedgerValidatorParams { policyId: PolicyId } (lines 168-170),
-' ignores its Void datum and redeemer and accepts exactly when the
+' ignores its Void datum and redeemer and, in the source, the accepted set is exactly the transactions where
 ' transaction's redeemers include one for the Mint purpose under that
 ' policy id (has_key, lines 178-182). The helper
 ' encoins_core_aiken/value_extra.isNonnegativeValue (line 14) sits
 ' outside the pinned source path.
 '
-' Expressibility: the minting policy has no boundary on this locked
-' surface - only SPENDING CONTEXT is sanctioned, and re-heading the
+' Expressibility: the minting policy exceeds MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary, not the census legs) on this locked
+' surface - MINTING CONTEXT validators spell and evaluate here, and re-heading the
 ' policy as a spending validator would swap its purpose - so that leg
-' cannot be written and is carried by this header. The ledger spending
+' is not rendered by this file and is carried by this header. The ledger spending (probe ABA-20-minting-own.abas)
 ' validator's boundary is the expressible half and is rendered below;
 ' its datum and redeemer are Void and ignored, so no datum schema is
 ' imported and no DIM is declared. Its sole condition reads the
 ' transaction's redeemers, and the locked context exposes no such
 ' projection (only Signers, ValidityStart, and the spent datum), so the
-' condition cannot be spelled. The validator parameters (beacon: Value,
-' verifierPKH: ByteArray, policyId: PolicyId) have no locked parameter
-' form and are used only inside the gapped conditions; they are recorded
+' projection (input/output projections refuse per probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), so the
+' verifierPKH: ByteArray, policyId: PolicyId) have no locked parameter form (bounded-scan PARAMETERs spell per probe ABA-13-foreach-ok.abas)
+' and are used only inside the gapped conditions; they are recorded
 ' here, not relocated to a datum and not instantiated, and no key hash
 ' or policy literal is fabricated. The source states no signer or
 ' validity-interval constraint and none is added.
 '
-' Posture: accepting a spend of the ENCOINS ledger UTxO without the
-' paired-mint proof would authorize an unverified state transition, so
-' the rendered leg fails closed.
+' Posture as written: accepting a spend of the ENCOINS ledger UTxO
+' without the paired-mint proof would authorize an unverified state
+' transition, so the rendered leg ends in REJECT.
 '
-' Net acceptance relation vs the source: strictly stronger - this
-' artifact accepts nothing, while the source conditionally accepts
-' verifier-signed, correctly balanced ENCOINS operations and their
-' paired ledger spends.
+' Recorded gap: the unit ships no artifact; check refuses first (see
+' the gap note at line 80), so nothing is accepted, rejected, or
+' fail-closed by it. The source conditionally accepts verifier-signed,
+' correctly balanced ENCOINS operations and their paired ledger spends.
 
 CONTRACT FamilyEncoinsCore
 TARGET PlutusV3
 
 VALIDATOR LedgerCheck
     SPENDING CONTEXT Ctx
+    DIM LedgerInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 79 above;
+    ' the TxInfo.redeemers-projection gap needs a source guard per the
+    ' line-1 comment.
 
     ' Source ledgerValidatorCheck (validators/encoins.ak:172-184): the
     ' transaction must carry a mint redeemer for this policy
     ' (has_key(info.redeemers, Mint(policyId)), lines 178-182). The
-    ' redeemers projection does not exist on this locked surface, so the
-    ' check cannot be spelled; fail closed.
+    ' redeemers projection does not exist on this locked surface, so as
+' written the check cannot be spelled (unsanctioned context projections refuse per probe ABA-08-ctx-inputs.abas) and ends in REJECT.
     REJECT "encoins ledger mint redeemer cannot be verified"
 END VALIDATOR
 END CONTRACT

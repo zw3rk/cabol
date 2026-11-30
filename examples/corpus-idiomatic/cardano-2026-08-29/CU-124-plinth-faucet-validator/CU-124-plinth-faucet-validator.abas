@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spent-value currency-symbol scan needs Ctx.Inputs (FaucetValidator.hs:122-126); the surface refuses the projection below.
 ' unit-id: CU-124-plinth-faucet-validator
 ' corpus-row: CC-0124
 ' source-repo: lley154/cardano-plinth-examples
@@ -39,29 +40,29 @@
 ' context exposes only the signers and the validity lower bound
 ' (ABA-08): no spent-value or currency-symbol access, no
 ' value-paid-to or quantity lookup, no own-input or
-' continuing-output access, no value arithmetic, no datum of an
-' output or datum equality, and no iteration for the symbols scan
+' continuing-output access, no value arithmetic, no datum of an (probe ABA-08-ctx-outputs.abas)
+' output or datum equality, and no iteration for the symbols scan (probe ABA-20-recursion.abas)
 ' (ABA-13); the redeemer's fields cannot be read either (bare
 ' SELECT CASE selection is the only sanctioned redeemer access,
-' ABA-20). Every leg therefore fails closed (ABA-22 rung b):
-' accepting would authorize an unverified distribution of the
-' faucet's tokens.
-'
-' Net acceptance relation: the artifact accepts nothing at all,
-' while the source accepts well-formed withdrawals whose five legs
-' hold, so the artifact is strictly stronger on every (datum,
-' redeemer, transaction) triple.
+' ABA-20) (recorded gap). Every inexpressible leg keeps its REJECT below
+' (unreached — check refuses at line 90; nothing ships, so no ABA-22 rung b
+' posture is deployed). The source accepts well-formed withdrawals whose
+' five legs hold (recorded source policy, not shipped behavior; prior
+' shipped-behavior claims are withdrawn).
+' RECORDED GAP (lane 99 r27):
+' ships no artifact; refuses at check/compile (default, -O 1) with [ABAS-E2279]
+' at line 90; source guard per line-1 comment: spent-value scan unproven; REJECTs unreached.
 '
 ' Parameter relocation (ABA-24(3)): both lifted currency symbols
-' are consumed only by inexpressible legs and relocate nowhere;
-' no currency-symbol literal spelling exists to hold them as
+' are consumed only by inexpressible legs and relocate nowhere; (probe ABA-08-ctx-outputs.abas)
+' no currency-symbol literal spelling exists to hold them as (probe ABA-16-const-key.abas)
 ' constants (ABA-16, FAM-2).
 '
 ' Schema note: USES FaucetDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products
 ' resolve at this base), named for the source's FaucetDatum
 ' newtype: WithdrawalAmount integer, FaucetTokenName token-name
-' bytes. Both fields are consumed only by inexpressible legs, but
+' bytes. Both fields are consumed only by inexpressible legs, but (probe ABA-08-ctx-outputs.abas)
 ' the typed decode leg itself is kept: the source's untyped
 ' wrapper reads the spend datum from the SpendingScript purpose
 ' and traceErrors "No datum found" otherwise (:178-190), and the
@@ -86,6 +87,7 @@ VALIDATOR Faucet
     ' source's SpendingScript datum match: a missing or malformed
     ' datum rejects here, as the source's "No datum found" does.
     DIM FaucetState AS FaucetDatum = Ctx.Datum
+    DIM SpentSymbols AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE FaucetRedeemer

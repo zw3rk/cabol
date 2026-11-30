@@ -45,7 +45,7 @@ Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecen
 ## adabasic
 
 - Continuing-output discovery (list.filter by address, list.length == 1, list.head; identity.ak:57-63) inexpressible — no transaction-output access on the locked surface (ABA-08); dropped, not approximated.
-- New-state typed decode (:67-68) and every comparison against it — new_state.owner/delegates (:78-79, :89, :104-105) — inexpressible (no output-datum access); dropped.
+- New-state typed decode (:67-68) and every comparison against it — new_state.owner/delegates (:78-79, :89, :104-105) — inexpressible (no output-datum access); dropped. (probe ABA-08-ctx-outputs.abas)
 - Redeemer payload field access (new_owner, delegate, expires; :75-76, :86, :100) unattested beyond bare SELECT CASE variant selection (ABA-20); all payload-dependent legs dropped.
 - Delegate-list membership and length-delta legs (has_delegate :37; :90-92, :104-106) inexpressible — no iteration or counting on the locked surface (ABA-13); dropped.
 - Value-preservation legs input_value == output_value (:80, :95, :107) inexpressible — no value predicates on the locked surface (ABA-20); dropped.
@@ -53,13 +53,15 @@ Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecen
 - Source's and{} conjunction structure has no locked form (boolean combinations unattested, ABA-20); rendered as independent REQUIRE/REJECT control flow instead.
 - Source requires inline datums on spent input and continuing output (:54, :67); the DIM constrains presence+decode only, not inline-vs-hashed — residual difference, no acceptance impact (artifact accepts nothing).
 - Owner-signature leg hoisted from per-arm conjunction to one REQUIRE before SELECT CASE — mirrors the source's own ordering (owner_signed at :70 precedes the when), disclosed as structural choice, not an acceptance change.
-- Net acceptance relation: strictly stronger than the source — the artifact accepts nothing; the source accepts owner-signed transitions satisfying the continuing-output constraints (stated in the artifact banner per ABA-22).
+- Net acceptance relation: strictly stronger than the source — the artifact rejects every spend; the source accepts owner-signed transitions satisfying the continuing-output constraints (stated in the artifact banner per ABA-22).
 - Posture: reject-all (ABA-22 rung b plus permitted reject-all); each arm's inexpressible remainder fails closed with a distinct quoted REJECT; CASE ELSE kept for explicit totality (unreachable in the source's total three-variant match).
 - USES IdentityDatumV1 is a campaign datum-module stand-in (no schema products resolve at this base); shape note mirrors source datum :20-28.
 - Source Aiken tests (identity.ak:114-202) not translated — test drivers, not on-chain policy (campaign scope).
 
-Lane uncertainties for the reviewer: Parse gate NOT run: the work order forbids running parsers/builds (controller verifies), so accepted-pending-route evidence (A5/A6) is not reproduced by this lane; per the style guide the pre-lock route rejects the locked TARGET spelling. USES IdentityDatumV1 is a campaign datum-module stand-in — no schema products resolve at this base (same premise the CU-094 reviewer verified by grep for its module); the controller owns the schema registry. The source additionally requires INLINE datums on the spent input and continuing output (:54, :67); the DIM requires presence+decode but cannot distinguish inline from hashed — disclosed, no acceptance impact since the artifact accepts nothing. Reviewer token left 'queued' per ABA-24(1); review provider per current CLAUDE.md substitution law.
+Lane uncertainties for the reviewer: Parse gate NOT run: the work order forbids running parsers/builds (controller verifies), so accepted-pending-route evidence (A5/A6) is not reproduced by this lane; per the style guide the pre-lock route rejects the locked TARGET spelling. USES IdentityDatumV1 is a campaign datum-module stand-in — no schema products resolve at this base (same premise the CU-094 reviewer verified by grep for its module); the controller owns the schema registry. The source additionally requires INLINE datums on the spent input and continuing output (:54, :67); the DIM requires presence+decode but cannot distinguish inline from hashed — disclosed, no acceptance impact since the artifact rejects every spend. Reviewer token left 'queued' per ABA-24(1); review provider per current CLAUDE.md substitution law.
 
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-013-cardano-foundation-template-decentralize.abas:75:26 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

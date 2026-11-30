@@ -42,13 +42,15 @@ Lane uncertainties for the reviewer: Row-subject selection is the main judgment 
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 142 (`DIM OptionsInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.
+- Diagnostic-vs-capability note: the diagnostic is a shape refusal (only `DIM <name> AS <type> = <Ctx>.Datum` as the first body item of a SPENDING validator is sanctioned); the gap is the spent-input-lookup, redeemers-map and withdrawals-proof projection per the line-1 comment.
 - Only the spending endpoint renders: address_observer_script (REWARDING/CERTIFYING), active_beacon_script (MINTING), proposal_beacon_script (MINTING/REWARDING/CERTIFYING) have no sanctioned boundary (ABA-20); carried in header, never re-headed as spending.
-- All five spending arms fail closed (ABA-22 rung b); net relation strictly stronger — the artifact accepts nothing the source accepts.
-- Writer-approval leg (staking_credential_approves, utils.ak:60-77) inexpressible: approving credential comes from the spent input's own address, not a datum field, so no Ctx.Signers spelling exists; the source's no-staking-credential -> trivially-approve arm is subsumed by reject-all.
+- Recorded gap (ABA-22 rung b): no spending arm is expressible; the unit ships nothing, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source accepts properly composed, writer-approved spends).
+- Writer-approval leg (staking_credential_approves, utils.ak:60-77) inexpressible: approving credential comes from the spent input's own address, not a datum field, so no address-derived Ctx.Signers membership is spellable (plain membership spells per probe ABA-20-keyhash-eq.abas); the source's no-staking-credential -> trivially-approve arm is subsumed by reject-all.
 - Redeemers-map inspection (Purchase/Execute/CloseExpired beacon-execution entries) has no locked projection (ABA-08).
 - Withdrawals-dict inspection (observer_script_executed; script-credential approval arm) has no locked projection (ABA-08).
 - Value token inspection (value.tokens beacon gating in CloseOrUpdateProposal/CloseExpiredContract) inexpressible (ABA-08).
-- OptionsDatum variant discrimination (ProposalDatum | ActiveDatum per arm, else error) has no construct (ABA-20); only the typed whole-sum decode renders at the DIM.
+- OptionsDatum variant discrimination (ProposalDatum | ActiveDatum per arm, else error) has no rendered arm: SELECT CASE REDEEMER spells (probe ABA-08-redeemer-key-view.abas) but the discrimination here is on datum, which decodes whole-sum at the DIM; per-variant datum arms stay unrendered, so only the typed whole-sum decode renders.
 - Boolean conjunction of the two legs per arm (and{...}) has no locked operator (ABA-20).
 - Redeemer record payloads (desired_terms_index, new_address, deposit_increase) unreadable beyond bare SELECT CASE tags (ABA-20); matches this file's own dispatch, which ignores them — they matter only inside the delegated modules.
 - Delegated lib modules (proposal_validation, purchase_execute_or_close_expired_validation, address_update_validation, utils, data/{core,datums,redeemers}) sit outside the pinned source path; their bodies (sha2_256 beacon-name schemes, expiration enforcement, destination checks) are not translated in this unit.

@@ -6,16 +6,18 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Minting purpose unexpressible: only SPENDING CONTEXT is sanctioned (ABA-20/LD-A3); artifact carries one fail-closed spending-boundary validator as a record - it is not a deployable mint policy and MINTING CONTEXT was deliberately not invented
-- Minted-value check (tx.minted == exactly 1 of asset class (current policy hash, empty token name), nft.hl:17-23) unenforceable: no minted-value access, no current-policy-hash projection, no Value/AssetClass construction or equality
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Mint projection the policy needs (DIM MintedNft AS Integer = Ctx.Mint); the gap is the one-shot mint boundary (mint-value projection) per the line-1 header guard.
+- Minting purpose not rendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm; the file carries one all-REJECT spending-boundary validator record - it is not a deployable mint policy (this unit ships no artifact; see RECORDED GAP above)
+- Minted-value check (tx.minted == exactly 1 of asset class (current policy hash, empty token name), nft.hl:17-23) unenforceable on the SPENDING shell: no minted-value access there (MINTING CONTEXT + MINTS_OWN_* inspection spells only on the minting shell per ABA-20-minting-own.abas), no current-policy-hash projection, no Value/AssetClass construction or equality
 - Authority-UTxO check (some input.output_id == TxOutputId::new(TxId::new(#abc123), 0), nft.hl:7-10,24-27) unenforceable: no transaction-input access or iteration (ABA-08/ABA-13), no TxId/TxOutputId spelling
 - ByteArray literal #abc123 (nft.hl:7) has no locked-surface spelling; constant/key-hash literal spellings are an open decision (FAM-2/ABA-16)
 - Boolean && of the two conditions (nft.hl:23-27) unattested on locked surface (ABA-20); ABA-10 two-REQUIRE idiom moot because each condition is separately inexpressible
-- Redeemer enum {Init} (nft.hl:3-5) ignored by main: in-file type declarations are pre-lock only and the policy has no redeemer branch to translate, so no SELECT CASE was written
-- Trace labels "NFT1: "/"NFT2: " (nft.hl:23,25) are diagnostics with no policy effect and have no locked-surface spelling; dropped without semantic change
-- Parse not run (lane law L-4: lanes run no builds); controller must run `dune exec adabasic -- parse` and record A5/A6 accepted-pending-route evidence
+- Redeemer enum {Init} (nft.hl:3-5) ignored by main: in-file TYPE declarations spell (probe ABA-20-infile-type.abas) but the policy has no redeemer branch to translate (source fact), so no SELECT CASE was written.
+- Trace labels "NFT1: "/"NFT2: " (nft.hl:23,25) are diagnostics with no policy effect; dropped without semantic change (trace emission is unmanifested)
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 20; no artifact ships (see RECORDED GAP above)
 
-Lane uncertainties for the reviewer: Reviewer should confirm one decision: for a pure minting source the artifact necessarily declares the sanctioned SPENDING CONTEXT boundary the source does not have. I treated that as the ABA-20-recorded purpose gap (a validator-less record is ungrammatical per validator_decl+, dossier 08:124) and marked the validator in-source as a fail-closed record, not a rewrite or deployable policy. Header keys follow the ask's exact lowercase tokens (consistent with CU-019/CU-084) rather than ABA-02 display case. Parse route NOT run (L-4 forbids lane builds; controller owns A5/A6); every form used is fixture/authority-sanctioned, so the expected route outcome is the standard accepted-pending-route diagnostic at campaign base 2c2700dcc. Source sha256 verified by my own shasum run: match.
+Lane uncertainties for the reviewer: Reviewer should confirm one decision: for a pure minting source the artifact necessarily declares the sanctioned SPENDING CONTEXT boundary the source does not have. I treated that as the ABA-20-recorded purpose gap (a validator-less record is ungrammatical per validator_decl+, dossier 08:124) and marked the validator in-source as an all-REJECT record, not a rewrite or deployable policy. Header keys follow the ask's exact lowercase tokens (consistent with CU-019/CU-084) rather than ABA-02 display case. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 20; no artifact ships. Source sha256 verified by my own shasum run: match.
 
 ## cabol
 

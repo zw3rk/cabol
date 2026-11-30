@@ -108,6 +108,38 @@ let purpose = function
         (Printf.sprintf "unsupported validator purpose %S" identifier.spelling)
 type environment = Basic_core.binding String_map.t
 type function_environment = Basic_core.function_signature String_map.t
+
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule), narrowed
+   lane 99 r20 per the r18 REVISE: the compile-time provenance of a
+   source expression for the txid slot gate. Only [Known_bytes]/
+   [Known_key] mark a value the slot refuses with ABAS-E2317; every
+   other origin is either an allowed txid origin (gated 64-hex const,
+   ledger read, or a value already typed TxId) or a dynamic value the
+   existing diagnostics keep. A helper parameter is always dynamic, so
+   known bytes passed through a pass-through helper parameter, or stored
+   through a DIM assignment (which never updates the origin), keep the
+   nominal-TxId-type refusals (ABAS-E2206 / E2228 / E2245). Names resolve
+   through LET/CONST aliases; calls resolve to the callee's recorded
+   return origin (functions see only their params, so a bare name in a
+   helper body is dynamic). *)
+let rec txid_origin_of_source environment functions
+    (source : Syntax_ast.expr) =
+  match source.node with
+  | String value ->
+      Basic_core.Origin_known_bytes (String.length value)
+  | Call (callee, _)
+    when String.equal (key callee.spelling) "paymentkeyhash" ->
+      Basic_core.Origin_known_key
+  | Identifier name -> (
+      match String_map.find_opt (key name.spelling) environment with
+      | Some binding -> binding.Basic_core.origin
+      | None -> Basic_core.Origin_dynamic)
+  | Parenthesized inner -> txid_origin_of_source environment functions inner
+  | Call (callee, _) -> (
+      match String_map.find_opt (key callee.spelling) functions with
+      | Some signature -> signature.Basic_core.return_origin
+      | None -> Basic_core.Origin_dynamic)
+  | _ -> Basic_core.Origin_dynamic
 type flow = {
   statements : Basic_core.statement list;
   environment : environment;
@@ -149,6 +181,66 @@ let lookup_assigned (environment : environment) assigned
              name.spelling)
       else Ok binding
 let expr span typ node : Basic_core.expr = { node; typ; span }
+
+(* Lane 99 r18 (ADDENDUM 12(8)): the slot-side half of the txid allow-list.
+   A quoted literal in a txid slot either decodes (exactly 64 hex
+   characters, origin (i)) or is the located ABAS-E2317 refusal;
+   [txid_slot_refusal] reports the ABAS-E2317 message for a checked
+   operand that resolves to known bytes of disallowed origin
+   ([None] keeps the existing diagnostic). *)
+let rec txid_quoted_operand (source : Syntax_ast.expr) =
+  match source.node with
+  | String hex -> Some hex
+  | Parenthesized inner -> txid_quoted_operand inner
+  | _ -> None
+
+let txid_literal_gate span hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes when Bytes.length bytes = 32 ->
+      Ok (expr span Basic_core.TxId (Basic_core.Bytes_literal bytes))
+  | _ ->
+      error_at span Basic_check_intrinsic.txid_slot_code
+        (Basic_check_intrinsic.txid_slot_literal_message hex)
+
+let rec txid_slot_refusal environment functions
+    (checked : Basic_core.expr) =
+  let is_txid typ = Basic_check_type.same_type typ Basic_core.TxId in
+  match checked.Basic_core.node with
+  | Basic_core.Name binding when is_txid binding.Basic_core.typ -> None
+  | Basic_core.Name binding -> (
+      match binding.Basic_core.origin with
+      | Basic_core.Origin_known_bytes n ->
+          Some
+            (Basic_check_intrinsic.txid_slot_bytes_message
+               binding.Basic_core.declared_name n)
+      | Basic_core.Origin_known_key ->
+          Some
+            (Basic_check_intrinsic.txid_slot_key_message
+               binding.Basic_core.declared_name)
+      | Basic_core.Origin_dynamic -> None)
+  | Basic_core.Call (signature, _)
+    when is_txid signature.Basic_core.return_type ->
+      None
+  | Basic_core.Call (signature, _) -> (
+      match signature.Basic_core.return_origin with
+      | Basic_core.Origin_known_bytes n ->
+          Some (Basic_check_intrinsic.txid_slot_call_bytes_message n)
+      | Basic_core.Origin_known_key ->
+          Some Basic_check_intrinsic.txid_slot_inline_key_message
+      | Basic_core.Origin_dynamic -> None)
+  | Basic_core.Keyhash _ ->
+      Some Basic_check_intrinsic.txid_slot_inline_key_message
+  | Basic_core.Field_projection (_, field) when is_txid field.Basic_core.typ ->
+      None
+  | Basic_core.Script_ref_id -> None
+  | Basic_core.Parenthesized inner ->
+      txid_slot_refusal environment functions inner
+  | Basic_core.Bytes_literal _ when is_txid checked.Basic_core.typ -> None
+  | Basic_core.Bytes_literal bytes ->
+      Some
+        (Basic_check_intrinsic.txid_slot_anonymous_bytes_message
+           (Bytes.length bytes))
+  | _ -> None
 
 (* Lane 89 r2: a bare redeemer read is the opaque ScriptContext projection
    of the [Redeemer] field (through parentheses). The value-view
@@ -295,8 +387,38 @@ let rec check_expr resolver
     when String.equal (key callee.spelling) "paymentkeyhash" ->
       check_payment_keyhash_constructor ~functions source callee arguments
   | Call (callee, arguments) when Basic_check_intrinsic.is_intrinsic callee -> (
-      (* EP-ADABASIC M1: the read table gates every intrinsic call. *)
-      match Basic_purpose_read.of_intrinsic callee.spelling with
+      (* Lane 99 r18 (ADDENDUM 12(8)): the authority/spent-ref txid slot.
+         A non-literal first argument that resolves to known bytes of
+         disallowed origin is the located ABAS-E2317 refusal (quoted
+         literals are gated inside the intrinsic checker, which decodes
+         a 64-hex literal). *)
+      let txid_slot_pregate =
+        if Basic_check_intrinsic.is_transaction_authority_spent callee then
+          match arguments with
+          | tx_source :: _ -> (
+              match txid_quoted_operand tx_source with
+              | Some _ -> None
+              | None -> (
+                  match
+                    check_expr resolver ~functions ~gate environment assigned
+                      tx_source
+                  with
+                  | Error error -> Some (Error error)
+                  | Ok checked -> (
+                      match txid_slot_refusal environment functions checked with
+                      | None -> None
+                      | Some message ->
+                          Some
+                            (error_at tx_source.span
+                               Basic_check_intrinsic.txid_slot_code message))))
+          | [] -> None
+        else None
+      in
+      (match txid_slot_pregate with
+       | Some result -> result
+       | None ->
+          (* EP-ADABASIC M1: the read table gates every intrinsic call. *)
+          match Basic_purpose_read.of_intrinsic callee.spelling with
       | Some requirement -> (
           match
             Basic_purpose_read.require_gate gate ~span:callee.span
@@ -317,7 +439,7 @@ let rec check_expr resolver
             (fun expression ->
               check_expr resolver ~functions ~gate environment assigned
                 expression)
-            source callee arguments)
+            source callee arguments))
   | Call (callee, arguments) ->
       (match String_map.find_opt (key callee.spelling) functions with
        | None ->
@@ -335,24 +457,57 @@ let rec check_expr resolver
               | [], [] -> Ok (List.rev reversed)
               | (parameter : Basic_core.function_parameter) :: parameters,
                 argument :: arguments ->
+                  (* Lane 99 r18 (ADDENDUM 12(8)): a TxId parameter is a
+                     txid slot entry route. A quoted literal either decodes
+                     (64 hex, origin (i)) or is the ABAS-E2317 refusal; a
+                     non-literal argument that resolves to known bytes of
+                     disallowed origin is likewise ABAS-E2317. Every other
+                     shape keeps the existing path below. *)
+                  let is_txid_param =
+                    Basic_check_type.same_type parameter.Basic_core.typ
+                      Basic_core.TxId
+                  in
                   (match
-                     check_expr resolver ~functions ~gate environment assigned
-                       ~expected:parameter.Basic_core.typ argument
+                     ( is_txid_param,
+                       txid_quoted_operand argument )
                    with
-                   | Error error -> Error error
-                   | Ok checked ->
-                       if not
-                           (Basic_check_type.same_type parameter.typ checked.typ)
-                       then
-                         error_at argument.span function_argument_mismatch
-                           (Printf.sprintf
-                              "argument for %s requires %s, got %s"
-                              parameter.declared_name
-                              (Basic_core.typ_name parameter.typ)
-                              (Basic_core.typ_name checked.typ))
-                       else
-                         check_arguments (checked :: reversed) parameters
-                           arguments)
+                   | true, Some hex -> (
+                       match txid_literal_gate argument.span hex with
+                       | Error error -> Error error
+                       | Ok checked ->
+                           check_arguments (checked :: reversed) parameters
+                             arguments)
+                   | _ -> (
+                       match
+                         check_expr resolver ~functions ~gate environment
+                           assigned ~expected:parameter.Basic_core.typ argument
+                       with
+                       | Error error -> Error error
+                       | Ok checked -> (
+                           match
+                             (if is_txid_param then
+                                txid_slot_refusal environment functions
+                                  checked
+                              else None)
+                           with
+                           | Some message ->
+                               error_at argument.span
+                                 Basic_check_intrinsic.txid_slot_code message
+                           | None ->
+                               if not
+                                   (Basic_check_type.same_type parameter.typ
+                                      checked.typ)
+                               then
+                                 error_at argument.span
+                                   function_argument_mismatch
+                                   (Printf.sprintf
+                                      "argument for %s requires %s, got %s"
+                                      parameter.declared_name
+                                      (Basic_core.typ_name parameter.typ)
+                                      (Basic_core.typ_name checked.typ))
+                               else
+                                 check_arguments (checked :: reversed)
+                                   parameters arguments)))
               | [], _ | _, [] ->
                   error_at source.span function_arity_mismatch
                     (Printf.sprintf
@@ -657,27 +812,65 @@ let rec check_expr resolver
            check_expr resolver ~functions ~gate environment assigned ~expected source
           else check_expr resolver ~functions ~gate environment assigned source
         in
-        match check_expr resolver ~functions ~gate environment assigned left with
-        | Ok checked_left ->
-            (match
-               check_other ~expected:checked_left.typ right
-             with
-             | Ok checked_right -> Ok (checked_left, checked_right)
-             | Error error -> Error error)
-        | Error left_error
-          when constructor_shaped left
-               && (left_error.code = undefined_name
-                 || left_error.code = ambiguous_constructor) ->
-            (match check_expr resolver ~functions ~gate environment assigned right with
-             | Error _ -> Error left_error
-             | Ok checked_right ->
+        let existing_path () =
+          match check_expr resolver ~functions ~gate environment assigned left with
+          | Ok checked_left ->
+              (match
+                 check_other ~expected:checked_left.typ right
+               with
+               | Ok checked_right -> Ok (checked_left, checked_right)
+               | Error error -> Error error)
+          | Error left_error
+            when constructor_shaped left
+                 && (left_error.code = undefined_name
+                   || left_error.code = ambiguous_constructor) ->
+              (match check_expr resolver ~functions ~gate environment assigned right with
+               | Error _ -> Error left_error
+               | Ok checked_right ->
+                  (match
+                     check_expr resolver ~functions ~gate environment assigned
+                       ~expected:checked_right.typ left
+                   with
+                   | Ok checked_left -> Ok (checked_left, checked_right)
+                   | Error _ -> Error left_error))
+          | Error error -> Error error
+        in
+        (* Lane 99 r18: a quoted literal in a txid comparison slot. The
+           non-literal side is checked first; when it is TxId the literal
+           either decodes (64 hex, origin (i)) or is the located
+           ABAS-E2317 refusal. Every other shape keeps the existing path
+           (and its diagnostics) above. *)
+        match txid_quoted_operand left, txid_quoted_operand right with
+        | Some hex, None -> (
+            match check_expr resolver ~functions ~gate environment assigned right with
+            | Error error -> Error error
+            | Ok checked_right
+              when Basic_check_type.same_type checked_right.Basic_core.typ
+                     Basic_core.TxId -> (
+                match txid_literal_gate left.span hex with
+                | Error error -> Error error
+                | Ok checked_left -> Ok (checked_left, checked_right))
+            | Ok checked_right ->
                 (match
                    check_expr resolver ~functions ~gate environment assigned
-                     ~expected:checked_right.typ left
+                     left
                  with
-                 | Ok checked_left -> Ok (checked_left, checked_right)
-                 | Error _ -> Error left_error))
-        | Error error -> Error error
+                 | Error error -> Error error
+                 | Ok checked_left -> Ok (checked_left, checked_right)))
+        | None, Some hex -> (
+            match check_expr resolver ~functions ~gate environment assigned left with
+            | Error error -> Error error
+            | Ok checked_left
+              when Basic_check_type.same_type checked_left.Basic_core.typ
+                     Basic_core.TxId -> (
+                match txid_literal_gate right.span hex with
+                | Error error -> Error error
+                | Ok checked_right -> Ok (checked_left, checked_right))
+            | Ok checked_left ->
+                (match check_other ~expected:checked_left.typ right with
+                 | Error error -> Error error
+                 | Ok checked_right -> Ok (checked_left, checked_right)))
+        | _ -> existing_path ()
       in
       (match
          match operator with
@@ -769,18 +962,41 @@ let rec check_expr resolver
                           (core_binary_operator operator, left, right)))
                 else invalid "arithmetic operands must both be Integer"
             | Equal | Not_equal ->
-                if Basic_check_type.same_type left.typ right.typ then
-                  Ok
-                    (expr source.span Basic_core.Boolean
-                       (Basic_core.Binary
-                          (core_binary_operator operator,
-                            left, right )))
-                else
-                  error_at source.span type_mismatch
-                    (Printf.sprintf
-                       "cannot compare %s with %s"
-                       (Basic_core.typ_name left.typ)
-                       (Basic_core.typ_name right.typ))
+                (* Lane 99 r18 (ADDENDUM 12(8)): a TxId comparison whose
+                   other side resolves to compile-time-known bytes of
+                   disallowed origin is the located ABAS-E2317 refusal.
+                   TxId-typed and dynamic sides keep the existing path. *)
+                let refusal =
+                  let is_txid typ =
+                    Basic_check_type.same_type typ Basic_core.TxId
+                  in
+                  if is_txid left.typ && not (is_txid right.typ) then
+                    Option.map
+                      (fun message -> (right.span, message))
+                      (txid_slot_refusal environment functions right)
+                  else if is_txid right.typ && not (is_txid left.typ) then
+                    Option.map
+                      (fun message -> (left.span, message))
+                      (txid_slot_refusal environment functions left)
+                  else None
+                in
+                (match refusal with
+                 | Some (span, message) ->
+                     error_at span Basic_check_intrinsic.txid_slot_code
+                       message
+                 | None ->
+                     if Basic_check_type.same_type left.typ right.typ then
+                       Ok
+                         (expr source.span Basic_core.Boolean
+                            (Basic_core.Binary
+                               (core_binary_operator operator,
+                                 left, right )))
+                     else
+                       error_at source.span type_mismatch
+                         (Printf.sprintf
+                            "cannot compare %s with %s"
+                            (Basic_core.typ_name left.typ)
+                            (Basic_core.typ_name right.typ)))
             | And | Or ->
                 if left.typ = Basic_core.Boolean
                    && right.typ = Basic_core.Boolean then
@@ -1001,7 +1217,8 @@ let open_record_bindings (record : Basic_core.record_declaration) environment
     (fun acc (field : Basic_core.record_field) ->
       let binding =
         { Basic_core.declared_name = field.field_name; typ = field.typ;
-          kind = Basic_core.Parameter; span = field.span }
+          kind = Basic_core.Parameter; span = field.span;
+          origin = Basic_core.Origin_dynamic }
       in
       match acc with
       | Error error -> Error error
@@ -1022,7 +1239,8 @@ let open_constr_bindings (constr : Basic_core.constr_declaration) environment
     (fun acc (field : Basic_core.constr_field) ->
       let binding =
         { Basic_core.declared_name = field.field_name; typ = field.typ;
-          kind = Basic_core.Parameter; span = field.span }
+          kind = Basic_core.Parameter; span = field.span;
+          origin = Basic_core.Origin_dynamic }
       in
       match acc with
       | Error error -> Error error
@@ -1094,7 +1312,8 @@ and check_item resolver
             | Ok typ ->
                 let binding =
                   { Basic_core.declared_name = name.spelling; typ;
-                    kind = Basic_core.Dim; span = declaration.span }
+                    kind = Basic_core.Dim; span = declaration.span;
+                    origin = Basic_core.Origin_dynamic }
                 in
                 (match
                    add_binding environment scope_keys assigned binding name.span
@@ -1278,10 +1497,10 @@ and check_const_initializer resolver
       mismatch typ "a literal of that type"
 and bind_checked_declaration environment scope_keys assigned maybe_assigned next_id
     (declaration : Syntax_ast.declaration) (name : Syntax_ast.identifier)
-    kind (value : Basic_core.expr) =
+    kind origin (value : Basic_core.expr) =
   let binding =
     { Basic_core.declared_name = name.spelling; typ = value.Basic_core.typ;
-      kind; span = declaration.span }
+      kind; span = declaration.span; origin }
   in
   match add_binding environment scope_keys assigned binding name.span with
   | Error error -> Error error
@@ -1316,8 +1535,9 @@ and check_const_declaration resolver
       with
       | Error error -> Error error
       | Ok value ->
+          let origin = txid_origin_of_source environment functions source in
           bind_checked_declaration environment scope_keys assigned maybe_assigned
-            next_id declaration name Basic_core.Const value)
+            next_id declaration name Basic_core.Const origin value)
 and check_binding_declaration resolver
    ?(functions : function_environment = String_map.empty)
    ~(gate : Basic_purpose_read.gate) environment scope_keys assigned
@@ -1325,8 +1545,9 @@ and check_binding_declaration resolver
   match check_expr resolver ~functions ~gate environment assigned source with
   | Error error -> Error error
   | Ok value ->
+      let origin = txid_origin_of_source environment functions source in
       bind_checked_declaration environment scope_keys assigned maybe_assigned
-        next_id declaration name kind value
+        next_id declaration name kind origin value
 and check_with_as resolver ~functions ~validator_purpose environment scope_keys
     assigned maybe_assigned next_id (stmt : Syntax_ast.statement) (path : Syntax_ast.expr)
     (type_name : Syntax_ast.type_name) (items : Syntax_ast.item list) =
@@ -1374,7 +1595,7 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
               (Basic_core.Name
                  { Basic_core.declared_name = "PAYLOAD";
                    typ = Basic_core.ScriptContext; kind = Basic_core.Parameter;
-                   span = path.span })
+                   span = path.span; origin = Basic_core.Origin_dynamic })
           in
           (match open_record_bindings record environment scope_keys assigned with
            | Error error -> Error error
@@ -1414,7 +1635,7 @@ and check_with_as resolver ~functions ~validator_purpose environment scope_keys
              (Basic_core.Name
                 { Basic_core.declared_name = "DATUM";
                   typ = Basic_core.ScriptContext; kind = Basic_core.Parameter;
-                  span = path.span })
+                  span = path.span; origin = Basic_core.Origin_dynamic })
          in
          (match open_record_bindings record environment scope_keys assigned with
           | Error error -> Error error
@@ -1652,7 +1873,8 @@ and check_select_redeemer resolver ~functions ~validator_purpose environment
                   { Basic_core.declared_name = "REDEEMER";
                     typ = Basic_core.ScriptContext;
                     kind = Basic_core.Parameter;
-                    span = scrutinee.span }))
+                    span = scrutinee.span;
+                    origin = Basic_core.Origin_dynamic }))
       | _ -> check_expr resolver ~functions ~gate environment assigned scrutinee
     in
     (match checked_path with
@@ -1810,7 +2032,8 @@ and check_select_redeemer resolver ~functions ~validator_purpose environment
                                       bind.bind_name.spelling;
                                     typ = field.Basic_core.typ;
                                     kind = Basic_core.Parameter;
-                                    span = bind.bind_name.span }
+                                    span = bind.bind_name.span;
+                                    origin = Basic_core.Origin_dynamic }
                                 in
                                 (match
                                    add_binding bind_environment scope_keys
@@ -1957,9 +2180,14 @@ and check_statement resolver
                        (Basic_core.typ_name declared)
                        (Basic_core.typ_name value.typ))
                 else
+                  let origin =
+                    txid_origin_of_source environment functions
+                      source_expression
+                  in
                   let binding =
                     { Basic_core.declared_name = name.spelling; typ = declared;
-                      kind = Basic_core.Compute; span = source.span }
+                      kind = Basic_core.Compute; span = source.span;
+                      origin }
                   in
                   (match
                      add_binding environment scope_keys assigned binding
@@ -2039,7 +2267,8 @@ and check_statement resolver
                 Basic_check_type.declared_list_type resolver iterable.typ ->
                 let binding =
                   { Basic_core.declared_name = name.spelling; typ = element;
-                    kind = Basic_core.Loop_variable; span = name.span }
+                    kind = Basic_core.Loop_variable; span = name.span;
+                    origin = Basic_core.Origin_dynamic }
                 in
                 (match
                    add_binding environment String_set.empty assigned binding name.span
@@ -2386,7 +2615,8 @@ let check_validator resolver
                  else
                  let binding =
                    { Basic_core.declared_name = parameter.name.spelling; typ;
-                     kind = Basic_core.Parameter; span = parameter.span }
+                     kind = Basic_core.Parameter; span = parameter.span;
+                     origin = Basic_core.Origin_dynamic }
                  in
                  (match
                     add_binding environment scope_keys assigned binding
@@ -2406,7 +2636,7 @@ let check_validator resolver
             String_map.add (key name.spelling)
               { Basic_core.declared_name = name.spelling;
                 typ = Basic_core.ScriptContext; kind = Basic_core.Parameter;
-                span = name.span }
+                span = name.span; origin = Basic_core.Origin_dynamic }
               String_map.empty
       in
       let context_scope =
@@ -2500,7 +2730,7 @@ let check_function resolver (functions : function_environment)
              let binding =
                { Basic_core.declared_name = parameter.declared_name;
                  typ = parameter.typ; kind = Basic_core.Parameter;
-                 span = parameter.span }
+                 span = parameter.span; origin = Basic_core.Origin_dynamic }
              in
              (match
                 add_binding environment String_set.empty assigned binding parameter.span
@@ -2513,22 +2743,53 @@ let check_function resolver (functions : function_environment)
       (match parameters String_map.empty String_set.empty signature.parameters with
        | Error error -> Error error
        | Ok (environment, assigned) ->
+            (* Lane 99 r18 (ADDENDUM 12(8)): a TxId RETURN is a txid slot
+               entry route. A quoted literal either decodes (64 hex,
+               origin (i)) or is the ABAS-E2317 refusal; a non-literal
+               RETURN that resolves to known bytes of disallowed origin
+               is likewise ABAS-E2317. *)
+            let is_txid_return =
+              Basic_check_type.same_type signature.return_type
+                Basic_core.TxId
+            in
             (match
-               check_expr resolver ~functions ~gate environment assigned
-                 ~expected:signature.return_type declaration.return_expression
+               (match
+                  ( is_txid_return,
+                    txid_quoted_operand declaration.return_expression )
+                with
+                | true, Some hex ->
+                    txid_literal_gate declaration.return_expression.span
+                      hex
+                | _ ->
+                    check_expr resolver ~functions ~gate environment
+                      assigned ~expected:signature.return_type
+                      declaration.return_expression)
              with
              | Error error -> Error error
-             | Ok body ->
-                 if not
-                     (Basic_check_type.same_type signature.return_type body.typ)
-                 then
-                   error_at declaration.return_expression.span function_return_mismatch
-                     (Printf.sprintf "FUNCTION %S returns %s, declared %s"
-                        signature.name (Basic_core.typ_name body.typ)
-                        (Basic_core.typ_name signature.return_type))
-                 else
-                   Ok
-                     { Basic_core.signature; body; span = declaration.span }))
+             | Ok body -> (
+                 match
+                   (if is_txid_return then
+                      txid_slot_refusal environment functions body
+                    else None)
+                 with
+                 | Some message ->
+                     error_at declaration.return_expression.span
+                       Basic_check_intrinsic.txid_slot_code message
+                 | None ->
+                     if not
+                         (Basic_check_type.same_type signature.return_type
+                            body.typ)
+                     then
+                       error_at declaration.return_expression.span
+                         function_return_mismatch
+                         (Printf.sprintf "FUNCTION %S returns %s, declared %s"
+                            signature.name
+                            (Basic_core.typ_name body.typ)
+                            (Basic_core.typ_name signature.return_type))
+                     else
+                       Ok
+                         { Basic_core.signature; body;
+                           span = declaration.span })))
 
 let check_functions resolver functions declarations =
   let rec loop reversed = function

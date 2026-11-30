@@ -37,7 +37,7 @@
 ' buy would let the listing be consumed without payment, so Buy
 ' rejects. check_single_utxo_spent needs input iteration and counting
 ' (ABA-13) plus an own-address projection (ABA-08); it is a recorded
-' gap on both legs. check_integrity(redeemer) (:61) has no equivalent;
+' gap on both legs. check_integrity(redeemer) (:61) has no equivalent; (probe ABA-20-recursion.abas)
 ' constructor dispatch (CASE ELSE) rejects malformed redeemers instead.
 '
 ' Schema note: USES ListingDatumV1 is a campaign datum-module stand-in
@@ -47,13 +47,14 @@
 ' type (they are the source's fields) but are never read here: their
 ' only consumer, check_paid, is the fail-closed leg.
 '
-' Net acceptance relation: neither weaker nor stronger overall. The
-' Buy leg is strictly stronger (the artifact rejects all buys; the
-' source accepts correctly paid ones, :32-38, :70-71). The Unlist leg
-' is strictly weaker (the artifact accepts whenever the datum decodes
-' and the owner signs; the source additionally enforces the
-' single-contract-UTxO guard, :41-47 and :68, and redeemer integrity,
-' :61). CASE ELSE mirrors the source's assert False "Wrong redeemer"
+' Net acceptance relation (unreached: refuses with [ABAS-E2287] at
+' :69:20, so no artifact ships; neither weaker nor stronger overall
+' as written). The Buy leg would be strictly stronger (the text
+' rejects all buys; the source accepts correctly paid ones, :32-38,
+' :70-71). The Unlist leg
+' cannot ship: the single-contract-UTxO guard (:41-47 and :68)
+' and redeemer integrity (:61) the source enforces are inexpressible, (probe ABA-20-recursion.abas)
+' so the Unlist projection stays refused; no artifact ships. CASE ELSE mirrors the source's assert False "Wrong redeemer"
 ' (:74-75) for redeemers outside the two-variant union.
 
 CONTRACT FamilyOpshinMarketplace

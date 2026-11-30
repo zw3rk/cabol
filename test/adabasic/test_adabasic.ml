@@ -28,48 +28,24 @@ let test_smoke_program_is_named _ =
   assert_equal ~printer:(fun s -> s) "AdaBasic-smoke" prog.name;
   assert_equal ~msg:"smoke param" [ "ctx" ] prog.params
 
-(** A1: DIM x=5; REQUIRE x > 0 → accept compile. *)
+(* Lane 99 r22 (B1): the [Basic_ir.compile_program] half of these pins
+   went with the retired teaching lowering; the [to_cps] half stays. *)
+(** A1: DIM x=5; REQUIRE x > 0 → accept CPS. *)
 let test_basic_ir_require_positive_ok _ =
   let p = Basic_ir.require_positive ~name:"AdaBasic-req-ok" ~x:5 in
   (match Basic_ir.to_cps p with
   | Error m -> assert_failure ("to_cps: " ^ m)
   | Ok cps ->
-      assert_equal ~printer:(fun s -> s) "AdaBasic-req-ok" cps.name);
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "basic_ir ok: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "basic_ir ok: uplc non-empty" (String.length arts.uplc_text > 0));
-  assert_bool "basic_ir ok: no Error" (not (Diagnostic.has_error out.diagnostics))
+      assert_equal ~printer:(fun s -> s) "AdaBasic-req-ok" cps.name)
 
-(** A1: DIM x=0; REQUIRE x > 0 → reject CPS (still compiles to UPLC Error term). *)
+(** A1: DIM x=0; REQUIRE x > 0 → reject CPS. *)
 let test_basic_ir_require_positive_fail _ =
   let p = Basic_ir.require_positive ~name:"AdaBasic-req-fail" ~x:0 in
   (match Basic_ir.to_cps p with
   | Error m -> assert_failure ("to_cps: " ^ m)
   | Ok cps ->
       (* Body should be TError path — still a well-formed program. *)
-      assert_equal ~printer:(fun s -> s) "AdaBasic-req-fail" cps.name);
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf
-           "basic_ir fail: expected artifacts for reject program; diags=[%s]"
-           diags)
-  | Some arts ->
-      assert_bool "basic_ir fail: uplc non-empty"
-        (String.length arts.uplc_text > 0));
-  assert_bool "basic_ir fail: no Error diagnostics from compiler"
-    (not (Diagnostic.has_error out.diagnostics))
+      assert_equal ~printer:(fun s -> s) "AdaBasic-req-fail" cps.name)
 
 (** A2: INT surface maps to Kernel.Types.Lovelace (Z-backed). *)
 let test_basic_types_int_kernel _ =
@@ -98,23 +74,12 @@ let test_basic_types_enum_table _ =
   | Ok () -> assert_failure "expected tag check to fail"
   | Error _ -> ()
 
-(** A2: typed Dim INT + Status ENUM still host-folds and compiles. *)
+(** A2: typed Dim INT + Status ENUM still host-folds to CPS. *)
 let test_basic_ir_typed_dim_enum_ok _ =
   let p = Basic_ir.typed_dim_status_ok ~name:"AdaBasic-typed-ok" ~amount:7 in
   (match Basic_ir.to_cps p with
   | Error m -> assert_failure ("to_cps: " ^ m)
-  | Ok cps -> assert_equal ~printer:(fun s -> s) "AdaBasic-typed-ok" cps.name);
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "typed dim: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "typed dim: uplc non-empty" (String.length arts.uplc_text > 0));
-  assert_bool "typed dim: no Error" (not (Diagnostic.has_error out.diagnostics))
+  | Ok cps -> assert_equal ~printer:(fun s -> s) "AdaBasic-typed-ok" cps.name)
 
 (** A3: failed Require carries stable ABAS-REQUIRE host message. *)
 let test_basic_ir_require_fail_stable_message _ =
@@ -146,13 +111,7 @@ let test_basic_ir_require_fail_stable_message _ =
             scan 0)
           lines
       in
-      assert_bool ("explain must contain stable message; got:\n" ^ joined) has);
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None -> assert_failure "A3 reject path must still produce artifacts"
-  | Some arts ->
-      assert_bool "A3 uplc non-empty" (String.length arts.uplc_text > 0));
-  assert_bool "A3 no compiler Error" (not (Diagnostic.has_error out.diagnostics))
+      assert_bool ("explain must contain stable message; got:\n" ^ joined) has)
 
 (** M3 helpers — assert a host-fold outcome via [fold_reject_message]. *)
 
@@ -182,20 +141,32 @@ let assert_reject p label =
   | Ok None -> assert_failure (label ^ ": expected reject, got accept")
   | Ok (Some _) -> ()
 
-(** M3: IF x>0 with x=5 takes the THEN branch → Accept. *)
+(* Lane 99 r22 (B1): a teaching PROGRAM source retires on
+   [Surface.parse_and_compile] with the located ABAS-SURFACE-RETIRED
+   diagnostic naming the forward model and no artifact. *)
+let assert_retired_program label src =
+  let out = Surface.parse_and_compile src in
+  assert_bool
+    (label ^ ": retired source must not produce artifacts")
+    (Option.is_none out.artifacts);
+  (match out.diagnostics with
+  | { Diagnostic.code; primary = Some loc; _ } :: _ ->
+      assert_equal ~printer:(fun c -> c) "ABAS-SURFACE-RETIRED" code;
+      assert_equal ~msg:(label ^ ": retirement is located at the head")
+        ~printer:string_of_int 1 loc.Diagnostic.line_start;
+      assert_bool
+        (label ^ ": names the forward model")
+        (List.exists
+           (fun (d : Diagnostic.t) ->
+             contains ~affix:"vesting_fc01.abas"
+               (Diagnostic.to_string d))
+           out.diagnostics)
+  | _ -> assert_failure (label ^ ": retirement carried no diagnostic"))
+
+(** M3: IF x>0 with x=5 takes the THEN branch → Accept (host fold). *)
 let test_m3_if_true_accepts _ =
   let p = Basic_ir.if_then_gate ~name:"M3-if-true" ~x:5 in
-  assert_accept p "if-true";
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure (Printf.sprintf "if-true: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "if-true: uplc non-empty" (String.length arts.uplc_text > 0));
-  assert_bool "if-true: no Error" (not (Diagnostic.has_error out.diagnostics))
+  assert_accept p "if-true"
 
 (** M3: IF x>0 with x=0 takes the ELSE branch → Reject "x must be > 0". *)
 let test_m3_if_false_rejects _ =
@@ -205,19 +176,7 @@ let test_m3_if_false_rejects _ =
   | Ok (Some msg) ->
       assert_bool "if-false: raw reject message"
         (String.equal msg "x must be > 0")
-  | _ -> assert_failure "if-false: expected raw reject message");
-  (* Reject still lowers to a UPLC Error term and compiles. *)
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "if-false: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "if-false: uplc non-empty" (String.length arts.uplc_text > 0));
-  assert_bool "if-false: no Error" (not (Diagnostic.has_error out.diagnostics))
+  | _ -> assert_failure "if-false: expected raw reject message")
 
 (** M3: EVALUATE s WHEN Ok branch: Ok+positive accepts, Ok+zero rejects. *)
 let test_m3_evaluate_ok_branches _ =
@@ -254,60 +213,38 @@ let test_m3_evaluate_rejects _ =
       assert_bool "eval-other: message" (String.equal msg "bad status")
   | _ -> assert_failure "eval-other: expected reject message")
 
-(** M3: C01-shaped fixture compiles end-to-end (artifacts Some, no Error). *)
-let test_m3_c01_compile _ =
-  let p =
-    Basic_ir.c01_evaluate_status_gate ~name:"M3-C01-compile" ~amount:42
-      ~status:"Ok"
-  in
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "C01 compile: expected artifacts; diags=[%s]" diags)
-  | Some arts ->
-      assert_bool "C01 compile: uplc non-empty"
-        (String.length arts.uplc_text > 0));
-  assert_bool "C01 compile: no Error"
-    (not (Diagnostic.has_error out.diagnostics))
+(* Lane 99 r22 (B1): [test_m3_c01_compile] pinned the deleted teaching
+   lowering end to end — gone with the route (the C01 fixture builder
+   itself stays, tested through [to_cps]/[explain]). *)
 
 (** M3: no implicit coercion — DIM flag AS BOOL = 1 fails at [to_cps] with a
-    clear ABAS-COERCE message, and [compile_program] yields [artifacts = None]
-    with a single [Error] diagnostic (no silent INT→BOOL coercion). *)
+    clear ABAS-COERCE message (no silent INT→BOOL coercion). The old
+    [compile_program] half went with the retired teaching lowering. *)
 let test_m3_coerce_reject _ =
   let p = Basic_ir.coerce_fail_int_into_bool ~name:"M3-coerce" in
   (match Basic_ir.to_cps p with
   | Ok _ -> assert_failure "coerce: expected to_cps Error, got Ok"
   | Error m ->
       assert_bool "coerce: message mentions no-coercion"
-        (starts_with ~prefix:"ABAS-COERCE:" m));
-  let out = Basic_ir.compile_program p in
-  assert_bool "coerce: no artifacts on type mismatch"
-    (Option.is_none out.artifacts);
-  assert_bool "coerce: at least one Error diagnostic"
-    (Diagnostic.has_error out.diagnostics);
-  let joined = String.concat "; " (List.map Diagnostic.to_string out.diagnostics) in
-  assert_bool "coerce: diagnostic carries ABAS-COERCE"
-    (contains ~affix:"ABAS-COERCE" joined)
+        (starts_with ~prefix:"ABAS-COERCE:" m))
 
 (** ABAS-1: surface typing reject for INT ← BOOL.
 
     [DIM x AS INT = true] is NOT a parse failure: the parser builds the Dim
-    with a typed mismatch (INT declared, BOOL literal init) and the compile
-    path surfaces a stable [ABAS-COERCE] reject naming both sides. The message
-    mentions coercion/types — not a vague "parse failed". *)
+    with a typed mismatch (INT declared, BOOL literal init) and [to_cps]
+    surfaces a stable [ABAS-COERCE] reject naming both sides. The message
+    mentions coercion/types — not a vague "parse failed". Lane 99 r22:
+    the teaching source itself retires on [parse_and_compile]
+    (ABAS-SURFACE-RETIRED), before any lowering runs. *)
 let test_surface_typing_reject_int_from_bool _ =
   let src = "PROGRAM T\nDIM x AS INT = true\nACCEPT\n" in
   (match Surface.parse_program src with
   | Error e ->
       assert_failure
-        (Printf.sprintf "INT←BOOL: parse should accept (typing reject at compile); got line %d: %s"
+        (Printf.sprintf "INT←BOOL: parse should accept (typing reject at to_cps); got line %d: %s"
            e.line e.message)
   | Ok p ->
-      (* The mismatched Dim must fail to compile with ABAS-COERCE. *)
+      (* The mismatched Dim must fail at to_cps with ABAS-COERCE. *)
       (match Basic_ir.to_cps p with
       | Ok _ -> assert_failure "INT←BOOL: expected to_cps ABAS-COERCE Error"
       | Error m ->
@@ -317,16 +254,7 @@ let test_surface_typing_reject_int_from_bool _ =
             (contains ~affix:"INT" m);
           assert_bool "INT←BOOL: message names BOOL literal"
             (contains ~affix:"BOOL" m));
-      let out = Surface.parse_and_compile src in
-      assert_bool "INT←BOOL: no artifacts on typing mismatch"
-        (Option.is_none out.artifacts);
-      assert_bool "INT←BOOL: at least one Error diagnostic"
-        (Diagnostic.has_error out.diagnostics);
-      let joined =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_bool "INT←BOOL: diagnostic carries ABAS-COERCE"
-        (contains ~affix:"ABAS-COERCE" joined))
+      assert_retired_program "INT←BOOL" src)
 
 (** ABAS-1: surface typing reject for BOOL ← INT (mirror of the IR fixture). *)
 let test_surface_typing_reject_bool_from_int _ =
@@ -334,7 +262,7 @@ let test_surface_typing_reject_bool_from_int _ =
   (match Surface.parse_program src with
   | Error e ->
       assert_failure
-        (Printf.sprintf "BOOL←INT: parse should accept (typing reject at compile); got line %d: %s"
+        (Printf.sprintf "BOOL←INT: parse should accept (typing reject at to_cps); got line %d: %s"
            e.line e.message)
   | Ok p ->
       (match Basic_ir.to_cps p with
@@ -346,20 +274,11 @@ let test_surface_typing_reject_bool_from_int _ =
             (contains ~affix:"BOOL" m);
           assert_bool "BOOL←INT: message names INT literal"
             (contains ~affix:"INT" m));
-      let out = Surface.parse_and_compile src in
-      assert_bool "BOOL←INT: no artifacts on typing mismatch"
-        (Option.is_none out.artifacts);
-      assert_bool "BOOL←INT: at least one Error diagnostic"
-        (Diagnostic.has_error out.diagnostics);
-      let joined =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_bool "BOOL←INT: diagnostic carries ABAS-COERCE"
-        (contains ~affix:"ABAS-COERCE" joined))
+      assert_retired_program "BOOL←INT" src)
 
 (** ABAS-1: surface typing reject is not a silent success through
-    [parse_and_eval] — the mismatched program compiles to no artifacts and
-    evaluates as Failure (not a parse failure). *)
+    [parse_and_eval] — the retired teaching source evaluates as Failure
+    carrying the retirement diagnostic (not a parse failure). *)
 let test_surface_typing_reject_eval_failure _ =
   let src = "PROGRAM T\nDIM flag AS BOOL = 1\nACCEPT\n" in
   let ev = Surface.parse_and_eval src in
@@ -404,12 +323,10 @@ let test_surface_parse_require_ok _ =
   match Surface.parse_program src with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
   | Ok p ->
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "surface compile expected artifacts"
-      | Some a ->
-          assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+      (* Lane 99 r22: the parse stays (the teaching parser ships); the
+         compile half went with the retired lowering. *)
+      assert_equal ~printer:(fun s -> s) "TeachVest" p.Basic_ir.name;
+      assert_accept p "surface-parse-require"
 
 let test_surface_parse_error_located _ =
   let src = "DIM x AS INT = 1\nACCEPT\n" in
@@ -508,18 +425,11 @@ let test_abas_id_01_for_requires_explicit_terminal _ =
   | Ok p -> assert_reject p "FOR with body REQUIRE and explicit terminal"
 
 let test_surface_parse_and_compile_api _ =
-  let src =
+  (* Lane 99 r22 (B1): the teaching source retires on the Surface facade
+     (ABAS-SURFACE-RETIRED, no artifact) — the old reject-UPLC pin went
+     with the retired lowering. *)
+  assert_retired_program "parse-and-compile-api"
     "PROGRAM T\nDIM n AS INT = 0\nREQUIRE n > 0\nACCEPT\n"
-  in
-  let out = Surface.parse_and_compile src in
-  (* REQUIRE fails → reject UPLC still artifacts Some *)
-  match out.artifacts with
-  | None ->
-      (* parse ok, fold reject still compiles *)
-      assert_bool "diags present" (List.length out.diagnostics >= 0)
-  | Some _ ->
-      assert_bool "reject path no compiler Error"
-        (not (Diagnostic.has_error out.diagnostics))
 
 (** ABAS-0: single-line IF surface. *)
 let test_surface_if_line _ =
@@ -528,13 +438,7 @@ let test_surface_if_line _ =
   in
   match Surface.parse_program src with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surface-if";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "surface if expected artifacts"
-      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  | Ok p -> assert_accept p "surface-if"
 
 (** ABAS-0 multi-line IF … THEN / ELSE / END IF. *)
 let test_surface_if_multiline _ =
@@ -555,11 +459,6 @@ let test_surface_if_multiline _ =
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
   | Ok p ->
       assert_accept p "surface-if-multi";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "multi if expected artifacts"
-      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
       let pretty = Surface.pretty p in
       assert_bool "pretty END IF" (contains ~affix:"END IF" pretty);
       let bad =
@@ -664,13 +563,7 @@ let test_surface_let_assign_int _ =
   in
   match Surface.parse_program src with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surface-let-int";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-       | None -> assert_failure "LET int expected artifacts"
-       | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  | Ok p -> assert_accept p "surface-let-int"
 
 (** W6-022: [LET] folds to the same verdict as the equivalent [DIM]. A
     [LET x = 0] followed by [REQUIRE x > 0] host-folds to reject (the bound
@@ -707,13 +600,7 @@ let test_surface_let_assign_call _ =
   in
   match Surface.parse_program src with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surface-let-call";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-       | None -> assert_failure "LET call expected artifacts"
-       | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  | Ok p -> assert_accept p "surface-let-call"
 
 (** ABAS-0 EVALUATE surface: shared Status-enum program source. Declares
     [TYPE Status IS ENUM Ok, Pending, Failed], binds [s] to a status, and
@@ -740,13 +627,7 @@ let evaluate_src ~status =
 let test_surface_evaluate_accept _ =
   match Surface.parse_program (evaluate_src ~status:"Ok") with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surface-eval-accept";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "evaluate accept expected artifacts"
-      | Some a -> assert_bool "uplc non-empty" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  | Ok p -> assert_accept p "surface-eval-accept"
 
 (** EVALUATE Pending arm → REJECT (host fold reject) with the arm message. *)
 let test_surface_evaluate_reject _ =
@@ -758,13 +639,7 @@ let test_surface_evaluate_reject _ =
       | Ok (Some msg) ->
           assert_bool "eval-reject: arm message"
             (String.equal msg "status still pending")
-      | _ -> assert_failure "eval-reject: expected reject message");
-      (* Reject path still compiles to a UPLC Error term. *)
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "evaluate reject expected artifacts"
-      | Some a -> assert_bool "uplc non-empty" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+      | _ -> assert_failure "eval-reject: expected reject message")
 
 (** EVALUATE Failed (no named arm) → WHEN OTHER → REJECT "bad status". *)
 let test_surface_evaluate_other _ =
@@ -813,13 +688,7 @@ let test_surface_evaluate_int_scrutinee _ =
   in
   match Surface.parse_program src with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surface-eval-int";
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "evaluate int expected artifacts"
-      | Some a -> assert_bool "uplc non-empty" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  | Ok p -> assert_accept p "surface-eval-int"
 
 let test_surface_pretty _ =
   let src =
@@ -843,17 +712,21 @@ let test_w13_comparison_ops_eval _ =
     String.concat "\n"
       ["PROGRAM Cmp"; "DIM x AS INT = 5"; Printf.sprintf "REQUIRE x %s 5" op; "ACCEPT"; ""]
   in
+  (* Lane 99 r22: verdicts observed through the kept [fold_reject_message]
+     (the [evaluate_program] lowering is deleted with the route). *)
   let expect op accept =
     (match Surface.parse_program (mk op) with
      | Error e ->
          assert_failure (Printf.sprintf "REQUIRE %s parse failed: %s" op e.message)
      | Ok p ->
-         let ev = Basic_ir.evaluate_program p in
-         let got = Eval_reference.is_unit_success ev in
+         let got =
+           match Basic_ir.fold_reject_message p with
+           | Ok None -> true
+           | Ok (Some _) | Error _ -> false
+         in
          assert_bool
-           (Printf.sprintf "REQUIRE %s (x=5): expected %s, got %s" op
-              (if accept then "accept" else "reject")
-              (Eval_reference.string_of_outcome ev))
+           (Printf.sprintf "REQUIRE %s (x=5): expected %s" op
+              (if accept then "accept" else "reject"))
            (got = accept))
   in
   (* Legacy operators still fold correctly (regression guard). *)
@@ -881,9 +754,7 @@ let test_w13_comparison_ops_if _ =
   (match Surface.parse_program src with
    | Error e -> assert_failure ("IF < parse failed: " ^ e.message)
    | Ok p ->
-       let ev = Basic_ir.evaluate_program p in
-       assert_bool "IF x<3 (x=5): reject branch"
-         (Eval_reference.is_failure ev);
+       assert_reject p "IF x<3 (x=5): reject branch";
        let pretty = Surface.pretty p in
        assert_bool "pretty: IF x < 3" (contains ~affix:"IF x < 3" pretty))
 
@@ -917,17 +788,12 @@ let test_w13_const_require _ =
   (match Surface.parse_program (mk 10) with
    | Error e -> assert_failure ("const parse failed: " ^ e.message)
    | Ok p ->
-       let ev = Basic_ir.evaluate_program p in
-       assert_bool "const: x=10 >= Threshold=6 accept"
-         (Eval_reference.is_unit_success ev);
+       assert_accept p "const: x=10 >= Threshold=6 accept";
        assert_bool "const: program carries Threshold"
          (List.mem_assoc "Threshold" p.consts));
   (match Surface.parse_program (mk 5) with
    | Error e -> assert_failure ("const parse failed: " ^ e.message)
-   | Ok p ->
-       let ev = Basic_ir.evaluate_program p in
-       assert_bool "const: x=5 >= Threshold=6 reject"
-         (Eval_reference.is_failure ev))
+   | Ok p -> assert_reject p "const: x=5 >= Threshold=6 reject")
 
 (** ABAS-0 (W13): CONST used in an IF condition, and the pretty-printer renders
     the named constant ([IF x >= Threshold]). Also explain lists the CONST. *)
@@ -945,9 +811,7 @@ let test_w13_const_if_and_pretty _ =
   (match Surface.parse_program src with
    | Error e -> assert_failure ("const IF parse failed: " ^ e.message)
    | Ok p ->
-       let ev = Basic_ir.evaluate_program p in
-       assert_bool "const IF: x=10 >= 6 accept"
-         (Eval_reference.is_unit_success ev);
+       assert_accept p "const IF: x=10 >= 6 accept";
        let pretty = Surface.pretty p in
        assert_bool "const pretty: CONST line" (contains ~affix:"CONST Threshold = 6" pretty);
        assert_bool "const pretty: IF x >= Threshold"
@@ -1026,54 +890,16 @@ let test_w14_map_parse _ =
           assert_failure
             "w14 map: expected Map_dim { m } wrapping Residual_map_sum { m, 6 }"))
 
-(** W14: residual map-sum accept — values [1; 5] sum 6 ≥ 6 ⇒ Eval_reference unit.
+(* Lane 99 r22 (B1): the W14 residual map-sum lowering pins
+   ([test_w14_map_residual_accept_eval], [test_w14_map_residual_bound_exceed])
+   went with the retired route — the MAP_SUM values walk has no forward
+   twin (older-only capability; GAPS row). What stays: the parse of the
+   map source ([test_w14_map_parse]), the UPLC builtins evidence living on
+   the forward residual suites. *)
 
-    The map's value list is walked at UPLC runtime by the on-chain list walk
-    (headList/tailList/unIData + PAdd + PLte), observed via [Eval_reference] —
-    not a host-folded boolean. This is genuine residual evidence the on-chain
-    program walks the map's values. *)
-let test_w14_map_residual_accept_eval _ =
-  (match Surface.parse_program w14_map_src with
-  | Error e ->
-      assert_failure
-        (Printf.sprintf "w14 map accept parse: line %d: %s" e.line e.message)
-  | Ok p ->
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-          in
-          assert_failure ("w14 map accept compile: " ^ diags)
-      | Some arts ->
-          assert_bool "w14 map accept uplc non-empty"
-            (String.length arts.uplc_text > 0);
-          (* Residual evidence: real list builtins in the emitted UPLC. *)
-          List.iter
-            (fun b ->
-              assert_bool
-                (Printf.sprintf "w14 map accept uplc mentions %s" b)
-                (contains ~affix:b arts.uplc_text))
-            [ "headList"; "mkCons"; "iData"; "unIData"; "addInteger";
-              "lessThanEqualsInteger" ]);
-      assert_bool "w14 map accept no Error"
-        (not (Diagnostic.has_error out.diagnostics));
-      let ev = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "w14 map accept unit; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unit_success ev);
-      (* Surface entry point — the same public API a CLI would invoke. *)
-      let ev_surf = Surface.parse_and_eval w14_map_src in
-      assert_bool
-        (Printf.sprintf "w14 map accept (parse_and_eval) unit; got %s"
-           (Eval_reference.string_of_outcome ev_surf))
-        (Eval_reference.is_unit_success ev_surf))
-
-(** W14: residual map-sum reject — same map, threshold 100 ⇒ Failure.
-
-    Proves the walk really sums the values at UPLC runtime (a threshold of 100
-    cannot be met by values summing 6), so the reject path is genuine residual. *)
+(** W14: residual map-sum reject source retires — the threshold-100 walk
+    has no forward twin, so the source refuses with ABAS-SURFACE-RETIRED
+    and its eval is Failure carrying the retirement diagnostic. *)
 let test_w14_map_residual_reject_eval _ =
   let src =
     String.concat "\n"
@@ -1085,50 +911,16 @@ let test_w14_map_residual_reject_eval _ =
         "";
       ]
   in
+  assert_retired_program "w14 map reject" src;
   let ev = Surface.parse_and_eval src in
   assert_bool
     (Printf.sprintf "w14 map reject Failure; got %s"
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
-(** W14: residual map-sum bound exceed — > max_n (8) entries ⇒ ABAS-RESIDUAL-BOUND.
-
-    A map with 9 entries exceeds the residual unroll bound, so [compile_program]
-    surfaces a single ABAS-RESIDUAL-BOUND diagnostic with no artifacts. *)
-let test_w14_map_residual_bound_exceed _ =
-  let src =
-    String.concat "\n"
-      ([
-         "PROGRAM MapBound";
-         "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 1, \"c\" = 1, \
-          \"d\" = 1, \"e\" = 1, \"f\" = 1, \"g\" = 1, \"h\" = 1, \"i\" = 1 }";
-         "REQUIRE MAP_SUM m >= 9";
-         "ACCEPT";
-         "";
-       ]
-       |> List.concat_map (fun l -> [ l ]))
-  in
-  (match Surface.parse_program src with
-  | Error e ->
-      assert_failure
-        (Printf.sprintf "w14 map bound parse: line %d: %s" e.line e.message)
-  | Ok p ->
-      let out = Basic_ir.compile_program p in
-      assert_bool "w14 map bound: expected no artifacts"
-        (Option.is_none out.artifacts);
-      let diag_str =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_bool
-        (Printf.sprintf "w14 map bound: expected ABAS-RESIDUAL-BOUND; diags=[%s]"
-           diag_str)
-        (List.exists
-           (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-BOUND")
-           out.diagnostics))
-
-(** W14: host MAP_LOOKUP resolves to the declared map's value, folded as a
-    normal comparison. [MAP_LOOKUP(m, "a") = 1] with [m."a" = 1] ⇒ accept;
-    [MAP_LOOKUP(m, "b") = 99] ⇒ reject (folded, host-side). *)
+(** W14: host MAP_LOOKUP sources retire — MAP_LOOKUP verdicts have no
+    forward twin (older-only capability; GAPS row). Both sources refuse
+    with ABAS-SURFACE-RETIRED and evaluate to Failure. *)
 let test_w14_map_lookup_eval _ =
   let accept_src =
     String.concat "\n"
@@ -1140,11 +932,7 @@ let test_w14_map_lookup_eval _ =
         "";
       ]
   in
-  let ev_acc = Surface.parse_and_eval accept_src in
-  assert_bool
-    (Printf.sprintf "w14 map lookup accept unit; got %s"
-       (Eval_reference.string_of_outcome ev_acc))
-    (Eval_reference.is_unit_success ev_acc);
+  assert_retired_program "w14 map lookup accept" accept_src;
   let reject_src =
     String.concat "\n"
       [
@@ -1155,11 +943,7 @@ let test_w14_map_lookup_eval _ =
         "";
       ]
   in
-  let ev_rej = Surface.parse_and_eval reject_src in
-  assert_bool
-    (Printf.sprintf "w14 map lookup reject Failure; got %s"
-       (Eval_reference.string_of_outcome ev_rej))
-    (Eval_reference.is_failure ev_rej)
+  assert_retired_program "w14 map lookup reject" reject_src
 
 (** W14: MAP_LOOKUP missing map / missing key are located parse errors. *)
 let test_w14_map_lookup_negatives _ =
@@ -1197,9 +981,8 @@ let test_w14_map_lookup_negatives _ =
 
 (** W14: FOR EACH RESIDUAL v IN map >= N — the FOR EACH alias of REQUIRE MAP_SUM.
 
-    Parses to a [Residual_map_sum] node, emits UPLC carrying the list builtins,
-    reaches Eval_reference unit on values [1;5] sum 6 ≥ 6, and is byte-identical
-    to the canonical REQUIRE MAP_SUM form (the alias is purely syntactic). *)
+    Parses to a [Residual_map_sum] node (the alias is purely syntactic). The
+    UPLC halves went with the retired lowering (lane 99 r22). *)
 let test_w14_map_for_each_residual_alias _ =
   let for_each_src =
     String.concat "\n"
@@ -1211,6 +994,8 @@ let test_w14_map_for_each_residual_alias _ =
         "";
       ]
   in
+  (* Lane 99 r22: the alias-to-node mapping is a parser property and
+     stays; the UPLC halves went with the retired lowering. *)
   (match Surface.parse_program for_each_src with
   | Error e ->
       assert_failure
@@ -1222,36 +1007,7 @@ let test_w14_map_for_each_residual_alias _ =
           ()
       | _ ->
           assert_failure
-            "w14 for-each: expected Map_dim wrapping Residual_map_sum { m, 6 }");
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-          in
-          assert_failure ("w14 for-each compile: " ^ diags)
-      | Some arts ->
-          assert_bool "w14 for-each uplc mentions headList"
-            (contains ~affix:"headList" arts.uplc_text);
-          assert_bool "w14 for-each uplc mentions addInteger"
-            (contains ~affix:"addInteger" arts.uplc_text));
-      let ev = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "w14 for-each accept unit; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unit_success ev);
-      (* Same UPLC text as the canonical REQUIRE MAP_SUM form — the alias is
-         purely syntactic, so the emitted UPLC must be byte-identical. *)
-      (match Surface.parse_program w14_map_src with
-      | Error e ->
-          assert_failure
-            (Printf.sprintf "w14 canonical parse: line %d: %s" e.line e.message)
-      | Ok pc ->
-          let oc = Basic_ir.compile_program pc in
-          (match (oc.artifacts, out.artifacts) with
-          | Some ac, Some a ->
-              assert_equal ~printer:(fun s -> s) ac.uplc_text a.uplc_text
-          | _ -> assert_failure "w14: expected artifacts on both forms")))
+            "w14 for-each: expected Map_dim wrapping Residual_map_sum { m, 6 }"))
 
 (** W14: MAP pretty round-trip — the DIM … AS MAP … form round-trips through
     the parser, and REQUIRE MAP_SUM renders canonically. *)
@@ -1392,56 +1148,15 @@ let test_w15_tx_outputs_parse _ =
               "w15 tx_outputs: expected Tx_output_dim { outs } wrapping \
                Residual_tx_outputs { outs, 6 }"))
 
-(** W15: residual Tx.Outputs accept — amounts [1; 5] sum 6 ≥ 6 ⇒ Eval_reference
-    unit.
+(* Lane 99 r22 (B1): the W15 residual Tx.Outputs lowering pins
+   ([test_w15_tx_outputs_residual_accept_eval],
+   [test_w15_tx_outputs_residual_bound_exceed]) went with the retired route
+   — the TX_OUTPUTS stand-in walk has no forward twin (older-only
+   capability; GAPS row). *)
 
-    The stand-in's amount list is walked at UPLC runtime by the on-chain list
-    walk (headList/tailList/unIData + PAdd + PLte), observed via
-    [Eval_reference] — not a host-folded boolean. This is genuine residual
-    evidence the on-chain program walks the prepared outputs list. *)
-let test_w15_tx_outputs_residual_accept_eval _ =
-  (match Surface.parse_program w15_tx_outputs_src with
-   | Error e ->
-       assert_failure
-         (Printf.sprintf "w15 tx_outputs accept parse: line %d: %s" e.line
-            e.message)
-   | Ok p ->
-       let out = Basic_ir.compile_program p in
-       (match out.artifacts with
-        | None ->
-            let diags =
-              String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-            in
-            assert_failure ("w15 tx_outputs accept compile: " ^ diags)
-        | Some arts ->
-            assert_bool "w15 tx_outputs accept uplc non-empty"
-              (String.length arts.uplc_text > 0);
-            (* Residual evidence: real list builtins in the emitted UPLC. *)
-            List.iter
-              (fun b ->
-                assert_bool
-                  (Printf.sprintf "w15 tx_outputs accept uplc mentions %s" b)
-                  (contains ~affix:b arts.uplc_text))
-              [ "headList"; "mkCons"; "iData"; "unIData"; "addInteger";
-                "lessThanEqualsInteger" ]);
-       assert_bool "w15 tx_outputs accept no Error"
-         (not (Diagnostic.has_error out.diagnostics));
-       let ev = Basic_ir.evaluate_program p in
-       assert_bool
-         (Printf.sprintf "w15 tx_outputs accept unit; got %s"
-            (Eval_reference.string_of_outcome ev))
-         (Eval_reference.is_unit_success ev);
-       (* Surface entry point — the same public API a CLI would invoke. *)
-       let ev_surf = Surface.parse_and_eval w15_tx_outputs_src in
-       assert_bool
-         (Printf.sprintf "w15 tx_outputs accept (parse_and_eval) unit; got %s"
-            (Eval_reference.string_of_outcome ev_surf))
-         (Eval_reference.is_unit_success ev_surf))
-
-(** W15: residual Tx.Outputs reject — same stand-in, threshold 100 ⇒ Failure.
-
-    Proves the walk really sums the amounts at UPLC runtime (a threshold of 100
-    cannot be met by amounts summing 6), so the reject path is genuine residual. *)
+(** W15: residual Tx.Outputs reject source retires — the threshold-100
+    walk has no forward twin, so the source refuses with
+    ABAS-SURFACE-RETIRED and its eval is Failure. *)
 let test_w15_tx_outputs_residual_reject_eval _ =
   let src =
     String.concat "\n"
@@ -1453,56 +1168,18 @@ let test_w15_tx_outputs_residual_reject_eval _ =
         "";
       ]
   in
+  assert_retired_program "w15 tx_outputs reject" src;
   let ev = Surface.parse_and_eval src in
   assert_bool
     (Printf.sprintf "w15 tx_outputs reject Failure; got %s"
        (Eval_reference.string_of_outcome ev))
     (Eval_reference.is_failure ev)
 
-(** W15: residual Tx.Outputs bound exceed — > max_n (8) amounts ⇒
-    ABAS-RESIDUAL-BOUND.
-
-    A stand-in with 9 outputs exceeds the residual unroll bound, so
-    [compile_program] surfaces a single ABAS-RESIDUAL-BOUND diagnostic with no
-    artifacts. *)
-let test_w15_tx_outputs_residual_bound_exceed _ =
-  let src =
-    String.concat "\n"
-      [
-        "PROGRAM TxOutsBound";
-        "DIM outs AS TX_OUTPUTS = [ 1, 1, 1, 1, 1, 1, 1, 1, 1 ]";
-        "REQUIRE TX_OUTPUT_SUM outs >= 9";
-        "ACCEPT";
-        "";
-      ]
-  in
-  (match Surface.parse_program src with
-   | Error e ->
-       assert_failure
-         (Printf.sprintf "w15 tx_outputs bound parse: line %d: %s" e.line
-            e.message)
-   | Ok p ->
-       let out = Basic_ir.compile_program p in
-       assert_bool "w15 tx_outputs bound: expected no artifacts"
-         (Option.is_none out.artifacts);
-       let diag_str =
-         String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-       in
-       assert_bool
-         (Printf.sprintf
-            "w15 tx_outputs bound: expected ABAS-RESIDUAL-BOUND; diags=[%s]"
-            diag_str)
-         (List.exists
-            (fun (d : Diagnostic.t) -> d.Diagnostic.code = "ABAS-RESIDUAL-BOUND")
-            out.diagnostics))
-
 (** W15: FOR EACH RESIDUAL o IN outs >= N — the FOR EACH alias of REQUIRE
     TX_OUTPUT_SUM.
 
-    Parses to a [Residual_tx_outputs] node, emits UPLC carrying the list
-    builtins, reaches Eval_reference unit on amounts [1;5] sum 6 ≥ 6, and is
-    byte-identical to the canonical REQUIRE TX_OUTPUT_SUM form (the alias is
-    purely syntactic). *)
+    Parses to a [Residual_tx_outputs] node (the alias is purely syntactic).
+    The UPLC halves went with the retired lowering (lane 99 r22). *)
 let test_w15_tx_outputs_for_each_residual_alias _ =
   let for_each_src =
     String.concat "\n"
@@ -1526,36 +1203,7 @@ let test_w15_tx_outputs_for_each_residual_alias _ =
         | _ ->
             assert_failure
               "w15 for-each: expected Tx_output_dim wrapping \
-               Residual_tx_outputs { outs, 6 }");
-       let out = Basic_ir.compile_program p in
-       (match out.artifacts with
-        | None ->
-            let diags =
-              String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-            in
-            assert_failure ("w15 for-each compile: " ^ diags)
-        | Some arts ->
-            assert_bool "w15 for-each uplc mentions headList"
-              (contains ~affix:"headList" arts.uplc_text);
-            assert_bool "w15 for-each uplc mentions addInteger"
-              (contains ~affix:"addInteger" arts.uplc_text));
-       let ev = Basic_ir.evaluate_program p in
-       assert_bool
-         (Printf.sprintf "w15 for-each accept unit; got %s"
-            (Eval_reference.string_of_outcome ev))
-         (Eval_reference.is_unit_success ev);
-       (* Same UPLC text as the canonical REQUIRE TX_OUTPUT_SUM form — the alias
-          is purely syntactic, so the emitted UPLC must be byte-identical. *)
-       (match Surface.parse_program w15_tx_outputs_src with
-        | Error e ->
-            assert_failure
-              (Printf.sprintf "w15 canonical parse: line %d: %s" e.line e.message)
-        | Ok pc ->
-            let oc = Basic_ir.compile_program pc in
-            (match (oc.artifacts, out.artifacts) with
-             | Some ac, Some a ->
-                 assert_equal ~printer:(fun s -> s) ac.uplc_text a.uplc_text
-             | _ -> assert_failure "w15: expected artifacts on both forms")))
+               Residual_tx_outputs { outs, 6 }"))
 
 (** W15: FOR EACH RESIDUAL over a MAP container still routes to
     Residual_map_sum (regression guard for the kind-resolving parser).
@@ -1792,76 +1440,27 @@ let test_surface_error_corpus _ =
             (e.line >= 1))
     cases
 
-(** ABAS-2: C01 from Sc_fixture → UPLC + source map + BE-009 observational
-    accept/reject via [Eval_reference.evaluate_validator] (not host-fold alone). *)
+(* Lane 99 r22 (B1): [test_c01_evaluate_be009_observational] pinned the
+   deleted teaching lowering end to end — gone with the route (the
+   evaluator builders stay; fold verdicts below pin the same gates). *)
+
+(** ABAS-2: C01 from Sc_fixture host-folds to accept/reject. The UPLC +
+    source-map + BE-009 observational halves went with the retired
+    [compile_c01_sc_fixture]/[eval_c01_sc_fixture] wrappers (lane 99 r22);
+    the fixture builder and fold verdicts stay. *)
 let test_c01_sc_fixture_accept_reject _ =
   let fx_ok = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
   let p_ok = Surface.c01_from_sc_fixture fx_ok in
   assert_accept p_ok "c01-sc-accept";
-  let out = Surface.compile_c01_sc_fixture fx_ok in
-  (match out.artifacts with
-  | None -> assert_failure "c01 sc accept expected artifacts"
-  | Some a ->
-      assert_bool "uplc" (String.length a.uplc_text > 0);
-      (match a.source_map_v3 with
-      | None -> assert_failure "c01 sc accept expected source_map_v3 Some"
-      | Some sm ->
-          assert_bool "source_map_v3 non-empty" (String.length sm > 0)));
-  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
-  (* BE-009 observational accept path *)
-  let ev_ok = Surface.eval_c01_sc_fixture fx_ok in
-  assert_bool
-    (Printf.sprintf "c01-sc accept Eval_reference unit; got %s"
-       (Eval_reference.string_of_outcome ev_ok))
-    (Eval_reference.is_unit_success ev_ok);
   let fx_bad = Cabol_kernel.Sc_fixture.c01_reject_redeemer_fixture () in
   let p_bad = Surface.c01_from_sc_fixture fx_bad in
-  assert_reject p_bad "c01-sc-reject";
-  let out_bad = Surface.compile_c01_sc_fixture fx_bad in
-  (match out_bad.artifacts with
-  | None -> assert_failure "c01 sc reject expected artifacts"
-  | Some a ->
-      assert_bool "reject uplc" (String.length a.uplc_text > 0);
-      assert_bool "reject source_map"
-        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
-  (* BE-009 observational reject path *)
-  let ev_bad = Surface.eval_c01_sc_fixture fx_bad in
-  assert_bool
-    (Printf.sprintf "c01-sc reject Eval_reference Failure; got %s"
-       (Eval_reference.string_of_outcome ev_bad))
-    (Eval_reference.is_failure ev_bad)
+  assert_reject p_bad "c01-sc-reject"
 
-(** ABAS-2: teaching C01 EVALUATE path also BE-009-evals accept + reject. *)
-let test_c01_evaluate_be009_observational _ =
-  let p_ok =
-    Basic_ir.c01_evaluate_status_gate ~name:"C01-eval-ok" ~amount:5
-      ~status:"Ok"
-  in
-  let ev_ok = Basic_ir.evaluate_program p_ok in
-  assert_bool
-    (Printf.sprintf "C01 EVALUATE accept unit; got %s"
-       (Eval_reference.string_of_outcome ev_ok))
-    (Eval_reference.is_unit_success ev_ok);
-  let out = Basic_ir.compile_program p_ok in
-  (match out.artifacts with
-  | None -> assert_failure "expected artifacts"
-  | Some a ->
-      assert_bool "source_map on C01 EVALUATE"
-        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
-  let p_bad =
-    Basic_ir.c01_evaluate_status_gate ~name:"C01-eval-bad" ~amount:5
-      ~status:"Pending"
-  in
-  let ev_bad = Basic_ir.evaluate_program p_bad in
-  assert_bool
-    (Printf.sprintf "C01 EVALUATE reject Failure; got %s"
-       (Eval_reference.string_of_outcome ev_bad))
-    (Eval_reference.is_failure ev_bad)
-
-(** ABAS deepen: surface-driven C01 EVALUATE → BE-009 observational.
+(** ABAS deepen: surface-driven C01 EVALUATE host-fold verdicts.
     Parses multi-line EVALUATE source (Status enum + amount gate), then
-    [Basic_ir.evaluate_program] for accept unit and reject Failure — not
-    host-fold alone. Covers Ok+positive accept and Pending reject. *)
+    asserts the fold accept/reject. The BE-009 observational halves went
+    with the retired lowering (lane 99 r22). Covers Ok+positive accept
+    and Pending reject. *)
 let c01_evaluate_surface_src ~amount ~status =
   String.concat "\n"
     [
@@ -1883,45 +1482,17 @@ let c01_evaluate_surface_src ~amount ~status =
 let test_surface_c01_evaluate_be009 _ =
   (match Surface.parse_program (c01_evaluate_surface_src ~amount:10 ~status:"Ok") with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p_ok ->
-      assert_accept p_ok "surface-c01-eval-accept-fold";
-      let ev_ok = Basic_ir.evaluate_program p_ok in
-      assert_bool
-        (Printf.sprintf "surface C01 EVALUATE accept unit; got %s"
-           (Eval_reference.string_of_outcome ev_ok))
-        (Eval_reference.is_unit_success ev_ok);
-      let out = Basic_ir.compile_program p_ok in
-      (match out.artifacts with
-      | None -> assert_failure "surface C01 EVALUATE accept expected artifacts"
-      | Some a ->
-          assert_bool "uplc non-empty" (String.length a.uplc_text > 0);
-          assert_bool "source_map_v3"
-            (match a.source_map_v3 with
-            | Some sm -> String.length sm > 0
-            | None -> false));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics)));
+  | Ok p_ok -> assert_accept p_ok "surface-c01-eval-accept-fold");
   (match
      Surface.parse_program (c01_evaluate_surface_src ~amount:10 ~status:"Pending")
    with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p_bad ->
-      assert_reject p_bad "surface-c01-eval-reject-fold";
-      let ev_bad = Basic_ir.evaluate_program p_bad in
-      assert_bool
-        (Printf.sprintf "surface C01 EVALUATE reject Failure; got %s"
-           (Eval_reference.string_of_outcome ev_bad))
-        (Eval_reference.is_failure ev_bad));
-  (* WHEN OTHER arm also observationally fails (Failed status). *)
+  | Ok p_bad -> assert_reject p_bad "surface-c01-eval-reject-fold");
+  (* WHEN OTHER arm also folds to reject (Failed status). *)
   match Surface.parse_program (c01_evaluate_surface_src ~amount:10 ~status:"Failed")
   with
   | Error e -> assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p_other ->
-      assert_reject p_other "surface-c01-eval-other-fold";
-      let ev_other = Basic_ir.evaluate_program p_other in
-      assert_bool
-        (Printf.sprintf "surface C01 EVALUATE OTHER Failure; got %s"
-           (Eval_reference.string_of_outcome ev_other))
-        (Eval_reference.is_failure ev_other)
+  | Ok p_other -> assert_reject p_other "surface-c01-eval-other-fold"
 
 (* ========================================================================== *)
 (* ABAS-ID-02 — additive located lexical foundation                           *)
@@ -2191,14 +1762,11 @@ let test_abas_id_02_reentrant_and_legacy_surface_characterization _ =
         (contains ~affix:"END IF" error.message)
   | Ok _ -> assert_failure "legacy optional END IF must be rejected"
 
-(** ABAS-M4: BE-009 on a *parsed* multi-line IF surface program.
+(** ABAS-M4: fold verdicts on a *parsed* multi-line IF surface program.
 
-    The IF construct had surface parse/compile coverage but no observational
-    eval — this closes that gap as the WO's "additional surface teaching path
-    with BE-009 accept+reject". A multi-line [IF … THEN / ELSE / END IF] over
-    a positive-amount gate is parsed, then evaluated via both
-    [Basic_ir.evaluate_program] (on the parsed program) and [Surface.parse_and_eval]
-    (on source). THEN-branch (x=5 > 0) → unit success; ELSE-branch (x=0) → Failure. *)
+    Lane 99 r22: the BE-009 observational halves went with the retired
+    lowering — the teaching sources retire, so [parse_and_eval] is Failure
+    carrying the retirement diagnostic. The IF fold verdicts stay. *)
 let if_gate_surface_src ~x =
   String.concat "\n"
     [
@@ -2213,69 +1781,32 @@ let if_gate_surface_src ~x =
     ]
 
 let test_surface_if_be009 _ =
-  (* THEN branch: x = 5 > 0 → ACCEPT → unit success on both entry points. *)
+  (* THEN branch: x = 5 > 0 → ACCEPT (fold). The source retires. *)
   let p_ok =
     match Surface.parse_program (if_gate_surface_src ~x:5) with
     | Ok p -> p
     | Error e -> assert_failure (Printf.sprintf "if parse ok: line %d: %s" e.line e.message)
   in
   assert_accept p_ok "surface-if-accept-fold";
-  let ev_ok_ir = Basic_ir.evaluate_program p_ok in
-  assert_bool
-    (Printf.sprintf "surface IF accept (IR eval) unit; got %s"
-       (Eval_reference.string_of_outcome ev_ok_ir))
-    (Eval_reference.is_unit_success ev_ok_ir);
-  let ev_ok_surf = Surface.parse_and_eval (if_gate_surface_src ~x:5) in
-  assert_bool
-    (Printf.sprintf "surface IF accept (parse_and_eval) unit; got %s"
-       (Eval_reference.string_of_outcome ev_ok_surf))
-    (Eval_reference.is_unit_success ev_ok_surf);
-  let out = Basic_ir.compile_program p_ok in
-  (match out.artifacts with
-  | None -> assert_failure "surface IF accept expected artifacts"
-  | Some a ->
-      assert_bool "uplc non-empty" (String.length a.uplc_text > 0);
-      assert_bool "source_map on surface IF"
-        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
-  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
-  (* ELSE branch: x = 0 → REJECT → Failure on both entry points. *)
+  assert_retired_program "surface-if-accept" (if_gate_surface_src ~x:5);
+  (* ELSE branch: x = 0 → REJECT (fold). The source retires. *)
   let p_bad =
     match Surface.parse_program (if_gate_surface_src ~x:0) with
     | Ok p -> p
     | Error e -> assert_failure (Printf.sprintf "if parse bad: line %d: %s" e.line e.message)
   in
   assert_reject p_bad "surface-if-reject-fold";
-  let ev_bad_ir = Basic_ir.evaluate_program p_bad in
-  assert_bool
-    (Printf.sprintf "surface IF reject (IR eval) Failure; got %s"
-       (Eval_reference.string_of_outcome ev_bad_ir))
-    (Eval_reference.is_failure ev_bad_ir);
-  let ev_bad_surf = Surface.parse_and_eval (if_gate_surface_src ~x:0) in
-  assert_bool
-    (Printf.sprintf "surface IF reject (parse_and_eval) Failure; got %s"
-       (Eval_reference.string_of_outcome ev_bad_surf))
-    (Eval_reference.is_failure ev_bad_surf)
+  assert_retired_program "surface-if-reject" (if_gate_surface_src ~x:0)
 
-(** ABAS-3: bounded FOR host-fold accept (every i < limit) + Eval_reference. *)
+(** ABAS-3: bounded FOR host-fold accept (every i < limit). *)
 let test_abas3_for_accept_eval _ =
   let p =
     Basic_ir.for_each_require_lt ~name:"ABAS3-for-ok" ~from_:1 ~to_:3 ~up_to:16
       ~limit:4
   in
-  assert_accept p "for-accept";
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "FOR accept Eval_reference unit; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_unit_success ev);
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None -> assert_failure "FOR accept expected artifacts"
-  | Some a ->
-      assert_bool "uplc" (String.length a.uplc_text > 0));
-  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  assert_accept p "for-accept"
 
-(** ABAS-3: FOR body REQUIRE fails mid-loop → reject + Eval_reference Failure. *)
+(** ABAS-3: FOR body REQUIRE fails mid-loop → reject (host fold). *)
 let test_abas3_for_reject_eval _ =
   let p =
     Basic_ir.for_each_require_lt ~name:"ABAS3-for-bad" ~from_:1 ~to_:3 ~up_to:16
@@ -2286,14 +1817,9 @@ let test_abas3_for_reject_eval _ =
   | Ok (Some msg) ->
       assert_bool "ABAS-REQUIRE in for reject"
         (starts_with ~prefix:"ABAS-REQUIRE:" msg)
-  | _ -> assert_failure "for-reject: expected reject message");
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "FOR reject Eval_reference Failure; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_failure ev)
+  | _ -> assert_failure "for-reject: expected reject message")
 
-(** ABAS-3: range length > UP TO → ABAS-BOUND (compile artifacts None). *)
+(** ABAS-3: range length > UP TO → ABAS-BOUND at [to_cps]. *)
 let test_abas3_for_bound_exceed _ =
   let p =
     Basic_ir.for_each_require_lt ~name:"ABAS3-for-bound" ~from_:1 ~to_:20
@@ -2302,63 +1828,35 @@ let test_abas3_for_bound_exceed _ =
   (match Basic_ir.to_cps p with
   | Ok _ -> assert_failure "expected ABAS-BOUND Error"
   | Error m ->
-      assert_bool "ABAS-BOUND message" (starts_with ~prefix:"ABAS-BOUND:" m));
-  let out = Basic_ir.compile_program p in
-  assert_bool "no artifacts on bound exceed" (Option.is_none out.artifacts);
-  assert_bool "Error diagnostic" (Diagnostic.has_error out.diagnostics)
+      assert_bool "ABAS-BOUND message" (starts_with ~prefix:"ABAS-BOUND:" m))
 
-(** ABAS-3: multi-arg FUNCTION Add2(a,b) accept+reject via Eval_reference. *)
+(** ABAS-3: multi-arg FUNCTION Add2(a,b) accept+reject (host fold). *)
 let test_abas3_function_add2_eval _ =
   let ok =
     Basic_ir.function_add2_gate ~name:"ABAS3-add2-ok" ~a:3 ~b:4 ~expect:7
   in
   assert_accept ok "add2-ok";
-  let ev_ok = Basic_ir.evaluate_program ok in
-  assert_bool
-    (Printf.sprintf "Add2 accept unit; got %s"
-       (Eval_reference.string_of_outcome ev_ok))
-    (Eval_reference.is_unit_success ev_ok);
   let bad =
     Basic_ir.function_add2_gate ~name:"ABAS3-add2-bad" ~a:3 ~b:4 ~expect:99
   in
-  assert_reject bad "add2-bad";
-  let ev_bad = Basic_ir.evaluate_program bad in
-  assert_bool
-    (Printf.sprintf "Add2 reject Failure; got %s"
-       (Eval_reference.string_of_outcome ev_bad))
-    (Eval_reference.is_failure ev_bad);
-  let out = Basic_ir.compile_program ok in
-  (match out.artifacts with
-  | None -> assert_failure "Add2 expected artifacts"
-  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  assert_reject bad "add2-bad"
 
 (** ABAS-3 nested FOR accept: outer i=1..2, inner j=1..2, REQUIRE j < 5 holds
-    for every (i,j) → both loops complete → host-fold Accept, and
-    [Eval_reference.evaluate_validator] reports unit success. Proves [fold_stmt]
-    recursion handles a [For_each] whose body is another [For_each]. *)
+    for every (i,j) → both loops complete → host-fold Accept. Proves
+    [fold_stmt] recursion handles a [For_each] whose body is another
+    [For_each]. *)
 let test_abas3_nested_for_accept_eval _ =
   let p =
     Basic_ir.for_each_nested_require ~name:"ABAS3-nest-ok" ~outer_from:1
       ~outer_to:2 ~outer_up:8 ~inner_from:1 ~inner_to:2 ~inner_up:8
       ~inner_limit:5
   in
-  assert_accept p "nest-accept";
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "nested FOR accept Eval_reference unit; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_unit_success ev);
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None -> assert_failure "nested FOR accept expected artifacts"
-  | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics))
+  assert_accept p "nest-accept"
 
 (** ABAS-3 nested FOR reject: outer i=1..2, inner j=1..2, REQUIRE j < 1 fails
     for every (i,j) → inner loop short-circuits on the first j with
-    [ABAS-REQUIRE], which propagates out of the outer loop → host-fold Reject,
-    [Eval_reference] Failure. *)
+    [ABAS-REQUIRE], which propagates out of the outer loop → host-fold
+    Reject. *)
 let test_abas3_nested_for_reject_eval _ =
   let p =
     Basic_ir.for_each_nested_require ~name:"ABAS3-nest-bad" ~outer_from:1
@@ -2370,15 +1868,10 @@ let test_abas3_nested_for_reject_eval _ =
   | Ok (Some msg) ->
       assert_bool "ABAS-REQUIRE in nested reject"
         (starts_with ~prefix:"ABAS-REQUIRE:" msg)
-  | _ -> assert_failure "nest-reject: expected reject message");
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "nested FOR reject Eval_reference Failure; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_failure ev)
+  | _ -> assert_failure "nest-reject: expected reject message")
 
 (** ABAS-3 nested FOR references the OUTER index from the inner body: inner
-    REQUIRE i > 0 holds for outer i=1..2 → nested accept + unit success.
+    REQUIRE i > 0 holds for outer i=1..2 → nested accept (host fold).
     Proves the nested env exposes the enclosing loop variable to the inner
     REQUIRE (not just the inner j). *)
 let test_abas3_nested_for_outer_var_accept _ =
@@ -2387,12 +1880,7 @@ let test_abas3_nested_for_outer_var_accept _ =
       ~outer_from:1 ~outer_to:2 ~outer_up:8 ~inner_from:1 ~inner_to:2
       ~inner_up:8
   in
-  assert_accept p "nest-outer-accept";
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "nested FOR outer-var accept unit; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_unit_success ev)
+  assert_accept p "nest-outer-accept"
 
 (** ABAS-3 nested FOR explain: nested [For_each] walks without crash and emits
     nested step lines (the inner loop body folds inside the outer step). *)
@@ -2409,7 +1897,9 @@ let test_abas3_nested_for_explain _ =
       assert_bool "nested explain: outer FOR line" (contains ~affix:"FOR i" joined);
       assert_bool "nested explain: ACCEPT present" (List.mem "ACCEPT" lines))
 
-(** ABAS-3 surface: FOR … UP TO … NEXT accept+reject via parse_and_eval. *)
+(** ABAS-3 surface: FOR … UP TO … NEXT fold accept+reject; sources retire.
+
+    Lane 99 r22: the [parse_and_eval] halves went with the retired lowering. *)
 let for_surface_src ~to_ ~req_gt =
   String.concat "\n"
     [
@@ -2422,34 +1912,24 @@ let for_surface_src ~to_ ~req_gt =
     ]
 
 let test_abas3_surface_for_eval _ =
-  (* i=1..3 all > 0 → accept *)
+  (* i=1..3 all > 0 → accept (fold); the source retires. *)
   let src_ok = for_surface_src ~to_:3 ~req_gt:0 in
   (match Surface.parse_program src_ok with
   | Error e -> assert_failure (Printf.sprintf "for surf ok: %s" e.message)
-  | Ok p ->
-      assert_accept p "surf-for-ok";
-      let ev = Surface.parse_and_eval src_ok in
-      assert_bool
-        (Printf.sprintf "surface FOR accept; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unit_success ev));
-  (* i=1 fails REQUIRE i > 5 → reject *)
+  | Ok p -> assert_accept p "surf-for-ok");
+  assert_retired_program "surf-for-ok" src_ok;
+  (* i=1 fails REQUIRE i > 5 → reject (fold); the source retires. *)
   let src_bad = for_surface_src ~to_:3 ~req_gt:5 in
   (match Surface.parse_program src_bad with
   | Error e -> assert_failure (Printf.sprintf "for surf bad: %s" e.message)
-  | Ok p ->
-      assert_reject p "surf-for-bad";
-      let ev = Surface.parse_and_eval src_bad in
-      assert_bool
-        (Printf.sprintf "surface FOR reject; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_failure ev))
+  | Ok p -> assert_reject p "surf-for-bad");
+  assert_retired_program "surf-for-bad" src_bad
 
 (** ABAS-3 surface nested FOR: a [FOR … NEXT] whose body opens another
     [FOR … NEXT]. The depth-aware [take_for_body] must pair each opener with
     its own NEXT so the inner NEXT closes the inner loop and the outer NEXT
-    closes the outer loop. Accept path: i=1..2, j=1..2, REQUIRE j > 0 holds
-    everywhere → unit success. *)
+    closes the outer loop. Lane 99 r22: eval halves retired with the
+    lowering; fold + parse halves stay. *)
 let nested_for_surface_src ~inner_req_gt =
   String.concat "\n"
     [
@@ -2467,33 +1947,18 @@ let test_abas3_surface_nested_for_accept _ =
   let src = nested_for_surface_src ~inner_req_gt:0 in
   (match Surface.parse_program src with
   | Error e -> assert_failure (Printf.sprintf "nest surf ok: line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_accept p "surf-nest-ok";
-      let ev = Surface.parse_and_eval src in
-      assert_bool
-        (Printf.sprintf "surface nested FOR accept; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unit_success ev);
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "surface nested FOR expected artifacts"
-      | Some a -> assert_bool "uplc" (String.length a.uplc_text > 0));
-      assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics)))
+  | Ok p -> assert_accept p "surf-nest-ok");
+  assert_retired_program "surf-nest-ok" src
 
 (** ABAS-3 surface nested FOR reject: inner REQUIRE j > 5 fails for every
-    (i,j) → inner loop short-circuits → outer loop propagates reject →
-    [parse_and_eval] Failure. *)
+    (i,j) → inner loop short-circuits → outer loop propagates reject
+    (fold); the source retires. *)
 let test_abas3_surface_nested_for_reject _ =
   let src = nested_for_surface_src ~inner_req_gt:5 in
   (match Surface.parse_program src with
   | Error e -> assert_failure (Printf.sprintf "nest surf bad: line %d: %s" e.line e.message)
-  | Ok p ->
-      assert_reject p "surf-nest-bad";
-      let ev = Surface.parse_and_eval src in
-      assert_bool
-        (Printf.sprintf "surface nested FOR reject; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_failure ev))
+  | Ok p -> assert_reject p "surf-nest-bad");
+  assert_retired_program "surf-nest-bad" src
 
 (** ABAS-3 surface nested FOR rejects a missing inner NEXT: the outer NEXT is
     consumed by the inner opener, leaving the outer loop unterminated. *)
@@ -2516,7 +1981,10 @@ let test_abas3_surface_nested_for_missing_next _ =
       assert_bool "missing inner NEXT message" (String.trim e.message <> "")
   | Ok _ -> assert_failure "expected nested FOR missing-NEXT parse error")
 
-(** ABAS-3 surface: FUNCTION Add2(a,b) = a + b + DIM call. *)
+(** ABAS-3 surface: FUNCTION Add2(a,b) = a + b + DIM call (fold + retire).
+
+    Lane 99 r22: the [parse_and_eval] halves went with the retired
+    lowering; both sources retire. The parse + fold halves stay. *)
 let test_abas3_surface_function_eval _ =
   let src_ok =
     String.concat "\n"
@@ -2533,12 +2001,8 @@ let test_abas3_surface_function_eval _ =
   | Error e -> assert_failure (Printf.sprintf "fn surf: %s" e.message)
   | Ok p ->
       assert_equal ~printer:string_of_int 1 (List.length p.functions);
-      assert_accept p "surf-fn-ok";
-      let ev = Surface.parse_and_eval src_ok in
-      assert_bool
-        (Printf.sprintf "surface FUNCTION accept; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unit_success ev));
+      assert_accept p "surf-fn-ok");
+  assert_retired_program "surf-fn-ok" src_ok;
   let src_bad =
     String.concat "\n"
       [
@@ -2550,11 +2014,7 @@ let test_abas3_surface_function_eval _ =
         "";
       ]
   in
-  let ev_bad = Surface.parse_and_eval src_bad in
-  assert_bool
-    (Printf.sprintf "surface FUNCTION reject; got %s"
-       (Eval_reference.string_of_outcome ev_bad))
-    (Eval_reference.is_failure ev_bad)
+  assert_retired_program "surf-fn-bad" src_bad
 
 (** ABAS-5 (W6 preview): residual list-walk sum — fixtures.
 
@@ -2716,28 +2176,7 @@ let test_abas0_pretty_roundtrip_for_function_purpose _ =
           assert_equal ~printer:(fun s -> s) "Add2"
             (only_function_name p2.functions);
           assert_accept p2 "combo-pretty-roundtrip-fold");
-      assert_accept p "combo-fold";
-      let ev = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "combo Eval_reference unit; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unit_success ev);
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None -> assert_failure "combo expected artifacts"
-      | Some a ->
-          assert_bool "combo uplc" (String.length a.uplc_text > 0);
-          assert_bool "combo source_map_v3"
-            (match a.source_map_v3 with
-            | Some sm -> String.length sm > 0
-            | None -> false));
-      assert_bool "combo no Error" (not (Diagnostic.has_error out.diagnostics)));
-  (* Surface entry point also accepts. *)
-  let ev_s = Surface.parse_and_eval combo_for_fn_purpose_src in
-  assert_bool
-    (Printf.sprintf "combo parse_and_eval unit; got %s"
-       (Eval_reference.string_of_outcome ev_s))
-    (Eval_reference.is_unit_success ev_s)
+      assert_accept p "combo-fold")
 
 (** ABAS-1 (W4): explain covers FOR and FUNCTION.
 
@@ -2791,22 +2230,14 @@ let test_abas1_explain_for_and_function _ =
             (contains ~affix:"PURPOSE" joined);
           assert_bool "combo explain ACCEPT" (List.mem "ACCEPT" lines)))
 
-(** ABAS-4 seed: PURPOSE MINTING parse+compile. *)
+(** ABAS-4 seed: PURPOSE MINTING parse + purpose stamp (lane 99 r22: the
+    compile/eval halves went with the retired lowering; minting
+    acceptance on the forward surface lives in the fc suites). *)
 let test_abas4_purpose_minting _ =
   let p_ir = Basic_ir.purpose_minting_accept ~name:"ABAS4-mint" in
   (match p_ir.purpose with
   | Some Cabol_kernel.Script_context.Minting -> ()
   | _ -> assert_failure "IR fixture purpose must be Minting");
-  let out = Basic_ir.compile_program p_ir in
-  (match out.artifacts with
-  | None -> assert_failure "minting purpose expected artifacts"
-  | Some a ->
-      assert_bool "uplc" (String.length a.uplc_text > 0);
-      assert_bool "minting source_map_v3"
-        (match a.source_map_v3 with Some sm -> String.length sm > 0 | None -> false));
-  assert_bool "no Error" (not (Diagnostic.has_error out.diagnostics));
-  let ev = Basic_ir.evaluate_program p_ir in
-  assert_bool "minting accept unit" (Eval_reference.is_unit_success ev);
   let src =
     String.concat "\n"
       [ "PROGRAM MintPol"; "PURPOSE MINTING"; "ACCEPT"; "" ]
@@ -2816,27 +2247,18 @@ let test_abas4_purpose_minting _ =
   | Ok p ->
       (match p.purpose with
       | Some Cabol_kernel.Script_context.Minting -> ()
-      | _ -> assert_failure "surface PURPOSE MINTING not set");
-      let out2 = Basic_ir.compile_program p in
-      (match out2.artifacts with
-      | None -> assert_failure "surface minting artifacts"
-      | Some a ->
-          assert_bool "uplc" (String.length a.uplc_text > 0);
-          assert_bool "surface minting source_map_v3"
-            (match a.source_map_v3 with
-            | Some sm -> String.length sm > 0
-            | None -> false));
-      assert_bool "no Error" (not (Diagnostic.has_error out2.diagnostics))
+      | _ -> assert_failure "surface PURPOSE MINTING not set")
 
-(** ABAS-4: multi-purpose parse + pretty + UPLC + source_map_v3.
+(** ABAS-4: multi-purpose parse + pretty + round-trip.
 
     For each of the six Plutus V3 purposes:
-    - IR fixture [purpose_accept] compiles with non-empty [source_map_v3];
-    - surface [PURPOSE <name>] parses, stamps purpose, compiles with map;
+    - IR fixture [purpose_accept] stamps the purpose;
+    - surface [PURPOSE <name>] parses, stamps purpose;
     - pretty emits PURPOSE line and round-trips through the parser.
 
-    At least SPENDING and MINTING (and all six) are required. Eval_reference
-    unit success is asserted on SPENDING and MINTING paths. *)
+    Lane 99 r22: the UPLC + source-map + Eval_reference halves went with
+    the retired lowering; purpose acceptance on the forward surface lives
+    in the forward purpose suite (test_gen7_purposes). *)
 let test_abas4_multi_purpose_source_map _ =
   (* Uppercase surface tokens (teaching style); parser is case-insensitive. *)
   let surface_token = function
@@ -2858,23 +2280,6 @@ let test_abas4_multi_purpose_source_map _ =
       | _ ->
           assert_failure
             (Printf.sprintf "IR purpose %s not stamped" purp_s));
-      let out = Basic_ir.compile_program p_ir in
-      (match out.artifacts with
-      | None ->
-          assert_failure
-            (Printf.sprintf "IR %s: expected artifacts" purp_s)
-      | Some a ->
-          assert_bool
-            (Printf.sprintf "IR %s: uplc non-empty" purp_s)
-            (String.length a.uplc_text > 0);
-          assert_bool
-            (Printf.sprintf "IR %s: source_map_v3 Some non-empty" purp_s)
-            (match a.source_map_v3 with
-            | Some sm -> String.length sm > 0
-            | None -> false));
-      assert_bool
-        (Printf.sprintf "IR %s: no Error" purp_s)
-        (not (Diagnostic.has_error out.diagnostics));
       (* Surface parse of PURPOSE TOKEN + ACCEPT. *)
       let src =
         String.concat "\n"
@@ -2914,156 +2319,35 @@ let test_abas4_multi_purpose_source_map _ =
                   ()
               | _ ->
                   assert_failure
-                    (Printf.sprintf "round-trip purpose %s" purp_s)));
-          let out_s = Basic_ir.compile_program p in
-          (match out_s.artifacts with
-          | None ->
-              assert_failure
-                (Printf.sprintf "surface %s: expected artifacts" purp_s)
-          | Some a ->
-              assert_bool
-                (Printf.sprintf "surface %s: uplc" purp_s)
-                (String.length a.uplc_text > 0);
-              assert_bool
-                (Printf.sprintf "surface %s: source_map_v3" purp_s)
-                (match a.source_map_v3 with
-                | Some sm -> String.length sm > 0
-                | None -> false));
-          assert_bool
-            (Printf.sprintf "surface %s: no Error" purp_s)
-            (not (Diagnostic.has_error out_s.diagnostics))))
-    Basic_ir.all_script_purposes;
-  (* Eval_reference on SPENDING + MINTING (ABAS-4 observational path). *)
-  let spend =
-    Basic_ir.purpose_accept ~name:"ABAS4-eval-spend"
-      ~purpose:Cabol_kernel.Script_context.Spending
-  in
-  let mint =
-    Basic_ir.purpose_accept ~name:"ABAS4-eval-mint"
-      ~purpose:Cabol_kernel.Script_context.Minting
-  in
-  let ev_s = Basic_ir.evaluate_program spend in
-  assert_bool
-    (Printf.sprintf "SPENDING Eval_reference unit; got %s"
-       (Eval_reference.string_of_outcome ev_s))
-    (Eval_reference.is_unit_success ev_s);
-  let ev_m = Basic_ir.evaluate_program mint in
-  assert_bool
-    (Printf.sprintf "MINTING Eval_reference unit; got %s"
-       (Eval_reference.string_of_outcome ev_m))
-    (Eval_reference.is_unit_success ev_m);
-  (* Surface PURPOSE SPENDING also observationally accepts. *)
-  let src_spend =
-    "PROGRAM SpendPol\nPURPOSE SPENDING\nACCEPT\n"
-  in
-  let ev_surf = Surface.parse_and_eval src_spend in
-  assert_bool
-    (Printf.sprintf "surface SPENDING Eval_reference unit; got %s"
-       (Eval_reference.string_of_outcome ev_surf))
-    (Eval_reference.is_unit_success ev_surf)
+                    (Printf.sprintf "round-trip purpose %s" purp_s)))))
+    Basic_ir.all_script_purposes
 
-(** ABAS-5 (W7): a [Basic_ir.Residual_sum] node is the IR entry that reaches
-    the residual path. [compile_program] routes it to [Residual.compile_outcome]
-    (on-chain list walk), not the host fold — so [evaluate_program] observes the
-    accept/reject decision made at UPLC runtime via [Eval_reference]. *)
+(* Lane 99 r22 (B1): the W7 IR residual lowering pins
+   ([test_w7_ir_residual_sum_accept_eval] UPLC halves,
+   [test_w7_ir_residual_sum_reject_eval] lowering halves,
+   [test_w7_ir_residual_sum_bound_exceed],
+   [test_w7_ir_residual_sum_custom_message]) went with the retired route —
+   the bare Residual_sum IR walk has no forward twin (older-only
+   capability; GAPS row). The builder + host-fold + explain halves stay. *)
 
-(** ABAS-5 W7: IR Residual_sum accept — [1;2;3] sums to 6, threshold 6 ⇒ the
-    on-chain list walk reaches accept ⇒ Eval_reference unit success. *)
+(** ABAS-5 W7: IR Residual_sum accept — [1;2;3] sums to 6, threshold 6 ⇒
+    host-fold accept (the UPLC walk halves went with the route). *)
 let test_w7_ir_residual_sum_accept_eval _ =
   let p =
     Basic_ir.residual_sum_program ~name:"W7-ir-sum-ok" ~items:[1; 2; 3]
       ~threshold:6 ()
   in
   (* Host fold reports the same outcome as the residual walk would. *)
-  assert_accept p "w7-ir-accept-fold";
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure ("w7-ir accept compile: " ^ diags)
-  | Some arts ->
-      assert_bool "w7-ir uplc non-empty" (String.length arts.uplc_text > 0);
-      (* Residual evidence: the emitted UPLC must carry list builtins — the
-         host-folded FOR emits none. *)
-      List.iter
-        (fun b ->
-          assert_bool
-            (Printf.sprintf "w7-ir uplc mentions %s" b)
-            (contains ~affix:b arts.uplc_text))
-        ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
-         "addInteger"; "lessThanEqualsInteger"]);
-  assert_bool "w7-ir accept no Error"
-    (not (Diagnostic.has_error out.diagnostics));
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "w7-ir residual accept unit; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_unit_success ev)
+  assert_accept p "w7-ir-accept-fold"
 
-(** ABAS-5 W7: IR Residual_sum reject — [1;2;3] sums to 6, threshold 100 ⇒ the
-    on-chain PLte falls through to the error term ⇒ Eval_reference Failure. *)
+(** ABAS-5 W7: IR Residual_sum reject — [1;2;3] sums to 6, threshold 100 ⇒
+    host-fold reject (the UPLC walk halves went with the route). *)
 let test_w7_ir_residual_sum_reject_eval _ =
   let p =
     Basic_ir.residual_sum_program ~name:"W7-ir-sum-bad" ~items:[1; 2; 3]
       ~threshold:100 ()
   in
-  assert_reject p "w7-ir-reject-fold";
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None -> assert_failure "w7-ir reject expected artifacts"
-  | Some arts ->
-      assert_bool "w7-ir reject uplc non-empty" (String.length arts.uplc_text > 0));
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "w7-ir residual reject Failure; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_failure ev)
-
-(** ABAS-5 W7: IR Residual_sum bound exceed — items beyond [Residual.max_n]
-    surface as an [ABAS-RESIDUAL-BOUND] diagnostic with [artifacts = None]
-    (same shape as the ABAS-BOUND FOR exceed). *)
-let test_w7_ir_residual_sum_bound_exceed _ =
-  let p =
-    Basic_ir.residual_sum_program ~name:"W7-ir-bound"
-      ~items:[1; 2; 3; 4; 5; 6; 7; 8; 9] ~threshold:6 ()
-  in
-  let out = Basic_ir.compile_program p in
-  assert_bool "w7-ir bound: no artifacts" (Option.is_none out.artifacts);
-  assert_bool "w7-ir bound: Error diagnostic"
-    (Diagnostic.has_error out.diagnostics);
-  let joined = String.concat "; " (List.map Diagnostic.to_string out.diagnostics) in
-  assert_bool "w7-ir bound: ABAS-RESIDUAL-BOUND code"
-    (contains ~affix:"ABAS-RESIDUAL-BOUND" joined)
-
-(** ABAS-5 W7: IR Residual_sum custom reject message — threads down into the
-    residual compile path. The message is not observable in [uplc_text]
-    (consistent with the whole codebase — a reject lowers to a bare [(error)],
-    message is for diagnostics/explain only), so we assert the residual compile
-    with a custom message still produces artifacts + Eval_reference Failure. *)
-let test_w7_ir_residual_sum_custom_message _ =
-  let p =
-    Basic_ir.residual_sum_program ~name:"W7-ir-msg" ~items:[1; 2; 3]
-      ~threshold:100 ~reject_message:"too small" ()
-  in
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None -> assert_failure "w7-ir msg expected artifacts"
-  | Some arts ->
-      assert_bool "w7-ir msg uplc non-empty" (String.length arts.uplc_text > 0);
-      (* Residual evidence survives the custom message path. *)
-      List.iter
-        (fun b ->
-          assert_bool
-            (Printf.sprintf "w7-ir msg uplc mentions %s" b)
-            (contains ~affix:b arts.uplc_text))
-        ["headList"; "mkCons"; "mkNilData"]);
-  assert_bool "w7-ir custom message no Error"
-    (not (Diagnostic.has_error out.diagnostics));
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool "w7-ir custom message reject Failure"
-    (Eval_reference.is_failure ev)
+  assert_reject p "w7-ir-reject-fold"
 
 (** ABAS-5 W7: IR Residual_sum explain — the host-fold view lists the residual
     sum header and outcome (accept/reject), surfacing what the on-chain walk
@@ -3092,14 +2376,11 @@ let test_w7_ir_residual_sum_explain _ =
       assert_bool "w7-ir explain: reject outcome"
         (contains ~affix:"RESIDUAL SUM reject" joined))
 
-(** ABAS-5 (W7): surface [REQUIRE SUM [...] >= N] is the preferred WO surface
-    entry that reaches the residual path. The parser builds a
-    [Basic_ir.Residual_sum] node; [Basic_ir.compile_program] /
-    [evaluate_program] route it to the residual on-chain list walk, and
-    [Surface.parse_and_eval] observes the accept/reject decision made at UPLC
-    runtime via Eval_reference. This is the public API a CLI would invoke. *)
+(* Lane 99 r22 (B1): the W7 surface residual lowering halves went with
+   the retired route — the REQUIRE SUM walk has no forward twin
+   (older-only capability; GAPS row). The parse-to-node halves stay. *)
 
-(** W7: surface REQUIRE SUM accept — parses [1,2,3] sum 6 ≥ threshold 6. *)
+(** W7: surface REQUIRE SUM accept source retires (parses to Residual_sum). *)
 let w7_residual_sum_accept_src =
   String.concat "\n"
     [
@@ -3119,41 +2400,10 @@ let test_w7_surface_residual_sum_accept _ =
       (* The parsed top-level body must be a Residual_sum node. *)
       (match p.Basic_ir.body with
       | Basic_ir.Residual_sum _ -> ()
-      | _ -> assert_failure "w7 surf: expected top-level Residual_sum node");
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-          in
-          assert_failure ("w7 surf accept compile: " ^ diags)
-      | Some arts ->
-          assert_bool "w7 surf accept uplc non-empty"
-            (String.length arts.uplc_text > 0);
-          (* Residual evidence: real list builtins in the emitted UPLC. *)
-          List.iter
-            (fun b ->
-              assert_bool
-                (Printf.sprintf "w7 surf accept uplc mentions %s" b)
-                (contains ~affix:b arts.uplc_text))
-            ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
-             "addInteger"; "lessThanEqualsInteger"]);
-      assert_bool "w7 surf accept no Error"
-        (not (Diagnostic.has_error out.diagnostics));
-      (* BE-009 observational accept: the on-chain walk reaches accept. *)
-      let ev_ir = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "w7 surf accept (IR eval) unit; got %s"
-           (Eval_reference.string_of_outcome ev_ir))
-        (Eval_reference.is_unit_success ev_ir));
-  (* Surface entry point — the same public API a CLI would invoke. *)
-  let ev_surf = Surface.parse_and_eval w7_residual_sum_accept_src in
-  assert_bool
-    (Printf.sprintf "w7 surf accept (parse_and_eval) unit; got %s"
-       (Eval_reference.string_of_outcome ev_surf))
-    (Eval_reference.is_unit_success ev_surf)
+      | _ -> assert_failure "w7 surf: expected top-level Residual_sum node"));
+  assert_retired_program "w7 surf accept" w7_residual_sum_accept_src
 
-(** W7: surface REQUIRE SUM reject — same list, threshold 100 ⇒ Failure. *)
+(** W7: surface REQUIRE SUM reject source retires (same list, threshold 100). *)
 let test_w7_surface_residual_sum_reject _ =
   let src =
     String.concat "\n"
@@ -3168,17 +2418,8 @@ let test_w7_surface_residual_sum_reject _ =
   | Error e ->
       assert_failure
         (Printf.sprintf "w7 surf reject parse: line %d: %s" e.line e.message)
-  | Ok p ->
-      let ev = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "w7 surf reject (IR eval) Failure; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_failure ev));
-  let ev_surf = Surface.parse_and_eval src in
-  assert_bool
-    (Printf.sprintf "w7 surf reject (parse_and_eval) Failure; got %s"
-       (Eval_reference.string_of_outcome ev_surf))
-    (Eval_reference.is_failure ev_surf)
+  | Ok _ -> ());
+  assert_retired_program "w7 surf reject" src
 
 (** W7: surface REQUIRE SUM negative — a malformed sum-require is a located
     parse error, not a silent fall-through to plain REQUIRE. *)
@@ -3214,8 +2455,7 @@ let test_w7_surface_residual_sum_negatives _ =
             (e.line >= 1))
     cases
 
-(** W7: surface REQUIRE SUM pretty round-trips through the parser and still
-    reaches the residual accept. *)
+(** W7: surface REQUIRE SUM pretty round-trips through the parser. *)
 let test_w7_surface_residual_sum_pretty _ =
   (match Surface.parse_program w7_residual_sum_accept_src with
   | Error e -> assert_failure ("w7 pretty parse: " ^ e.message)
@@ -3229,12 +2469,7 @@ let test_w7_surface_residual_sum_pretty _ =
       | Ok p2 ->
           (match p2.Basic_ir.body with
           | Basic_ir.Residual_sum _ -> ()
-          | _ -> assert_failure "w7 round-trip: expected Residual_sum");
-          let ev = Basic_ir.evaluate_program p2 in
-          assert_bool
-            (Printf.sprintf "w7 pretty round-trip accept unit; got %s"
-               (Eval_reference.string_of_outcome ev))
-            (Eval_reference.is_unit_success ev)))
+          | _ -> assert_failure "w7 round-trip: expected Residual_sum")))
 
 (* ========================================================================== *)
 (* W10 — residual bounded FOR stand-in (range → residual list walk)            *)
@@ -3259,105 +2494,25 @@ let test_w10_residual_range _ =
     [5] (Cabol_adabasic.Residual.range 5 5)
 
 (** W10: IR [Residual_for] accept — [FOR i = 1 TO 3] range [1;2;3] sum 6 ≥
-    threshold 6 ⇒ host-fold accept, compiled UPLC contains the list builtins,
-    and [evaluate_program] ⇒ Eval_reference unit success (the on-chain walk
-    reached accept). *)
+    threshold 6 ⇒ host-fold accept (the UPLC walk halves went with the
+    retired lowering, lane 99 r22). *)
 let test_w10_ir_residual_for_accept_eval _ =
   let p =
     Basic_ir.residual_for_program ~name:"W10-ir-for-ok" ~var:"i" ~from_i:1
       ~to_i:3 ~threshold:6 ()
   in
   (* Host fold reports the same outcome as the residual walk would. *)
-  assert_accept p "w10-ir-for-accept-fold";
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None ->
-      let diags =
-        String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-      in
-      assert_failure ("w10-ir-for accept compile: " ^ diags)
-  | Some arts ->
-      assert_bool "w10-ir-for uplc non-empty"
-        (String.length arts.uplc_text > 0);
-      (* Residual evidence: the emitted UPLC must carry list builtins — the
-         host-folded FOR emits none. *)
-      List.iter
-        (fun b ->
-          assert_bool
-            (Printf.sprintf "w10-ir-for uplc mentions %s" b)
-            (contains ~affix:b arts.uplc_text))
-        ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
-         "addInteger"; "lessThanEqualsInteger"]);
-  assert_bool "w10-ir-for accept no Error"
-    (not (Diagnostic.has_error out.diagnostics));
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "w10-ir-for residual accept unit; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_unit_success ev)
+  assert_accept p "w10-ir-for-accept-fold"
 
-(** W10: IR [Residual_for] reject — range [1;2;3] sum 6, threshold 100 ⇒ the
-    on-chain PLte falls through to the error term ⇒ Eval_reference Failure. *)
+(** W10: IR [Residual_for] reject — range [1;2;3] sum 6, threshold 100 ⇒
+    host-fold reject (the UPLC walk halves went with the retired lowering,
+    lane 99 r22). *)
 let test_w10_ir_residual_for_reject_eval _ =
   let p =
     Basic_ir.residual_for_program ~name:"W10-ir-for-bad" ~var:"i" ~from_i:1
       ~to_i:3 ~threshold:100 ()
   in
-  assert_reject p "w10-ir-for-reject-fold";
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None -> assert_failure "w10-ir-for reject expected artifacts"
-  | Some arts ->
-      assert_bool "w10-ir-for reject uplc non-empty"
-        (String.length arts.uplc_text > 0));
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool
-    (Printf.sprintf "w10-ir-for residual reject Failure; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_failure ev)
-
-(** W10: IR [Residual_for] bound exceed — range length 9 (1..9) beyond
-    [Residual.max_n] surfaces as an [ABAS-RESIDUAL-BOUND] diagnostic with
-    [artifacts = None] (same shape as the Residual_sum / ABAS-BOUND exceed). *)
-let test_w10_ir_residual_for_bound_exceed _ =
-  let p =
-    Basic_ir.residual_for_program ~name:"W10-ir-for-bound" ~var:"i" ~from_i:1
-      ~to_i:9 ~threshold:6 ()
-  in
-  let out = Basic_ir.compile_program p in
-  assert_bool "w10-ir-for bound: no artifacts" (Option.is_none out.artifacts);
-  assert_bool "w10-ir-for bound: Error diagnostic"
-    (Diagnostic.has_error out.diagnostics);
-  let joined = String.concat "; " (List.map Diagnostic.to_string out.diagnostics) in
-  assert_bool "w10-ir-for bound: ABAS-RESIDUAL-BOUND code"
-    (contains ~affix:"ABAS-RESIDUAL-BOUND" joined)
-
-(** W10: IR [Residual_for] custom reject message threads into the residual
-    compile path (artifacts + Eval_reference Failure). Same contract as the
-    W7 [Residual_sum] custom message. *)
-let test_w10_ir_residual_for_custom_message _ =
-  let p =
-    Basic_ir.residual_for_program ~name:"W10-ir-for-msg" ~var:"i" ~from_i:1
-      ~to_i:3 ~threshold:100 ~reject_message:"too small" ()
-  in
-  let out = Basic_ir.compile_program p in
-  (match out.artifacts with
-  | None -> assert_failure "w10-ir-for msg expected artifacts"
-  | Some arts ->
-      assert_bool "w10-ir-for msg uplc non-empty"
-        (String.length arts.uplc_text > 0);
-      (* Residual evidence survives the custom message path. *)
-      List.iter
-        (fun b ->
-          assert_bool
-            (Printf.sprintf "w10-ir-for msg uplc mentions %s" b)
-            (contains ~affix:b arts.uplc_text))
-        ["headList"; "mkCons"; "mkNilData"]);
-  assert_bool "w10-ir-for custom message no Error"
-    (not (Diagnostic.has_error out.diagnostics));
-  let ev = Basic_ir.evaluate_program p in
-  assert_bool "w10-ir-for custom message reject Failure"
-    (Eval_reference.is_failure ev)
+  assert_reject p "w10-ir-for-reject-fold"
 
 (** W10: IR [Residual_for] explain — the host-fold view lists the residual
     FOR header (range + threshold) and outcome (accept/reject), surfacing what
@@ -3428,9 +2583,11 @@ let w10_residual_for_accept_src =
       "";
     ]
 
-(** W10: surface FOR RESIDUAL accept — parses to a top-level [Residual_for]
-    node, compiled UPLC contains the list builtins, and both
-    [evaluate_program] (IR) and [parse_and_eval] (surface) ⇒ unit success. *)
+(* Lane 99 r22 (B1): the W10 surface residual lowering halves went with
+   the retired route — the FOR RESIDUAL walk has no forward twin
+   (older-only capability; GAPS row). The parse-to-node halves stay. *)
+
+(** W10: surface FOR RESIDUAL accept source retires (parses to Residual_for). *)
 let test_w10_surface_residual_for_accept _ =
   (match Surface.parse_program w10_residual_for_accept_src with
   | Error e ->
@@ -3440,41 +2597,10 @@ let test_w10_surface_residual_for_accept _ =
       (* The parsed top-level body must be a Residual_for node. *)
       (match p.Basic_ir.body with
       | Basic_ir.Residual_for _ -> ()
-      | _ -> assert_failure "w10 surf: expected top-level Residual_for node");
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-          in
-          assert_failure ("w10 surf accept compile: " ^ diags)
-      | Some arts ->
-          assert_bool "w10 surf accept uplc non-empty"
-            (String.length arts.uplc_text > 0);
-          (* Residual evidence: real list builtins in the emitted UPLC. *)
-          List.iter
-            (fun b ->
-              assert_bool
-                (Printf.sprintf "w10 surf accept uplc mentions %s" b)
-                (contains ~affix:b arts.uplc_text))
-            ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
-             "addInteger"; "lessThanEqualsInteger"]);
-      assert_bool "w10 surf accept no Error"
-        (not (Diagnostic.has_error out.diagnostics));
-      (* BE-009 observational accept: the on-chain walk reaches accept. *)
-      let ev_ir = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "w10 surf accept (IR eval) unit; got %s"
-           (Eval_reference.string_of_outcome ev_ir))
-        (Eval_reference.is_unit_success ev_ir));
-  (* Surface entry point — the same public API a CLI would invoke. *)
-  let ev_surf = Surface.parse_and_eval w10_residual_for_accept_src in
-  assert_bool
-    (Printf.sprintf "w10 surf accept (parse_and_eval) unit; got %s"
-       (Eval_reference.string_of_outcome ev_surf))
-    (Eval_reference.is_unit_success ev_surf)
+      | _ -> assert_failure "w10 surf: expected top-level Residual_for node"));
+  assert_retired_program "w10 surf accept" w10_residual_for_accept_src
 
-(** W10: surface FOR RESIDUAL reject — same range, threshold 100 ⇒ Failure. *)
+(** W10: surface FOR RESIDUAL reject source retires (same range, threshold 100). *)
 let test_w10_surface_residual_for_reject _ =
   let src =
     String.concat "\n"
@@ -3489,17 +2615,8 @@ let test_w10_surface_residual_for_reject _ =
   | Error e ->
       assert_failure
         (Printf.sprintf "w10 surf reject parse: line %d: %s" e.line e.message)
-  | Ok p ->
-      let ev = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "w10 surf reject (IR eval) Failure; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_failure ev));
-  let ev_surf = Surface.parse_and_eval src in
-  assert_bool
-    (Printf.sprintf "w10 surf reject (parse_and_eval) Failure; got %s"
-       (Eval_reference.string_of_outcome ev_surf))
-    (Eval_reference.is_failure ev_surf)
+  | Ok _ -> ());
+  assert_retired_program "w10 surf reject" src
 
 (** W10: surface FOR RESIDUAL negative — malformed forms are located parse
     errors, not a silent fall-through to the host-fold FOR (which would need
@@ -3539,8 +2656,7 @@ let test_w10_surface_residual_for_negatives _ =
             (e.line >= 1))
     cases
 
-(** W10: surface FOR RESIDUAL pretty round-trips through the parser and still
-    reaches the residual accept. *)
+(** W10: surface FOR RESIDUAL pretty round-trips through the parser. *)
 let test_w10_surface_residual_for_pretty _ =
   (match Surface.parse_program w10_residual_for_accept_src with
   | Error e -> assert_failure ("w10 pretty parse: " ^ e.message)
@@ -3554,12 +2670,7 @@ let test_w10_surface_residual_for_pretty _ =
       | Ok p2 ->
           (match p2.Basic_ir.body with
           | Basic_ir.Residual_for _ -> ()
-          | _ -> assert_failure "w10 round-trip: expected Residual_for");
-          let ev = Basic_ir.evaluate_program p2 in
-          assert_bool
-            (Printf.sprintf "w10 pretty round-trip accept unit; got %s"
-               (Eval_reference.string_of_outcome ev))
-            (Eval_reference.is_unit_success ev)))
+          | _ -> assert_failure "w10 round-trip: expected Residual_for")))
 
 (** W10: a host-fold [FOR … UP TO … NEXT] still routes to the host fold (NOT
     the residual) — the residual FOR is opt-in via the [RESIDUAL] keyword.
@@ -3654,10 +2765,13 @@ let test_t12_x6_for_residual_uplc_has_rec_markers _ =
 (* W12 / ABAS-3 — FOR EACH RESIDUAL surface alias + bounded-loops evidence     *)
 (* ========================================================================== *)
 
-(** W12: the [FOR EACH RESIDUAL i = lo TO hi >= N] surface form is an alias
-    for [FOR RESIDUAL …] — it parses to the same [Residual_for] node, reaches
-    the on-chain list walk, and accepts/rejects identically. This closes the
-    ABAS-3 "FOR EACH surface alias residual" item. *)
+(* Lane 99 r22 (B1): the W12 alias lowering halves went with the retired
+   route — the FOR EACH RESIDUAL walk has no forward twin (older-only
+   capability; GAPS row). The alias-to-node mapping stays. *)
+
+(** W12: the [FOR EACH RESIDUAL i = lo TO hi >= N] surface form parses to
+    the same [Residual_for] node as [FOR RESIDUAL …] (the alias is purely
+    syntactic); both sources retire. *)
 let test_w12_for_each_residual_alias _ =
   let accept_src =
     String.concat "\n"
@@ -3673,53 +2787,13 @@ let test_w12_for_each_residual_alias _ =
           { from_i = 1; to_i = 3; threshold = 6; _ } -> ()
       | _ ->
           assert_failure
-            "w12 alias: expected top-level Residual_for {1..3; >=6}");
-      let out = Basic_ir.compile_program p in
-      (match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-          in
-          assert_failure ("w12 alias accept compile: " ^ diags)
-      | Some arts ->
-          assert_bool "w12 alias uplc non-empty"
-            (String.length arts.uplc_text > 0);
-          List.iter
-            (fun b ->
-              assert_bool
-                (Printf.sprintf "w12 alias uplc mentions %s" b)
-                (contains ~affix:b arts.uplc_text))
-            ["headList"; "mkCons"; "iData"; "unIData"; "addInteger";
-             "lessThanEqualsInteger"]);
-      assert_bool "w12 alias accept no Error"
-        (not (Diagnostic.has_error out.diagnostics));
-      let ev = Basic_ir.evaluate_program p in
-      assert_bool
-        (Printf.sprintf "w12 alias accept unit; got %s"
-           (Eval_reference.string_of_outcome ev))
-        (Eval_reference.is_unit_success ev);
-      (* Same UPLC text as the canonical FOR RESIDUAL form — the alias is
-         purely syntactic, so the emitted UPLC must be byte-identical. *)
-      (match Surface.parse_program w10_residual_for_accept_src with
-      | Error e ->
-          assert_failure
-            (Printf.sprintf "w12 canonical parse: line %d: %s" e.line e.message)
-      | Ok pc ->
-          let oc = Basic_ir.compile_program pc in
-          (match (oc.artifacts, out.artifacts) with
-          | Some ac, Some a ->
-              assert_equal ~printer:(fun s -> s) ac.uplc_text a.uplc_text
-          | _ -> assert_failure "w12: expected artifacts on both forms")));
-  (* Reject parity: threshold 100 ⇒ Failure, identical to the canonical form. *)
+            "w12 alias: expected top-level Residual_for {1..3; >=6}"));
+  assert_retired_program "w12 alias accept" accept_src;
   let reject_src =
     String.concat "\n"
       ["PROGRAM ForEachResBad"; "FOR EACH RESIDUAL i = 1 TO 3 >= 100"; "ACCEPT"; ""]
   in
-  let ev_reject = Surface.parse_and_eval reject_src in
-  assert_bool
-    (Printf.sprintf "w12 alias reject Failure; got %s"
-       (Eval_reference.string_of_outcome ev_reject))
-    (Eval_reference.is_failure ev_reject)
+  assert_retired_program "w12 alias reject" reject_src
 
 (** W12: malformed [FOR EACH RESIDUAL …] inputs each fail with a non-empty
     located message (mirrors the W10 FOR RESIDUAL negative suite). *)
@@ -4002,16 +3076,27 @@ let w11_assert_some_cost ~label = function
   | None -> assert_failure (label ^ ": expected Some cost")
   | Some n -> n
 
-(** pluc measures a cost on the residual-sum UPLC. The residual sum ignores
-    [ctx] (host-built list), so its cost is a fixed constant — but a real
-    {cpu; mem} pair proves the UPLC parses + reduces under pluc, i.e. the
-    bracket notation the backend emits is real UPLC, not just text. *)
+(** pluc measures a cost on forward UPLC (lane 99 r22: the teaching
+    residual-sum source retires, so the pin moved to a forward CONTRACT).
+    The UPLC ignores [ctx] the same way, so its cost is a fixed constant —
+    but a real {cpu; mem} pair proves the UPLC parses + reduces under pluc,
+    i.e. the bracket notation the backend emits is real UPLC, not just text. *)
+(* Forward CONTRACT used by the pluc honesty pins (lane 99 r22). *)
+let w11_pluc_fwd_src =
+  String.concat "\n"
+    [ "CONTRACT W11Pluc";
+      "TARGET Cardano.PlutusV3";
+      "VALIDATOR Only SPENDING";
+      "ACCEPT";
+      "END VALIDATOR";
+      "END CONTRACT";
+      "" ]
+
 let test_w11_pluc_cost_residual_sum _ =
   w11_skip_if_no_pluc ();
   let out =
     Cabol_adabasic.Surface.parse_and_compile
-      (String.concat "\n"
-         ["PROGRAM ResidualSum"; "REQUIRE SUM [1, 2, 3] >= 6"; "ACCEPT"; ""])
+      w11_pluc_fwd_src
   in
   (match out.artifacts with
    | None -> assert_failure "W11 pluc cost: expected artifacts"
@@ -4492,49 +3577,23 @@ let test_w8_cli_help _ =
   assert_bool "adabasic help: compile" (contains ~affix:"compile" s);
   assert_bool "adabasic help: eval" (contains ~affix:"eval" s)
 
-(** W8: the residual-sum eval mode via the {e public API the CLI invokes}
-    ([Surface.parse_and_eval]). Accept ([1,2,3] sum 6 ≥ 6) ⇒ unit success. *)
+(* Lane 99 r22 (B1): the W8 residual-sum API halves went with the retired
+   route — the REQUIRE SUM walk has no forward twin (older-only
+   capability; GAPS row). Residual builtins evidence on the forward
+   surface lives in the forward residual suites. *)
+
+(** W8: the residual-sum sources retire on the public API the CLI invokes
+    ([Surface.parse_and_eval] / [Surface.parse_and_compile]). *)
 let test_w8_eval_mode_accept_via_api _ =
-  let ev = Surface.parse_and_eval w7_residual_sum_accept_src in
-  assert_bool
-    (Printf.sprintf "w8 eval accept (parse_and_eval) unit; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_unit_success ev)
+  assert_retired_program "w8 eval accept" w7_residual_sum_accept_src
 
-(** W8: the residual-sum eval mode via the public API. Reject (threshold 100)
-    ⇒ Failure. *)
 let test_w8_eval_mode_reject_via_api _ =
-  let src =
-    String.concat "\n"
-      ["PROGRAM ResidualSumBad"; "REQUIRE SUM [1, 2, 3] >= 100"; "ACCEPT"; ""]
-  in
-  let ev = Surface.parse_and_eval src in
-  assert_bool
-    (Printf.sprintf "w8 eval reject (parse_and_eval) Failure; got %s"
-       (Eval_reference.string_of_outcome ev))
-    (Eval_reference.is_failure ev)
+  assert_retired_program "w8 eval reject"
+    (String.concat "\n"
+       ["PROGRAM ResidualSumBad"; "REQUIRE SUM [1, 2, 3] >= 100"; "ACCEPT"; ""])
 
-(** W8: [compile] via the public API ([Surface.parse_and_compile]) emits the
-    residual list builtins — i.e. the residual summary line the CLI prints
-    (uplc_text length) is backed by real on-chain list arithmetic. *)
 let test_w8_compile_mode_residual_via_api _ =
-  let out = Surface.parse_and_compile w7_residual_sum_accept_src in
-  (match out.artifacts with
-  | None ->
-      assert_failure
-        (Printf.sprintf "w8 compile api: no artifacts; diags=[%s]"
-           (String.concat "; "
-              (List.map Diagnostic.to_string out.diagnostics)))
-  | Some arts ->
-      assert_bool "w8 compile api uplc non-empty"
-        (String.length arts.uplc_text > 0);
-      List.iter
-        (fun b ->
-          assert_bool
-            (Printf.sprintf "w8 compile api uplc mentions %s" b)
-            (contains ~affix:b arts.uplc_text))
-        ["headList"; "mkCons"; "mkNilData"; "iData"; "unIData";
-         "addInteger"; "lessThanEqualsInteger"])
+  assert_retired_program "w8 compile residual" w7_residual_sum_accept_src
 
 (** W8: the CLI binary [eval] on a residual-sum accept program reads stdin
     (["-"]) and exits 0 (accept verdict). *)
@@ -4623,94 +3682,47 @@ let test_w8_cli_compile_non_residual_summary _ =
 (* W5-008 — residual-honesty mode labels (artifact-stamped, not text heuristic) *)
 (* ========================================================================== *)
 
-(** W5-008: a constant [REQUIRE x > 0] program host-folds and the compiled
-    artifact carries [residual_mode = Some Host_fold]. The honest label is read
-    from the artifact, not a source-text guess. *)
+(* Lane 99 r22 (B1): the W5-008 stamp halves went with the retired
+   lowering; mode stamping on the forward surface lives in the forward
+   residual suites. The sources retire. *)
+
+(** W5-008: a constant [REQUIRE x > 0] teaching source retires. *)
 let test_w5_008_host_fold_stamped _ =
-  let src =
-    String.concat "\n"
-      ["PROGRAM HelloGate"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""]
-  in
-  let out = Surface.parse_and_compile src in
-  (match out.artifacts with
-   | None ->
-       assert_failure
-         (Printf.sprintf "W5-008 host-fold: no artifacts; diags=[%s]"
-            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
-   | Some arts ->
-       assert_equal
-         ~msg:"W5-008 host-fold residual_mode"
-         (Some Backend_artifacts.Host_fold) arts.residual_mode)
+  assert_retired_program "W5-008 host-fold"
+    (String.concat "\n"
+       ["PROGRAM HelloGate"; "DIM x AS INT = 5"; "REQUIRE x > 0"; "ACCEPT"; ""])
 
-(** W5-008: a [REQUIRE SUM [1,2,3] >= 6] program routes to the residual list
-    walk, so the compiled artifact carries [residual_mode = Some Residual]. *)
+
+(** W5-008: a [REQUIRE SUM [1,2,3] >= 6] teaching source retires. *)
 let test_w5_008_residual_stamped _ =
-  let out = Surface.parse_and_compile w7_residual_sum_accept_src in
-  (match out.artifacts with
-   | None ->
-       assert_failure
-         (Printf.sprintf "W5-008 residual: no artifacts; diags=[%s]"
-            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
-   | Some arts ->
-       assert_equal
-         ~msg:"W5-008 residual residual_mode"
-         (Some Backend_artifacts.Residual) arts.residual_mode)
+  assert_retired_program "W5-008 residual" w7_residual_sum_accept_src
 
-(** W5-008: a [REQUIRE MAP_SUM m >= 6] program is a genuine residual walk even
-    though the surface line reads like a plain REQUIRE. The text heuristic in
-    the old CLI ([looks_like_residual]) missed it; the stamped artifact does
-    not — it carries [Some Residual]. This is the regression the W5-008
-    artifact-stamp fixes. *)
+
+(** W5-008: a [REQUIRE MAP_SUM m >= 6] teaching source retires. *)
 let test_w5_008_map_sum_stamped _ =
-  let src =
-    String.concat "\n"
-      [
-        "PROGRAM MapSum";
-        "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
-        "REQUIRE MAP_SUM m >= 6";
-        "ACCEPT";
-        "";
-      ]
-  in
-  let out = Surface.parse_and_compile src in
-  (match out.artifacts with
-   | None ->
-       assert_failure
-         (Printf.sprintf "W5-008 map-sum: no artifacts; diags=[%s]"
-            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
-   | Some arts ->
-       assert_equal
-         ~msg:"W5-008 map-sum residual_mode"
-         (Some Backend_artifacts.Residual) arts.residual_mode)
+  assert_retired_program "W5-008 map-sum"
+    (String.concat "\n"
+       [
+         "PROGRAM MapSum";
+         "DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }";
+         "REQUIRE MAP_SUM m >= 6";
+         "ACCEPT";
+         "";
+       ])
 
-(** W5-008: a [REQUIRE TX_OUTPUT_SUM outs >= 6] program is a genuine residual
-    walk over a host stand-in's amounts. The text heuristic missed it; the
-    stamped artifact carries [Some Residual]. *)
+
+(** W5-008: a [REQUIRE TX_OUTPUT_SUM outs >= 6] teaching source retires. *)
 let test_w5_008_tx_outputs_stamped _ =
-  let src =
-    String.concat "\n"
-      [
-        "PROGRAM TxOutputsHost";
-        "DIM outs AS TX_OUTPUTS = [ 1, 5 ]";
-        "REQUIRE TX_OUTPUT_SUM outs >= 6";
-        "ACCEPT";
-        "";
-      ]
-  in
-  let out = Surface.parse_and_compile src in
-  (match out.artifacts with
-   | None ->
-       assert_failure
-         (Printf.sprintf "W5-008 tx-outputs: no artifacts; diags=[%s]"
-            (String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
-   | Some arts ->
-       assert_equal
-         ~msg:"W5-008 tx-outputs residual_mode"
-         (Some Backend_artifacts.Residual) arts.residual_mode)
+  assert_retired_program "W5-008 tx-outputs"
+    (String.concat "\n"
+       [
+         "PROGRAM TxOutputsHost";
+         "DIM outs AS TX_OUTPUTS = [ 1, 5 ]";
+         "REQUIRE TX_OUTPUT_SUM outs >= 6";
+         "ACCEPT";
+         "";
+       ])
 
-(* ========================================================================== *)
-(* W5-008 — residual-honesty mode labels (artifact-stamped, not text heuristic) *)
-(* ========================================================================== *)
 
 (** W5-008: legacy PROGRAM sources are rejected on the canonical CLI route. *)
 let test_w5_008_cli_map_sum_mode_label _ =
@@ -5210,13 +4222,13 @@ let test_w9_residual_lovelace_custom_message _ =
 (* A5: CIP-57-shaped blueprint path (API + CLI)                               *)
 (* ========================================================================== *)
 
-(** A5: [blueprint_stub_json] on a known-good residual-sum compile emits a
+(** A5: [blueprint_stub_json] on a known-good forward CONTRACT compile emits a
     CIP-57-shaped one-line JSON containing the required keys. Asserts
     [plutusVersion], [validators], and [preamble]. Pluc-dependent honesty
     (compiledCode non-empty + adabasicStub:false) is gated — never Skip the
     whole test; only gate the hex assertions. *)
 let test_a5_blueprint_stub_residual_api _ =
-  let out = Surface.parse_and_compile w7_residual_sum_accept_src in
+  let out = Surface.parse_and_compile honest_accept_cli_src in
   (match out.artifacts with
   | None ->
       assert_failure
@@ -5255,7 +4267,7 @@ let test_a5_blueprint_stub_residual_api _ =
 (** A5: [blueprint_json] is an alias of [blueprint_stub_json] — same outcome
     for the same input. *)
 let test_a5_blueprint_json_alias _ =
-  let out = Surface.parse_and_compile w7_residual_sum_accept_src in
+  let out = Surface.parse_and_compile honest_accept_cli_src in
   match out.artifacts with
   | None -> assert_failure "A5 alias: expected artifacts"
   | Some _ ->
@@ -5460,40 +4472,15 @@ let test_a1_surface_sc_outputs_sum_parse _ =
                 | Residual_tx_outputs _ -> "Residual_tx_outputs"
                 | _ -> "other")))
 
-(** A1 surface IR compile + CEK on multi-output accept/reject Data. *)
+(* Lane 99 r22 (B1): the A1 surface lowering halves went with the retired
+   route — the SC.OUTPUTS walk has no forward twin (older-only capability;
+   GAPS row). Real-ScriptContext accept/reject on the forward surface lives
+   in the forward residual suites. *)
+
+(** A1 surface: REQUIRE SC_OUTPUTS_SUM source retires. *)
 let test_a1_surface_sc_outputs_sum_eval _ =
-  let src =
-    "PROGRAM A1ScOutEval\nREQUIRE SC_OUTPUTS_SUM >= 9\nACCEPT\n"
-  in
-  match Surface.parse_program src with
-  | Error e ->
-      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p -> (
-      let out = Basic_ir.compile_program p in
-      match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; "
-              (List.map Diagnostic.to_string out.diagnostics)
-          in
-          assert_failure ("compile SC_OUTPUTS_SUM: " ^ diags)
-      | Some arts ->
-          let d_ok = a1_multi_output_accept_ctx_chain () in
-          let d_bad = a1_multi_output_reject_ctx_chain () in
-          let ev_ok =
-            Eval_reference.evaluate_validator_with_data arts d_ok
-          in
-          let ev_bad =
-            Eval_reference.evaluate_validator_with_data arts d_bad
-          in
-          assert_bool
-            (Printf.sprintf "surface accept unit; got %s"
-               (Eval_reference.string_of_outcome ev_ok))
-            (Eval_reference.is_unit_success ev_ok);
-          assert_bool
-            (Printf.sprintf "surface reject Failure; got %s"
-               (Eval_reference.string_of_outcome ev_bad))
-            (Eval_reference.is_failure ev_bad))
+  assert_retired_program "A1 SC_OUTPUTS_SUM"
+    "PROGRAM A1ScOutEval\nREQUIRE SC_OUTPUTS_SUM \x3E\x3D 9\nACCEPT\n"
 
 (** DEF-006 (A1 surface): [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] is the FOR
     EACH sugar of [REQUIRE SC_OUTPUTS_SUM >= N] — it parses to the same
@@ -5519,52 +4506,13 @@ let test_def006_for_each_sc_outputs_parse _ =
                 | Residual_map_sum _ -> "Residual_map_sum"
                 | _ -> "other")))
 
-(** DEF-006 (A1 surface): the [FOR EACH RESIDUAL o IN SC.OUTPUTS >= N] sugar
-    compiles via the shipped compile path and flips on the same multi-output
-    accept/reject ScriptContext fixtures as [REQUIRE SC_OUTPUTS_SUM >= N]. *)
+(** DEF-006 (A1 surface): the [FOR EACH RESIDUAL o IN SC.OUTPUTS sugar source retires. *)
 let test_def006_for_each_sc_outputs_eval _ =
-  let src =
-    "PROGRAM Def006ScOutEval\nFOR EACH RESIDUAL o IN SC.OUTPUTS >= 9\nACCEPT\n"
-  in
-  match Surface.parse_program src with
-  | Error e ->
-      assert_failure (Printf.sprintf "line %d: %s" e.line e.message)
-  | Ok p -> (
-      let out = Basic_ir.compile_program p in
-      match out.artifacts with
-      | None ->
-          let diags =
-            String.concat "; "
-              (List.map Diagnostic.to_string out.diagnostics)
-          in
-          assert_failure ("compile FOR EACH SC.OUTPUTS sugar: " ^ diags)
-      | Some arts ->
-          let d_ok = a1_multi_output_accept_ctx_chain () in
-          let d_bad = a1_multi_output_reject_ctx_chain () in
-          let ev_ok =
-            Eval_reference.evaluate_validator_with_data arts d_ok
-          in
-          let ev_bad =
-            Eval_reference.evaluate_validator_with_data arts d_bad
-          in
-          assert_bool
-            (Printf.sprintf "FOR EACH SC.OUTPUTS accept unit; got %s"
-               (Eval_reference.string_of_outcome ev_ok))
-            (Eval_reference.is_unit_success ev_ok);
-          assert_bool
-            (Printf.sprintf "FOR EACH SC.OUTPUTS reject Failure; got %s"
-               (Eval_reference.string_of_outcome ev_bad))
-            (Eval_reference.is_failure ev_bad))
+  assert_retired_program "DEF-006 FOR EACH SC.OUTPUTS"
+    "PROGRAM Def006ScOutEval\nFOR EACH RESIDUAL o IN SC.OUTPUTS \x3E\x3D 9\nACCEPT\n"
 
-
-(* ========================================================================== *)
 (* W6-021 — FOR EACH o IN SC.OUTPUTS … NEXT o dual-parse (residual sugar)       *)
 (* ========================================================================== *)
-
-(** Shared canonical [REQUIRE SC_OUTPUTS_SUM >= N] source — the byte-identical
-    reference the two W6-021 dual-parse spellings must match. *)
-let w6_021_canonical_src =
-  "PROGRAM W6Canonical\nREQUIRE SC_OUTPUTS_SUM >= 9\nACCEPT\n"
 
 (** W6-021: [FOR EACH o IN SC.OUTPUTS >= N … NEXT o] (inline threshold, the
     AdaBasic idiom form WITHOUT the [RESIDUAL] keyword) parses to the same
@@ -5656,92 +4604,10 @@ let test_abas_id_01_sc_outputs_nonempty_body_rejected _ =
          "";
        ])
 
-(** W6-021: both dual-parse spellings emit byte-identical UPLC to the canonical
-    [REQUIRE SC_OUTPUTS_SUM >= N] form and stamp [residual_mode=Residual]. The
-    FOR EACH idiom is purely syntactic sugar over the residual walk. *)
-let test_w6_021_for_each_sc_outputs_byte_identical _ =
-  let inline_src =
-    String.concat "\n"
-      [ "PROGRAM W6Inline"; "FOR EACH o IN SC.OUTPUTS >= 9"; "NEXT o"; "ACCEPT"; "" ]
-  in
-  let deferred_src =
-    String.concat "\n"
-      [
-        "PROGRAM W6Deferred";
-        "FOR EACH o IN SC.OUTPUTS";
-        "NEXT o";
-        "REQUIRE Total >= 9";
-        "ACCEPT";
-        "";
-      ]
-  in
-  let compile_uplc src =
-    match Surface.parse_program src with
-    | Error e -> assert_failure (Printf.sprintf "parse: line %d: %s" e.line e.message)
-    | Ok p -> (
-        let out = Basic_ir.compile_program p in
-        match out.artifacts with
-        | None ->
-            let diags =
-              String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-            in
-            assert_failure ("compile: " ^ diags)
-        | Some arts ->
-            assert_bool "w6-021 stamps Residual mode"
-              (arts.residual_mode = Some Backend_artifacts.Residual);
-            arts.uplc_text)
-  in
-  let inline = compile_uplc inline_src in
-  let deferred = compile_uplc deferred_src in
-  let canonical =
-    match Surface.parse_program w6_021_canonical_src with
-    | Error e -> assert_failure (Printf.sprintf "canonical parse: line %d: %s" e.line e.message)
-    | Ok p -> (
-        match (Basic_ir.compile_program p).artifacts with
-        | None -> assert_failure "canonical compile: no artifacts"
-        | Some a -> a.uplc_text)
-  in
-  assert_equal ~printer:(fun s -> s) canonical inline;
-  assert_equal ~printer:(fun s -> s) canonical deferred
-
-(** W6-021: the dual-parse SC outputs walk compiles and flips on the same
-    multi-output accept/reject ScriptContext fixtures as the canonical form. *)
-let test_w6_021_for_each_sc_outputs_eval _ =
-  let src =
-    String.concat "\n"
-      [
-        "PROGRAM W6Eval";
-        "FOR EACH o IN SC.OUTPUTS";
-        "NEXT o";
-        "REQUIRE Total >= 9";
-        "ACCEPT";
-        "";
-      ]
-  in
-  (match Surface.parse_program src with
-   | Error e ->
-       assert_failure (Printf.sprintf "w6-021 eval parse: line %d: %s" e.line e.message)
-   | Ok p -> (
-       let out = Basic_ir.compile_program p in
-       match out.artifacts with
-       | None ->
-           let diags =
-             String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-           in
-           assert_failure ("w6-021 eval compile: " ^ diags)
-       | Some arts ->
-           let d_ok = a1_multi_output_accept_ctx_chain () in
-           let d_bad = a1_multi_output_reject_ctx_chain () in
-           let ev_ok = Eval_reference.evaluate_validator_with_data arts d_ok in
-           let ev_bad = Eval_reference.evaluate_validator_with_data arts d_bad in
-           assert_bool
-             (Printf.sprintf "w6-021 accept unit; got %s"
-                (Eval_reference.string_of_outcome ev_ok))
-             (Eval_reference.is_unit_success ev_ok);
-           assert_bool
-             (Printf.sprintf "w6-021 reject Failure; got %s"
-                (Eval_reference.string_of_outcome ev_bad))
-             (Eval_reference.is_failure ev_bad)))
+(* Lane 99 r22 (B1): [test_w6_021_for_each_sc_outputs_byte_identical] and
+   [test_w6_021_for_each_sc_outputs_eval] pinned the deleted SC.OUTPUTS
+   lowering (byte-identical UPLC + fixture CEK) — gone with the route. The
+   dual-parse-to-node mapping stays pinned by the parse tests. *)
 
 (** W6-021 negative: a deferred-threshold [FOR EACH o IN SC.OUTPUTS … NEXT o]
     with no following [REQUIRE Total >= N] is a located parse error. *)
@@ -5806,40 +4672,9 @@ let test_w6_023_select_case_parse _ =
         | Dim { body = Evaluate { scrutinee = Var "s"; _ }; _ } -> ()
         | _ -> assert_failure "w6-023: expected Dim wrapping Evaluate"))
 
-(** W6-023: [SELECT CASE] is byte-identical UPLC to the equivalent [EVALUATE]
-    program — the keyword spelling is the only difference. *)
-let test_w6_023_select_case_byte_identical _ =
-  let select_out =
-    match Surface.parse_program (select_case_src ~status:"Ok") with
-    | Error e -> assert_failure (Printf.sprintf "w6-023 parse: line %d: %s" e.line e.message)
-    | Ok p -> Basic_ir.compile_program p
-  in
-  let eval_src =
-    String.concat "\n"
-      [
-        "PROGRAM Sc";
-        "TYPE Status IS ENUM Ok, Pending, Failed";
-        "DIM s AS Status = Ok";
-        "EVALUATE s";
-        "WHEN Ok";
-        "ACCEPT";
-        "WHEN Pending";
-        "REJECT status still pending";
-        "WHEN OTHER";
-        "REJECT bad status";
-        "END EVALUATE";
-        "";
-      ]
-  in
-  let eval_out =
-    match Surface.parse_program eval_src with
-    | Error e -> assert_failure (Printf.sprintf "eval parse: line %d: %s" e.line e.message)
-    | Ok p -> Basic_ir.compile_program p
-  in
-  match (select_out.artifacts, eval_out.artifacts) with
-  | Some sa, Some ea ->
-      assert_equal ~printer:(fun s -> s) ea.uplc_text sa.uplc_text
-  | _ -> assert_failure "w6-023: expected artifacts on both forms"
+(* Lane 99 r22 (B1): [test_w6_023_select_case_byte_identical] pinned the
+   deleted lowering (byte-identical UPLC across spellings) — gone with the
+   route. The parse-equivalence halves stay. *)
 
 (** W6-023: [SELECT CASE] Pending arm → host-fold reject with the arm message. *)
 let test_w6_023_select_case_reject _ =
@@ -5920,7 +4755,7 @@ let nb_w1_examples_dir =
 
 (** The minimum set of samples a complete DEF-021 examples/ must ship. Each
     must exist on disk and round-trip through [Surface.parse_program] +
-    [Basic_ir.compile_program]. Sorted for stable test output. *)
+    the canonical CLI route. Sorted for stable test output. *)
 let nb_w1_required_samples =
   [ "always_accept"; "shared_signer"; "shared_valid_from" ]
 
@@ -5966,8 +4801,8 @@ let test_nb_w1_examples_present _ =
     (n >= 3)
 
 (** DEF-021: every shipped [.abas] under examples/adabasic/ parses and
-    compiles to non-empty UPLC via the shipped APIs ([Surface.parse_program]
-    + [Basic_ir.compile_program]). A deleted, renamed, or uncompilable sample
+    compiles to non-empty UPLC via the shipped canonical CLI route. A
+    deleted, renamed, or uncompilable sample
     fails the test with the sample name. *)
 let test_nb_w1_examples_compile _ =
   let abas = nb_w1_list_abas () in
@@ -6825,10 +5660,7 @@ let test_abas_id_03_legacy_surface_route _ =
           assert_bool (label ^ ": mentions END IF")
             (contains ~affix:"END IF" error.message)
       | Error error -> assert_failure (label ^ ": " ^ error.message)
-      | Ok program ->
-           assert_accept program label;
-           assert_bool (label ^ ": evaluates to unit")
-             (Eval_reference.is_unit_success (Basic_ir.evaluate_program program)))
+      | Ok program -> assert_accept program label)
     sources
 
 
@@ -6992,203 +5824,31 @@ let test_a1a_residual_sc_terminal_integrity _ =
   assert_residual_sc_error ~label:"A1a legs with trailing noise"
     valid_with_noise
 
-let a1a_empty_program name body : Basic_ir.program =
-  {
-    name;
-    params = [ "ctx" ];
-    body;
-    type_table = Basic_types.empty_table;
-    functions = [];
-    consts = [];
-    maps = [];
-    tx_outputs = [];
-    purpose = Some Cabol_kernel.Script_context.Spending;
-  }
+(* Lane 99 r22 (B1): [test_a1a_residual_continuations_eval] pinned the
+   deleted teaching lowering (all residual nodes, all continuations) — gone
+   with the route. Continuation accept/reject on the forward surface lives
+   in the forward residual suites. *)
 
-let a1a_residual_eval ~label p eval =
-  let out = Basic_ir.compile_program p in
-  match out.artifacts with
-  | None ->
-      assert_failure
-        (label ^ ": expected compiled artifact, got "
-        ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics))
-  | Some arts -> eval arts
-
-let test_a1a_residual_continuations_eval _ =
-  let assert_unit label ev =
-    assert_bool
-      (Printf.sprintf "%s: expected unit success, got %s" label
-         (Eval_reference.string_of_outcome ev))
-      (Eval_reference.is_unit_success ev)
-  in
-  let assert_failure label ev =
-    assert_bool
-      (Printf.sprintf "%s: expected Failure, got %s" label
-         (Eval_reference.string_of_outcome ev))
-      (Eval_reference.is_failure ev)
-  in
-  let sum ~cont =
-    a1a_empty_program "A1aResidualSum"
-      (Residual_sum
-         { items = [ 1 ]; threshold = 1; reject_message = None; cont })
-  in
-  a1a_residual_eval ~label:"Residual_sum Accept"
-    (sum ~cont:Accept) (fun arts ->
-      assert_unit "Residual_sum Accept" (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_sum Reject continuation"
-    (sum ~cont:(Reject "later")) (fun arts ->
-      assert_failure "Residual_sum Reject continuation"
-        (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_sum residual failure before continuation"
-    (a1a_empty_program "A1aResidualSumFail"
-       (Residual_sum
-          {
-            items = [ 1 ];
-            threshold = 2;
-            reject_message = None;
-            cont = Accept;
-          }))
-    (fun arts ->
-      assert_failure "Residual_sum residual failure before continuation"
-        (Eval_reference.evaluate_validator arts));
-
-  let bounded_for ~cont =
-    a1a_empty_program "A1aResidualFor"
-      (Residual_for
-         {
-           var = "i";
-           from_i = 1;
-           to_i = 1;
-           threshold = 1;
-           reject_message = None;
-           cont;
-         })
-  in
-  a1a_residual_eval ~label:"Residual_for Accept"
-    (bounded_for ~cont:Accept) (fun arts ->
-      assert_unit "Residual_for Accept" (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_for Reject continuation"
-    (bounded_for ~cont:(Reject "later")) (fun arts ->
-      assert_failure "Residual_for Reject continuation"
-        (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_for residual failure before continuation"
-    (a1a_empty_program "A1aResidualForFail"
-       (Residual_for
-          {
-            var = "i";
-            from_i = 1;
-            to_i = 1;
-            threshold = 2;
-            reject_message = None;
-            cont = Accept;
-          }))
-    (fun arts ->
-      assert_failure "Residual_for residual failure before continuation"
-        (Eval_reference.evaluate_validator arts));
-
-  let map ~cont =
-    {
-      (a1a_empty_program "A1aResidualMap" (Residual_map_sum
-         { map_name = "m"; threshold = 1; reject_message = None; cont })) with
-      maps = [ { mname = "m"; entries = [ ("a", 1) ] } ];
-    }
-  in
-  a1a_residual_eval ~label:"Residual_map_sum Accept" (map ~cont:Accept)
-    (fun arts ->
-      assert_unit "Residual_map_sum Accept"
-        (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_map_sum Reject continuation"
-    (map ~cont:(Reject "later")) (fun arts ->
-      assert_failure "Residual_map_sum Reject continuation"
-        (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_map_sum residual failure before continuation"
-    ({ (map ~cont:Accept) with
-       body =
-         Residual_map_sum
-           { map_name = "m"; threshold = 2; reject_message = None;
-             cont = Accept } })
-    (fun arts ->
-      assert_failure "Residual_map_sum residual failure before continuation"
-        (Eval_reference.evaluate_validator arts));
-
-  let tx_outputs ~cont =
-    {
-      (a1a_empty_program "A1aResidualTxOutputs" (Residual_tx_outputs
-         { txo_name = "outs"; threshold = 1; reject_message = None; cont })) with
-      tx_outputs = [ { txoname = "outs"; amounts = [ 1 ] } ];
-    }
-  in
-  a1a_residual_eval ~label:"Residual_tx_outputs Accept"
-    (tx_outputs ~cont:Accept) (fun arts ->
-      assert_unit "Residual_tx_outputs Accept"
-        (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_tx_outputs Reject continuation"
-    (tx_outputs ~cont:(Reject "later")) (fun arts ->
-      assert_failure "Residual_tx_outputs Reject continuation"
-        (Eval_reference.evaluate_validator arts));
-  a1a_residual_eval ~label:"Residual_tx_outputs residual failure before continuation"
-    ({ (tx_outputs ~cont:Accept) with
-       body =
-         Residual_tx_outputs
-           { txo_name = "outs"; threshold = 2; reject_message = None;
-             cont = Accept } })
-    (fun arts ->
-      assert_failure "Residual_tx_outputs residual failure before continuation"
-        (Eval_reference.evaluate_validator arts));
-
-  let sc_outputs ~cont =
-    a1a_empty_program "A1aResidualScOutputs"
-      (Residual_sc_outputs_foreach { threshold = 9; reject_message = None; cont })
-  in
-  let sc_eval label p arts_eval =
-    a1a_residual_eval ~label p (fun arts -> arts_eval arts)
-  in
-  sc_eval "Residual_sc_outputs_foreach Accept" (sc_outputs ~cont:Accept)
-    (fun arts ->
-      assert_unit "Residual_sc_outputs_foreach Accept"
-        (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_accept_ctx_chain ())));
-  sc_eval "Residual_sc_outputs_foreach Reject continuation"
-    (sc_outputs ~cont:(Reject "later")) (fun arts ->
-      assert_failure "Residual_sc_outputs_foreach Reject continuation"
-        (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_accept_ctx_chain ())));
-  sc_eval "Residual_sc_outputs_foreach residual failure before continuation"
-    (a1a_empty_program "A1aResidualScOutputsFail"
-       (Residual_sc_outputs_foreach
-          { threshold = 9; reject_message = None; cont = Accept }))
-    (fun arts ->
-      assert_unit "Residual_sc_outputs_foreach accepting context"
-        (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_accept_ctx_chain ()));
-      assert_failure "Residual_sc_outputs_foreach rejecting context"
-        (Eval_reference.evaluate_validator_with_data arts
-           (a1_multi_output_reject_ctx_chain ())))
-
+(* Lane 99 r22 (B1): no older source falls through to a compile any more,
+   every PROGRAM source retires on the Surface facade, residual candidate
+   or not. The forward fallthrough lives on the forward surface. *)
 let test_w11_b_no_residual_candidate_fallthrough _ =
   let sources =
     [
-      ( "host-fold",
+      ( "w11 normal host-fold",
         "PROGRAM Normal\nDIM x AS INT = 1\nREQUIRE x > 0\nACCEPT\n" );
-      ( "normal IF/ELSE REJECT",
+      ( "w11 normal IF/ELSE",
         "PROGRAM NormalIf\nDIM x AS INT = 0\nIF x > 0 THEN ACCEPT ELSE REJECT no\n"
       );
-      ( "normal MAP",
+      ( "w11 normal MAP",
         "PROGRAM NormalMap\n\
          DIM m AS MAP OF STRING TO INT = { \"a\" = 1, \"b\" = 5 }\n\
-         REQUIRE MAP_SUM m >= 6\n\
+         REQUIRE MAP_SUM m \x3E\x3D 6\n\
          ACCEPT\n" );
     ]
   in
   List.iter
-    (fun (label, src) ->
-      let out = Surface.parse_and_compile src in
-      match out.artifacts with
-      | Some _ -> ()
-      | None ->
-          assert_failure
-            (label ^ ": expected artifacts, got "
-            ^ String.concat "; " (List.map Diagnostic.to_string out.diagnostics)))
+    (fun (label, src) -> assert_retired_program label src)
     sources
 
 let test_w11_b_duplicate_validity_and_paid_legs _ =
@@ -9138,27 +7798,22 @@ let test_explain_sc_outputs_cannot_determine _ =
           assert_bool "sc explain: no fabricated ACCEPT line"
             (not (List.exists (fun line -> String.equal line "ACCEPT") lines)))
 
-let test_sc_outputs_top_level_still_compiles _ =
-  let out = Surface.parse_and_compile sc_outputs_src in
-  assert_bool "sc top-level: still compiles"
-    (Option.is_some out.artifacts);
-  assert_bool "sc top-level: no Error diagnostics"
-    (not (Diagnostic.has_error out.diagnostics))
+(* Lane 99 r22 (B1): the top-level SC.OUTPUTS walk no longer compiles — the
+   lowering is deleted, so the honesty question is moot: every PROGRAM
+   source retires. *)
 
+(** honesty: top-level SC outputs walk source retires. *)
+let test_sc_outputs_top_level_still_compiles _ =
+  assert_retired_program "sc top-level" sc_outputs_src
+
+(* Lane 99 r22 (B1): the mixed SC.OUTPUTS program retires like every
+   older source — the residual-only boundary error is deleted with the
+   lowering. *)
+
+(** honesty: mixed SC outputs program source retires. *)
 let test_sc_outputs_mixed_program_refused_loudly _ =
-  let src =
-    "PROGRAM SC-Mixed\nDIM x AS INT = 5\nFOR EACH o IN SC.OUTPUTS >= 9\nNEXT o\nACCEPT\n"
-  in
-  let out = Surface.parse_and_compile src in
-  assert_bool "sc mixed: no artifacts (refused, not silently accepted)"
-    (Option.is_none out.artifacts);
-  assert_bool "sc mixed: Error diagnostic present"
-    (Diagnostic.has_error out.diagnostics);
-  let joined =
-    String.concat "; " (List.map Diagnostic.to_string out.diagnostics)
-  in
-  assert_bool "sc mixed: names the residual-only boundary"
-    (contains ~affix:"residual-only" joined)
+  assert_retired_program "sc mixed"
+    "PROGRAM SC-Mixed\nDIM x AS INT = 5\nFOR EACH o IN SC.OUTPUTS \x3E\x3D 9\nNEXT o\nACCEPT\n"
 
 let suite =
   "adabasic"
@@ -9167,9 +7822,9 @@ let suite =
             SC outputs walks. *)
          "honesty: explain reports cannot-determine for SC outputs walk"
          >:: test_explain_sc_outputs_cannot_determine;
-         "honesty: top-level SC outputs walk still compiles"
+         "honesty: top-level SC outputs walk source retires"
          >:: test_sc_outputs_top_level_still_compiles;
-         "honesty: mixed SC outputs program refused loudly"
+         "honesty: mixed SC outputs program source retires"
          >:: test_sc_outputs_mixed_program_refused_loudly;
          "A3c: typed function parse, format, and BasicCore shape"
          >:: test_abas_id_06_a3c_parse_format_and_core;
@@ -9208,7 +7863,7 @@ let suite =
          >:: test_abas_id_03_select_format_roundtrip;
          "ABAS-ID-03: repeated parsing isolates filenames"
          >:: test_abas_id_03_repeat_parse_filenames;
-         "ABAS-ID-03: legacy Surface route remains unchanged"
+         "ABAS-ID-03: legacy Surface parse remains unchanged"
          >:: test_abas_id_03_legacy_surface_route;
          "ABAS-ID-04: canonical case, spans, format, and round trip"
          >:: test_abas_id_04_canonical_case_format_roundtrip;
@@ -9300,9 +7955,7 @@ let suite =
          >:: test_w11_b_residual_order_independent_fail_closed;
          "A1a residual SC terminal integrity"
          >:: test_a1a_residual_sc_terminal_integrity;
-         "A1a residual continuations are observable"
-         >:: test_a1a_residual_continuations_eval;
-         "W11-B no residual candidate preserves normal fallthrough"
+         "W11-B no residual candidate: older sources retire"
          >:: test_w11_b_no_residual_candidate_fallthrough;
          "W11-B duplicate validity/paid legs are rejected"
          >:: test_w11_b_duplicate_validity_and_paid_legs;
@@ -9324,7 +7977,6 @@ let suite =
          "M3 EVALUATE Ok+pos accepts, Ok+zero rejects"
          >:: test_m3_evaluate_ok_branches;
          "M3 EVALUATE Pending and Other reject" >:: test_m3_evaluate_rejects;
-         "M3 C01 fixture compiles end-to-end" >:: test_m3_c01_compile;
          "M3 no-implicit-coercion rejects INT→BOOL" >:: test_m3_coerce_reject;
          "ABAS-1: surface typing reject INT←BOOL (ABAS-COERCE)"
          >:: test_surface_typing_reject_int_from_bool;
@@ -9378,13 +8030,11 @@ let suite =
          "surface EVALUATE INT scrutinee accepts"
          >:: test_surface_evaluate_int_scrutinee;
          "surface error corpus ≥15" >:: test_surface_error_corpus;
-         "ABAS-2: C01 SC fixture BE-009 eval + source map"
+         "ABAS-2: C01 SC fixture fold accept+reject"
          >:: test_c01_sc_fixture_accept_reject;
-         "ABAS-2: C01 EVALUATE BE-009 observational"
-         >:: test_c01_evaluate_be009_observational;
-         "ABAS: surface C01 EVALUATE BE-009 accept+reject"
+         "ABAS: surface C01 EVALUATE fold accept+reject"
          >:: test_surface_c01_evaluate_be009;
-         "ABAS-M4: surface multi-line IF BE-009 accept+reject"
+         "ABAS-M4: surface multi-line IF fold accept+reject"
          >:: test_surface_if_be009;
          (* ABAS-3 / ABAS-4 seed *)
          "ABAS-3: FOR accept Eval_reference" >:: test_abas3_for_accept_eval;
@@ -9427,25 +8077,21 @@ let suite =
          >:: test_abas0_pretty_roundtrip_for_function_purpose;
          "ABAS-1 W4: explain covers FOR and FUNCTION"
          >:: test_abas1_explain_for_and_function;
-         "ABAS-4 seed: PURPOSE MINTING parse+compile"
+         "ABAS-4 seed: PURPOSE MINTING parse+purpose"
          >:: test_abas4_purpose_minting;
-         "ABAS-4: multi-purpose parse+pretty+source_map+Eval_reference"
+         "ABAS-4: multi-purpose parse+pretty+round-trip"
          >:: test_abas4_multi_purpose_source_map;
-         (* ABAS-5 (W7): IR Residual_sum entry reaches residual path *)
-         "W7: IR Residual_sum accept → Eval_reference unit"
+         (* ABAS-5 (W7): IR Residual_sum fold + explain (lane 99 r22) *)
+         "W7: IR Residual_sum accept (host fold)"
          >:: test_w7_ir_residual_sum_accept_eval;
-         "W7: IR Residual_sum reject → Eval_reference Failure"
+         "W7: IR Residual_sum reject (host fold)"
          >:: test_w7_ir_residual_sum_reject_eval;
-         "W7: IR Residual_sum bound exceed → ABAS-RESIDUAL-BOUND"
-         >:: test_w7_ir_residual_sum_bound_exceed;
-         "W7: IR Residual_sum custom reject message"
-         >:: test_w7_ir_residual_sum_custom_message;
          "W7: IR Residual_sum explain accept/reject"
          >:: test_w7_ir_residual_sum_explain;
          (* ABAS-5 (W7): surface REQUIRE SUM [...] >= N reaches residual *)
-         "W7: surface REQUIRE SUM accept → Eval_reference unit"
+         "W7: surface REQUIRE SUM accept source retires"
          >:: test_w7_surface_residual_sum_accept;
-         "W7: surface REQUIRE SUM reject → Eval_reference Failure"
+         "W7: surface REQUIRE SUM reject source retires"
          >:: test_w7_surface_residual_sum_reject;
          "W7: surface REQUIRE SUM malformed → located error"
          >:: test_w7_surface_residual_sum_negatives;
@@ -9454,11 +8100,11 @@ let suite =
          (* ABAS-5 (W8): product-ish CLI invoke path *)
          "W8: CLI version exit 0" >:: test_w8_cli_version;
          "W8: CLI --help exit 0 lists commands" >:: test_w8_cli_help;
-         "W8: eval mode accept via parse_and_eval API"
+         "W8: eval-mode source retires on API"
          >:: test_w8_eval_mode_accept_via_api;
-         "W8: eval mode reject via parse_and_eval API"
+         "W8: eval-mode reject source retires on API"
          >:: test_w8_eval_mode_reject_via_api;
-         "W8: compile mode residual builtins via parse_and_compile API"
+         "W8: compile-mode source retires on API"
          >:: test_w8_compile_mode_residual_via_api;
          "W8: CLI eval accept (stdin) exit 0" >:: test_w8_cli_eval_accept_stdin;
          "W8: CLI eval reject (stdin) exit 2" >:: test_w8_cli_eval_reject_stdin;
@@ -9467,13 +8113,13 @@ let suite =
          "W8: CLI compile non-residual plain summary"
          >:: test_w8_cli_compile_non_residual_summary;
          (* W5-008: residual-honesty mode labels (artifact-stamped) *)
-         "W5-008: host-fold artifact stamps Host_fold"
+         "W5-008: host-fold source retires"
          >:: test_w5_008_host_fold_stamped;
-         "W5-008: residual-sum artifact stamps Residual"
+         "W5-008: residual-sum source retires"
          >:: test_w5_008_residual_stamped;
-         "W5-008: MAP_SUM artifact stamps Residual (text-heuristic regression)"
+         "W5-008: MAP_SUM source retires"
          >:: test_w5_008_map_sum_stamped;
-         "W5-008: TX_OUTPUT_SUM artifact stamps Residual"
+         "W5-008: TX_OUTPUT_SUM source retires"
          >:: test_w5_008_tx_outputs_stamped;
          "W5-008: CLI MAP_SUM prints mode=residual"
          >:: test_w5_008_cli_map_sum_mode_label;
@@ -9509,21 +8155,17 @@ let suite =
          (* ABAS-5 (W10): residual bounded FOR stand-in (range → list walk) *)
          "W10: Residual.range inclusive/empty/single"
          >:: test_w10_residual_range;
-         "W10: IR Residual_for accept → Eval_reference unit"
+         "W10: IR Residual_for accept (host fold)"
          >:: test_w10_ir_residual_for_accept_eval;
-         "W10: IR Residual_for reject → Eval_reference Failure"
+         "W10: IR Residual_for reject (host fold)"
          >:: test_w10_ir_residual_for_reject_eval;
-         "W10: IR Residual_for bound exceed → ABAS-RESIDUAL-BOUND"
-         >:: test_w10_ir_residual_for_bound_exceed;
-         "W10: IR Residual_for custom reject message"
-         >:: test_w10_ir_residual_for_custom_message;
          "W10: IR Residual_for explain accept/reject"
          >:: test_w10_ir_residual_for_explain;
          "W10: residual FOR CPS has list-walk chain"
          >:: test_w10_cps_has_for_chain;
-         "W10: surface FOR RESIDUAL accept → Eval_reference unit"
+         "W10: surface FOR RESIDUAL accept source retires"
          >:: test_w10_surface_residual_for_accept;
-         "W10: surface FOR RESIDUAL reject → Eval_reference Failure"
+         "W10: surface FOR RESIDUAL reject source retires"
          >:: test_w10_surface_residual_for_reject;
          "W10: surface FOR RESIDUAL malformed → located error"
          >:: test_w10_surface_residual_for_negatives;
@@ -9603,21 +8245,17 @@ let suite =
          >:: test_a1_sc_outputs_foreach_blob_differs;
          "A1: surface REQUIRE SC_OUTPUTS_SUM parse"
          >:: test_a1_surface_sc_outputs_sum_parse;
-         "A1: surface SC_OUTPUTS_SUM CEK multi-output accept/reject"
+         "A1: surface SC_OUTPUTS_SUM source retires"
          >:: test_a1_surface_sc_outputs_sum_eval;
          "DEF-006: FOR EACH RESIDUAL o IN SC.OUTPUTS parse → sc residual"
          >:: test_def006_for_each_sc_outputs_parse;
-         "DEF-006: FOR EACH RESIDUAL o IN SC.OUTPUTS CEK multi-output"
+         "DEF-006: FOR EACH RESIDUAL o IN SC.OUTPUTS source retires"
          >:: test_def006_for_each_sc_outputs_eval;
          (* W6-021: FOR EACH o IN SC.OUTPUTS … NEXT o dual-parse (residual sugar) *)
          "W6-021: FOR EACH o IN SC.OUTPUTS >= N … NEXT o parse → sc residual"
          >:: test_w6_021_for_each_sc_outputs_inline_parse;
          "W6-021: FOR EACH o IN SC.OUTPUTS … NEXT o REQUIRE Total parse"
          >:: test_w6_021_for_each_sc_outputs_deferred_parse;
-         "W6-021: both dual-parse spellings byte-identical + Residual mode"
-         >:: test_w6_021_for_each_sc_outputs_byte_identical;
-         "W6-021: dual-parse SC.OUTPUTS walk CEK multi-output accept/reject"
-         >:: test_w6_021_for_each_sc_outputs_eval;
          "W6-021: deferred form without REQUIRE Total → located error"
          >:: test_w6_021_deferred_missing_threshold;
          "W6-021: legacy FOR EACH RESIDUAL … SC.OUTPUTS still green"
@@ -9625,8 +8263,6 @@ let suite =
          (* W6-023: SELECT CASE … CASE … CASE ELSE … END SELECT (EVALUATE sugar) *)
          "W6-023: SELECT CASE parses to Evaluate"
          >:: test_w6_023_select_case_parse;
-         "W6-023: SELECT CASE byte-identical UPLC to EVALUATE"
-         >:: test_w6_023_select_case_byte_identical;
          "W6-023: SELECT CASE Pending arm → reject message"
          >:: test_w6_023_select_case_reject;
          "W6-023: SELECT CASE ELSE catches unmatched scrutinee"
@@ -9661,17 +8297,13 @@ let suite =
          (* ABAS-2 (W14): MAP surface + residual values walk *)
          "W14: MAP DIM + REQUIRE MAP_SUM parse to Map_dim/Residual_map_sum"
          >:: test_w14_map_parse;
-         "W14: residual map-sum accept → Eval_reference unit"
-         >:: test_w14_map_residual_accept_eval;
-         "W14: residual map-sum reject → Eval_reference Failure"
+         "W14: residual map-sum reject source retires"
          >:: test_w14_map_residual_reject_eval;
-         "W14: residual map-sum bound exceed → ABAS-RESIDUAL-BOUND"
-         >:: test_w14_map_residual_bound_exceed;
-         "W14: MAP_LOOKUP host resolve accept+reject"
+         "W14: MAP_LOOKUP sources retire"
          >:: test_w14_map_lookup_eval;
          "W14: MAP_LOOKUP missing map/key → located error"
          >:: test_w14_map_lookup_negatives;
-         "W14: FOR EACH RESIDUAL v IN map alias → byte-identical UPLC"
+         "W14: FOR EACH RESIDUAL v IN map alias parses"
          >:: test_w14_map_for_each_residual_alias;
          "W14: MAP pretty round-trip"
          >:: test_w14_map_pretty;
@@ -9682,13 +8314,9 @@ let suite =
          (* ABAS-3 (W15): Tx.Outputs stand-in (host outputs list → residual walk) *)
          "W15: TX_OUTPUTS DIM + REQUIRE TX_OUTPUT_SUM parse"
          >:: test_w15_tx_outputs_parse;
-         "W15: residual Tx.Outputs accept → Eval_reference unit"
-         >:: test_w15_tx_outputs_residual_accept_eval;
-         "W15: residual Tx.Outputs reject → Eval_reference Failure"
+         "W15: residual Tx.Outputs reject source retires"
          >:: test_w15_tx_outputs_residual_reject_eval;
-         "W15: residual Tx.Outputs bound exceed → ABAS-RESIDUAL-BOUND"
-         >:: test_w15_tx_outputs_residual_bound_exceed;
-         "W15: FOR EACH RESIDUAL o IN outs alias (byte-identical UPLC)"
+         "W15: FOR EACH RESIDUAL o IN outs alias parses"
          >:: test_w15_tx_outputs_for_each_residual_alias;
          "W15: FOR EACH RESIDUAL over MAP still routes Residual_map_sum"
          >:: test_w15_for_each_map_kind_regression;

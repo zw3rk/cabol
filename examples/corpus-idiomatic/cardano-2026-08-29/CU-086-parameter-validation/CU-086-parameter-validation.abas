@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): wrapper needs dependent instance bytes + redeemer params from tx (parameter-validation.ak); the surface refuses the projection below.
 ' unit-id: CU-086-parameter-validation
 ' corpus-row: CC-0086
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -25,6 +26,7 @@ TARGET PlutusV3
 
 VALIDATOR Wrapper
     SPENDING CONTEXT Ctx
+    DIM DependentInstanceInputs AS Integer = Ctx.Inputs
 
     ' Each wrapper variant owes: destructure the outer redeemer into
     ' the resolved parameter(s) and the caller's redeemer; expect
@@ -40,7 +42,7 @@ VALIDATOR Wrapper
     '
     ' None of that is expressible on this surface. There is no hash
     ' builtin spelling (no blake2b_224; crypto predicates are
-    ' pre-lock), no byte-array literal or concatenation form (no
+' pre-lock), no byte-array concatenation or hash-builtin form (hash builtins refuse per probe ABA-20-crypto-sha3.abas; no
     ' sanctioned constant-literal spelling exists at all), no
     ' functions or higher-order callbacks to carry the caller's
     ' validator logic, no generic types, and no record-typed
@@ -48,8 +50,15 @@ VALIDATOR Wrapper
     '
     ' The source's own parameter check is expect-based: it fails the
     ' transaction when a resolved parameter does not hash to the
-    ' recorded value. This validator therefore fails closed rather
-    ' than accept a spend whose parameter binding is unproven.
+    ' recorded value (recorded source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 29. Needs
+    ' source guard per line-1 comment: dependent instance bytes and
+    ' redeemer params from tx remain unproven here, so no spend is
+    ' authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
     REJECT "parameter binding cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

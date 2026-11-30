@@ -45,6 +45,8 @@ Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: thi
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 136 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
+- Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability OwnWithdrawalCount (the own-staking-credential withdrawal coupling census); the gap is the withdrawal coupling every source arm requires per the in-body comment.
 - Minting branch unrendered: non-spending purposes have no boundary on the locked surface (ABA-20); withdrawal-coupling check owed (uada.py:138-145, :70-80).
 - Rewarding branch unrendered (ABA-20): supply invariant (uADA mint == lovelace locked minus unlocked at own credential, uada.py:163-181) recorded in comments only.
 - Fee leg unrendered: auth-NFT reference-input check, UAdaFeeParams decode, fee = max(min, ceil(percent*volume)) with Nothing->min, 1_000_000-lovelace threshold, treasury payout with exact datum (uada.py:99-116, :184-213).
@@ -52,12 +54,12 @@ Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: thi
 - Spending leg's NFT-presence check unrenderable: no indexed input access, no value lookup by policy/token name (ABA-08/ABA-13); redeemer field unique_nft_input_index unreadable (bare SELECT CASE only, ABA-12/ABA-20).
 - Datum guard 'datum is UAdaStakingPosition, not Nothing' unenforceable: no USES/DIM — datum types are in-source, no schema module exists, a stand-in would fabricate (ABA-03).
 - parameter_auth_nft_policy_id not carried: no sanctioned constant-literal spelling (ABA-16) and no datum record to relocate into (ABA-24).
-- Fraction/ceiling arithmetic (mul_fraction_int/ceil_fraction) and quantity subtraction/negation unspellable: no arithmetic on the locked surface.
-- Net posture fail-closed (ABA-22 rung b): validator accepts nothing; strictly stronger than the source; must not be deployed in its place.
+- Fraction/ceiling arithmetic (mul_fraction_int/ceil_fraction) and quantity subtraction/negation unspellable over value-derived operands: operands unreadable (no value reads, ABA-08-ctx-outputs.abas); integer arithmetic spells (ABA-20-let-arith.abas) but has no operands here.
+- Recorded gap (ABA-22 rung b): the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source accepts WithdrawUAdaStakingPosition spends). Nothing here may be deployed in the source's place.
 - CASE ELSE folds Nothing/ContractInteractionRedeemer under the source's combination-assert message rather than explicit CASE arms; acceptance relation unaffected.
 - license 'unknown' is verbatim from the W7-promoted row (empty corpus license record); not invented or upgraded.
 
-Lane uncertainties for the reviewer: License 'unknown' recorded verbatim per the row; CC-0115 is a W7 user-ruling promotion whose corpus license record is empty — no upgrade attempted. Posture choice: fail-closed REJECT ladder (ABA-22 rung b, CU-017 shape) over a bare single-REJECT (CU-113 shape); both carry the same acceptance relation (accepts nothing) — the reviewer may prefer the bare form since the source's primary dispatch is purpose-first. CASE ELSE folds the two non-spending redeemer variants (Nothing, ContractInteractionRedeemer) into the source's combination-assert message; spelling a CASE Nothing arm is unsanctioned. Purpose header lists all three source purposes in branch order with 'built as spending' disclosure (CU-113 convention). ceil_fraction/dict-raise semantics grounded in the pinned corpus opshin copy (OpShin/opshin@870817746fec opshin/std/fractions.py:247-248), not a repo authority. Parser route not run — per ask, the controller verifies (route rejects the locked surface at base; A5/A6).
+Lane uncertainties for the reviewer: License 'unknown' recorded verbatim per the row; CC-0115 is a W7 user-ruling promotion whose corpus license record is empty — no upgrade attempted. Posture choice: REJECT ladder (ABA-22 rung b, CU-017 shape) over a bare single-REJECT (CU-113 shape); both sit below the check refusal (unreached) and deploy nothing — the reviewer may prefer the bare form since the source's primary dispatch is purpose-first. CASE ELSE folds the two non-spending redeemer variants (Nothing, ContractInteractionRedeemer) into the source's combination-assert message; spelling a CASE Nothing arm is unsanctioned. Purpose header lists all three source purposes in branch order with 'built as spending' disclosure (CU-113 convention). ceil_fraction/dict-raise semantics grounded in the pinned corpus opshin copy (OpShin/opshin@870817746fec opshin/std/fractions.py:247-248), not a repo authority. Parser route not run — per ask, the controller verifies (route rejects the locked surface at base; A5/A6).
 
 ## karda
 

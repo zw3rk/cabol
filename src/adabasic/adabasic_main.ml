@@ -41,6 +41,22 @@ module Public_profile = Adabasic_public_profile_private
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
+(** Lane 99 r21 (ADDENDUM 13(6)): [check] surfaces language warnings
+    (ABAS-W codes) on the success path - today exactly the R1
+    always-accept warning - so [check] and [compile] agree. Backend
+    structural notes (BE-UPLC-STRUCT-W) stay compile-only; a Warning
+    never changes the exit status. *)
+let is_language_warning (d : Diagnostic.t) =
+  d.Diagnostic.severity = Diagnostic.Warning
+  && String.length d.Diagnostic.code >= 6
+  && String.sub d.Diagnostic.code 0 6 = "ABAS-W"
+
+let print_check_warnings (diags : Diagnostic.t list) =
+  List.iter
+    (fun d ->
+      if is_language_warning d then prerr_endline (Diagnostic.to_string d))
+    diags
+
 let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
@@ -283,10 +299,9 @@ let reject_legacy_program ~command ~filename source =
   | Adabasic_canonical_cli.Canonical | Adabasic_canonical_cli.Narrowing ->
       false
 
-(* FAM-1 (lane 96): the retirement is armed (see
-   [Residual_sc_surface.retirement_enabled]); the narrowing arm retires
-   through [Residual_sc_surface], so no extra narrowing guard is
-   installed on any CLI command. *)
+(* FAM-1 (lane 99 r19): older-route retirement is unconditional (no
+   switch); the narrowing arm retires through [Residual_sc_surface], so
+   no extra narrowing guard is installed on any CLI command. *)
 
 let cmd_parse path =
   match read_file path with
@@ -696,7 +711,15 @@ let cmd_compile_public_profile ?requested_optimization
                           artifacts.build_fingerprint;
                         pending_text ~path:profile.blueprint blueprint ]
                   with
-                  | Ok () -> 0
+                  | Ok () ->
+                      (* Lane 99 r27 N1: the family profile surfaces
+                         language warnings (ABAS-W codes, today exactly
+                         the R1/R2 always-accept warning [ABAS-W2406]) on
+                         success too — the machine protocol carries
+                         errors only, so warnings stay human-readable on
+                         stderr and never change the exit status. *)
+                      print_check_warnings outcome.diagnostics;
+                      0
                   | Error message ->
                       prerr_endline message;
                       2))))
@@ -768,6 +791,7 @@ let cmd_check args ~family_diagnostic =
                   1
               | Some _ ->
                   print_endline (Printf.sprintf "ok: %s" path);
+                  print_check_warnings out.diagnostics;
                   0
           in
           match read_file path with

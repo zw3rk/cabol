@@ -31,18 +31,30 @@
 ' at the hardcoded marketplace script address carrying the same
 ' inline datum tag and at least the fee approximation
 ' payouts_sum*50/49/50. The locked surface exposes none of this:
-' no transaction-output, address, or value inspection; no crypto
-' predicates; no iteration; no arithmetic; no
-' bytestring/key-hash/address literal spelling; no redeemer-field
-' access beyond bare SELECT CASE; no boolean combinations. An
+' no per-output decomposition (asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) spell, probe
+' ABA-20-value-predicate.abas, but not address/value decomposition); no
+' blake2b (SHA2_256 spells, probe ABA-20-sha2-ok.abas); no general scan
+' (bounded scans spell, probe ABA-13-foreach-ok.abas); arithmetic spells
+' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas) but not the fee
+' pins; key-hash CONSTs spell (probe ABA-20-keyhash-eq.abas) but not
+' script-credential address literals; scalar redeemer views spell in
+' REQUIRE positions (probe ABA-08-redeemer-key-view.abas); record fields
+' bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas
+' reads preimage that way), which this SPENDING CONTEXT + SELECT CASE
+' arm cannot use, so record payloads stay unreadable here; boolean
+' combinations spell (probe ABA-20-or-and.abas) but not
+' over these operands. An
 ' unverified buy must not accept (it could pay no seller), so the
 ' arm fails closed.
 '
-' Net acceptance relation: identical to the source on
-' WithdrawOrUpdate; strictly stronger on Buy (the source accepts
-' correctly-constructed buys, this artifact rejects all of them);
-' the CASE ELSE arm is unreachable in the source, whose
-' two-variant match is total.
+' Net acceptance relation: RECORDED GAP — no artifact ships (check
+' and compile refuse with [ABAS-E2287] at :67:20, ledger
+' diagnostic). The kept text below is the unreached policy attempt:
+' WithdrawOrUpdate mirrors the source's conditions, and the Buy arm
+' is written fail-closed (as written it would reject even the
+' correctly-constructed buys the source accepts). The CASE ELSE arm
+' is unreachable in the source, whose two-variant match is total.
 
 CONTRACT FamilyJpgStoreAsk
 TARGET PlutusV3
@@ -61,14 +73,16 @@ VALIDATOR Ask
     SELECT CASE REDEEMER
         CASE Buy
             ' Every check the source Buy arm owes (see header) is
-            ' inexpressible on this surface; fail closed rather
+            ' inexpressible on this surface (probe ABA-08-ctx-outputs.abas); fail closed rather
             ' than authorize an unverified purchase.
             REJECT "buy cannot be verified"
         CASE WithdrawOrUpdate
-            ' An asset owner can cancel or update their listing at
-            ' any time; the transaction must carry the owner's
-            ' signature (source: list.has(extra_signatories,
-            ' datum.owner)).
+            ' The source lets an asset owner cancel or update their
+            ' listing at any time (source: list.has(extra_signatories,
+            ' datum.owner)); this arm would require the owner's
+            ' signature — unreached (the unit refuses with [ABAS-E2287]
+            ' at line 67, so no artifact ships); intended record,
+            ' unshipped.
             REQUIRE Listing.Owner IN Ctx.Signers
             ACCEPT
         CASE ELSE

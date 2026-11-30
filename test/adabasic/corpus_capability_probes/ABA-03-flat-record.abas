@@ -1,0 +1,18 @@
+' Capability probe ABA-03/flat-record (lane 99 r34): an in-file
+' flat RECORD datum declaration plus DIM has no checked lowering.
+' Twin of the nested-RECORD probe ABA-03-nested-datum.abas with the
+' nesting removed, so the refusal pins in-file RECORD declarations
+' generally, not nesting. Must refuse [ABAS-E2279]; if it ever
+' compiles, every in-file-type gap claim is false.
+CONTRACT ProbeFlatRecord
+TARGET PlutusV3
+TYPE Flat AS RECORD
+  owner AS PaymentKeyHash
+END TYPE
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM D AS Flat = Ctx.Datum
+    REQUIRE D.owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

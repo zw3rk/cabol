@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): pairing checks need BLS12-381 millerLoop/finalVerify and G1/G2 element ops (G1Accumulator.scala:35-45); the surface refuses the projection below.
 ' unit-id: CU-230-scalus-bilinear-accumulators
 ' corpus-row: CC-0230
 ' source-repo: scalus3/scalus
@@ -32,6 +33,7 @@ TARGET PlutusV3
 
 VALIDATOR VerifyAccumulator
     SPENDING CONTEXT Ctx
+    DIM AccumulatorInputs AS Integer = Ctx.Inputs
 
     ' The library owes, per function:
     ' - verifyMembership (:35-45): take the first setup entry, the
@@ -58,7 +60,9 @@ VALIDATOR VerifyAccumulator
     ' are folded with G2 addition (Poly.scala:62-71).
     '
     ' None of that policy is expressible on this surface. There is
-    ' no BLS12-381 spelling at all -- crypto predicates are pre-lock
+    ' no BLS12-381 spelling at all (probe ABA-20-bls-pairing.abas pins
+    ' the refusal); the spelled crypto predicate is SHA2_256_EQ only
+    ' (probe ABA-20-sha2-ok.abas)
     ' (ABA-20; the CU-086 record) -- so no G1/G2 element type, no
     ' millerLoop, no mulMlResult, no finalVerify and no scalar
     ' multiplication exist. There are no list values beyond the
@@ -66,14 +70,14 @@ VALIDATOR VerifyAccumulator
     ' disjointSet are lists and their elements are big integers, but
     ' the surface attests comparison and membership only (the
     ' fixture's >= and IN; the CU-085 record) -- no index-0 head
-    ' access, no element arithmetic, and no equality is attested in
+' access, no element arithmetic beyond the legacy SELECT-body Int ops that spell per probe ABA-20-let-arith.abas, and no equality is attested in
     ' code across the accepted artifacts. The commitment needs
     ' integer polynomial arithmetic and a fold; functions,
     ' higher-order callbacks and loops do not exist (ABA-20, ABA-13).
     ' The non-membership proof is a (G2, G1) pair; there is no pair
     ' or record value and no field projection. The KZG setup itself
     ' is caller-supplied ceremony data, not validator configuration:
-    ' this surface has no parameter construct, and relocating it --
+' this surface has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas, and relocating it --
     ' with the accumulator, the proved set and the proofs -- into a
     ' spender-supplied datum would move verification trust into
     ' transaction data, a trust-model change (ABA-24), so it is
@@ -81,18 +85,20 @@ VALIDATOR VerifyAccumulator
     '
     ' The source's checks are pairing equations: a consumer rejects
     ' when its verification call returns false. This validator
-    ' therefore fails closed (ABA-22 rung b) rather than accept a
-    ' spend whose membership or non-membership proof is unproven.
+    ' is therefore a REJECT record (ABA-22 rung b) rather than an
+    ' accept of a spend whose membership or non-membership proof
+    ' is unproven.
     '
-    ' Net acceptance relation: this validator accepts nothing. The
-    ' source's verifyMembership accepts exactly when
-    ' finalVerify(millerLoop(acc, setup!!0), millerLoop(proof,
-    ' commitment(subset))) holds, and verifyNonMembership exactly
-    ' when finalVerify(mulMlResult(millerLoop(acc, S),
-    ' millerLoop(T, commitment(disjointSet))), millerLoop(g1, g2))
-    ' holds. It is strictly stronger -- accepts strictly fewer
-    ' transactions -- than any validator embedding the source
-    ' helpers, and must not be deployed in the source's place.
+    ' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check
+    ' and compile (default and -O1) refuse with [ABAS-E2279] at
+    ' (probe ABA-03-bare-datum.abas pins the refused shape) line 36 ("initialized DIM has no checked lowering for this
+    ' shape"): the Ctx.Inputs projection (DIM AccumulatorInputs AS
+    ' Integer = Ctx.Inputs) has no checked lowering (probe ABA-03-bare-datum.abas pins the refused shape). Per the line-1
+    ' guard, the pairing checks still need BLS12-381
+    ' millerLoop/finalVerify and G1/G2 element ops; the source
+    ' guard stands. The source's verifyMembership /
+    ' verifyNonMembership accept exactly when their finalVerify
+    ' equations hold; no acceptance is claimed here.
     REJECT "bilinear accumulator proofs cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

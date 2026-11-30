@@ -35,10 +35,10 @@
 ' feeds only the gapped payout outputs (:204, :231), and is not
 ' carried.
 '
-' PLACEBID (:178-187) is inexpressible: the redeemer payload SealedBid
+' PLACEBID (:178-187) is inexpressible: the redeemer payload SealedBid (probe ABA-20-redeemer-payload.abas)
 ' is unreadable (redeemer binding beyond constructor selection is
 ' unattested, ABA-20), the one-bid-per-bidder guard (:179) needs a
-' scan of the datum-carried bid list (no iteration or list machinery,
+' scan of the datum-carried bid list (no iteration or list machinery, (probe ABA-20-recursion.abas)
 ' ABA-13/ABA-20), the seal requires sha2_256 (:142-154, :160-162;
 ' crypto predicates are a gap, ABA-20), the fence Interval.lessThan
 ' (apEndTime - 1) (:180) is an upper bound (LD-A3 exposes only
@@ -48,7 +48,7 @@
 ' unverifiable PlaceBid would let a transaction append an arbitrary
 ' sealed bid without proof, so it fails closed (ABA-22 rung b).
 '
-' REVEALBID (:189-199, :212-225) is inexpressible: both legs guard on
+' REVEALBID (:189-199, :212-225) is inexpressible: both legs guard on the committed payload values (probe ABA-20-redeemer-payload.abas):
 ' hash membership, sealBid bid elem bids (:191) and its outbid form
 ' (:215-216), which also compares the redeemer bid against the datum
 ' highest; that needs the hash preimage, list membership and numeric
@@ -57,9 +57,9 @@
 ' highest (:219) and the noAda swap (:223), needs value access
 ' (ABA-20). The two legs also fence differently: Interval.interval
 ' apEndTime apPayoutTime (:192, a closed lower bound at apEndTime
-' plus an inexpressible upper bound) versus Interval.lessThan
+' plus a fenceable upper bound (ABA-21-validity-end-fence.abas)) versus Interval.lessThan
 ' (1 + apPayoutTime) (:217, upper bound only), and discriminating the
-' datum state is inexpressible, so no fence is kept and the leg fails
+' datum state is inexpressible, so no fence is kept and the leg fails (only nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas, so this state keeps no fence)
 ' closed (ABA-22 rung b).
 '
 ' PAYOUT (:201-210, :227-237) keeps its one expressible leg: both
@@ -76,7 +76,7 @@
 ' every artifact leg rejects unconditionally, so that class is covered
 ' by the net relation.
 '
-' The off-chain surface has no on-chain counterpart here: the
+' The off-chain surface stays off-chain here (client drivers out of scope): the
 ' SecretArgument bid endpoint with escape_sha2_256 secret hashing
 ' (:66, :156-158, :289-293), the reveal and payout endpoints
 ' (:295-302), startAuction (:283-287) and the seller and bidder
@@ -85,7 +85,7 @@
 ' does not change that exposure, since the seal is unenforceable
 ' on-chain here.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts well formed PlaceBid steps before apEndTime,
 ' RevealBid steps inside the reveal windows and Payout steps at or
 ' after apPayoutTime, so the artifact is strictly stronger than the
@@ -101,11 +101,11 @@
 ' the relocated Owner, EndTime and PayoutTime plus HighestBid
 ' (lovelace) and HighestBidder, the AwaitingPayout payload
 ' (RevealedBid :106-112, :119), carried for datum-shape faithfulness;
-' no expressible leg reads them. The source Ongoing, AwaitingPayout
+' no expressible leg reads them. The source Ongoing, AwaitingPayout (probe ABA-08-ctx-outputs.abas)
 ' and Finished constructors are flattened into that record (no in-file
 ' type declarations on this surface, ABA-20); the sealed-bid list
-' [SealedBid] (:93-99, :118) has no locked-surface type (hashed byte
-' strings and addresses) and is not carried.
+' [SealedBid] (:93-99, :118) is not carried: no datum-carried list-of-records
+' spelling exists on this surface (scalar predicates only, ABA-20-value-predicate.abas).
 
 CONTRACT FamilySealedBidAuction
 TARGET PlutusV3

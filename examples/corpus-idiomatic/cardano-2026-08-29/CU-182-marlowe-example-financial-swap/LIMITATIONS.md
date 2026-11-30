@@ -33,15 +33,17 @@ Lane uncertainties for the reviewer: Parse gate not run — the ask forbids pars
 
 ## adabasic
 
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 136 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM SwapDeposits AS Integer = Ctx.Inputs); the gap is two-stage deposit/swap (deposit scan) per the line-1 header guard.
 - Role-payout redemption runs on a second script -- the separate role-payout spending validator (role token required in valueSpent; withdrawn by spending the payout UTxO, Run.hs withdrawFunds) -- whose legs are inexpressible (ABA-08/ABA-20), not a rewarding-purpose boundary; recorded gap (ABA-20); artifact is a spending stand-in. (Post-acceptance controller fix 2026-09-30, mirroring the r1 reviewer-prescribed wording in the revised adabasic siblings; the r1 review of this cell missed the mislabel.)
 - Role-token mint boundary (minting) inexpressible — recorded gap (ABA-20).
 - Role-token party authorization has no surface construct; signer-membership leg deliberately not rendered — a Ctx.Signers gate would swap role auth for signatures and require an invented identity (FAM-2, ABA-16, CU-146 rule).
 - Exact deposit amounts, token identity, both Pay legs, close refunds, and the continuation advance are unverifiable — no output/value/datum access on the locked surface (ABA-08, ABA-13, ABA-20).
 - Timeout fences have an expressible strictly-before reading (Semantics.hs:620-630) but are documented, not rendered — dead REQUIREs ahead of unconditional reject verify nothing (CU-169 rule).
-- Net acceptance relation: artifact accepts nothing — strictly stronger than the source; not deployable in the source's place.
-- Parse check not run (lane law); controller verifies.
+- Source acceptance (record, not a claim): the source accepts the two deposit classes and the timeout-close refunds. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 136; no artifact ships (see RECORDED GAP above).
 
-Lane uncertainties for the reviewer: CC-0172 (CU-172, atomic swap) pins the identical fixture — both units.jsonl rows join the same path+sha256 (verified in corpus-idiomatic/cardano-2026-08-29/units.jsonl); disclosed in the artifact's shared-fixture note, posture kept identical across the two units. Differences from the CU-172 twin: unit identity, banner names (FinancialSwap vs AtomicSwap), and the ApplyAllNoMatchError citation corrected to Semantics.hs:793 (CU-169/172 cite :791; I verified :793). All Semantics.hs/Types.hs line citations were re-verified against the pinned snapshot this session, as were all yaml line refs. Parse route NOT run — lane law forbids parsers/builds; controller verifies per checklist A5/A6 (artifact is accepted-pending-route territory, as all locked-surface W6 cells are).
+Lane uncertainties for the reviewer: CC-0172 (CU-172, atomic swap) pins the identical fixture — both units.jsonl rows join the same path+sha256 (verified in corpus-idiomatic/cardano-2026-08-29/units.jsonl); disclosed in the artifact's shared-fixture note, posture kept identical across the two units. Differences from the CU-172 twin: unit identity, banner names (FinancialSwap vs AtomicSwap), and the ApplyAllNoMatchError citation corrected to Semantics.hs:793 (CU-169/172 cite :791; I verified :793). All Semantics.hs/Types.hs line citations were re-verified against the pinned snapshot this session, as were all yaml line refs. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 136; no artifact ships.
 
 ## karda
 

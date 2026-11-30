@@ -1,0 +1,23 @@
+' Capability probe ABA-20/param-select (lane 99 r34): PARAMETER
+' consumed in a SPENDING CONTEXT validator body is refused ([ABAS-CTX-CORE]:
+' body must be WITH ... SCRIPT, WITH DATUM, MATCH REDEEMER). The
+' SELECT CASE shape is incidental: PARAMETER is refused in every
+' SPENDING CONTEXT body (probe F11), not because of the combination.
+' Must refuse; if it ever compiles, every PARAMETER-blocked gap
+' claim is false.
+CONTRACT ProbeParamSelect
+TARGET PlutusV3
+TYPE ExecuteTx AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    PARAMETER Owner AS PaymentKeyHash
+    SELECT CASE REDEEMER
+        CASE ExecuteTx
+            REQUIRE Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            REJECT "no"
+    END SELECT
+END VALIDATOR
+END CONTRACT

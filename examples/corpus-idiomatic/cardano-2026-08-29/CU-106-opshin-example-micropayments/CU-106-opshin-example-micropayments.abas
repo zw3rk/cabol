@@ -25,7 +25,7 @@
 ' DIM below enforce both: a non-Spending purpose rejects at the
 ' purpose line, a missing or malformed datum rejects at the DIM.
 '
-' The locked AdaBasic surface exposes no list iteration, no ed25519
+' The locked AdaBasic surface exposes no list iteration, no ed25519 (probe ABA-13-foreach.abas)
 ' signature predicate, no boolean disjunction, and no transaction
 ' output, address, value, or continuation-datum inspection, so
 ' neither redeemer leg can be enforced; each fails closed (REJECT).

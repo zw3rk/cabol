@@ -32,7 +32,7 @@
 ' spending boundary (LD-A4 shape; CU-017/CU-143 precedent). The
 ' source datum is real but not a record: rewardVote pattern-matches
 ' it to Some of a Voter, the Plutus V3 voter-credential sum, whose
-' payload has no surface spelling, and no schema module for this
+' payload has no surface spelling beyond scalar key views (ABA-08-redeemer-key-view.abas), and no schema module for this
 ' contract resolves at this base; the datum is therefore carried by a
 ' campaign stand-in record (fixture VestingDatumV1 pattern; CU-006
 ' schema-note precedent): USES RewardVotesParamsV1 flattens the
@@ -47,7 +47,7 @@
 ' in LIMITATIONS.
 '
 ' Both legs fail closed (ABA-22 rung b):
-' - RewardVote (:8-16) is wholly inexpressible: its entire policy is
+' - RewardVote (:8-16) is wholly inexpressible (votes-map lookup needs iteration per ABA-20-recursion.abas): its entire policy is
 '   the votes-map double lookup (:14-15), and the surface exposes no
 '   transaction field beyond the sanctioned Ctx.Signers and
 '   Ctx.ValidityStart projections (ABA-08) -- no votes map and no
@@ -109,7 +109,7 @@ VALIDATOR RewardVotes
             ' (CU-006 Settle posture).
             REJECT "expired recovery cannot be verified"
         CASE ELSE
-            ' Any other redeemer shape has no source entry.
+' The source defines entries only for the listed redeemer shapes.
             REJECT "unsupported redeemer"
     END SELECT
 END VALIDATOR

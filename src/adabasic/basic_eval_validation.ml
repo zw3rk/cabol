@@ -1075,7 +1075,7 @@ let preflight_contract declarations function_index
                 let binding =
                   { Basic_core.declared_name = parameter.declared_name;
                     typ = parameter.typ; kind = Basic_core.Parameter;
-                    span = parameter.span }
+                    span = parameter.span; origin = Basic_core.Origin_dynamic }
                 in
                 parameters
                   (String_map.add (key parameter.declared_name) binding environment)

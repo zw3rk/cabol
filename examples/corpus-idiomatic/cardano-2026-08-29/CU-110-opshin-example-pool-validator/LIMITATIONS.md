@@ -41,13 +41,13 @@ Lane uncertainties for the reviewer: Three items await the senior review: (1) th
 
 ## adabasic
 
-- find_own_output needs output iteration/access (:51-56, :73) — no loop or output projection on the locked surface (ABA-08/ABA-13); 'Missing own output' unenforceable.
-- Output inline datum read (SomeOutputDatum, 6-field out_* unpack, :82-96) inexpressible — no output-datum access.
-- Value quantity lookups quantity_of_asset/quantity_of on input and output values (:18-26, :76-80) inexpressible — no value inspection.
-- Mint LP delta quantity_of(tx.mint, lp_token, pool_nft.name) (:74) inexpressible — no mint-value access.
-- Own-input holds-exactly-1-pool-NFT assert (:98) inexpressible (needs value access).
-- NoScriptHash reference-script assert on own output (:99-100) inexpressible — no reference-script projection.
-- Five unchanged-field datum equalities token_a/token_b/pool_nft/lp_token/swap_fee (:101-105) inexpressible — need output datum plus datum equality.
+- find_own_output needs output iteration/access (:51-56, :73) — general output iteration refuses (probe ABA-13-foreach.abas) and output projection refuses (probe ABA-08-ctx-outputs.abas), while the bounded paid-to+SUM scan spells (probe ABA-13-foreach-ok.abas) but cannot find own output; 'Missing own output' unenforceable.
+- Output inline datum read (SomeOutputDatum, 6-field out_* unpack, :82-96) inexpressible — no output-datum access. (probe ABA-08-ctx-outputs.abas)
+- Value quantity lookups quantity_of_asset/quantity_of on input and output values (:18-26, :76-80) inexpressible - exact quantity read-backs, not the per-asset predicates that spell per probe ABA-20-value-predicate.abas.
+- Mint LP delta quantity_of(tx.mint, lp_token, pool_nft.name) (:74) inexpressible - no mint census beyond the per-asset exact pins that spell per probe ABA-20-spend-mint-watch.abas.
+- Own-input holds-exactly-1-pool-NFT assert (:98) inexpressible (per-asset at-least predicates spell per probe ABA-20-value-predicate.abas; exact-1 plus own-input scoping do not).
+- NoScriptHash reference-script assert on own output (:99-100) inexpressible — no reference-script projection. (probe ABA-08-ctx-outputs.abas)
+- Five unchanged-field datum equalities token_a/token_b/pool_nft/lp_token/swap_fee (:101-105) inexpressible — need output datum plus datum equality. (probe ABA-08-ctx-outputs.abas)
 - All leg arithmetic unspellable (CU-010 posture): LP-supply equality and out_lp^2 <= out_a*out_b (:107-118); check_swap fee invariant with get_diff max(0,new-old) and fee_den=1000 (:29-48, :122-128) — operands unreadable regardless.
 - Raw-int redeemer: CASE labels are name stand-ins for 0/1/2; no integer CASE-label or redeemer-value comparison spelling exists (ABA-20 redeemer row).
 - USES PoolDatumV1 / DIM type PoolDatum is a campaign datum-module stand-in for the source's anonymous 6-tuple; AssetClass nested (PolicyId, TokenName) pair disclosed in comments only — no in-file TYPE (ABA-20).
@@ -58,6 +58,8 @@ Lane uncertainties for the reviewer: Three items await the senior review: (1) th
 - Parse route dune exec adabasic -- parse NOT run (lanes forbidden); artifact is inspection-verified only — route check and accepted-pending-route protocol are controller-owned.
 
 Lane uncertainties for the reviewer: Structural template CU-010 (W4, same day) is reviewer-queued, not yet ACCEPTed; this artifact follows its conventions (expressible shell, per-leg fail-closed, schema stand-in note, net-relation paragraph), which themselves trace to accepted CU-104/CU-112/CU-017/CU-013 — if review revises CU-010's conventions, this artifact inherits the same revisions. Whether integer arithmetic is spellable on the locked surface is untested here and moot: every leg's operands are unreadable regardless. No sibling-language CU-110 artifacts exist yet, so cross-language unit consistency is the controller's reconciliation. The parse route (dune exec adabasic -- parse) was NOT run — lanes are forbidden to build/parse; verification is by inspection, route check controller-owned.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-110-opshin-example-pool-validator.abas:82:22 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

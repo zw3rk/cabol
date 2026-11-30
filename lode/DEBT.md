@@ -1613,9 +1613,23 @@ anything else; d2-N1c.json vs d2-N2.json — 0 verdict changes, 1+1
 changed -O1/-O1-off artifacts, both smaller; q4-sweep.json — 221
 tracked .abas, 0 flips, 0 default/off byte diffs, 2+1 -O1/-O1-off
 risers all verdict-identical with accept-cell fees (q4-fees.txt);
-twin-cap.txt — ADDENDUM 7 holds every FAM-1 twin row (paid o1 needs
-the measured D2 allowance: off/old 1.1423, holds-a=D2; all other rows
-hold with zero allowance, off/old 0.43-0.96); matrix-compare.json —
+review r14 Q3 twin-cap (OLD = BASE ed1d2a807 older-lowering API via
+`Residual_sc_surface.parse_legs_lines` -> `compile_legs_with` /
+`compile_count_with`, OFF = forward `--unchecked=ledger-context`;
+replaces the r14 lane-96 pins from d1dab6f3c; evidence
+`T/l99-adabasic/r14/review-20261122-195952/cost/table.json` and
+`cost/NOTES.md`) — ADDENDUM 7 holds every FAM-1 twin row (paid -O1
+needs the measured D2 allowance, holds-a=D2; all other rows hold with
+zero allowance): signer default off/old 0.95145 (OLD 8561.28, HEAD-off
+8145.63), signer -O1 0.95913 (OLD 18877.86, HEAD-off 18106.33), count
+default 0.54831 (OLD 18452.44, HEAD-off 10117.69), count -O1 0.29646
+(OLD 59037.45, HEAD-off 17502.15), paid default 0.98948 (OLD 19306.06,
+HEAD-off 19102.93), paid -O1 1.29198 before allowance (OLD 40026.28,
+HEAD-off 51713.26, allowance 10797.58, cap `(OLD+allowance)*1.02 =
+51840.34`, passes by 127.08; residue 889.40 lovelace / 7 Flat bytes /
+1.74996%, registered per ADDENDUM 7 below), combo/FC05-Claim default
+0.81483 (OLD 31350.18, HEAD-off 25545.18), combo -O1 0.86038 (OLD
+92122.95, HEAD-off 79261.00); matrix-compare.json —
 1332 sources, 0 same-flags check==compile mismatches; 88-source
 other-language sweep 0 diffs and all 286 tracked .pascard byte-identical
 at default and -O1 (BASE!=HEAD: 0; refusing fixtures refuse identically);
@@ -1627,7 +1641,7 @@ Claim -O1 ceilings re-pinned per the files' convention (pretty
 Cancel pins unchanged); whole test/adabasic green; parity-audit exit
 0.
 
-### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked, open)
+### DEBT-ABAS-SPENT-REF-SHAPE: the shared spent-reference check tests kinds only (TxId length/sign unchecked — DECIDED, no runtime check)
 
 Fable r1 review N4 (pre-existing, shared builder, not this lane): the
 lane-96 item-2b `with_spent_ref_checked` intent (recorded on every
@@ -1638,10 +1652,13 @@ index, all accept at default and -O1 on every checked row
 (review-r1 q1-head.json `ref-id-long33` / `ref-id-short31` /
 `ref-id-empty` / `ref-idx-neg` cells). Pinned as the intended boundary
 in `test_eq_spent_ref.ml` (`test_fixture_accepts_well_formed`: "accepts
-a short id", "accepts a negative index"). If ruling 18's "well-formed
-reference" is meant to include the 32-byte id, the fix belongs in the
-shared `PP.Txoutref` set / `Basic_spent_ref` builder — not in this
-lane (lane l98 r2 item (d)).
+a short id", "accepts a negative index"). DECIDED per ADDENDUM 13(7)
+(user decision 2026-11-23, initial release; recorded lane 99 r20):
+ledger-impossible shapes get no runtime check — a ledger-issued
+reference always carries a 32-byte txid and a non-negative index — and
+the shape is disclosed in `lode/GAPS.md` (2026-11-24 r20 entry) instead,
+consistent with the decoding-strictness decision. Closed as a work item;
+the disclosure is the deliverable.
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
@@ -4803,6 +4820,23 @@ pinned pluc: 436/436 tracked Karda cells byte- and status-identical to
 r14 (no tracked program hits the B2 class); the 33-program battery
 shows 0 HEAD-wrong rows, the 72 R14-vs-HEAD flips exactly the B2-class
 rows where R14 was wrong. The row stays CLOSED.
+**Lane 99 r15 AdaBasic paid -O1 (2026-11-22, tolerance-only).**
+Measured with the pinned pluc (review r14 Q3,
+`T/l99-adabasic/r14/review-20261122-195952/cost/`): AdaBasic paid -O1
+passes ONLY by the tolerance — fee 51713.26 vs 50823.86 old+allowance
+(+889.40 lovelace, +1.74996%), +7 Flat bytes after the 207-byte D2
+allowance (OLD 769 B -> HEAD 983 B; allowance-assisted cap 51840.34
+passes by 127.08; zero-allowance cap 40826.81 fails). GAPS row:
+`lode/GAPS.md` 2026-11-22 AdaBasic lane 99 r15 (nine-guard D2 breakdown
+there). Every other AdaBasic twin row passes with zero allowance.
+Closes when the final optimisation run shrinks paid -O1 below the cap
+(or the review accepts the residue).
+**Lane 99 r19 ADDENDUM 12(5)(6) ruling (2026-11-23).** The fee cap is
+no longer a release or retirement gate; the r17 twin residues join this
+optimisation track (verdicts all match, no allowance covers them):
+deadline twin -O1 +15.3%, redeemer-msg twin +35.9% default / +52.2%
+-O1, plus the paid -O1 +1.74996% above. GAPS row: `lode/GAPS.md`
+2026-11-23 AdaBasic lane 99 r19.
 ### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
 
 **OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`

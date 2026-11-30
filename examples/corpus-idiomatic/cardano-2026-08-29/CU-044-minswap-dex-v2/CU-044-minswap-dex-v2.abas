@@ -19,9 +19,9 @@
 ' by the authentication minting policy id, and a withdrawal
 ' (WithdrawFrom) batching validator (:141-391) over
 ' PoolBatchingRedeemer (types.ak:64-75), additionally parameterized
-' by the pool payment credential. Only the spending boundary can be
-' built here (ABA-20: only SPENDING CONTEXT is sanctioned); the
-' rewarding validator has no boundary at all and is a recorded
+' by the pool payment credential. Spending is not the only purpose shell here
+' (MINTING/REWARDING CONTEXT shells spell, probes ABA-20-minting-own.abas, ABA-20-rewarding.abas); the
+' rewarding validator has only a shell boundary (REWARDING CONTEXT plus payload and key pins spell, probe ABA-20-rewarding.abas); the batching policy legs need withdrawals projection and are a recorded
 ' purpose gap.
 '
 ' Owed policy, by source branch (spending validator):
@@ -97,26 +97,26 @@
 ' reference-input or mint access, no indexed lookup or list
 ' iteration, no value or NFT quantity lookup by policy id and token
 ' name, no address, credential or datum equality, no Option
-' handling, no quantity arithmetic or comparison, and no
+' handling and no exact quantity arithmetic or comparison beyond the minimum-amount predicates that spell per probe ABA-20-value-predicate.abas, and no
 ' current-time approximation: only Ctx.Signers and Ctx.ValidityStart
-' are sanctioned context projections (ABA-08), no loop exists
-' (ABA-13), and the gap table is ABA-20. Redeemer access is limited
+' are sanctioned context projections (ABA-08); general iteration refuses
+' (probe ABA-13-foreach.abas) while bounded scans spell (probe ABA-13-foreach-ok.abas), and the gap table is ABA-20. Redeemer access is limited
 ' to bare SELECT CASE constructor selection (ABA-12, ABA-20), so
-' the UpdatePoolParameters payload (which action) cannot be read.
+' the UpdatePoolParameters payload (which action) cannot be read (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, payload reads do not).
 ' Signer membership in Ctx.Signers is the one membership form this
 ' surface has (ABA-15), but every authorizer identity here comes
 ' from a GlobalSetting reference input, never from the datum, so
-' even the signature arm has no expressible operand.
+' even the signature arm has no expressible operand. (probe ABA-08-ctx-inputs.abas)
 '
 ' The authen_policy_id and pool_payment_cred parameters cannot be
-' carried: this surface has no sanctioned constant-literal spelling
+' carried: string policy/token literals have no sanctioned spelling (key-hash and bytestring CONSTs spell, probes ABA-20-keyhash-eq.abas, ABA-16-const-bytes.abas; string policy args refuse, probe ABA-16-const-key.abas), and
 ' (ABA-16, ABA-24) and every consuming leg needs the missing
 ' machinery above, so relocating them into the datum would only
 ' distort the datum shape and the trust model (the CU-128 posture,
 ' ABA-24(3)).
 '
 ' Posture: fail-closed (ABA-22 rung b) -- each spending leg that
-' cannot be expressed rejects rather than authorize an unverified
+' outside the expressible subset rejects rather than authorize an unverified
 ' pool transition, parameter change, or fee withdrawal. The ladder
 ' keeps the source's redeemer discrimination.
 '
@@ -179,7 +179,7 @@ VALIDATOR Pool
             ' surface.
             REJECT "fee sharing withdrawal cannot be verified"
         CASE ELSE
-            ' PoolRedeemer has no other variant (types.ak:58-62);
+' PoolRedeemer dispatches every source variant (types.ak:58-62);
             ' this arm covers the typed redeemer decode failure.
             REJECT "unsupported redeemer"
     END SELECT

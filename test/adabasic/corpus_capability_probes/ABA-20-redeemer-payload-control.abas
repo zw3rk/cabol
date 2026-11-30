@@ -1,0 +1,21 @@
+CONTRACT ProbeRedeemerPayloadControl
+TARGET PlutusV3
+TYPE SpendRedeemer AS CONSTR 0 (provided AS PaymentKeyHash)
+TYPE Owned AS RECORD
+  owner AS PaymentKeyHash
+END TYPE
+VALIDATOR V
+    SPENDING CONTEXT Ctx
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS Owned
+            MATCH Ctx.REDEEMER
+              WHEN AS SpendRedeemer
+                REQUIRE TRANSACTION_SIGNED_BY(owner)
+                ACCEPT
+              WHEN OTHER
+                REJECT "no"
+            END MATCH
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

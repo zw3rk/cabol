@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): stage/state + 50000000-ada flows need Marlowe-state datum + value legs (escrow.yaml:41-128); the surface refuses the projection below.
 ' unit-id: CU-170-marlowe-example-escrow
 ' corpus-row: CC-0170
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -56,12 +57,12 @@
 ' take the continuation; a timeout strictly inside the interval is
 ' an ambiguity error (:620-629).
 '
-' Leg postures (ABA-22): every leg fails closed -- the CU-145
-' reject-all posture. The stage that selects each source leg lives
+' Leg records (ABA-22): every leg below is a REJECT record -- the CU-145
+' reject-all record. The stage that selects each source leg lives
 ' in the Marlowe state datum (accounts, choices, bounds); no schema
-' module resolves for the generic Marlowe state at this base,
-' in-file type declarations are pre-lock only (ABA-20), and the
-' artifact therefore has no USES and no DIM, so stage discrimination
+' module resolves for the generic Marlowe state at this base
+' (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this state), and the
+' artifact therefore carries neither USES nor DIM (Marlowe-state schema unresolvable; USES decodes attest only for known schemas per ABA-03-zero-field-datum.abas), so stage discrimination
 ' is unobservable (CU-141/CU-142/CU-145/CU-146 precedent). Redeemer
 ' payload binding beyond constructor selection is unattested (ABA-20;
 ' LD-A4 sanctions bare REDEEMER selection only): the choice name,
@@ -80,17 +81,19 @@
 ' not partial guards. Value movement -- the deposit credit and both
 ' 50000000-lovelace pays -- needs value predicates (ABA-20 gap).
 ' The redeemer's list-and-merkleization wrapper (MarloweInput,
-' MerkleizedTxInput) has no spelling here; the arms below
+' MerkleizedTxInput, beyond the scalar key view (ABA-08-redeemer-key-view.abas)) has no spelling here; the arms below
 ' discriminate the InputContent algebra, the level the contract's
 ' own case arms match.
 '
-' Net acceptance relation: the artifact accepts nothing. The source
-' conditionally accepts the scenario's input events at their stages
-' -- the deposit; buyer choices 0 and 1; seller confirm and
-' dispute; mediator dismiss and confirm -- plus notify-driven
-' timeout progressions, and rejects every other input. The artifact
-' is strictly stronger than the source (rejects strictly more). It
-' must not be deployed in the source's place.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 111
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM EscrowInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, stage/state and (probe ABA-03-bare-datum.abas)
+' the 50000000-ada flows still need Marlowe-state datum and value
+' legs; the source guard stands. The source conditionally accepts
+' the scenario's input events at their stages; no acceptance is
+' claimed here.
 
 CONTRACT FamilyMarloweEscrow
 TARGET PlutusV3
@@ -105,6 +108,7 @@ TYPE INotify AS CONSTR 2 ()
 
 VALIDATOR Escrow
     SPENDING CONTEXT Ctx
+    DIM EscrowInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE IDeposit
@@ -127,7 +131,7 @@ VALIDATOR Escrow
             ' verified (see the provenance notes).
             REJECT "escrow notification cannot be verified"
         CASE ELSE
-            ' InputContent has no other constructors
+' InputContent's constructor list ends here
             ' (Semantics/Types.hs:337-342); this covers the
             ' redeemer-shape class the typed decode rejects.
             REJECT "unsupported redeemer"

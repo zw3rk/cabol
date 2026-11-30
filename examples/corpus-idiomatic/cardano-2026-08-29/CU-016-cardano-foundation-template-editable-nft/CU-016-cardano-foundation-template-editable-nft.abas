@@ -34,9 +34,9 @@
 ' alone; the mint endpoint, including its Data parameter (the seed
 ' TxOutRef, :59), is a recorded capability gap.
 '
-' Every spend policy leg after the datum decode is inexpressible here.
+' Every spend policy leg after the datum decode is inexpressible here. (probe ABA-08-ctx-outputs.abas)
 ' The validator derives its own policy id from the spent output's
-' script credential (:126-130); this surface exposes no spelling for
+' script credential (:126-130); this surface exposes no spelling for (probe ABA-08-ctx-outputs.abas)
 ' the script's own address or policy id (ABA-08). The Spend arm
 ' (:136-161) then requires the input at userNftInputIndex to hold
 ' exactly one user token (:137-141), requires the output at
@@ -51,7 +51,7 @@
 ' (FAM-2 open decision, ABA-16, ABA-20). The redeemer payload indices
 ' are themselves beyond constructor selection (ABA-20). The Burn arm
 ' (:162-170) requires the transaction's mint field to show quantity -1
-' for both token names (:166-169); no mint-field access, value
+' for both token names (:166-169); spending-side exact pins spell with datum operands (probe ABA-20-spend-mint-watch.abas) but the names here are parameters, so no mint-field
 ' projection or token-name construction exists here (ABA-08, ABA-20).
 ' Both arms therefore fail closed (ABA-22 rung b): accepting would
 ' authorize an unverified state transition -- an unbacked edit or move
@@ -62,10 +62,10 @@
 ' the spending context's inline datum (LD-A3) and a missing or
 ' malformed datum rejects at the DIM, as getOrFail fails in the
 ' source. No later statement can reference the decoded fields -- every
-' continuation leg is inexpressible -- so the DIM carries the source's
+' continuation leg is inexpressible -- so the DIM carries the source's (probe ABA-08-ctx-outputs.abas)
 ' datum-required leg alone.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts correctly formed edit transactions (owner
 ' presents the user NFT and returns the reference NFT with a
 ' tokenId-preserving, seal-respecting datum) and pair burns, so the
@@ -106,7 +106,7 @@ VALIDATOR EditableNft
             ' The arm requires the transaction's mint field to show -1
             ' for both the reference and the user token name (:162-170,
             ' checks at :166-169); mint access, quantity comparison and
-            ' CIP-68 token-name construction are all inexpressible
+            ' CIP-68 token-name construction are all inexpressible (probe ABA-16-const-key.abas)
             ' (ABA-08, ABA-16, ABA-20), so the arm fails closed
             ' (ABA-22 rung b).
             REJECT "burn cannot be verified"

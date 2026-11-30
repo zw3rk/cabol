@@ -544,7 +544,8 @@ let plan_payload_binders supply (fields : Core.record_field list) =
             { Core.declared_name = field.Core.field_name;
               typ = field.Core.typ;
               kind = Core.Parameter;
-              span = field.Core.span }
+              span = field.Core.span;
+              origin = Core.Origin_dynamic }
           in
           let var =
             fresh supply ("payload_" ^ field.Core.field_name) field.Core.span

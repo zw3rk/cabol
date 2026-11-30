@@ -1,0 +1,14 @@
+' Capability probe (lane 99 r34): VOTING CONTEXT validator with a
+' CONST owner signer leg. Compiles at default and -O1; pinned by
+' check_capability_positive (static cite) + live compile in --reverify.
+' VOTING CONTEXT spells on this surface; owner signs -> ACCEPT,
+' other signer -> REJECT (evaluated with pluc on both routes).
+CONTRACT VotingProbe
+TARGET PlutusV3
+VALIDATOR V
+    VOTING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

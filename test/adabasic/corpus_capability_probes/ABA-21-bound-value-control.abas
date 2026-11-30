@@ -1,0 +1,26 @@
+' Control twin for capability probe ABA-21/bound-value (lane 99 r33 B3).
+' The probe without its bound-as-value leg: every other binding is
+' valid, so this twin MUST COMPILE. If it refuses, the bound-value
+' probe result is inconclusive (a side reason, not the bound use).
+CONTRACT ProbeBoundValueControl
+TARGET PlutusV3
+TYPE Claim AS CONSTR 0 (preimage AS ByteString)
+TYPE LockDatum AS RECORD
+  buyer AS PaymentKeyHash
+  deadline AS PosixTime
+END TYPE
+VALIDATOR V SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS LockDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE TRANSACTION_SIGNED_BY(buyer)
+        ACCEPT
+      WHEN OTHER
+        REJECT "no"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

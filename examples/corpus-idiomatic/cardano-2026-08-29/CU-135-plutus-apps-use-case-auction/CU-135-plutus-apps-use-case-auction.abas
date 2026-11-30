@@ -31,7 +31,7 @@
 ' they feed only the gapped output and continuity legs, and are not
 ' carried.
 '
-' BID (:131-142) is inexpressible: the guard newBid > highestBid
+' BID (:131-142) is inexpressible: the guard newBid > highestBid needs the payload read this surface lacks (probe ABA-20-redeemer-payload.abas),
 ' (:131) reads the redeemer payload, and redeemer binding beyond
 ' constructor selection is unattested (ABA-20), so the bid amount and
 ' bidder are unreadable. The refund of the previous highest bid --
@@ -65,7 +65,7 @@
 ' promise loop and the runStep drivers) are off-chain contract code
 ' with no on-chain counterpart on this surface.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts correctly formed higher-bid transitions
 ' inside the deadline and payouts at or after it, so the artifact is
 ' strictly stronger than the source.

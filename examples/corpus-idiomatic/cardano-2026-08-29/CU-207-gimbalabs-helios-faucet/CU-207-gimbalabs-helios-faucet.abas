@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): locked-value/output/datum legs SPV1-SPV6 need Ctx.TxOutputs (faucet.hl); the surface refuses the projection below.
 ' unit-id: CU-207-gimbalabs-helios-faucet
 ' corpus-row: CC-0207
 ' source-repo: gimbalabs/ppbl-2024-helios-examples
@@ -31,15 +32,34 @@
 ' (SPV6). Both symbol constants are empty byte arrays in the
 ' pinned source.
 '
-' The locked AdaBasic surface exposes no transaction input,
-' output, or value inspection, no minting-policy or asset-class
-' construction, no redeemer field access, no struct equality, and
-' no boolean combination, so none of SPV1-SPV5 can be enforced;
-' every leg that cannot be fully enforced fails closed (REJECT).
-' Net acceptance relation: the artifact is strictly stronger than
-' the source, accepting nothing at all where the source accepts
-' correctly shaped withdrawals. The policy each arm owes is
-' stated in its comments and in the lane limitations.
+' SPV1-SPV5 need per-output decomposition, asset-class construction,
+' struct equality and joint enforcement beyond the pins that spell:
+' asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
+' (probe ABA-20-value-predicate.abas), MINTING
+' inspection (probe ABA-20-minting-own.abas), scalar redeemer views (probe
+' ABA-08-redeemer-key-view.abas) and AND/OR (probe ABA-20-or-and.abas)
+' spell, but not over these operands, so none of SPV1-SPV5 can be
+' enforced;
+' every leg that cannot be fully enforced is written REJECT below.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 79
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.TxOutputs projection (DIM FaucetOutputs AS Integer =
+' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard, (probe ABA-08-ctx-outputs.abas)
+' the locked-value/output/datum legs SPV1-SPV6 still need
+' Ctx.TxOutputs; the source guard stands. The source accepts
+' correctly shaped withdrawals; no acceptance is claimed here.
+' The policy each arm owes is stated in its comments and in the
+' lane limitations.
+' Datum wire shape (lane 99 r29 B3): the source struct Datum
+' (contracts/faucet.hl:3-6) decodes on-chain as a List
+' [withdrawalAmount, faucetTokenName] (Helios unListData field
+' getters); the refused DIM at line 79 declares a Constr-0 record, so a
+' List datum would reject there too -- and the unreached line-78
+' TxOutputs projection is a second gap leg. Do not "fix" this unit
+' by re-adding a
+' Constr DIM: that accepts Constr datums the source rejects and
+' rejects every List datum the source accepts.
 
 CONTRACT FamilyHeliosFaucet
 TARGET PlutusV3
@@ -56,6 +76,7 @@ VALIDATOR Faucet
     ' source's typed decode: a missing or malformed datum rejects
     ' here, as it does when the source casts its Datum struct.
     DIM FaucetState AS FaucetDatum = Ctx.Datum
+    DIM FaucetOutputs AS Integer = Ctx.TxOutputs
 
     SELECT CASE REDEEMER
         CASE Withdraw
@@ -67,7 +88,9 @@ VALIDATOR Faucet
             ' tokens (SPV2) and exactly one access token (SPV3),
             ' and an inline continuing datum equal to the input
             ' datum (SPV4). Output, value, asset-class,
-            ' redeemer-field, and datum-equality access is not
+            ' redeemer-field in this SPENDING CONTEXT + SELECT CASE shape
+            ' (record fields bind only under MATCH Ctx.REDEEMER WHEN AS,
+            ' probe ABA-20-sha2-ok.abas), and datum-equality access is not
             ' exposed on the locked surface, so the withdrawal
             ' cannot be verified.
             REJECT "withdraw cannot be verified"

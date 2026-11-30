@@ -6,14 +6,23 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Source is a library of two functions, not a validator; FUNCTION definitions are unattested on the locked surface (ABA-20), so the artifact renders the pattern's spending-validator integration point as one SPENDING validator (intentional deviation).
-- MINTING purpose has no locked-surface spelling (only SPENDING CONTEXT is sanctioned, LD-A3; ABA-20 table), so the coupled minting endpoint cannot be written; header records spending per the source's primary documented use.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 20 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.mint + redeemer-pair lookup per the header.
+- Source is a library of two functions, not a validator: named FUNCTIONs and LET exist, but validate_mint* take mint/redeemer structures with no locked-surface spelling (ABA-08, no indexed access), so the artifact renders the pattern's spending-validator integration point as one SPENDING validator (intentional deviation).
+- MINTING CONTEXT spells (probe ABA-20-minting-own.abas), but the coupled
+minting endpoint's legs (redeemer-pair lookup, policy-id binding) stay
+unreadable, so the endpoint cannot be written (the MINTING CONTEXT pins spell per probe ABA-20-minting-own.abas, but these legs have no spelling); header records spending per the source's primary documented use.
 - validate_mint's redeemer-pair lookup (list.at + expect Some at mint_redeemer_index) is inexpressible: no redeemers-list context projection is sanctioned (ABA-08) and no indexed list access exists.
-- ScriptPurpose equality (rdmr_pair.1st == Mint(mint_script_hash)) is inexpressible: no script-purpose value or comparison exists on the locked surface.
-- Mint inspection (assets.tokens under the policy; dict.is_empty non-emptiness of validate_mint_minimal) is inexpressible: value/mint predicates are pre-lock only (ABA-20).
-- No spelling for the script's own policy id (mint_script_hash): FAM-2 forbids hashing a label to invent an identity and no self-policy-id accessor is sanctioned.
-- The higher-order mint_validator callback (arbitrary per-policy mint logic run once) cannot exist: no FUNCTION/closure on the locked surface; its delegated policy is unrepresented.
-- The validator fails closed (unconditional REJECT) where the source dynamically verifies the spend/mint coupling - a fail-closed rendering, not a semantic-equivalence claim.
+- ScriptPurpose equality (rdmr_pair.1st == Mint(mint_script_hash)) is inexpressible: no script-purpose value or comparison exists on the locked surface (MINTING CONTEXT inspection spells per probe ABA-20-minting-own.abas; purpose-value comparison does not).
+- Mint inspection (assets.tokens under the policy; dict.is_empty non-emptiness of validate_mint_minimal) is inexpressible: value/mint predicates spell (probes ABA-20-value-predicate.abas,
+ABA-20-spend-mint-watch.abas) but the policy-scoped token reads and dict
+emptiness do not (ABA-20).
+- No spelling for the script's own policy id (mint_script_hash): no
+self-policy-id accessor is sanctioned (FAM-2 forbids hashing a label to invent an
+identity; the id could relocate to the datum as bytes per ABA-24, but its
+consuming legs stay inexpressible (the MINTING CONTEXT pins spell per probe ABA-20-minting-own.abas, but these consuming legs have no spelling)).
+- The higher-order mint_validator callback (arbitrary per-policy mint logic run once) cannot exist: no closures/higher-order application on the locked surface (named FUNCTIONs exist but cannot receive per-policy logic as arguments); its delegated policy is unrepresented.
+- The validator keeps its unconditional REJECT below the check refusal (unreached; line 20) where the source dynamically verifies the spend/mint coupling — the unit ships nothing, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it; not a semantic-equivalence claim.
 - Both source functions collapse into one validator's owed-policy comments; validate_mint_minimal gets no separate entry, consistent with the source doc presenting it as a minimal variant of validate_mint.
 
 Lane uncertainties for the reviewer: purpose token recorded as 'spending': the source couples spending and minting and its functions serve both endpoints, but its doc names the spending validator as primary use; sibling CU-019 set the precedent of 'spending' for a spend+mint source. Reviewer may want minting noted alongside. Bare unconditional REJECT (no SELECT CASE REDEEMER) chosen because the source defines no redeemer variants to select; matches CU-029/CU-032. Whether the pre-lock parse route accepts a validator without USES/DIM is unverified: this lane ran no parser or build (forbidden by the ask), so route verification is the controller's per checklist A5/A6.

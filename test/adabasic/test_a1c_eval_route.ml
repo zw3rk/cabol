@@ -23,9 +23,18 @@ open OUnit2
 open Cabol_backend
 open Cabol_adabasic
 
-let accept_src = "PROGRAM A1C-Accept\nACCEPT\n"
+(* Lane 99 r22 (B1, FAM-1 rule 4, ruling option (a)): the teaching
+   PROGRAM sources no longer compile on any entry point, so the
+   accept/reject verdicts move to the forward surface (CONTRACT
+   sources). The eval/compile agreement contract is unchanged. *)
+let accept_src =
+  "CONTRACT A1CAccept\nTARGET Cardano.PlutusV3\nVALIDATOR Only SPENDING\nACCEPT\n\
+   END VALIDATOR\nEND CONTRACT\n"
 
-let reject_src = "PROGRAM A1C-Reject\nREJECT \"no\"\n"
+(* Reject twin: the signer leg is unsatisfied under the default (vacuous)
+   eval context, so the compiled forward program evaluates to Failure.
+   The key is 56-hex (FAM-2); the verdict comes from the missing
+   signatory, not the key shape. Defined after [alice_hex] below. *)
 
 (* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals. Distinct
    teaching keys stand in for alice/bob/carol; each "xy" hex decodes to
@@ -46,6 +55,14 @@ let count_src =
   Printf.sprintf
     "PROGRAM A1C-Count\nREQUIRE SIGNER_COUNT 2 OF \"%s\" \"%s\" \"%s\"\nACCEPT\n"
     alice_hex bob_hex carol_hex
+
+let reject_src =
+  Printf.sprintf
+    "CONTRACT A1CReject\nTARGET Cardano.PlutusV3\n\
+     TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8\nVALIDATOR Only SPENDING\n\
+     PARAMETER TxSigners AS TxSigners\n\
+     REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash(\"%s\"))\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
+    alice_hex
 
 let eval ?context src = Surface.parse_and_eval ?context src
 
@@ -144,7 +161,9 @@ let test_signer_count _ =
   assert_retired "count/legs" count_src
 
 (* The eval Failure for a compiler-REJECTED source must carry the compile
-    diagnostics (visible cause), never a bare "compile failed". *)
+    diagnostics (visible cause), never a bare "compile failed". Lane 99
+    r22: the older PROGRAM source retires (ABAS-SURFACE-RETIRED); the
+    Failure carries the retirement diagnostic. *)
 let test_compile_failure_is_reported _ =
   let src = "PROGRAM A1C-Bad\nDIM flag AS BOOL = 1\nACCEPT\n" in
   let ev = eval src in

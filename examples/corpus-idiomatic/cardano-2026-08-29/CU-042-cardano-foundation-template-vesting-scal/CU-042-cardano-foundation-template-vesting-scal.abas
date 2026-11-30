@@ -31,31 +31,31 @@
 ' released/vested bound (:64-72, :78-81), and the beneficiary
 ' conservation (:85-97) — and the continuing-output legs (:99-121:
 ' exactly one output, address pinned, whole value preserved, datum
-' preserved) are all inexpressible. Only the datum decode (:47-48,
+' preserved) are all inexpressible. Only the datum decode (:47-48, (probe ABA-08-ctx-outputs.abas)
 ' carried by the DIM below) and the beneficiary signature (:74-77)
-' are expressible, and neither bounds a withdrawal, so the
-' withdrawal fails closed (ABA-22 rung b) rather than authorize an
-' unverified payout. Net acceptance relation: the artifact accepts
-' no spends at all; the source accepts correctly-formed withdrawals
-' within the vested amount, so the artifact is strictly stronger
-' than the source.
+' are expressible, and neither bounds a withdrawal. The withdrawal keeps
+' its REJECT below (unreached — check refuses at line 90); the source
+' accepts correctly-formed withdrawals within the vested amount, while
+' this unit ships nothing, so no fail-closed posture is deployed and
+' nothing is accepted, rejected, or fail-closed by it. No unverified
+' payout is authorized by it.
 '
 ' Boundary groundings (pinned library copy scalus3/scalus
 ' ea3f939bdc3b): isSignedBy is signatories.contains (v3
 ' Contexts.scala:1093-1094), so the beneficiary leg is exactly
 ' IN Ctx.Signers. getValidityStartTime (v3 Contexts.scala:1175-1178)
 ' feeds linearVesting and maps a missing lower bound to BigInt(0),
-' while the surface's Ctx.ValidityStart rejects an infinite or
-' malformed lower bound instead (LD-A3) — the surface is stronger
-' on that class. No standalone time REQUIRE exists to translate:
+' while as written the surface's Ctx.ValidityStart ends in REJECT on an
+' infinite or malformed lower bound instead (LD-A3) — the surface is
+' stronger on that class. No standalone time REQUIRE exists to translate:
 ' in the source, time enters only through the prorated arithmetic
 ' above. The source decodes its redeemer to Action before any
 ' policy statement (:49); the SELECT CASE below carries that
-' constructor discrimination in order, and its CASE ELSE rejects
-' every other redeemer as the decode failure does. The redeemer's
+' constructor discrimination in order, and its CASE ELSE ends in REJECT
+' on every other redeemer as the decode failure does. The redeemer's
 ' amount field is not readable on this surface, so the
 ' non-positive-amount leg (:51) rides in the rejected remainder.
-' Non-spend purposes reject at the SPENDING purpose constraint.
+' As written non-spend purposes end in REJECT at the SPENDING constraint.
 '
 ' Schema note: USES ConfigV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at
@@ -74,13 +74,24 @@ TYPE Action AS CONSTR 0 ()
 
 VALIDATOR Vesting
     SPENDING CONTEXT Ctx
-    ' Decode the spent datum once; a missing or malformed datum
-    ' rejects here, as the source's getOrFail(DatumNotFound) plus
+    ' Decode the spent datum once; as written a missing or malformed datum
+    ' ends in REJECT here, as the source's getOrFail(DatumNotFound) plus
     ' to[Config] does (VestingValidator.scala:47-48).
     DIM VestingConfig AS Config = Ctx.Datum
 
     SELECT CASE REDEEMER
         CASE Action
+            ' RECORDED GAP (lane 99 r24): the arm owes the requested
+            ' amount bound (VestingValidator.scala:51,78-81), but the
+            ' redeemer payload Action(amount) (:23, decoded :49) cannot
+            ' be bound on this surface (ABA-20). This binding attempt
+            ' is the honest guard the source needs and the surface
+            ' refuses.
+            DIM Requested AS Integer = Ctx.Redeemer
+            ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact.
+            ' Check and compile (default and -O1) refuse with [ABAS-E2206]
+            ' at line 90 above; the redeemer-payload-binding gap needs a
+            ' source guard per the arm-level RECORDED GAP comment above.
             ' The beneficiary signature is the one expressible
             ' policy leg (VestingValidator.scala:74-77); it is
             ' spelled in source order. The requested amount is
@@ -94,8 +105,8 @@ VALIDATOR Vesting
             ' below is dead policy — the arm ends in an
             ' unconditional REJECT either way — and its field is
             ' not in the mined ConfigV1 module, so it is kept as
-            ' documentation only. Policy unchanged: this arm
-            ' accepts nothing with or without it.
+            ' documentation only. Policy unchanged as written: this arm
+            ' would accept nothing with or without it.
             ' REQUIRE VestingConfig.Beneficiary IN Ctx.Signers
             REJECT "withdrawal cannot be verified"
         CASE ELSE

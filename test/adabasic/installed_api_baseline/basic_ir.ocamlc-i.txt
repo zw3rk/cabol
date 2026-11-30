@@ -95,33 +95,6 @@ val to_cps : program -> (Cabol_cps.Cps_ast.program, string) result
 val replace_success_halt :
   Cabol_cps.Cps_ast.term -> Cabol_cps.Cps_ast.term -> Cabol_cps.Cps_ast.term
 val residual_config_for : string -> Cabol_backend.Backend_config.t
-val compile_residual_with_continuation_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  program ->
-  residual:Cabol_cps.Cps_ast.program ->
-  cont:stmt ->
-  purpose:Cabol_kernel.Script_context.purpose ->
-  Cabol_backend.Compile.compile_outcome
-val compile_residual_with_continuation :
-  program ->
-  residual:Cabol_cps.Cps_ast.program ->
-  cont:stmt ->
-  purpose:Cabol_kernel.Script_context.purpose ->
-  Cabol_backend.Compile.compile_outcome
-val compile_program_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  ?config:Cabol_backend.Backend_config.t ->
-  program -> Cabol_backend.Compile.compile_outcome
-val compile_program :
-  ?config:Cabol_backend.Backend_config.t ->
-  program -> Cabol_backend.Compile.compile_outcome
-val evaluate_program_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  ?config:Cabol_backend.Backend_config.t ->
-  program -> Cabol_backend.Eval_reference.t
-val evaluate_program :
-  ?config:Cabol_backend.Backend_config.t ->
-  program -> Cabol_backend.Eval_reference.t
 val require_positive : name:string -> x:int -> program
 val typed_dim_status_ok : name:string -> amount:int -> program
 val if_then_gate : name:string -> x:int -> program

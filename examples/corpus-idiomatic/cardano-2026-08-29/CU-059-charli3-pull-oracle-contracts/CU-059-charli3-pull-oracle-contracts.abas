@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): aggregation/payout/governance need input/output/reference scans, value identity + multisig median legs (oracle.ak:228-532); the surface refuses the projection below.
 ' unit-id: CU-059-charli3-pull-oracle-contracts
 ' corpus-row: CC-0059
 ' source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
@@ -140,9 +141,9 @@
 ' token name; no address, credential or script-hash identity (the
 ' source derives own_hash from the spent input's payment
 ' credential, :228-230, and compares output addresses, :29);
-' no Option handling; no list iteration, indexing or ordering
-' check; no rational arithmetic (median, IQR fences, fee-rate
-' conversion); no byte-string or key-hash literal spelling; and of
+' no Option handling; no list iteration, indexing or ordering (probe ABA-13-foreach.abas)
+' check; no ordering/median over lists (Int arithmetic incl. / spells per probe ABA-20-let-arith.abas; median, IQR fences, fee-rate
+' conversion); no byte-string ordering or key-hash comparison beyond CONST equality (literals spell per probes ABA-16-const-bytes.abas, ABA-20-keyhash-eq.abas); and of
 ' the validity range only Ctx.ValidityStart is exposed, while
 ' every source time fence here is a whole-range entirely-after
 ' test over a datum-carried time plus a configuration length
@@ -151,7 +152,7 @@
 ' ManageSettings payload (which action), the RedeemRewards payload
 ' (who collects, which output index) and the OdvAggregate message
 ' are unreadable, and the (redeemer, datum) pairing that selects
-' the source's legs cannot be spelled -- each arm below rejects
+' the source's legs cannot be spelled -- each arm below rejects (probe ABA-20-recursion.abas)
 ' for every datum variant. Signer membership in Ctx.Signers is the
 ' one membership form this surface has (ABA-15), but neither
 ' source signer leg can use it: the multisig needs a threshold
@@ -159,17 +160,17 @@
 ' needs a signatory found among the datum's nodes_to_rewards keys
 ' (:384-395) -- an exists-quantifier over datum keys no locked
 ' form provides; spelling any weaker signer gate would loosen the
-' source, so none is invented. Every leg therefore fails closed
-' (ABA-22 rung b) rather than authorize an unverified aggregation,
-' payout, settings change or burn; the ladder keeps the source's
-' redeemer discrimination, and any (redeemer, datum) mispairing is
-' covered by the same rejects plus CASE ELSE (the source's @"E3").
+' source, so none is invented. As written every leg therefore ends in
+' REJECT (ABA-22 rung b) rather than authorize an unverified
+' aggregation, payout, settings change or burn; the ladder keeps the
+' source's redeemer discrimination, and any (redeemer, datum)
+' mispairing is covered by the same rejects plus CASE ELSE (@"E3").
 '
 ' The nfts_config and oracle_conf parameters (the anchor utxo_ref,
 ' the oracle script hash, the platform auth NFT, the pause and
 ' dismissing period lengths, the fee token) cannot be carried:
-' this surface has no parameter construct and no sanctioned
-' constant-literal spelling (ABA-16, FAM-2, ABA-24), and
+' this surface has no parameter construct and no sanctioned constant-literal spelling (bounded-scan PARAMETERs spell per probe ABA-13-foreach-ok.abas)
+' (ABA-16, FAM-2, ABA-24), and
 ' relocating deployment-time configuration into a spender-supplied
 ' datum would move trusted protocol selection into transaction
 ' data, changing the policy -- they are recorded, not relocated
@@ -181,19 +182,19 @@
 ' RewardAccount(RewardAccountDatum) -- whose discrimination selects
 ' the source's legs and none of whose variants is record-shaped in
 ' a way a stand-in schema could carry; no schema module resolves at
-' this base, in-file type declarations are pre-lock only (ABA-20),
-' and since every leg fails closed nothing reads the datum as a
+' this base (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this datum),
+' and since every arm below rejects without datum tests, the datum stays undecoded as a
 ' typed record, so a stand-in module would fabricate a construct
 ' with no source counterpart (ABA-03; CU-142/CU-060 posture).
 '
-' Net acceptance relation: this validator accepts nothing. The
-' source accepts a spending execution exactly when the selected
-' (redeemer, datum) leg's checks above all hold, and a minting
-' execution exactly when the MintToken / ScaleToken / BurnToken
-' gates hold. On any shared spending input the artifact is
-' strictly stronger -- it accepts strictly fewer transactions --
-' and it has no minting boundary at all. It must not be deployed
-' in the source's place.
+' Recorded gap: the unit ships no artifact (check refuses at line 216),
+' so nothing is accepted, rejected, or fail-closed by it. The source
+' accepts a spending execution exactly when the selected (redeemer,
+' datum) leg's checks above all hold, and a minting execution exactly
+' when the MintToken / ScaleToken / BurnToken gates hold. On any shared
+' spending input the source accepts strictly more; MINTING CONTEXT pins spell per probe ABA-20-minting-own.abas but cover no minting leg here, so this file has no
+' minting boundary at all. Nothing here may be deployed in the
+' source's place.
 
 CONTRACT FamilyCharli3PullOracle
 TARGET PlutusV3
@@ -212,6 +213,11 @@ TYPE DismissRewards AS CONSTR 5 ()
 
 VALIDATOR OracleManager
     SPENDING CONTEXT Ctx
+    DIM OracleInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 216 above;
+    ' the input/output/reference-scan, value-identity and multisig-median
+    ' gaps need a source guard per the line-1 comment.
 
     SELECT CASE REDEEMER
         CASE OdvAggregateMsg
@@ -249,7 +255,7 @@ VALIDATOR OracleManager
             REJECT "reward dismissal cannot be verified"
         CASE ELSE
             ' The source fails @"E3" on any other (redeemer, datum)
-            ' pairing (:534); the typed redeemer has no further
+' pairing (:534); the typed redeemer adds nothing beyond these
             ' variants (core/redeemer.ak:35-42).
             REJECT "unsupported redeemer"
     END SELECT

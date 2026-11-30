@@ -6,18 +6,20 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Mint purpose unwritable: locked surface sanctions only SPENDING CONTEXT (ABA-20, LD-A3), so validate_init (token bootstrap, inline-datum validation, unique blake2b_256(cbor) token name) and validate_end (burn all at -1) have no on-chain rendering; mint executions reject at the purpose boundary — recorded purpose gap, not a posture choice.
-- m-of-n threshold signature rule (signed_within_threshold, utils.ak:56-81) inexpressible: no loop, no list count or element access, no AND/OR (ABA-13/ABA-20); even a 1-of-m weakening cannot be spelled (datum.signers is a list) — all three spend legs fail closed (CU-144 precedent).
-- Continuation-output access (same-credential check, inline-datum equality/datum rewrite) unexposed: context offers only Ctx.Signers and Ctx.ValidityStart (ABA-08) — Sign/Update legs cannot verify state continuity.
+- Mint purpose unrendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm, so validate_init (token bootstrap, inline-datum validation, unique blake2b_256(cbor) token name) and validate_end (burn all at -1) have no on-chain rendering here — recorded purpose gap, not a posture choice.
+- m-of-n threshold signature rule (signed_within_threshold, utils.ak:56-81) inexpressible: no list count or element access (counting refuses per probe ABA-13-foreach-count.abas); boolean AND/OR spell (probe ABA-20-or-and.abas) but thresholds need counts the surface cannot produce; even a 1-of-m weakening cannot be spelled (datum.signers is a list) — all three spend legs fail closed (CU-144 precedent).
+- Continuation-output access (same-credential check, inline-datum equality/datum rewrite) unexposed (outputs refuse per probe ABA-08-ctx-outputs.abas): Ctx.Signers, Ctx.ValidityStart and Ctx.ValidityEnd spell — Sign/Update legs cannot verify state continuity.
 - Value/mint/token-quantity inspection (quantity_of, tokens, spending_limit headroom, burn -1) unexposed on the locked surface — Sign's limit, Update's value continuity, Remove's burn unverifiable.
-- The script's own policy id (own_policy) has no spelling on this surface (CU-084 precedent).
+- The script's own policy id (own_policy) has no spelling on this surface (CU-084 precedent). (probe ABA-20-keyhash-eq.abas)
 - USES MultisigDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema product resolves at this base — disclosed in artifact schema note.
 - Required typed decode mirrors `expect Some(d) = datum_option` but is a moot tightening under reject-all — disclosed in artifact.
-- Net acceptance relation (ABA-22): strictly stronger than the source — the artifact accepts nothing; the source accepts qualifying init/end mints and sign/update/remove spends.
+- Net acceptance relation (ABA-22): strictly stronger than the source — the artifact rejects every spend; the source accepts qualifying init/end mints and sign/update/remove spends.
 - Parse route (dune exec adabasic -- parse) NOT run per the ask's no-parser rule; artifact is accepted-pending-route subject to controller verification.
 - Header uses the ask's exact token set (unit-id..reviewer, lowercase) rather than ABA-02's key spellings, per the ask's explicit override; reviewer left `queued` per ABA-24(1).
 
 Lane uncertainties for the reviewer: Parse route not run: the ask forbids running parsers/compilers ('the controller verifies'), so A5/A6 accepted-pending-route confirmation is the controller's. The unit directory already held the sibling PasCard lane's .pascard artifact when I wrote mine; untouched, not mine to reconcile. Fidelity nuances recorded here: (1) Sign leg's in/out token check is 'input holds 1 of the output-derived token name' (validation.ak:91-100), summarized as state-token continuity; (2) Update's ada check assumes the first asset entry is ada (validation.ak:162-170); artifact prose says 'first (assumed ada)'; (3) CASE ELSE arm is unreachable in the source (exhaustive match) and exists for surface totality only — net behavior unchanged.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-061-aiken-upgradable-multisig.abas:82:26 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

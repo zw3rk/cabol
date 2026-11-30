@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): commit/edit/hatch need own-input, marker/value and output-datum legs (masterpiece.pebble:176-249,264-336,345-391); the surface refuses the projection below.
 ' unit-id: CU-213-cardano-masterpiece
 ' corpus-row: CC-0213
 ' source-repo: HarmonicLabs/the-cardano-masterpiece
@@ -87,8 +88,8 @@
 '   output remains (lines 380-390).
 '
 ' Expressibility: none of this policy is expressible on the
-' locked AdaBasic surface. Only SPENDING CONTEXT is sanctioned
-' (LD-A3), so the minting init leg has no boundary here --
+' locked AdaBasic surface. Only the SPENDING vehicle is rendered here
+' (LD-A3), so the minting init leg has no boundary here beyond the attested MINTING CONTEXT inspection that spells per probe ABA-20-minting-own.abas --
 ' re-heading it as a spending validator would swap its purpose --
 ' and it is carried by this header. The three spending legs
 ' render as one validator whose SELECT CASE mirrors the source
@@ -99,8 +100,8 @@
 ' (RootNft, LeafNode, Nursery); in-file type declarations are a
 ' locked-surface gap and no single campaign datum module can
 ' stand for all three, so no USES/DIM is declared and the datum
-' decode is recorded as a gap. The parameters have no parameter
-' construct and no decoded datum to relocate into (ABA-24(3)),
+' decode is recorded as a gap. The parameters have no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas
+' and no decoded datum to relocate into (ABA-24(3)),
 ' and this surface fixes no constant-literal spelling (ABA-16,
 ' FAM-2), so stewardshipContractHash, genesisUtxo, and bmpHeader
 ' are recorded here -- not instantiated, no policy id or key hash
@@ -116,15 +117,20 @@
 ' bytes slice/concat/length, replicateByte, LinearMap.lookup) and
 ' no bytestring literals on this surface.
 '
-' Posture: every leg fails closed (rung b, ABA-22): accepting a
+' Record (rung b, ABA-22): every leg below is a REJECT record; accepting a
 ' commit, edit, or hatch without the owed checks would authorize
 ' unverified state transitions -- CID rewrites, uncovered pixel
 ' edits, marker hatches.
 '
-' Net acceptance relation vs the source: strictly stronger -- this
-' artifact accepts nothing, while the source conditionally accepts
-' the genesis mint, stewardship-covered leaf edits, commits, and
-' hatches.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 149
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM OwnInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, commit/edit/hatch (probe ABA-03-bare-datum.abas)
+' still need own-input, marker/value, and output-datum legs; the
+' source guard stands. The source conditionally accepts the genesis
+' mint, stewardship-covered leaf edits, commits, and hatches; no
+' acceptance is claimed here.
 
 CONTRACT FamilyCardanoMasterpiece
 TARGET PlutusV3
@@ -140,6 +146,7 @@ TYPE Commit AS CONSTR 0 ()
 
 VALIDATOR Masterpiece
     SPENDING CONTEXT Ctx
+    DIM OwnInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Commit

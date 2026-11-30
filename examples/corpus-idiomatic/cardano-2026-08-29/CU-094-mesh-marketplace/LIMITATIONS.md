@@ -6,17 +6,13 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Buy arm fails closed: all three source checks (exactly-one script input marketplace.ak:33-39; seller proceeds >= price + spent-UTxO lovelace :41-45; owner fee >= price*fee_bp/10000 :46-50) are inexpressible (no tx input/output/value inspection, iteration, or arithmetic on the locked surface); strictly stronger on Buy.
-- Close arm fails closed: source resolves the payment key from the Address-typed seller (address_pub_key :54) then key_signed (:55); the surface has no address-to-key resolution and Ctx.Signers is LIST OF PaymentKeyHash, so the membership leg cannot be spelled without an invented coercion; strictly stronger on Close.
-- Validator parameters owner (Address) and fee_percentage_basis_point (Int) are not relocated into the datum (only consumers are the inexpressible Buy legs; datum fields would be dead payload, CU-031 precedent, ABA-24(3)); the script-hash-time pinning trust model is not representable on this surface.
-- Whole-policy fail-closed posture (ABA-22 rung b; CU-011/CU-017 precedent): the artifact accepts nothing; net relation strictly stronger than the source.
-- USES MarketplaceDatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); its shape mirrors the source datum, not a repo schema.
-- CASE ELSE REJECT "unsupported redeemer" added for explicit totality; unreachable in the source (two-variant match is total), so no acceptance change.
-- Datum fields Policy/TokenName appear in the schema but are read by no statement; faithful to the source, which never reads them on-chain.
-- Parse route not executed (work order forbids running parsers); accepted-pending-route verification is controller-owned.
-
-Lane uncertainties for the reviewer: Source sha256 re-verified this session (shasum -a 256; matched b710742b...bba2a8). Net acceptance relation (stated in the artifact header per ABA-22): strictly stronger; the artifact accepts nothing, the source accepts well-formed Buys and seller-signed Closes; the typed DIM mirrors the source's own expect Some(datum), so datum presence adds no tightening. Parameter non-relocation follows CU-031's wallet_script_hash precedent; if the controller prefers the ABA-24(3) relocation default even for unread fields, MarketplaceDatumV1 would gain Owner/FeePercentageBasisPoint; flagged for sibling-language reconciliation (no other CU-094 language artifacts existed on disk when written). Parse route NOT run: the work order forbids running parsers/compilers; verification is controller-owned (locked-surface artifacts verify accepted-pending-route per checklist A5/A6 at this base anyway). Reviewer left queued per ABA-24(1); lane id follows the ask (w2-cu-0094-adabasic).
-
+- RECORDED GAP (lane 99 r30 B3): the source datum is Constr 0 [seller Address, price, policy, tokenName] (marketplace.ak:9-16). The surface has no Address field spelling; the source-declared record is refused with [ABAS-E2201] (unknown type "Address") at the field line (recorded in the ledger diagnostic with the live file:line:col; probe ABA-03-address-field.abas). The r27 6-field relocation is withdrawn: an address is not a key hash, and the relocated decode rejected the source shape.
+- Buy fails closed (unreached): exactly-one script input (:33-39), seller proceeds (:41-45), owner fee (:46-50) need input/output enumeration, address lookup and exact-amount pins;
+asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min), bounded output scans and Int arithmetic exist
+(probes ABA-20-value-predicate.abas, ABA-13-foreach-ok.abas,
+ABA-20-let-arith.abas) but the decomposition and pins do not.
+- Close owes the seller signature (marketplace.ak:53-56), unreached; the Address-typed seller field is the deficit.
+- Validator parameters owner (Address) and fee_percentage_basis_point (Int) were relocated in r27 but read by no arm; withdrawn with the relocation.
 ## cabol
 
 - Buy leg fails closed: REJECT BECAUSE "BUY PAYMENT VERIFICATION NOT EXPRESSIBLE" - the exactly-one-script-input count (inputs_at), proceeds check (get_all_value_to/value_geq of price + lovelace_of(own value)) and fee check (price * fee_percentage_basis_point / 10000 to owner) need opaque input/output list traversal, value introspection, whole-address equality and runtime list counts, all CBL-25 gaps; net acceptance relation: strictly stronger than the source (banner states the sentence).

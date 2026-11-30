@@ -34,18 +34,14 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids runn
 
 ## adabasic
 
-- Validator parameters (receiver, policy, assetName) relocated into the decoded datum (ABA-24); parameter selection moves to output-datum configuration - instance/trust-model change.
-- Datum schema module TokenTransferDatumV1 is lane-constructed (source defines no datum type and ignores _datum_opt); requiring a well-formed datum is a fail-closed tightening vs. the source (CU-029 precedent).
-- Asset-presence leg (list.find over assets.policies of the spent value; dict.has_key(expected_tokens, assetName)) inexpressible: the locked surface exposes no value inspection (ABA-20 gap).
-- Anti-batching leg (list.any over outputs: departures from the script address must carry no foreign policies and no unexpected asset names; returns to the address allowed) inexpressible: no value predicates and no iteration (ABA-13/ABA-20); dropped fail-open.
-- Source dust arm (None -> True: UTxOs lacking the expected policy are spendable by anyone) fail-closed to unconditional REQUIRE TransferDatum.Receiver IN Ctx.Signers (ABA-22b); net acceptance relation vs. source: neither weaker nor stronger - weaker on anti-batching, stronger on the dust arm and on the required datum.
-- expected_policy == policy tautology of the source's Some arm omitted (no semantic content once list.find succeeds).
-- The spent output's address and value contents (spent_input.output.address/value) are not exposed by the locked context beyond Ctx.Datum/Ctx.Signers/Ctx.ValidityStart (ABA-08); the value-derived legs above share this root gap.
+- RECORDED GAP (lane 99 r30 B3): the source spend policy needs per-output asset decomposition and scan beyond the sanctioned
+asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) and bounded scans (probes
+ABA-20-value-predicate.abas, ABA-13-foreach-ok.abas; asset-presence test,
+target-asset-name check, anti-batching scan over the outputs,
+token-transfer.ak:26-58), none of it sanctioned (ABA-13/ABA-20). A signer-only template would accept the 4 anti-batching classes the source rejects (class (c)), so no rewrite closes the gap. The source-declared `TYPE TokenTransferDatum AS RECORD` plus `DIM TransferDatum AS TokenTransferDatum = Ctx.Datum` is the record's located anchor, refused with [ABAS-E2279] at the DIM line (CU-208 pattern; recorded in the ledger diagnostic with the live file:line:col). The r29 relocation is withdrawn.
+- The source ignores its datum (spend takes Option<Data>, token-transfer.ak:26-27) and its redeemer; the dust arm (None -> True) is fail-closed by the kept signer leg (unreached).
+- The spent output's address and value contents are not exposed by the locked context beyond Ctx.Datum/Ctx.Signers/Ctx.ValidityStart (ABA-08); the value-derived legs share this root gap.
 - Source's four Aiken test definitions are off-chain test scaffolding, not on-chain policy; not translated.
-- Parse route not run by this lane (the ask forbids running the compiler/parser); the locked-surface artifact is submitted for controller verification and queued senior review.
-
-Lane uncertainties for the reviewer: The datum schema module name TokenTransferDatumV1 and its three fields are lane-constructed by relocation; the source defines no datum type (it ignores _datum_opt). Whether Policy and AssetName should remain in the datum although no policy statement can consult them is a judgment call: I kept them for instance-configuration fidelity per ABA-24's per-parameter rule; a reviewer could prefer a Receiver-only datum. The dust-arm posture is fail-closed per ABA-22(b); documented fail-open was rejected because accepting unsigned would also admit unsigned spends of target-asset UTxOs. The net acceptance relation wording ('neither weaker nor stronger') should carry verbatim into the controller's LIMITATIONS entry.
-
 ## karda
 
 - Spent-output policy scan (assets.policies piped into list.find, source :33-35) has no locked TxInfo view — dropped (KRD-15(5)/(6)); the policy-present branch condition is unreadable.

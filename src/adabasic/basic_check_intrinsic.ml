@@ -37,6 +37,109 @@ let transaction_redeemer_message_type = "ABAS-E2243"
 let transaction_authority_spent_arity = "ABAS-E2244"
 let transaction_authority_spent_txid_type = "ABAS-E2245"
 let transaction_authority_spent_index_type = "ABAS-E2246"
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule), narrowed
+   lane 99 r20 per the r18 REVISE (controller ruling: docs, no mechanism
+   change): every txid comparison accepts only a 64-hex literal (decoded
+   to 32 bytes), a txid-typed declared constant, or a value read from
+   the ledger context. A declared script parameter is NOT accepted:
+   CONTEXT and PARAMETER are mutually exclusive (ABAS-E2101), so no
+   PARAMETER AS TxId reaches a txid slot (recorded gap, lode/GAPS.md).
+   ABAS-E2317 fires only for operands whose checked form resolves to
+   compile-time-known bytes of disallowed origin (direct literals, names
+   bound to known bytes, helper calls returning known bytes, known-byte
+   call arguments into TxId parameters). Known bytes that reach the slot
+   only through a pass-through helper parameter or a DIM assignment keep
+   the nominal-TxId-type refusals (ABAS-E2206 / E2228 / E2245): a helper
+   parameter is dynamic and Assign does not update the origin. Wording
+   modelled on Karda's KARD-E2823. Shared with basic_check.ml, which
+   gates the equality slot, TxId call arguments and TxId RETURNs. *)
+let txid_slot_code = "ABAS-E2317"
+let txid_slot_suffix =
+  "a txid slot takes a 64-hex literal (32 bytes), a declared TxId \
+   constant, or a value read from the ledger context"
+let txid_slot_literal_message hex =
+  if String.length hex <> 64 then
+    Printf.sprintf
+      "quoted TxId must be exactly 64 hexadecimal characters (32 bytes), \
+       got %d characters"
+      (String.length hex)
+  else "quoted TxId must contain only hexadecimal characters"
+let txid_slot_bytes_message name bytes =
+  Printf.sprintf "%s holds %d known bytes, not a decoded 32-byte TxId; %s"
+    name bytes txid_slot_suffix
+let txid_slot_key_message name =
+  Printf.sprintf
+    "%s holds a 28-byte PaymentKeyHash, not a 32-byte TxId; %s" name
+    txid_slot_suffix
+let txid_slot_inline_key_message =
+  Printf.sprintf
+    "a PaymentKeyHash value is 28 bytes, not a 32-byte TxId; %s"
+    txid_slot_suffix
+let txid_slot_call_bytes_message bytes =
+  Printf.sprintf
+    "a helper returns %d known bytes, not a decoded 32-byte TxId; %s" bytes
+    txid_slot_suffix
+let txid_slot_anonymous_bytes_message bytes =
+  Printf.sprintf
+    "%d known bytes, not a decoded 32-byte TxId; %s" bytes txid_slot_suffix
+
+(* Lane 99 r26 (ADDENDUM 12(1) dead checks on non-txid fixed-width ledger
+   fields): a comparison or membership between a ledger field of fixed
+   width and compile-time-known bytes of a different width can never
+   match. On this surface the ByteString policy (currency-symbol, 28
+   bytes) and token-name (at most 32 bytes) operands are the live class:
+   every other fixed-width read is nominally typed (PaymentKeyHash and
+   TxId reject wrong widths with FAM-2/E2315/E2316/E2317; Credential
+   operands carry no literal spelling, ABAS-E2273; the SHA2 digest is a
+   strict 64-hex literal, E2251) or has no surface read at all (datum
+   hashes, pool ids, script hashes, stake-key bytes; no LENGTH
+   intrinsic exists for integer views). Quoted literals keep the operand
+   type codes (a literal carries no width-typed spelling); only a
+   checked ByteString value that resolves to known bytes trips
+   ABAS-E2318, reusing the r18 origin machinery (LET/CONST/COMPUTE
+   aliases via Origin_known_bytes, helper RETURNs via return_origin;
+   ledger reads, datum bindings, dispatch-arm binds, loop variables and
+   helper parameters stay Origin_dynamic and are unchanged, as are
+   right-width known bytes). *)
+let width_slot_code = "ABAS-E2318"
+
+type width_rule = Exactly of int | At_most of int
+
+let width_rule_violated rule bytes =
+  match rule with Exactly expected -> bytes <> expected | At_most max -> bytes > max
+
+let width_rule_message field rule bytes =
+  let expectation =
+    match rule with
+    | Exactly expected -> Printf.sprintf "%s is %d bytes" field expected
+    | At_most max -> Printf.sprintf "%s is at most %d bytes" field max
+  in
+  Printf.sprintf
+    "%s; this compile-time-known value is %d bytes, so the check can never \
+     match" expectation bytes
+
+(* Byte length of a checked ByteString operand when it is
+   compile-time-known: a bound name aliases its source origin, a helper
+   call resolves to the callee's recorded return origin, parentheses see
+   through. Anything else (ledger and datum reads, dynamic bindings) is
+   not known and stays [None]. *)
+let known_bytes_length (checked : Core.expr) : int option =
+  let rec loop (node : Core.expr_node) =
+    match node with
+    | Core.Name binding -> (
+        match binding.Core.origin, binding.Core.typ with
+        | Core.Origin_known_bytes bytes, Core.ByteString -> Some bytes
+        | _ -> None)
+    | Core.Call (signature, _) -> (
+        match signature.Core.return_origin, signature.Core.return_type with
+        | Core.Origin_known_bytes bytes, Core.ByteString -> Some bytes
+        | _ -> None)
+    | Core.Bytes_literal bytes -> Some (Bytes.length bytes)
+    | Core.Parenthesized inner -> loop inner.Core.node
+    | _ -> None
+  in
+  loop checked.Core.node
+
 let transaction_mints_exactly_one_arity = "ABAS-E2247"
 let sha2_256_eq_arity = "ABAS-E2249"
 let sha2_256_eq_preimage_type = "ABAS-E2250"
@@ -710,7 +813,7 @@ let check_beneficiary_operand check ~intrinsic ~(type_code : string)
       | Ok checked -> Ok checked)
 
 let check_bytestring_operand check ~intrinsic ~(type_code : string)
-    (source : Syntax_ast.expr) =
+    ~width_rule:(field, rule) (source : Syntax_ast.expr) =
   let refuse () =
     error_at source.span type_code
       (Printf.sprintf
@@ -723,7 +826,16 @@ let check_bytestring_operand check ~intrinsic ~(type_code : string)
       match check source with
       | Error error -> Error error
       | Ok checked when checked.Core.typ <> Core.ByteString -> refuse ()
-      | Ok checked -> Ok checked)
+      | Ok checked -> (
+          (* Lane 99 r26 (ADDENDUM 12(1)): a policy or token-name operand
+             that resolves to compile-time-known bytes of a width the
+             ledger field can never have is a dead check. Ledger reads
+             resolve to [None] and pass through unchanged. *)
+          match known_bytes_length checked with
+          | Some bytes when width_rule_violated rule bytes ->
+              error_at source.span width_slot_code
+                (width_rule_message field rule bytes)
+          | _ -> Ok checked))
 
 let check_integer_bound_operand check ~intrinsic ~(type_code : string)
     (source : Syntax_ast.expr) =
@@ -760,11 +872,13 @@ let check_outputs_pay_asset_at_least (check : check_expr)
       in
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:outputs_pay_asset_at_least_policy_type
           policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:outputs_pay_asset_at_least_name_type name_source
       in
       let* bound =
@@ -789,10 +903,12 @@ let check_inputs_pay_asset_at_least (check : check_expr)
   | [ policy_source; name_source; bound_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:inputs_pay_asset_at_least_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:inputs_pay_asset_at_least_name_type name_source
       in
       let* bound =
@@ -832,10 +948,12 @@ let check_mints_asset_exactly (check : check_expr) (source : Syntax_ast.expr)
   | [ policy_source; name_source; quantity_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:mints_asset_exactly_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:mints_asset_exactly_name_type name_source
       in
       let* quantity =
@@ -859,10 +977,12 @@ let check_mints_asset_at_least (check : check_expr) (source : Syntax_ast.expr)
   | [ policy_source; name_source; bound_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:mints_asset_at_least_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:mints_asset_at_least_name_type name_source
       in
       let* bound =
@@ -890,10 +1010,12 @@ let check_output_paid_any_asset (check : check_expr)
       in
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:output_paid_any_asset_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:output_paid_any_asset_name_type name_source
       in
       Ok
@@ -1107,10 +1229,12 @@ let check_outputs_pay_asset_at_least_own_script (check : check_expr)
   | [ policy_source; name_source; bound_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:outputs_pay_asset_at_least_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:outputs_pay_asset_at_least_name_type name_source
       in
       let* bound =
@@ -1135,10 +1259,12 @@ let check_output_paid_any_asset_own_script (check : check_expr)
   | [ policy_source; name_source ] ->
       let* policy =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("policy", Exactly 28)
           ~type_code:output_paid_any_asset_policy_type policy_source
       in
       let* name =
         check_bytestring_operand check ~intrinsic
+          ~width_rule:("token name", At_most 32)
           ~type_code:output_paid_any_asset_name_type name_source
       in
       Ok
@@ -1255,6 +1381,7 @@ let check_mints_own_asset_at_least (check : check_expr)
   | [ name_source; bound_source ] ->
       let* name =
         check_bytestring_operand check ~intrinsic ~type_code:mints_own_name_type
+          ~width_rule:("token name", At_most 32)
           name_source
       in
       let* bound =
@@ -1278,6 +1405,7 @@ let check_mints_own_asset_present (check : check_expr)
   | [ name_source ] ->
       let* name =
         check_bytestring_operand check ~intrinsic ~type_code:mints_own_name_type
+          ~width_rule:("token name", At_most 32)
           name_source
       in
       Ok
@@ -1576,20 +1704,54 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
           "TRANSACTION_REDEEMER_MESSAGE expects exactly 1 argument"
   else if is_transaction_authority_spent callee then
     match arguments with
-    | [ tx_id_source; index_source ] ->
-        (match check tx_id_source, check index_source with
-         | Error error, _ | _, Error error -> Error error
-         | Ok tx_id, Ok _index when tx_id.Core.typ <> Core.TxId ->
-             error_at tx_id_source.span transaction_authority_spent_txid_type
-               "TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
-         | Ok _tx_id, Ok index when index.Core.typ <> Core.Integer ->
-             error_at index_source.span transaction_authority_spent_index_type
-               "TRANSACTION_AUTHORITY_SPENT second argument must be Integer"
-         | Ok tx_id, Ok index ->
-             Ok
-               ({ Core.node =
-                    Core.Transaction_authority_spent { tx_id; index };
-                  typ = Core.Boolean; span = source.span } : Core.expr))
+    | [ tx_id_source; index_source ] -> (
+        (* Lane 99 r18 (ADDENDUM 12(8)): a quoted literal in the
+           authority/spent-ref txid slot. A 64-hex literal decodes to the
+           32-byte TxId (origin (i)); any other quoted literal is the
+           located ABAS-E2317 refusal. Non-literal sources keep the
+           existing path below. *)
+        let rec unwrap_string (source : Syntax_ast.expr) =
+          match source.node with
+          | String hex -> Some hex
+          | Parenthesized inner -> unwrap_string inner
+          | _ -> None
+        in
+        match unwrap_string tx_id_source with
+        | Some hex -> (
+            match check index_source with
+            | Error error -> Error error
+            | Ok index when index.Core.typ <> Core.Integer ->
+                error_at index_source.span transaction_authority_spent_index_type
+                  "TRANSACTION_AUTHORITY_SPENT second argument must be Integer"
+            | Ok index -> (
+                match Cabol_backend.Residual_line_dsl.decode_hex hex with
+                | Some bytes when Bytes.length bytes = 32 ->
+                    let tx_id =
+                      { Core.node = Core.Bytes_literal bytes; typ = Core.TxId;
+                        span = tx_id_source.span }
+                    in
+                    Ok
+                      ({ Core.node =
+                           Core.Transaction_authority_spent { tx_id; index };
+                         typ = Core.Boolean; span = source.span } : Core.expr)
+                | _ ->
+                    error_at tx_id_source.span txid_slot_code
+                      (txid_slot_literal_message hex)))
+        | None -> (
+            match check tx_id_source, check index_source with
+            | Error error, _ | _, Error error -> Error error
+            | Ok tx_id, Ok _index when tx_id.Core.typ <> Core.TxId ->
+                error_at tx_id_source.span transaction_authority_spent_txid_type
+                  "TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
+            | Ok _tx_id, Ok index when index.Core.typ <> Core.Integer ->
+                error_at index_source.span
+                  transaction_authority_spent_index_type
+                  "TRANSACTION_AUTHORITY_SPENT second argument must be Integer"
+            | Ok tx_id, Ok index ->
+                Ok
+                  ({ Core.node =
+                       Core.Transaction_authority_spent { tx_id; index };
+                     typ = Core.Boolean; span = source.span } : Core.expr)))
     | _ ->
         error_at source.span transaction_authority_spent_arity
           "TRANSACTION_AUTHORITY_SPENT expects exactly 2 arguments"

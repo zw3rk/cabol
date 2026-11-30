@@ -26,7 +26,9 @@ module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
 module Artifacts = Cabol_backend.Backend_artifacts
 module Compile = Cabol_backend.Compile
+module Diagnostic = Cabol_backend.Diagnostic
 module Runtime = Basic_signer_runtime
+
 
 type attempt =
   | Not_applicable
@@ -39,12 +41,119 @@ let unlowered span message =
   raise (Unlowered { Syntax.code = "ABAS-E2401"; span; message })
 
 module String_map = Map.Make (String)
-
 let key = String.lowercase_ascii
+
+(** Lane 99 r21 (ADDENDUM 13(6)): the R1 always-accept warning. R1 is the
+    no-purpose validator whose body reads no ledger context: it compiles
+    here (the pure route) to an argument-ignoring artifact. The warning
+    fires exactly when the source is unconditionally accepting — no
+    [Require] and no [Reject] on any path (through [If] arms and
+    [Select] cases), and every bound/tested/scrutinized expression total
+    ([expr_total]): then every evaluation reaches [Accept], so the
+    script accepts every transaction. A [Require] makes acceptance
+    conditional at source level (even a tautology the optimizer may fold
+    away at some -O level but not at others), a [Reject] path never
+    accepts, and a partial pure expression ([Divide]/[Mod] over a
+    non-literal divisor, e.g. a zero parameter) can reject at runtime:
+    all three stay silent, as do purposeful validators, which never
+    reach this route. *)
+let r1_warning_code = "ABAS-W2406"
+
+let r1_warning_text =
+  "this script accepts every transaction (no purpose declared)"
+
+(** Totality of a pure expression: literals, names (parameters and checked
+    locals are values), total operators, and calls to checked (hence
+    non-recursive, ABAS-E2230) FUNCTIONs. [Divide]/[Mod] are total only
+    over a non-zero literal divisor (a literal zero is refused at check,
+    ABAS-E2278; any other divisor can reject at runtime, e.g. a zero
+    parameter). Anything context-reading — and anything unlisted — is
+    conservatively non-total: such a body cannot reach a [Compiled]
+    outcome here anyway (the driver raises [Unlowered] first). *)
+let rec expr_total (functions : Core.expr String_map.t)
+    (in_progress : string list) (e : Core.expr) : bool =
+  match e.Core.node with
+  | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Time _
+  | Core.Keyhash _ | Core.Enum_constructor _ ->
+      true
+  | Core.Name _ -> true
+  | Core.Parenthesized inner -> expr_total functions in_progress inner
+  | Core.Unary (_, inner) -> expr_total functions in_progress inner
+  | Core.Binary (operator, left, right) -> (
+      match operator with
+      | Core.Divide | Core.Mod ->
+          expr_total functions in_progress left
+          && expr_total functions in_progress right
+          &&
+          (match right.Core.node with
+          | Core.Int n -> not (Z.equal n Z.zero)
+          | _ -> false)
+      | _ ->
+          expr_total functions in_progress left
+          && expr_total functions in_progress right)
+  | Core.Call (signature, arguments) ->
+      List.for_all (expr_total functions in_progress) arguments
+      && (if List.mem signature.Core.name in_progress then false
+          else
+            match
+              String_map.find_opt (key signature.Core.name) functions
+            with
+            | None -> false
+            | Some body ->
+                expr_total functions (signature.Core.name :: in_progress)
+                  body)
+  | Core.Field_projection (inner, _) ->
+      expr_total functions in_progress inner
+  | _ -> false
+
+let rec statement_accept_only (functions : Core.expr String_map.t)
+    (in_progress : string list) (statement : Core.statement) : bool =
+  match statement.Core.node with
+  | Core.Accept -> true
+  | Core.Declare _ -> true
+  | Core.Bind (_, value) | Core.Assign (_, value) ->
+      expr_total functions in_progress value
+  | Core.If (test, then_body, else_body) ->
+      expr_total functions in_progress test
+      && List.for_all
+           (statement_accept_only functions in_progress)
+           then_body
+      && List.for_all
+           (statement_accept_only functions in_progress)
+           else_body
+  | Core.Select (scrutinee, cases, default_body) ->
+      expr_total functions in_progress scrutinee
+      && List.for_all
+           (fun (case : Core.case) ->
+             expr_total functions in_progress case.Core.pattern
+             && List.for_all
+                  (statement_accept_only functions in_progress)
+                  case.Core.body)
+           cases
+      &&
+      (match default_body with
+      | None -> true
+      | Some body ->
+          List.for_all
+            (statement_accept_only functions in_progress)
+            body)
+  | Core.Require _ | Core.Reject _ -> false
+  | Core.For_each _ | Core.Reduce_transaction_outputs _ | Core.With_as _
+  | Core.Match_as _ ->
+      false
+
 
 type slot =
   | Unassigned
   | Assigned of Cps.var
+
+(* Lane 99 r31 C1: a lazily-read ledger field. The runner inlines that
+   read's decode with the use site's continuation, so the decode's fault
+   (absent/infinite bound, malformed datum, wrong-shaped redeemer) fires
+   only on paths that evaluate the read. The runner closes over the
+   already-bound context projections; each run draws fresh names from
+   the lowering supply, so repeated uses stay deterministic. *)
+type reader = (Cps.var -> Cps.term) -> Cps.term
 
 type env = {
   vars : slot String_map.t;
@@ -55,9 +164,18 @@ type env = {
   (* M2: the decoded validity upper bound as (value, infinite-flag);
      the fence nodes lower against this pair. *)
   validity_end : (Cps.var * Cps.var) option;
+  (* Lane 99 r31 C1: per-use decoders for hoisted reads whose fault
+     must not fire on paths that skip them (datum fields, validity
+     lower bound, redeemer tag/int/bytes views). [Name] consults this
+     map only when [vars] has no entry, so a user LET that shadows a
+     datum field name keeps ordinary shadowing semantics, and branch
+     joins never see these entries. *)
+  readers : reader String_map.t;
 }
 
-let empty_env = { vars = String_map.empty; signers = None; validity_end = None }
+let empty_env =
+  { vars = String_map.empty; signers = None; validity_end = None;
+    readers = String_map.empty }
 
 type supply = {
   mutable next : int;
@@ -246,10 +364,23 @@ and lower_expr info env (expression : Core.expr) (k : Cps.term -> Cps.term) :
   | Core.Name binding -> (
       match String_map.find_opt (key binding.Core.declared_name) env.vars with
       | Some (Assigned var) -> k (Builder.var sp var)
-      | Some Unassigned | None ->
+      | Some Unassigned ->
           unlowered stripped.span
             (Printf.sprintf "name %S is not bound to a lowered value"
-               binding.Core.declared_name))
+               binding.Core.declared_name)
+      | None -> (
+          (* Lane 99 r31 C1: a hoisted ledger read fires only where it
+             is used — inline its decode with this use's continuation. *)
+          match
+            String_map.find_opt
+              (key binding.Core.declared_name)
+              env.readers
+          with
+          | Some run -> run (fun value -> k (Builder.var sp value))
+          | None ->
+              unlowered stripped.span
+                (Printf.sprintf "name %S is not bound to a lowered value"
+                   binding.Core.declared_name)))
   | Core.Unary (Core.Positive, inner) -> lower_expr info env inner k
   | Core.Unary (Core.Negate, inner) ->
       lower_expr info env inner (fun value ->
@@ -705,7 +836,41 @@ let try_compile_with ?requested_optimization ~output_file ~filename ~source (con
               source_map_locs = Some locs;
             }
           in
-          Compiled (Compile.compile_from_cps ?requested_optimization (backend_config ()) input)
+          let outcome =
+            Compile.compile_from_cps ?requested_optimization
+              (backend_config ()) input
+          in
+          (* Lane 99 r21 (ADDENDUM 13(6)): append the located R1 warning —
+             artifacts and exit status are untouched (a Warning never
+             trips [Diagnostic.has_error]), at every -O level. Appended
+             after the backend's own diagnostics so existing
+             first-diagnostic pins keep their target. *)
+          let functions =
+            List.fold_left
+              (fun map (definition : Core.function_definition) ->
+                String_map.add
+                  (key definition.Core.signature.Core.name)
+                  definition.Core.body map)
+              String_map.empty contract.Core.functions
+          in
+          if
+            List.for_all
+              (statement_accept_only functions [])
+              validator.Core.body
+          then
+            let warning =
+              Diagnostic.warning ~code:r1_warning_code
+                ~message:r1_warning_text
+                ~primary:(Runtime.builder_span validator.Core.span)
+                ~origin:Diagnostic.Lowering ~language_id:"adabasic" ()
+            in
+            Compiled
+              {
+                outcome with
+                Compile.diagnostics =
+                  outcome.Compile.diagnostics @ [ warning ];
+              }
+          else Compiled outcome
       with Unlowered error -> Lowering_error error)
 let try_compile ~output_file ~filename ~source __p1 __p2 =
   try_compile_with ~output_file ~filename ~source __p1 __p2

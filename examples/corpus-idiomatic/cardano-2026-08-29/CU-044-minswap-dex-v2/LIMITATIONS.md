@@ -39,17 +39,19 @@ Lane uncertainties for the reviewer: License GPL-3.0-only recorded exactly as th
 
 ## adabasic
 
-- purpose gap: the source's second validator validate_pool_batching is a WithdrawFrom (rewarding) script; only SPENDING CONTEXT is sanctioned on this surface (ABA-20), so the entire order-application policy (batcher authorization, get_batching_pool continuity, apply_orders, SwapMultiRouting) is unrendered
-- Batching spending leg: the withdrawals-key membership of datum pool_batching_stake_credential (pool_validator.ak:34-38) is inexpressible (no withdrawals projection) - fail-closed REJECT
-- UpdatePoolParameters leg: GlobalSetting reference-input read, action->authorizer selection, authorize_pool_license, has_only_pool_and_author, zero-mint, and validate_update_pool_parameters datum/value pins all inexpressible - fail-closed REJECT
+- purpose gap: the source's second validator validate_pool_batching is a WithdrawFrom (rewarding) script; REWARDING CONTEXT validators spell and evaluate on this surface (probe ABA-20-rewarding.abas) but this file renders no rewarding arm, so the entire order-application policy (batcher authorization, get_batching_pool continuity, apply_orders, SwapMultiRouting) is unrendered
+- Batching spending leg: the withdrawals-key membership of datum pool_batching_stake_credential (pool_validator.ak:34-38) is inexpressible (no withdrawals projection) - fail-closed REJECT (probe ABA-08-ctx-withdrawals.abas)
+- UpdatePoolParameters leg: GlobalSetting reference-input read, action->authorizer selection, authorize_pool_license, has_only_pool_and_author, zero-mint, and validate_update_pool_parameters datum/value pins all inexpressible - fail-closed REJECT (probe ABA-08-ctx-withdrawals.abas)
 - redeemer payload binding: UpdatePoolParameters.action cannot be read (bare SELECT CASE only, ABA-12/ABA-20); the three action variants and their datum pins are described in comments, not enforced
-- WithdrawFeeSharing leg: fee_sharing_taker authorization and validate_withdraw_fee_sharing exact earned-fee payout (pool_validation.ak:349-422) inexpressible - fail-closed REJECT
+- WithdrawFeeSharing leg: fee_sharing_taker authorization and validate_withdraw_fee_sharing exact earned-fee payout (pool_validation.ak:349-422) inexpressible - fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
 - signer arm of authorize_pool_license also fail-closed: every authorizer identity comes from a GlobalSetting reference input, never the datum, so Ctx.Signers has no expressible operand (ABA-15)
 - validator parameters authen_policy_id and pool_payment_cred cannot be carried: no sanctioned constant-literal spelling (ABA-16/ABA-24); datum relocation set aside per the CU-128 posture (no expressible consumer)
 - USES PoolDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema product resolves at base 2c2700dcc
 - net acceptance relation: this validator accepts nothing - strictly stronger than the source (accepts strictly fewer transactions); must not be deployed in the source's place
 
 Lane uncertainties for the reviewer: License recorded exactly as the work order directs (GPL-3.0-only) under the W7 user-ruling promotion; the pinned repo carries a LICENSE.md but the ask's value governs - the promotion is disclosed here for the controller's record, not re-derived. Purpose header says spending/rewarding: the second validator's Aiken purpose is WithdrawFrom(stake), which campaign vocabulary (CU-115) calls rewarding; a reviewer may prefer 'withdrawing'. DIM local named PoolState follows CU-128; source types.ak:325 also defines a PoolState 5-tuple - cosmetic, metadata-level only. Every line citation was verified against the pinned source during this lane; sha256 verified via `shasum -a 256` (match). Reviewer queued; no self-acceptance. Parse route not run (lane law: controller verifies; artifact is locked-surface, expected accepted-pending-route).
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-044-minswap-dex-v2.abas:154:22 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

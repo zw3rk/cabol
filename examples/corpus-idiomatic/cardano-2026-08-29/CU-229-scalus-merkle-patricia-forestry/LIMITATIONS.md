@@ -33,13 +33,15 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids pars
 
 ## adabasic
 
-- No loop, function, or recursion on the locked surface: the proof walk (doIncluding :119-148, doCombined :201-268) is untranslatable (ABA-13, ABA-20); trip count is data-derived so no bounded unrolling applies.
+- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 130 ("initialized DIM has no checked lowering for this shape").
+- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM TrieInputs AS Integer = Ctx.Inputs); the gap is the proof walks (hash/bytestring ops, equality, recursion) per the line-1 header guard.
+- Bounded loops and named FUNCTIONs spell (probes ABA-13-foreach-ok.abas, ABA-20-function-ok.abas) but cannot carry the proof walk (doIncluding :119-148, doCombined :201-268); general iteration and recursion refuse (refusing probes ABA-13-foreach.abas, ABA-20-recursion.abas); trip count is data-derived so no bounded unrolling applies.
 - No hash or bytestring builtin spelling: blake2b_256, lengthOfByteString, sliceByteString, appendByteString, consByteString unspellable (ABA-20; the CU-086 record).
 - No constant-literal spelling for bytestrings: NullHash, roots, and neighbor hashes cannot be carried (FAM-2, ABA-16).
 - No in-file types: Neighbor record, ProofStep enum, and List.Nil/List.Cons destructuring unspellable (ABA-20; SELECT CASE covers only the bare REDEEMER, ABA-12).
 - No equality/inequality or integer arithmetic attested on the surface (fixture attests >= and IN only; CU-085 record): root equalities (:52,:57,:66,:77,:89,:101), nibble-collision requires (:182,:303), and cursor math (:131,:136,:141) unspellable.
 - Caller parameters recorded, not relocated to a datum — would be a trust-model change (ABA-24); no placeholder-const alternative exists on this surface.
-- Parse gate not run by this lane (L-4): artifact is accepted-pending-route pending the controller's A5/A6 parse check; no builds or parsers were run.
+- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 130; no artifact ships (see RECORDED GAP above).
 - SOURCE.md/LIMITATIONS.md/VERIFICATION.md not written (lane one-file mandate; VERIFICATION.md is controller-owned per template §6).
 
 Lane uncertainties for the reviewer: (1) Validator name VerifyProof is my choice to cover the membership/non-membership/insert/delete/update umbrella; sibling CU-228 used VerifyMembership — reviewer may prefer that. (2) Header purpose is annotated 'spending (source: library object, no script purpose of its own)' following the CU-228 precedent, since the units.jsonl row carries no purpose field. (3) Merkling.scala is cited in the comments as dependency context (I read it at the same commit) though only MerklePatriciaForestry.scala is the pinned unit source. (4) This lane's one-artifact-file mandate means SOURCE.md/LIMITATIONS.md were not written; the gap disclosure lives in the artifact comments, as in the CU-228 sibling — the controller may want the template §6 companion files.

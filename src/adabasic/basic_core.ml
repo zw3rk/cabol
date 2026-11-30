@@ -133,11 +133,25 @@ type binding_kind =
   | Const
   | Loop_variable
 
+(* Lane 99 r18 (ADDENDUM 12(8), family-wide txid slot rule), narrowed
+   lane 99 r20 per the r18 REVISE: the compile-time provenance of a
+   bound value for the txid slot gate. Only [Known_bytes]/[Known_key]
+   mark a value the slot refuses with ABAS-E2317; every other origin is
+   either an allowed txid origin (gated 64-hex const, ledger read, or a
+   value already typed TxId) or a dynamic value the existing diagnostics
+   keep (a helper parameter is always dynamic; a DIM assignment never
+   updates the origin). The lowering ignores this field. *)
+type binding_origin =
+  | Origin_dynamic
+  | Origin_known_bytes of int
+  | Origin_known_key
+
 type binding = {
   declared_name : string;
   typ : typ;
   kind : binding_kind;
   span : Syntax.span;
+  origin : binding_origin;
 }
 
 type function_parameter = {
@@ -151,6 +165,12 @@ type function_signature = {
   parameters : function_parameter list;
   return_type : typ;
   span : Syntax.span;
+  (* Lane 99 r18, narrowed lane 99 r20: the compile-time provenance
+     of the RETURN value, so a known byte literal a helper RETURNS
+     still reaches the txid slot gate (ABAS-E2317). A value merely
+     passed through a helper PARAMETER is dynamic and keeps the
+     nominal-TxId-type refusals. The lowering ignores this field. *)
+  return_origin : binding_origin;
 }
 
 type unary_operator =
@@ -342,7 +362,7 @@ and expr_node =
      boundaries (WO-R3-XA). Each purpose's policy view is its ScriptInfo
      payload, read from the transaction context only — CertifyingScript
      Constr 3 [Integer index, TxCert], VotingScript Constr 4 [Voter],
-     ProposingScript Constr 5 [Integer deposit, ProposalProcedure] — never
+     ProposingScript Constr 5 [Integer index, ProposalProcedure] — never
      a literal and never a fabricated identity (FAM-2). The operands are
      typed payload-field reads / sanctioned keywords enforced at check
      (Basic_check_intrinsic); lowering resolves them against the live
@@ -372,9 +392,10 @@ and expr_node =
           stake-pool voter (tag 2) carries no Credential and is a
           well-formed "no"; an unknown voter tag fails closed. *)
   | Proposal_deposit_at_least of { bound : expr }
-      (** The proposal's deposit (ScriptInfo's Integer, field 0) is >= the
-          bound; a field bound carries the runtime non-negative guard, a
-          negative literal is refused at check. *)
+      (** The proposal's deposit (ProposalProcedure field 0; the
+          ScriptInfo Integer is the proposal index, never the deposit) is
+          >= the bound; a field bound carries the runtime non-negative
+          guard, a negative literal is refused at check. *)
   | Proposal_action_is of { kind : governance_action_kind }
       (** The proposal procedure's governance action has the named Conway
           kind (ParameterChange 0 … Info 6); a malformed procedure or

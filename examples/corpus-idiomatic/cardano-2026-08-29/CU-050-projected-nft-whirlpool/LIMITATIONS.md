@@ -46,22 +46,24 @@ Lane uncertainties for the reviewer: 1) Receipt-arm `policy` is pattern-bound in
 
 ## adabasic
 
-- Minting endpoint mint (hololocker.ak:203-247, MintRedeemer :66-69, blake2b_256 token-name derivation :420-435, mint-to-output-datum checks :364-416) not rendered — only SPENDING CONTEXT is sanctioned (ABA-20); recorded capability gap.
+- Minting endpoint mint (hololocker.ak:203-247, MintRedeemer :66-69, blake2b_256 token-name derivation :420-435, mint-to-output-datum checks :364-416) not rendered — MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm; recorded capability gap.
 - Whole spend policy fails closed: artifact accepts no spends while the source accepts well-formed lock/withdraw/claim transactions for all three owner types — net relation strictly stronger (ABA-22 reject-all).
-- Datum-variant discrimination over Owner (PKH/NFT/Receipt) and Status (Locked/Unlocking) unexpressible (ABA-20) — which policy arm applies cannot be tested.
+- Datum-variant discrimination over Owner (PKH/NFT/Receipt) and Status (Locked/Unlocking) has no rendered arm (no DATUM-side CASE spelling is attested; SELECT CASE REDEEMER spells per probe ABA-08-redeemer-key-view.abas but the discrimination here is on datum) — which policy arm applies cannot be tested.
 - PKH-arm signer check (:113-116) unexpressible: variant payload has no sanctioned PaymentKeyHash projection and re-typing Owner into a key field would misstate the datum (ABA-24(3)); no signer REQUIRE written.
 - NFT-arm check — input lookup by OutputReference and quantity_of==1 (:119-131) — unexpressible: no transaction input/value access (ABA-08).
 - Receipt-arm checks — own script credential from the input address (:135-137), mint-field burn/mint quantities (:139-150) — unexpressible: no credential, mint or datum-construction access (ABA-08/ABA-20).
-- Locked-to-Unlocking transition (:163-187) unexpressible: validity upper bound unexposed (only Ctx.ValidityStart; full interval unspelled, ABA-20), + arithmetic (:174) unattested, output scan is iteration (ABA-13).
+- Locked-to-Unlocking transition (:163-187) unexpressible: the upper-bound fence and integer arithmetic spell in isolation (probes ABA-21-validity-end-fence.abas, ABA-20-arith-mul.abas) but the transition's operand combination (datum arithmetic plus output scan) is unrenderable; output scan is general iteration (refusing probe ABA-13-foreach.abas).
 - Partial/full-withdraw output and value-conservation checks (:266-358) unexpressible: no outputs access, no value dict/list equality, no iteration (ABA-08/ABA-13).
-- Unlocking claim for_how_long <= lower (:195) unexpressible: source compares slot counts; surface exposes only PosixTime Ctx.ValidityStart — no slot-typed bound, and variant fields are undecodable (ABA-08/ABA-20).
-- Redeemer Redeem (:59-64) is a single record, not variants: no SELECT CASE rendered; field access (partial_withdraw, nft_input_owner, new_receipt_owner) unattested beyond bare REDEEMER (ABA-20).
-- Constants minimum_lock_time=300000 (:75), ada_policy/ada_token_name (:77-79) have no CONST spelling (ABA-16/FAM-2 open decision) — unrepresented.
+- Unlocking claim for_how_long <= lower (:195) unexpressible: source compares slot counts; the surface has no slot-typed bound (Ctx.ValidityStart/End reads spell per probe ABA-21-validity-end-fence.abas but slot counts don't), and variant fields are undecodable (ABA-08/ABA-20).
+- Redeemer Redeem (:59-64) is a single record, not variants: no SELECT CASE rendered; record-field MATCH WHEN spells (probe ABA-08-redeemer-field.abas) but the fields' consuming legs need spent-input/output/value projections that refuse (refusing probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), so partial_withdraw, nft_input_owner and new_receipt_owner stay unread here.
+- Constants minimum_lock_time=300000 (:75), ada_policy/ada_token_name (:77-79) are not rendered: Integer/key CONSTs spell (probes ABA-16-const-int.abas, ABA-16-const-bytes.abas) but cannot wire parameterized pins (FAM-2 open decision) — unrepresented.
 - USES HololockerStateV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dc); the DIM type token is the module's inner type HololockerState (module-minus-V1 — the locked fixture's normative pattern: `USES VestingDatumV1` + `DIM ClaimDatum AS VestingDatum`, CU-048 same convention), naming the source's own State type.
 - Parse route not run (lane ask forbids running parsers); artifact is accepted-pending-route pending reviewer/controller verification per style guide A5/A6.
 
 Lane uncertainties for the reviewer: Multi-purpose source: the header purpose: token records spending (the rendered endpoint) per the same-wave sibling CU-016 precedent (CU-016 under review, not accepted); the ask's purpose-preservation note could alternatively be read as wanting both purposes named — controller may adjust. PKH signer arm: chose fail-closed over re-typing the sum-typed Owner into a key-typed datum field (ABA-24(3) relocation reading); a reviewer might prefer relocation since signer membership is expressible, though the status branches stay inexpressible either way and the schema would no longer name the source datum. Unlocking claim: treated the slot-count comparison as unit-mismatched with PosixTime Ctx.ValidityStart and therefore inexpressible, not approximated. Parse route not run — the lane ask forbids running parsers/compilers — so the artifact is accepted-pending-route per style guide A5/A6. Reviewer queued; self-accept impossible by lane law.
 
+
+- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-050-projected-nft-whirlpool.abas:134:22 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

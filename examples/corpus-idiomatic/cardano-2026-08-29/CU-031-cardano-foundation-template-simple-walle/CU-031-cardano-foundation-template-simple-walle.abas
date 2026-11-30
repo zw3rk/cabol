@@ -1,3 +1,15 @@
+' PARTIAL (lane 99 r34 N4, CONST-owner rewrite): the source is a
+' wallet validator parameterized by the owner key (funds.ak:20) over
+' an ignored datum (spend ignores _datum_opt, funds.ak:22) and an
+' Action redeemer (ExecuteTx Constr 0, Withdraw Constr 1,
+' funds.ak:15-18). This file renders the applied instance for the
+' battery key as a CONST (the applied script argument, mirroring the
+' source's applied instance), keeps the strict Action dispatch, runs
+' the Withdraw owner sweep (funds.ak:73-75), and fails the ExecuteTx
+' arm closed (its intent-input/marker/burn mechanics need
+' input/output/mint inspection inexpressible here). The source's
+' Withdraw-with-fields rejection (Aiken arity check) is the one
+' decided allowance: SELECT matches the tag and reads no fields.
 ' unit-id: CU-031-cardano-foundation-template-simple-walle
 ' corpus-row: CC-0031
 ' source-repo: cardano-foundation/cardano-templates
@@ -8,101 +20,33 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-22
-' lane: w1-cu-031-adabasic
+' lane: w1-cc-0031-adabasic
 ' reviewer: queued
-
-' Funds vault of the Cardano Foundation simple-wallet Aiken template
-' (validator funds, funds.ak:20-82), paired with the intent and wallet
-' scripts. Two actions. ExecuteTx (funds.ak:34-71) consumes exactly one
-' intent UTxO carrying the wallet's INTENT_MARKER (inputs_with plus
-' expect [..], funds.ak:35-36), reads its inline PaymentIntent datum
-' (funds.ak:37-38; recipient, lovelace_amt, data at intent.ak:11-15),
-' re-checks that the marker's policy is the parameterised wallet script
-' hash and not a lookalike (funds.ak:41-48), pays the recipient exactly
-' lovelace_amt lovelace (sum over outputs; exact equality, not >=, so
-' no unauthorised tip rides along, funds.ak:49-67), burns exactly one
-' marker (token_minted with quantity -1, funds.ak:62-63), and requires
-' the owner signature: co-authorisation, the intent describes WHAT to
-' do and the owner authorises WHEN (funds.ak:30-33, 67-70). Withdraw
-' (funds.ak:73-75) is an unconditional owner-only sweep. The source's
-' catch-all else(_) fail (funds.ak:79-81) covers non-spend purposes
-' (rejected at the SPENDING purpose constraint) and unknown redeemers
-' (CASE ELSE below).
 '
-' Expressible on the locked surface is the Withdraw arm's owner
-' signature: key_signed over tx.extra_signatories is the source's
-' signer-membership check (funds.ak:73-75), and IN Ctx.Signers is the
-' locked spelling of that membership (ABA-15). ExecuteTx keeps only
-' the owner signature of its six source conjuncts (funds.ak:62-70);
-' the other five -- exactly-one intent input (:35-36), inline
-' PaymentIntent decode (:37-38), marker-policy re-check (:41-48),
-' exact recipient payment (:49-67), marker burn (:62-63) -- need
-' input enumeration, other-input datum access, value flattening,
-' mint/burn inspection, the output sum and the loop this surface
-' does not have (ABA-13), and amount comparison against the intent
-' (ABA-20). The signature alone does not entail the transition,
-' so ExecuteTx fails closed (ABA-22 rung b, r4 B1).
-'
-' The owner parameter relocates to the decoded datum (ABA-24(3)):
-' VerificationKeyHash travels as FundsDatum.Owner, so parameter
-' selection moves to output-datum configuration (CU-029/CU-041
-' pattern). The wallet_script_hash parameter is deliberately NOT
-' relocated: its only consumers are the inexpressible intent-mechanics
-' legs, the artifact never reads it, and a datum field would be dead
-' payload. The source ignores its own spend datum (funds.ak:22
-' _datum_opt); requiring a well-formed datum that carries Owner is a
-' recorded fail-closed tightening (CU-029 pattern).
-'
-' Net acceptance relation: strictly stronger than the source
-' (accepts strictly fewer transactions). Per redeemer: ExecuteTx
-' rejects everything the source's intent flow accepts (fail-closed,
-' r4 B1); Withdraw accepts exactly the source's owner-only sweep
-' modulo the datum-presence change -- owner-signed spends of
-' datum-less UTxOs, which the source accepts (funds.ak:22
-' _datum_opt ignored), refuse at the typed DIM (recorded
-' fail-closed tightening above and in LIMITATIONS). This unit has
-' rejection coverage only on ExecuteTx (no accept-leg evidence);
-' Withdraw keeps its source-validated owner-sweep accept leg
-' (funds.ak:73-75).
-'
-' Schema note: USES FundsDatumV1 is a campaign datum-module stand-in
-' (fixture VestingDatumV1 pattern; no schema products resolve at this
-' base). Shape: Owner PaymentKeyHash. Sibling unit CU-032 renders the
-' same template directory's Scalus half, which defines no Plutus
-' validator and carries no datum, so no schema-name collision exists
-' (CC-0032).
-
-CONTRACT FamilyFundsVault
+' Battery: test/adabasic/corpus_batteries/CU-031-cardano-foundation-template-simple-walle_battery.py
+' (17 original-shaped rows; 15 agree, 2 disclosed differences: the
+' ExecuteTx intent arm fails closed and the Withdraw-with-fields
+' redeemer is accepted).
+CONTRACT Funds
 TARGET PlutusV3
-USES FundsDatumV1
-
-' Redeemer tags mined from the CABOL translation of this CU (Action =
-' Constr 0 ExecuteTx | Constr 1 Withdraw). ExecuteTx fails closed
-' (r4 B1); Withdraw keeps its source-validated owner sweep.
 TYPE ExecuteTx AS CONSTR 0 ()
 TYPE Withdraw AS CONSTR 1 ()
-
-VALIDATOR Funds
+VALIDATOR Spend
     SPENDING CONTEXT Ctx
-    DIM WalletConfig AS FundsDatum = Ctx.Datum
-
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
     SELECT CASE REDEEMER
         CASE ExecuteTx
-            ' The intent mechanics (exactly one INTENT_MARKER input
-            ' from the parameterised wallet, funds.ak:35-36; the
-            ' inline PaymentIntent decode, funds.ak:37-38; the marker
-            ' re-check, funds.ak:41-48; the exact lovelace payment,
-            ' funds.ak:49-67; and the marker burn, funds.ak:62-63)
-            ' are all inexpressible on the locked surface, so the arm
-            ' fails closed (ABA-22 rung b): accepting on the owner
-            ' signature alone would authorize unverified intent
-            ' transitions the source rejects (r4 B1).
+            ' Intent mechanics (exactly-one intent input, inline
+            ' PaymentIntent decode, marker re-check, exact payment,
+            ' marker burn; funds.ak:35-63) need input/output/mint
+            ' inspection: fail closed (disclosed).
             REJECT "intent mechanics cannot be verified"
         CASE Withdraw
-            ' Owner-only sweep; fully expressible (funds.ak:73-75).
-            REQUIRE WalletConfig.Owner IN Ctx.Signers
+            ' Owner sweep (funds.ak:73-75).
+            REQUIRE Owner IN Ctx.Signers
             ACCEPT
         CASE ELSE
+            ' Not the source's Action (funds.ak:15-18).
             REJECT "unsupported redeemer"
     END SELECT
 END VALIDATOR

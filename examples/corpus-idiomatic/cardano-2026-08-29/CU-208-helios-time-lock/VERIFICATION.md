@@ -10,7 +10,7 @@
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
 - exit: 0
-- mechanical state: parsed-clean
+- mechanical state: parsed-clean (re-parsed lane 99 r29 after the B3 gap rewrite; check/compile refuse with [ABAS-E2279], parse stays clean)
 - diagnostic: contract: FamilyHeliosTimeLock | target: PlutusV3 | validators: 1 | validator 1: TimeLock (purpose: SPENDING, body items: 3)
 
 ## cabol

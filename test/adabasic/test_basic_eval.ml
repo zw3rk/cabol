@@ -132,7 +132,7 @@ let expr typ node : Basic_core.expr = { Basic_core.node; typ; span }
 let statement id node : Basic_core.statement = { id; span; node }
 
 let binding name typ kind : Basic_core.binding =
-  { declared_name = name; typ; kind; span }
+  { declared_name = name; typ; kind; span; origin = Basic_core.Origin_dynamic }
 
 let hand_contract ?(types = []) ?(functions = []) parameters body =
   { Basic_core.name = "Hand";
@@ -372,7 +372,7 @@ let test_recursive_function_depth_and_ir_differential _ =
   assert_equal (reference 0) (ours 0);
   let signature =
     { Basic_core.name = "Loop"; parameters = []; return_type = Basic_core.Integer;
-      span }
+      span; return_origin = Basic_core.Origin_dynamic }
   in
   let recursive =
     { Basic_core.signature;
@@ -573,7 +573,8 @@ let test_preflight_flow_ids_and_literals _ =
     (Basic_eval.evaluate_validator negative ~validator:"v" []);
   let call_signature =
     { Basic_core.name = "F"; parameters = [];
-      return_type = Basic_core.Boolean; span }
+      return_type = Basic_core.Boolean; span;
+      return_origin = Basic_core.Origin_dynamic }
   in
   let definition =
     { Basic_core.signature =
@@ -592,7 +593,8 @@ let test_preflight_flow_ids_and_literals _ =
     (Basic_eval.evaluate_validator embedded ~validator:"v" []);
   let pattern =
     { Basic_core.name = "P"; parameters = [];
-      return_type = Basic_core.Integer; span }
+      return_type = Basic_core.Integer; span;
+      return_origin = Basic_core.Origin_dynamic }
   in
   let nonliteral =
     hand_contract ~functions:

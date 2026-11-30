@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): validateCreate owes seed-consumption + one-shot unique-name mint (Factory.scala:96 seedUtxo consumed, :62-63 blake2b_256 name, :102-107 qty 1) and validateSpend owes creator-sign + NFT burn (:179 isSignedBy creator, :149-154 burn qty -1, :182-190 own-input token); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-020-cardano-foundation-template-factory-scal
 ' corpus-row: CC-0020
 ' source-repo: cardano-foundation/cardano-templates
@@ -36,8 +37,8 @@
 ' (:131-138).
 '
 ' Only the spending entry (validateSpend, Factory.scala:172-191) has
-' a boundary on this surface: the locked grammar sanctions
-' SPENDING CONTEXT alone (ABA-20), so the minting policy cannot be
+' a boundary on this surface: MINTING CONTEXT shells spell alongside it (probe ABA-20-minting-own.abas),
+' but the minting policy exceeds those pins, so it cannot be
 ' written here at all and stays a recorded capability gap. The
 ' spending entry takes no redeemer in the source, so no redeemer
 ' selection appears below.
@@ -50,15 +51,15 @@
 ' token name is burned, mint quantity -1 (:189-190). Own-input token
 ' inspection and mint inspection are not exposed on the locked
 ' surface (ABA-20), and the factory policy id and spending script
-' hash are validator parameters with no locked spelling and no safe
+' hash are validator parameters with no faithful deployment-time pinning (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and no safe
 ' datum relocation (ABA-24(3): the datum must not name its own
-' authorization policy), so the burn leg cannot be spelled and fails
-' closed (ABA-22 rung b) rather than let a product NFT outlive its
-' UTxO unburned.
-'
-' Net acceptance relation: the artifact accepts no spends at all,
-' while the source accepts creator-signed spends that burn the
-' product NFT, so the artifact is strictly stronger than the source.
+' authorization policy); exact pins spell only with datum operands (probe ABA-20-spend-mint-watch.abas), so the burn leg cannot be spelled; it keeps
+' its REJECT statement below (unreached — check refuses at line 76).
+' The source accepts creator-signed spends that burn the product NFT;
+' this unit ships nothing, so no fail-closed posture is deployed and
+' nothing is accepted, rejected, or fail-closed by it. A product NFT
+' outliving its UTxO unburned is the source-side risk the missing leg
+' cannot cover, and nothing here may stand in for it.
 '
 ' Schema note: USES ProductDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern, no schema products
@@ -72,9 +73,14 @@ USES ProductDatumV1
 
 VALIDATOR ProductSpend
     SPENDING CONTEXT Ctx
-    ' Decode the spent product datum once. A missing or malformed
-    ' datum rejects here, mirroring the inline OutputDatum the
-    ' minting side writes (LD-A3).
+    DIM MintedBurn AS Integer = Ctx.Mint
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 76 above;
+    ' the mint-inspection and NFT-burn gaps need a source guard per the
+    ' line-1 comment.
+    ' Decode the spent product datum once. As written a missing or
+    ' malformed datum ends in REJECT here, mirroring the inline
+    ' OutputDatum the minting side writes (LD-A3).
     DIM ProductState AS ProductDatum = Ctx.Datum
 
     ' The creator recorded in the product datum must sign (source
@@ -85,8 +91,8 @@ VALIDATOR ProductSpend
     ' The product NFT -- the single factory-policy token held by the
     ' spent input -- must be burned in the same transaction (source
     ' :182-190). Own-input token inspection and mint inspection do
-    ' not exist on this surface, so the burn cannot be verified and
-    ' the entry fails closed rather than accept a spend that could
+    ' not exist on this surface, so as written the burn cannot be verified
+    ' and the entry ends in REJECT rather than accept a spend that could
     ' leave the NFT alive.
     REJECT "product nft burn cannot be verified"
 END VALIDATOR

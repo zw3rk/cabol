@@ -38,10 +38,10 @@ Lane uncertainties for the reviewer: Purpose 'spending' (over the source's mint 
 
 ## adabasic
 
-- Mint endpoint (:58-112) unrenderable: only SPENDING CONTEXT is sanctioned (ABA-20) — one-shot seed guard (:67), paired CIP-68 mint checks (:91-100), burn-may-not-mint arm (:101-110) all dropped as a purpose gap; spend rendered alone, no swap.
+- Mint endpoint (:58-112) unrendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm — one-shot seed guard (:67), paired CIP-68 mint checks (:91-100), burn-may-not-mint arm (:101-110) all dropped as a purpose gap; spend rendered alone, no swap.
 - Own policy id derivation from the spent output's script credential (:126-130) inexpressible: no spelling for the script's own address/policy id (ABA-08).
 - Spend-arm user-token presence check (:137-141) inexpressible: no tx-input, value or quantityOf access (ABA-08, ABA-20).
-- Continuation-output address/quantity checks (:143-148) and continuation inline-datum decode (:150-152) inexpressible: no output access or foreign-datum decode.
+- Continuation-output address/quantity checks (:143-148) and continuation inline-datum decode (:150-152) inexpressible: no output access or foreign-datum decode. (probe ABA-08-ctx-outputs.abas)
 - Sealed whole-datum immutability (:155-157) and unsealed tokenId immutability (:158-160) inexpressible: the continuation datum is unreachable; net acceptance relation is strictly stronger than the source (artifact accepts nothing, stated in-artifact per ABA-22).
 - CIP-68 token names (:175-180) inexpressible: no bytestring literal or concatenation spelling exists (FAM-2 open decision, ABA-16/ABA-20).
 - Redeemer payload binding (userNftInputIndex, refNftOutputIndex) beyond bare constructor selection is unattested (ABA-20); the indices are dropped, constructor selection kept.
@@ -51,6 +51,8 @@ Lane uncertainties for the reviewer: Purpose 'spending' (over the source's mint 
 - Parse route (dune exec adabasic -- parse) NOT run: forbidden by this lane's work order; A5/A6 route verification is the controller's.
 
 Lane uncertainties for the reviewer: Three convention choices a reviewer may re-spell, all following accepted W2 precedent: (1) purpose token says 'spending' (CU-012 pattern for dual spend+mint Scalus files) — a one-token edit if the controller prefers a dual value; (2) USES ReferenceNftDatumV1 is a campaign datum-module stand-in naming the source's own datum type, since no schema products resolve at base 2c2700dc; (3) the DIM local RefNftState is deliberately never referenced afterward — it carries the source's datum-required leg (:125), the only expressible policy leg, and this is disclosed in-artifact. Parse route not run: the work order forbids running parsers; locked-surface conformance is argued from the fixture, the Phase 8 authority (LD-A3/LD-A4/FAM-2 quoted verbatim, read this session), and the style guide only.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-016-cardano-foundation-template-editable-nft.abas:88:24 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

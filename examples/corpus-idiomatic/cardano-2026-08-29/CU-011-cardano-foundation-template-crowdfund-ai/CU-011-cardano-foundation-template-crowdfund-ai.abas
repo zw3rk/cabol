@@ -20,7 +20,7 @@
 ' reached; otherwise each donor reclaims exactly their stake. The
 ' campaign parameters beneficiary, goal, and deadline are validator
 ' parameters pinned at script-hash time (crowdfund.ak:27-31); this
-' surface has no parameter, const, or key-hash literal spelling, and
+' surface has no faithful deployment-time pinning for them (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and
 ' relocating them into the datum would put the pins inside the
 ' donor-authored continuation datum (the Donate arm lets the donor
 ' rebuild it), so they are recorded as capability gaps, not
@@ -28,11 +28,10 @@
 '
 ' The locked surface exposes no transaction input or output
 ' inspection, no address lookup, no continuation inline-datum
-' decode, no ledger-map iteration, and no lovelace or value
+' decode and no ledger-map iteration; minimum-amount value predicates spell (probe ABA-20-value-predicate.abas) though exact pins do not, and lovelace
 ' comparison, so no arm's decisive gate is expressible. The whole
-' policy fails closed: one REJECT per arm, and the artifact accepts
-' nothing the source accepts and nothing it forbids (strictly
-' stronger than the source). The two expressible WITHDRAW legs
+' policy fails closed: one REJECT per arm, and the artifact rejects every spend, whether the source
+' accepts or forbids it (strictly stronger than the source). The two expressible WITHDRAW legs
 ' (strict post-deadline, beneficiary signature) are described in the
 ' case comments but cannot substitute for the goal gate, which is
 ' the arm's ownership-transfer condition.
@@ -70,7 +69,7 @@ VALIDATOR Crowdfund
             ' valid_after is strict, crowdfund.ak:47), the spent pot
             ' must reach the goal, and the beneficiary must have
             ' signed; the beneficiary is a script-hash-time
-            ' parameter with no literal spelling on this surface.
+' parameter, a deployment-time pin with no faithful spelling (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas).
             ' The deadline and signature legs are expressible, but
             ' the goal compare is the ownership-transfer gate;
             ' accepting without it would authorize draining the pot

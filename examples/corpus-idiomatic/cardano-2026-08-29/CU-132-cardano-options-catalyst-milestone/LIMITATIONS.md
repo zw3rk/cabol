@@ -51,17 +51,19 @@ Lane uncertainties for the reviewer: Parse gate NOT run: the ask forbids running
 - All three spend arms fail closed: net acceptance relation is strictly stronger — artifact accepts nothing, source accepts passing Execute/Retrieve/CancelEarly
 - Execute: token-burn, NFT-continuity, unchanged-datum, deposit/ADA-cap, price-payment, and fee legs inexpressible (tx output/value/mint/reference-input access, iteration, arithmetic, redeemer payload; ABA-08/13/20)
 - Execute validity window: only the lower-bound half spelled; upper-bound half (valid_until_at_most, :63-68, :177) has no surface spelling (ABA-20 full-interval gap)
-- Retrieve: NFT-burn and seller-payout legs inexpressible (mint-value and output/address access)
-- CancelEarly: cutoff upper bound (:305), remaining-token burn, and NFT burn inexpressible (validity end, mint access, min-ADA arithmetic)
-- sha2_256 token-name/NFT-class derivation (:45-47, :152-156) inexpressible (ABA-20 crypto row)
-- Validator parameters nft_policy_id/fee_config_nft/spend_hash: no locked construct; datum relocation would change the trust model and no CONST spelling exists (ABA-24(3)/ABA-16) — recorded gap
-- ADA sentinel empty-bytestring literals and option_min_ada constant have no literal spelling (ABA-16)
-- OptionFeeConfigDatum has no USES schema; in-file type declarations pre-lock (ABA-20)
+- Retrieve: NFT-burn and seller-payout legs inexpressible (exact-burn and payout addressing exceed own-policy at-least inspection, ABA-20-minting-own.abas, and output/address access).
+- CancelEarly: remaining-token burn and NFT burn inexpressible (exact-burn mint access, min-ADA arithmetic); the cutoff upper-bound fence spells (ABA-21-validity-end-fence.abas) but cannot stand alone without the burn co-legs.
+- sha2_256 token-name/NFT-class derivation (:45-47, :152-156) exceeds the sha2 shape that spells (probe ABA-20-sha2-ok.abas): the derivations need hashing-then-slicing the surface cannot feed
+- Validator parameters nft_policy_id/fee_config_nft/spend_hash are not rendered: PARAMETER declarations exist in the legacy shell (probe ABA-13-foreach-ok.abas declares PARAMETERs) but cannot be consumed in a SPENDING CONTEXT body (probe ABA-20-param-select.abas); datum relocation would change the trust model and Integer/key CONSTs spell as values (probes ABA-16-const-int.abas, ABA-16-const-key.abas) but no const literal is invented for the pins (FAM-2) — recorded gap
+- ADA sentinel empty-bytestring comparison spells (probe ABA-16-empty-sentinel.abas) and the option_min_ada Integer CONST spells (probe ABA-16-const-int.abas); the literals are unrepresented because no consuming leg renders them
+- OptionFeeConfigDatum has no USES schema; in-file TYPEs cannot feed a DIM (probes ABA-03-flat-record.abas, ABA-03-nested-datum.abas) while in-file TYPEs spell for WITH DATUM AS and MATCH WHEN AS (probes ABA-20-infile-type.abas, ABA-20-sha2-ok.abas)
 - Source's has_required_sigs (:101-119) is dead in the file — fee-config signatories unchecked on its own path; noted, not replicated
 - Execute redeemer payload amount unbindable; bare CASE selection only (ABA-20 row 2)
 - Datum field spelling: source `end` -> EndBy (bare PascalCase `End` is the case-insensitive END keyword, ABA-18, and cannot carry a field access) — R1 A1 rename, spelling only, no policy change
 
 Lane uncertainties for the reviewer: 1-ms open-bound slack inherited from the pinned LD-A3 effective-bound spelling (Ctx.ValidityStart open -> t+1) vs the source's raw lb >= t (option.ak:57); inert for ledger-emitted closed bounds, analog of the CU-117 review N-5 note. The units.jsonl CC-0132 reason claims the Execute/Retrieve/CancelEarly logic 'expressible' — true for other surfaces, not for locked adabasic; my per-language disclosure governs. OptionDatumV1 schema resolves to nothing at base (accepted stand-in convention; controller provisions at verification). Source line refs spot-checked against my full read, not machine-verified; parse gate not run (forbidden to lanes; controller verifies).
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-132-cardano-options-catalyst-milestone.abas:135:26 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

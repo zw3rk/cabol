@@ -10,18 +10,81 @@ policy the validator does not enforce.
 | `always_accept.abas` | Purpose-free `ACCEPT` (R1: accepts in any role) |
 | `shared_signer.abas` | `REQUIRE SIGNER_PRESENT` then `ACCEPT` |
 | `shared_valid_from.abas` | `REQUIRE VALIDITY_STARTS_AT_OR_AFTER` then `ACCEPT` |
+| `spending_signer.abas` | `SPENDING` + `REQUIRE TRANSACTION_SIGNED_BY` (literal key) then `ACCEPT` |
+| `mint_once.abas` | `MINTING` + `REQUIRE TRANSACTION_MINTS_EXACTLY_ONE()` then `ACCEPT` |
+| `rewarding_credential.abas` | `REWARDING CONTEXT` + `WITH PAYLOAD` + `REQUIRE REWARD_CREDENTIAL_EQ` then `ACCEPT` |
+| `certifying_credential.abas` | `CERTIFYING CONTEXT` + `WITH PAYLOAD` + `REQUIRE CERT_CREDENTIAL_IS` then `ACCEPT` |
+| `voting_credential.abas` | `VOTING CONTEXT` + `WITH PAYLOAD` + `REQUIRE VOTER_CREDENTIAL_IS` then `ACCEPT` |
+| `proposing_deposit.abas` | `PROPOSING CONTEXT` + `WITH PAYLOAD` + `REQUIRE PROPOSAL_DEPOSIT_AT_LEAST` then `ACCEPT` |
+
+## Release evidence (ADDENDUM 12(4), lane l99 r23)
+
+For every Plutus V3 purpose AdaBasic claims, one tracked program above with
+a pluc `ACCEPT` and a pluc `REJECT` on the release build, at default and
+`-O1`. The durable gate is `make test-adabasic-purpose-evidence`
+(`test/adabasic/test_adabasic_purpose_evidence.ml`, also run by the full
+`make test-adabasic`): it compiles each program with the CLI (no debug env
+vars set), applies the approved
+`/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc` to a real
+`ScriptContext` fixture for that purpose (accept case, built with the
+repo's `Sc_fixture` Spending/Minting encodings plus the purpose
+`ScriptInfo`, as the GEN-7/XA/XR suites do) and to one that must be
+rejected for the stated reason, and asserts accept =
+`(program 1.1.0 (con unit ()))` (pluc exit 0) and reject = evaluation
+failure (pluc exit 6, `Evaluation error: Encountered error term`).
+
+| Purpose | Program | Accept fixture | Reject fixture + reason | Default | -O1 |
+|---------|---------|----------------|-------------------------|---------|-----|
+| Spending | `spending_signer.abas` | Spending ctx, required key in signatories | Other key in signatories — wrong signer | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Minting | `mint_once.abas` | Minting ctx, one token minted | Empty mint — missing mint | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Rewarding | `rewarding_credential.abas` | Rewarding ctx, payload `PayTo` = reward credential | Payload `PayTo` differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Certifying | `certifying_credential.abas` | Certifying ctx, RegStaking cert credential = payload `Who` | Cert credential differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Voting | `voting_credential.abas` | Voting ctx, committee voter credential = payload `Who` | Voter credential differs — wrong credential | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| Proposing | `proposing_deposit.abas` | Proposing ctx, index 0, deposit 100000000000 >= bound 5 (and deposit 5 = bound 5) | Zero deposit at index 7 and at index 0 — the deposit, not the index, is compared | accept ✓, reject ✓ | accept ✓, reject ✓ |
+| R1 (no purpose) | `always_accept.abas` | Any ctx (Spending and Minting both accept) | None (accepts every transaction; `ABAS-W2406`) | accept ✓ | accept ✓ |
+
+"Accept ✓" means pluc printed `(program 1.1.0 (con unit ()))` at exit 0;
+"reject ✓" means pluc failed with `Evaluation error: Encountered error
+term` at exit 6. This table feeds `RELEASE-NOTES.md`.
 
 `identity/` holds family FC ports (`adabasic contract compile`). `legacy/`
 holds retired PROGRAM surface samples plus historical ACCEPT-only name-route
 CONTRACT archives (`shared_paid_to`, `shared_signer_count`) that are
 **check-only/historical** and excluded from `make examples-adabasic`.
 
-## Retired routes (lane l96: FAM-1 flip armed)
+## Retired routes (lanes l99 r19-r22 retired the older routes; r25 states the release surface)
 
-The older routes refuse on every entry point (`ABAS-SURFACE-RETIRED`,
-located at the route construct): `PLUTUS V3` / `CONTEXT ... AS
-SCRIPTCONTEXT` narrowing, `WITH` record, legs, and bare `PROGRAM`
-sources. A parameterized no-`CONTEXT` `SPENDING` body no lowering
+The release surface is the `adabasic` executable only (ADDENDUM 15).
+The AdaBasic OCaml library (`cabol.adabasic`) is internal and
+unsupported; use the `adabasic` executable. The CLI refuses every
+older surface unconditionally (no switch, no env var, flag or test
+hook re-enables them): `PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`
+narrowing and `WITH` record sources refuse with the located
+`ABAS-SURFACE-RETIRED` diagnostic naming the narrowing surface and the
+forward model; legs, teaching and bare `PROGRAM` sources refuse with
+`ABAS-CLI-LEGACY-RETIRE` on the CLI (and with `ABAS-SURFACE-RETIRED`
+through the installed facade, where the older PROGRAM surface is
+named generically and pointed at the forward form). Lane r19 removed
+the narrowing/record/legs compilers
+(`src/adabasic/residual_sc_narrowing.ml`,
+`src/adabasic/residual_sc_record.ml`,
+`src/adabasic/residual_sc_datum_binds.ml` and the legs compilers);
+lane r22 removed the retired-route compile entries behind the retired
+`Surface` arm (the cardano-policy lowering, the FC03 count/signer
+lowering and the teaching `Basic_ir` compile/eval entries). The
+teaching builders (`Basic_ir.to_cps`, the `Residual`/`Residual_sc`
+entries) stay as internal test-support; the CLI never compiles an
+older source through them. Real compiler output (exit 1, no artifact
+either way):
+
+```text
+$ adabasic compile narrow.abas -o narrow.uplc
+narrow.abas:1:1: error: [ABAS-SURFACE-RETIRED] the narrowing surface (PLUTUS V3 / CONTEXT ... AS SCRIPTCONTEXT / WITH ...) is retired; rewrite on the forward surface CONTRACT ... TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: examples/adabasic/identity/vesting_fc01.abas)
+$ adabasic compile legs.abas -o legs.uplc
+[ABAS-CLI-LEGACY-RETIRE] adabasic compile: legacy PROGRAM surface is retired; migrate to CONTRACT … END CONTRACT (model: examples/adabasic/identity/vesting_fc01.abas) or archive under examples/adabasic/legacy/
+```
+
+A parameterized no-`CONTEXT` `SPENDING` body no lowering
 route owns refuses bare `check`/`compile` identically: a catalog-named
 body the envelope admits (FC01 `Claim`, FC03 `Authorize`, FC05
 `Claim`/`Cancel`, vesting names) gets the contract-route hint
@@ -176,8 +239,8 @@ check-time refusal:
   fail-closed at runtime, as on the older routes.
 - `Ctx.Script.Ref.Id` is a `TxId` (the 32-byte spent-output transaction
   id), not a key: `IN Ctx.Signers` and `= PaymentKeyHash(...)` on it are
-  located type errors. The older narrowing route keeps comparing `REF.ID`
-  raw bytes.
+  located type errors (the slot rule below decides which operand shapes
+  compile).
 - `Ctx.Script.Policy` is the minting `PaymentKeyHash` (MINTING only);
   `Ctx.Script.Ref` bare is a namespace, not a value.
 
@@ -185,6 +248,119 @@ Refused positions (all located, `check` and `compile` agree): `DIM K AS
 PaymentKeyHash = Ctx.Redeemer`, arithmetic or equality on the bare
 redeemer, `TRANSACTION_SIGNED_BY(Ctx.Redeemer)`, and any of the views
 inside `WITH`/`MATCH` blocks (hoist the read to a plain `REQUIRE`).
+
+### `TxId` slot rule (`ABAS-E2317`)
+
+Every `TxId` comparison — the authority/spent-ref `TxId`
+(`TRANSACTION_AUTHORITY_SPENT(tx, …)`), and the script's own `TxOutRef`
+`TxId` (`Ctx.Script.Ref.Id = …` / `<> …`) — accepts only a 64-hex
+literal (decoded to the 32 bytes), a `TxId`-typed declared constant, or
+a value read from the ledger context (`Ctx.Script.Ref.Id` itself,
+`CASE … (x AS TxId)` binds, `TxId` helpers called with allowed values).
+A `TxId`-typed script parameter is NOT accepted: `CONTEXT` and
+`PARAMETER` are mutually exclusive (`ABAS-E2101`), so no `PARAMETER AS
+TxId` reaches a txid slot (recorded gap, `lode/GAPS.md`).
+
+`ABAS-E2317` fires only where the slot operand resolves to
+compile-time-known bytes of disallowed origin: direct literals, names
+bound to known bytes (`CONST`/`LET` chains, including through a helper
+that `RETURN`s the bytes), and known-byte call arguments into `TxId`
+parameters. Known bytes that reach the slot only through a pass-through
+helper parameter or a `DIM` assignment keep the nominal-`TxId`-type
+refusals (`ABAS-E2206` / `E2228` / `E2245`): the `TxId` type stops every
+non-`TxId` operand, so these are located refusals either way, never a
+wrong compile. There is no `TxId` membership (`IN` is
+`PaymentKeyHash`-only) and no forward-surface read of arbitrary
+spent-input `TxId`s. `SELECT CASE` on a `TxId` scrutinee takes no `CASE`
+label value: a `CASE "<64hex>"` label is the located `ABAS-E2210`
+refusal (recorded gap, `lode/GAPS.md`).
+
+Refusals (real compiler output, `check` and `compile` agree, default and
+`-O1`):
+
+```text
+doc_eq.abas:5:29: error: [ABAS-E2317] quoted TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters
+doc_key.abas:6:29: error: [ABAS-E2317] K holds a 28-byte PaymentKeyHash, not a 32-byte TxId; a txid slot takes a 64-hex literal (32 bytes), a declared TxId constant, or a value read from the ledger context
+doc_auth.abas:5:37: error: [ABAS-E2317] R holds 6 known bytes, not a decoded 32-byte TxId; a txid slot takes a 64-hex literal (32 bytes), a declared TxId constant, or a value read from the ledger context
+```
+
+A 64-hex literal in the slot compiles and lowers byte-identically to the
+same value declared as `CONST T AS TxId` (the decoded 32 bytes, not the
+64 ASCII characters — a context carrying the 64 ASCII bytes rejects).
+
+### Policy / token-name width rule (`ABAS-E2318`)
+
+Every policy (currency-symbol, 28 bytes) and token-name (at most 32
+bytes) operand of the value legs (`MINTS_ASSET_AT_LEAST`,
+`MINTS_ASSET_EXACTLY`, `INPUTS_PAY_ASSET_AT_LEAST`,
+`OUTPUTS_PAY_ASSET_AT_LEAST`, `OUTPUT_PAID_ANY_ASSET`, the two
+own-script twins, and the `MINTS_OWN_*` name legs) is compared against a
+ledger field of fixed width — so a compile-time-known byte value of a
+different width can never match. `ABAS-E2318` refuses it at check time
+(default and `-O1`, `check` and `compile` alike), located, with no
+artifact:
+
+```text
+doc_pol.abas:14:34: error: [ABAS-E2318] policy is 28 bytes; this compile-time-known value is 3 bytes, so the check can never match
+doc_name.abas:14:42: error: [ABAS-E2318] token name is at most 32 bytes; this compile-time-known value is 33 bytes, so the check can never match
+```
+
+The gate sees through the same origins as the `TxId` rule: names bound
+to known bytes (`CONST`, typed `CONST`, `COMPUTE`, `LET` aliases),
+parenthesised names, and helper calls that `RETURN` known bytes (nested
+calls resolve to the callee's recorded origin). Quoted literals keep the
+operand type codes (`ABAS-E2255`/`E2256`: policy and token names carry
+no literal spelling); ledger and datum reads, dispatch-arm binds, loop
+variables and pass-through helper parameters stay dynamic and are
+unchanged, as are known values of the right width (a 28-byte policy, a
+name of at most 32 bytes — the empty name is legal) and ledger-vs-ledger
+comparisons. Every other fixed-width field needs no gate: key slots are
+nominal `PaymentKeyHash` (`ABAS-E2315`/`E2316`), txids keep `ABAS-E2317`,
+credentials carry no literal spelling (`ABAS-E2273`), the `SHA2_256_EQ`
+digest is a strict 64-hex literal (`ABAS-E2251`, and a digest-slot
+`PARAMETER` takes the exactly-32 gate on its `--params` sidecar value,
+`BE-PARAM-TYPE`), and datum hashes, pool
+ids, script hashes and stake-key bytes have no forward-surface read
+(there is no length view either, so a `LEN(...)` spelling is the located
+`ABAS-E2226` unknown-function refusal).
+
+### R1 always-accept warning (`ABAS-W2406`)
+
+R1 is the purpose-free validator whose body reads no ledger context
+and is unconditionally accepting (no `REQUIRE`, no `REJECT` on any
+path): it compiles to `(lam ctx (con unit ()))` and accepts any
+argument, under every flag and check policy. `always_accept.abas` is
+the sample. The compile still succeeds (exit 0, artifact
+byte-identical), but `compile`, `check` and every `-O` level print a
+located warning at the `VALIDATOR` header (real compiler output):
+
+```text
+$ adabasic compile always_accept.abas -o always_accept.uplc
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Missing error handler: Validator should have at least one error case
+warning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: ctx_0
+warning: [BE-UPLC-STRUCT-W] [post-opt] Missing error handler: Validator should have at least one error case
+always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)
+uplc_text length: 43 mode=residual stamp=[RESIDUAL-SC] ok
+$ adabasic check always_accept.abas
+ok: always_accept.abas
+always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)
+```
+
+The warning fires on every R1 shape: bare `ACCEPT`, an unused
+`CONTEXT ... AS SCRIPTCONTEXT` declaration, `PARAMETER` bindings
+(curried accept), and either `TARGET` spelling (`PlutusV3`,
+`Cardano.PlutusV3`). It also fires on the R2 twin: `ANY CONTEXT`
+with an unconditionally accepting body (lane 99 r25, controller
+ruling under ADDENDUM 15 — such a script accepts every well-formed
+ledger transaction). It stays silent on everything else: `REJECT`
+(always rejects), `REQUIRE`-guarded bodies (R1 or R2; acceptance is
+conditional at source level — even a tautology the optimizer folds
+away at some `-O` level but not at others), partial pure expressions
+(`Divide`/`Mod` over a non-literal divisor — a zero parameter rejects
+at runtime), and purposeful
+validators (a `SPENDING` purpose with `ACCEPT` lowers the full
+purpose-gated route, not R1).
 
 ### Retired `PROGRAM` surface
 

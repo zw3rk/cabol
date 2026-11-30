@@ -1,0 +1,23 @@
+' Control twin for capability probe ABA-03/nested-datum (lane 99 r33 B3).
+' The same validator shape with the sanctioned datum form: a flat DIM
+' through the mined USES module PingPongStateV1 (the body mirrors the
+' compiling positive probe ABA-03-zero-field-datum.abas exactly).
+' This twin MUST COMPILE; if it refuses, the nested probe result is
+' inconclusive (a side reason, not the in-file nested declaration + DIM).
+CONTRACT ProbeNestedDatumControl
+TARGET PlutusV3
+USES PingPongStateV1
+TYPE UnitRedeemer AS CONSTR 0 ()
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM UnitDatum AS pinged = Ctx.Datum
+    CONST Key AS PaymentKeyHash = PaymentKeyHash("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1")
+    SELECT CASE REDEEMER
+        CASE UnitRedeemer
+            REQUIRE Key IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            REJECT "non-unit redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

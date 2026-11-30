@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): solution check x*x==y needs datum target integer (MathBounty.hs:49-52,62); the surface refuses the projection below.
 ' unit-id: CU-133-plutus-cardano-samples
 ' corpus-row: CC-0133
 ' source-repo: ernius/plutus-cardano-samples
@@ -23,25 +24,24 @@
 ' both script arguments (wrapValidator @MathBountyDatum @Integer,
 ' :84-85), so a malformed datum or redeemer fails the spend there.
 '
-' The whole moving check is inexpressible on this surface. The
-' redeemer operand x is unreadable: bare SELECT CASE constructor
+' The whole moving check is inexpressible on this surface: the redeemer operand x is unreadable beyond the scalar key view that spells per probe ABA-08-redeemer-key-view.abas;
+' bare SELECT CASE constructor
 ' selection is the only sanctioned redeemer access (ABA-12, ABA-20),
 ' and the source redeemer is a plain Integer with no constructors, so
 ' CASE labels would fabricate a redeemer ABI the source does not have
 ' (CU-081 posture). The check itself -- integer multiplication and
-' integer equality -- has no fixture or authority instance either
-' (ABA-20; the corpus records arbitrary integer arithmetic as
-' unsanctioned, CU-128). Accepting any spend would authorize taking
-' the bounty without a verified solution -- the math check is the only
-' guard on the locked funds -- so the artifact fails closed (ABA-22
-' rung b; CU-081/CU-111/CU-124 precedent).
+' integer equality spell over readable operands (ABA-20-let-arith.abas, ABA-20-int-mod.abas);
+' the redeemer operand x is unreadable (ABA-08-redeemer-key-view.abas) and value-typed
+' arithmetic stays unsanctioned (CU-128). Wrapping (:134-135) is the datum half,
+' guard on the locked funds. The file keeps its REJECT below (unreached;
+' check refuses first), so no ABA-22 rung b posture is deployed by it.
 '
-' Net relation: this validator accepts nothing. The source accepts a
-' spend exactly when the datum decodes to MathBountyDatum, the
-' redeemer decodes to an Integer x, and x*x == y for the datum's
-' target y (:60-62). This validator is strictly stronger -- it accepts
-' strictly fewer transactions than the source -- and must not be
-' deployed in the source's place.
+' The source accepts a spend exactly when the datum decodes to MathBountyDatum,
+' the redeemer decodes to an Integer x, and x*x == y for the datum's target y
+' (:60-62) (recorded source policy, not shipped behavior; prior shipped-behavior
+' claims are withdrawn). RECORDED GAP (lane 99 r27):
+' ships no artifact; refuses at check/compile (default, -O 1) with [ABAS-E2279]
+' at line 72; source guard per line-1 comment: x*x == y over datum target unproven; REJECT unreached.
 '
 ' Not policy, hence untranslated: the deadline leg is commented out in
 ' the source itself (mDeadline :51, deadlineReached :63-66), and the
@@ -56,7 +56,7 @@
 ' below mirrors the source's wrapValidator datum decode (:84-85): a
 ' missing or malformed datum rejects before policy, as the source's
 ' decode failure does. The wrap's redeemer half (Integer decode, :76)
-' has no expressible counterpart -- see the header note above.
+' has no expressible counterpart beyond the scalar key view that spells per probe ABA-08-redeemer-key-view.abas -- see the header note above.
 
 CONTRACT FamilyMathBounty
 TARGET PlutusV3
@@ -68,14 +68,15 @@ VALIDATOR Solution
     ' wrapValidator @MathBountyDatum decode (:84-85). A missing or
     ' malformed datum rejects here.
     DIM BountyState AS MathBountyDatum = Ctx.Datum
+    DIM BountyTarget AS Integer = Ctx.Datum
 
     ' The source policy is the solution check x*x == y against the
     ' datum target (:62). The redeemer's integer value is unreadable
     ' on this surface -- bare SELECT CASE constructor selection is the
-    ' only sanctioned redeemer access, and the source redeemer has no
-    ' constructors -- and integer multiplication/equality has no
-    ' locked-surface instance (see header). Fail closed rather than
-    ' authorize taking the bounty unverified.
+    ' only sanctioned redeemer access; the source redeemer is constructor-less, while
+    ' integer multiplication and equality spell over readable operands
+    ' (ABA-20-let-arith.abas, ABA-20-int-mod.abas) but x is unreadable, so no accept
+    ' is spelled here; the REJECT below is unreached (check refuses at line 72).
     REJECT "bounty solution cannot be verified"
 END VALIDATOR
 END CONTRACT

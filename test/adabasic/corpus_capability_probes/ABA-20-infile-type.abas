@@ -1,0 +1,24 @@
+' Capability probe (lane 99 r34): in-file TYPE declarations feeding
+' WITH DATUM AS. Compiles at default and -O1; pinned by
+' check_capability_positive (static cite) + live compile in --reverify.
+' In-file LIST (Coins) and RECORD (LockDatum) declarations spell;
+' LockDatum feeds WITH DATUM AS with a signer leg (the LIST declares
+' but has no datum consumer). Only the DIM datum path refuses
+' in-file types (refusing probes ABA-03-flat-record.abas,
+' ABA-03-nested-datum.abas).
+CONTRACT TypeProbe
+TARGET PlutusV3
+TYPE Coins AS LIST OF Integer MAX 4
+TYPE LockDatum AS RECORD
+  beneficiary AS PaymentKeyHash
+END TYPE
+VALIDATOR V
+SPENDING CONTEXT Ctx
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS LockDatum
+    REQUIRE TRANSACTION_SIGNED_BY(beneficiary)
+    ACCEPT
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

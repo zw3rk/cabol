@@ -43,7 +43,7 @@
 ' unreadable beyond bare SELECT CASE constructor selection
 ' (ABA-20, LD-A4); the datum lotteryState enum cannot be
 ' decoded, so the Empty-vs-revealed gating that selects each
-' leg policy (:84, :186, :241) has no spelling; and every
+' leg policy (:84, :186, :241) has no spelling; and every (probe ABA-08-ctx-outputs.abas)
 ' continuation or payout check leans on output inspection the
 ' context does not expose (continuation outputs and their
 ' inline datum :91-103, :136-147; the indexed winner output
@@ -73,7 +73,7 @@
 ' malformed datum before any policy statement runs. The
 ' surface SPENDING CONTEXT binds the spent input the source
 ' resolves via findOwnInputOrFail (:76); the isEntirelyBefore
-' upper-bound tests (:197, :253) have no spelling on this
+' upper-bound tests (:197, :253) spell as ValidityEnd fences (probe ABA-21-validity-end-fence.abas); the Reveal legs fail on preimage and payout co-legs (the lower-bound-only note spanning this
 ' surface at all (only the ValidityStart lower bound is
 ' exposed).
 '
@@ -111,7 +111,7 @@ VALIDATOR Lottery
             ' and signer pkh in a continuation output inline
             ' datum (:91-128) and the second reveal adds the
             ' upper-bound fence and parity pick (:246-257).
-            ' All inexpressible; accepting would record an
+' All unverifiable together; accepting would record an
             ' unproven reveal.
             REJECT "reveal player one cannot be verified"
         CASE RevealPlayerTwo
@@ -119,7 +119,7 @@ VALIDATOR Lottery
             ' reveal from Empty (:130-172), the
             ' already-revealed fail (:243-244), or the winning
             ' second reveal from PlayerOneRevealed
-            ' (:190-201). Same inexpressible commitment core;
+' (:190-201). Same commitment core, missing its preimage operands (redeemer record access unattested, probe ABA-08-redeemer-key-view.abas);
             ' fails closed.
             REJECT "reveal player two cannot be verified"
         CASE Lose
@@ -129,7 +129,7 @@ VALIDATOR Lottery
             ' be a pubkey output of that player holding at
             ' least the pot (:203-219, :259-274). The hash
             ' proof, the index, and the output inspection are
-            ' all inexpressible; the concession alone would
+            ' all inexpressible; the concession alone would (probe ABA-08-ctx-outputs.abas)
             ' let anyone redirect the pot, so it fails closed.
             REJECT "lose cannot be verified"
         CASE Timeout

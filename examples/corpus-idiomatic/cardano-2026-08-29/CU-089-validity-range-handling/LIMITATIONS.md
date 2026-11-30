@@ -6,18 +6,8 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Source has no validator/purpose; SPENDING CONTEXT is the artifact vehicle (ABA-20) — no purpose swapped because none exists.
-- NormalizedTimeRange datatype (.ak:16-22) untranslated: in-file type declarations are an ABA-20 gap; variants named in comments only.
-- Function abstraction (normalize_time_range, resolve_lower, resolve_upper) untranslated: FUNCTION is an ABA-20 gap; only resolve_lower's semantics are re-expressed, via the Ctx.ValidityStart checked view.
-- Upper-bound half untranslatable: full-validity-interval access is named-but-unspelled (ABA-20) — resolve_upper, the Always/FromNegInf/ToPosInf arms, and the lower>=upper InvalidRange re-check (.ak:47-54,70-76) are not expressed.
-- Fail-closed reject-all posture (ABA-22, CU-017 precedent): single REJECT; no branch points exist on this surface for per-leg messages.
-- Forced fail-closed deviation: NegativeInfinity-lower ranges, valid in source (.ak:41-43), reject at the DIM because the checked view rejects infinite lower bounds (LD-A3).
-- No USES/datum: source has none; a stand-in datum module was rejected as fabrication (ABA-03).
-- Net acceptance relation (stated in artifact comments): accepts no spends — strictly stronger than any validator embedding the source helper, plus the NegInf-lower tightening.
-- Parse route not run (forbidden for this lane): accepted-pending-route pending controller A5/A6 verification.
-
-Lane uncertainties for the reviewer: 1) 'DIM ... AS PosixTime = Ctx.ValidityStart': the general typed-local form is LD-A3-sanctioned and PosixTime is the target-declared type of that member, but no accepted sibling uses a non-datum DIM — reviewer ruling requested. 2) Zero USES lines: ABA-01 sanctions USES* but has no accepted precedent; a CU-022-style stand-in datum schema was rejected as fabrication (ABA-03) since the source has no datum. 3) The DIM probe does not change the accept set (everything rejects); it is kept as ladder rung (a) — the one expressible range semantic — with the CU-017-posture REJECT behind it; a reviewer preferring the pure reject-all shape can drop the DIM without changing the net relation. 4) The .pascard file in the unit dir is the sibling lane's artifact — untouched.
-
+- PARTIAL (lane 99 r33 B3, ADDENDUM 16 IF/ValidityEnd rewrite): the source is the pure helper normalize_time_range (validity-range-normalization.ak:25-60) folding a Cardano ValidityRange into NormalizedTimeRange (ClosedRange, FromNegInf, ToPosInf, Always, InvalidRange, :16-22) via resolve_lower (:62-68) and resolve_upper (:70-76). The source states no validator, redeemer, datum, or script purpose; the SPENDING validator below is the artifact vehicle for the pattern. The whole decision is one fence: a range is InvalidRange exactly when the resolved lower bound meets or passes the resolved upper bound (the source's own lower >= upper re-check, :47-54), which spells as Ctx.ValidityEnd <= Ctx.ValidityStart (probe ABA-21-validity-end-fence.abas); equality rejects here exactly as the re-check rejects in the source. Infinite or malformed lower bounds refuse at the bound read (LD-A3) where the source's catch-all arm (:58) maps them to InvalidRange -- except a NegativeInfinity lower bound, which the source accepts (Always :41, FromNegInf :42-43) but the checked view refuses: those 10 rows reject here (disclosed class gap, decided). A NegativeInfinity upper bound reads as non-less through the fence and accepts where the source rejects (1 disclosed row; unreachable in real validity ranges, whose upper is Finite or PositiveInfinity). No USES/datum: the source has none; a stand-in datum module stays rejected as fabrication (ABA-03). Battery: test/adabasic/corpus_batteries/CU-089-validity-range-handling_battery.py (30 original-shaped rows across the five classes; 19 agree, 11 disclosed).
+- Off-chain legs: none (pure library module; no endpoints or traces).
 ## cabol
 
 - NormalizedTimeRange (5-constructor sum type) undeclarable - CBL-25 no user-defined types and no value-returning functions; preserved as banner documentation only, and no value of it can be constructed or returned.

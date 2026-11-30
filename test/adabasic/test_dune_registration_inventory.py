@@ -12,6 +12,11 @@ Re-pinned 2026-10-15 (CR-0002): the adabasic_a2_properties_paths.ml rule and the
 test_a2_properties stanza, after the parser input moved to test/adabasic/fixtures/.
 Re-pinned 2026-10-26 (cost-exp run 4): the test_fc0304_exact_bindings stanza gains
 the unix library; its new verdict-matrix test evaluates with pluc (Unix.environment).
+Re-pinned 2026-11-25 (lane 99 r32 B3): the test_m31_surface_split_census pin is
+dropped — r19 (a49182fa2) deleted the narrowing/record/datum-binds lowering and
+legs compilers with the test that pinned their artifact, as ADDENDUM 12(7)
+authorizes (older-route code deleted with its route; behavioural tests go with
+their route). The deletion census for that removal is test_r19_deletion_census.
 """
 
 from collections import Counter
@@ -122,7 +127,6 @@ EXPECTED = {
     'ceda41d450b0cbdf0a6f96522fc9a7e07f0303dca13809f318dc3e72906201bd': 'test name test_b05_operand_origins',
     'aabfe16f3e5a622bdaf009d9b68807ca5689100257c9944189ec97726f892e6f': 'test name test_m29_cost_diagnostics',
     '606126aa0a2b681ba3b76b959af176838f97d28550f0403435be294f49ded010': 'test name test_m30_eval_exit_codes',
-    '3767f1b505306b0552958e5643fe775ac72adc57197036192bea3c5570ac18a2': 'test name test_m31_surface_split_census',
     '3f948842461a85f326eb6c855d5f6356f057865f9ce87f03b3ed31eee3c6a331': 'test name test_menv_precise_codes',
     'b7233dcc461f9b310484b39154999a107ea5a17f2e287567247e0217008707b2': 'test name test_l34_is_map_dim',
     '029ed42b0b18a1782071d9588182c015b7f3b08c238840bcca8e45a83f273a75': 'test name test_l35_source_map_honesty',

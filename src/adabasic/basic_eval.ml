@@ -677,7 +677,7 @@ let execute ?context declarations function_index (validator : Basic_core.validat
                           let binding =
                             { Basic_core.declared_name = parameter.declared_name;
                               typ = parameter.typ; kind = Basic_core.Parameter;
-                              span = parameter.span }
+                              span = parameter.span; origin = Basic_core.Origin_dynamic }
                           in
                           bind_parameters
                             (String_map.add (key binding.declared_name)

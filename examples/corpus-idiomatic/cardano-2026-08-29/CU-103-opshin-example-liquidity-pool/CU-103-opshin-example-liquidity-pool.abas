@@ -42,7 +42,7 @@
 ' rejects at the DIM, CU-112 mapping); the redeemer isinstance
 ' ladder (:626-643) is the SELECT CASE, with CASE ELSE mirroring the
 ' source's assert False "Unknown redeemer" (:642-643);
-' check_integrity(redeemer) (:617) has no equivalent, and malformed
+' check_integrity(redeemer) (:617) has no equivalent, and malformed (probe ABA-20-recursion.abas)
 ' redeemers reject at the CASE dispatch instead (CU-105 precedent).
 
 ' Fail-closed legs (ABA-22(b)), one REJECT per action: every action
@@ -63,9 +63,10 @@
 ' integrity over the proposal, union dispatch on its three fields,
 ' and output value/datum continuity (:527-595, with the source's own
 ' dummy winning_tally_result at :203-221). None of this is
-' expressible: there is no loop (ABA-13), no transaction input,
-' output, or mint access, no value or datum comparison, no
-' arithmetic, and no Redeemer field access beyond variant selection
+' expressible: general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry this tally),
+' and there is no transaction input, output, or mint access beyond the sanctioned projections (probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), no value or datum comparison
+' beyond the at-least predicates that spell (probe ABA-20-value-predicate.abas), no integer operators beyond those that spell (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas),
+' and no Redeemer record-field access beyond variant selection (scalar key views spell per probe ABA-08-redeemer-key-view.abas)
 ' (ABA-12, ABA-20). Also unrenderable: the own-input cross-check of
 ' the redeemer's pool_input_index against the purpose's out_ref
 ' (:620-623) and the own-output selection (:625); the SPENDING
@@ -104,7 +105,7 @@ VALIDATOR LiquidityPool
             ' License check plus the fraction-exact deposit and
             ' LP-mint checks (:333-345, :348-437; applied at
             ' :627-632) need input/value/mint/output machinery this
-            ' surface lacks; fail closed rather than mint LP against
+            ' surface lacks; fail closed rather than mint LP against (probe ABA-08-ctx-outputs.abas)
             ' an unverified deposit.
             REJECT "add liquidity cannot be verified"
         CASE RemoveLiquidity

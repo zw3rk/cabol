@@ -6,18 +6,11 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Redeem arm fails closed: the after-fence needs the validity upper bound (LD-A3 names the full interval with no locked spelling, ABA-20) and meetsTarget needs output/value predicates (ABA-20) and target iteration (ABA-13); every Redeem the source accepts is rejected here (ABA-22 rung b).
-- Net acceptance relation: neither weaker nor stronger in general. On deposits whose datum deadline equals the instance deadline the artifact is strictly stronger than the source (every Redeem is rejected; the source's Refund runs are accepted modulo the PosInf/empty-range tick); it is weaker only through the disclosed relocation — a contributor self-declaring an early datum deadline can refund before the instance deadline.
-- Deadline relocated from makeLift EscrowParams into the decoded datum (ABA-24(3)): the depositor now selects it per output, so a self-declared early datum deadline lets a contributor refund before the instance deadline (trust-model change).
-- EscrowParams target list is not carried: it feeds only the inexpressible Redeem legs (CU-154 pattern for parameters feeding gapped legs).
-- Datum widened from the source's bare PaymentPubKeyHash to the record {Contributor, Deadline}; source-shaped deposits reject at the DIM.
-- USES EscrowDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at base 2c2700dcc).
-- PosInf/empty-range validity lower bound: source before-fence accepts, artifact rejects (fail-closed tick; the ledger never emits this class).
-- Off-chain client code (pay/redeem/refund endpoints, payRedeemRefund, UTxO filtering and adjustment, :217-378) has no on-chain counterpart on this surface and is untranslated.
-- Parse route (dune exec adabasic -- parse) not run: the ask forbids running parsers/builds; artifact is accepted-pending-route pending controller verification and queued senior review.
-
-Lane uncertainties for the reviewer: The Refund fence mapping (before (deadline-1) -> Ctx.ValidityStart >= deadline) is derived per-helper from the pinned plutus Interval.hs and is exact on both closed and open finite bounds (unlike the ABA-21 vodka/opshin defaults); the reviewer should confirm that derivation. Style judgment: the Redeem arm could alternatively keep REQUIRE Ctx.ValidityStart < Deadline (a sound necessary consequence of the source fence that bounds nothing) before its fail-closed REJECT, CU-012-style; I followed the CU-017 bare-REJECT pattern and disclosed why no expressible leg bounds the arm. A sibling pascard artifact appeared in the same unit directory mid-session; per-unit reconciliation is controller-owned.
-
+- RECORDED GAP (lane 99 r30 B3): the source datum is the bare contributor payment key hash (DatumType Escrow = PaymentPubKeyHash, Escrow.hs:180) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Contributor AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 2-field relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every bare-key datum the source accepts. (probe ABA-03-bare-datum.abas)
+- Redeem stays fail-closed (unreached): the after-fence direction (validity END strictly before deadline) compiles on the locked surface (probe ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd < Deadline`); meetsTarget still needs output/value decomposition plus target iteration — none sanctioned (ABA-13/20/22 rung b) — so the arm stays unspellable for its output/oracle legs, not for the fence.
+- The r29 Refund fence and signer legs are kept as the unreached policy attempt; what the arm owes (the EscrowParams instance deadline) is stated in comments. No acceptance is claimed: this unit ships no artifact.
+- EscrowParams target list is not carried: it feeds only the inexpressible Redeem legs. (probe ABA-13-foreach.abas)
+- Off-chain client code (pay/redeem/refund endpoints, payRedeemRefund, UTxO filtering and adjustment, Escrow.hs:217-378) stays off-chain here and is untranslated.
 ## cabol
 
 - ScriptTarget datum-hash equality (Escrow.hs:199-204) is inexpressible - no shipped probe reads an output datum hash; the arm fails closed (keyed REJECT) after the singleton-output and value prefix, so a source instance containing a script target can never redeem on this surface (net relation: strictly stronger there, stated in the banner).

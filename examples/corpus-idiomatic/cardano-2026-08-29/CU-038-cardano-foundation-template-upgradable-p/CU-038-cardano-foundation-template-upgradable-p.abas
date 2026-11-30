@@ -36,7 +36,7 @@
 ' inline-datum requirement, value preservation, and the
 ' logic-invocation withdrawal are all unsanctioned (ABA-20 gaps);
 ' and no redeemer payload binding exists beyond bare SELECT CASE,
-' so Upgrade's newLogicHash (:31) cannot be read back either.
+' so Upgrade's newLogicHash (:31) cannot be read back either (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, field reads do not).
 '
 ' Call: its authorization root is the withdrawal ceremony itself --
 ' forced script composition -- not a signature, so no conjunct of
@@ -99,7 +99,7 @@ VALIDATOR Proxy
             ' Owner) (:88), then the continuation output preserves
             ' the value (:71-74) and carries the new logic hash
             ' with the owner unchanged (:91-92). The value and
-            ' continuation-datum legs are inexpressible, and
+            ' continuation-datum legs are inexpressible, and (probe ABA-08-ctx-outputs.abas)
             ' accepting on the signature alone would let the owner
             ' sweep the proxy, so the arm fails closed (ABA-22
             ' rung b).

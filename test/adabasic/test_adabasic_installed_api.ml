@@ -157,7 +157,10 @@ let baseline_interfaces =
     (* Lane 99 r10 (review r9 N1): [canonical_parse_error_outcome] joins
        the interface (shared check/compile parse-error home). Additive
        only; digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "c1dd14201659b838926bf2340be7f9bc");
+    (* Lane 99 r32 B2 (r31 C2 contract route): [compile_contract_parameterized]
+       joins the interface (factory parameter application entry). Additive
+       only — no existing entry changed; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "f7cbca49cab4f534373babf9fb124868");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
@@ -193,7 +196,11 @@ let baseline_interfaces =
     (* Lane 99 r2 item 3 (q2 d1): [nest_paid_legs_admitted] joins the
        interface (shared nest paid-leg admission). Additive only; digest
        re-pinned. *)
-    ("basic_context_residual.mli", "2231b24b5641bb7b04c9a5b267f9fb33");
+    (* Lane 99 r32 B2 (r31 C2 contract route): [parameter_decode] and
+       [parameter_decode_plan] join the interface (per-parameter decode
+       plan shared with the factory routes). Additive only — no existing
+       entry changed; digest re-pinned. *)
+    ("basic_context_residual.mli", "4d103e06a13655682a61a4f328834e1d");
     (* Gap-closure 2026-10-03 lanes V-A + R-A merged: V-A's four value-predicate
        constructors and R-A's match_arm positional binds both extend
        Basic_core.expr; digest re-pinned for the merged interface.
@@ -232,7 +239,10 @@ let baseline_interfaces =
        purpose. *)
     (* Ruling 23, 2026-10-14: Transaction_outputs.max_outputs is a
        Z.t option. Omitted UP TO is None. Digest re-pinned. *)
-    ("basic_core.mli", "e399cd9b23384b80950c4e81d7bb527f");
+    (* Lane 99 r18 (ADDENDUM 12(8)): binding gains the txid-slot origin
+       and function_signature the return origin (lowering ignores both).
+       Additive only; digest re-pinned on purpose. *)
+    ("basic_core.mli", "fd653a7951f410903df7bdff0c699699");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     (* Lane 50 round 2 (R2): the FC01 vesting envelope predicate
        exact_envelope joins the interface for the plain-compile
@@ -317,6 +327,7 @@ module Formatter = A.Syntax_format
 module Canonical_cli = A.Adabasic_canonical_cli
 module Contract_install = A.Adabasic_contract_install
 module Ir = A.Basic_ir
+module Surface = A.Surface
 
 let () =
   ignore Check.error_to_string;
@@ -329,7 +340,20 @@ let () =
   ignore Formatter.format;
   ignore Canonical_cli.route_source;
   ignore Contract_install.install;
-  ignore (Ir.compile_program (Ir.require_positive ~name:"installed-api" ~x:1));
+  ignore (Ir.require_positive ~name:"installed-api" ~x:1);
+  (* Lane 99 r22 (B1, ruling option (a)): Basic_ir.compile_program is deleted
+     with the retired route. The supported facade still compiles the forward
+     CONTRACT surface through Surface.parse_and_compile. *)
+  (match
+     (Surface.parse_and_compile
+        "CONTRACT InstalledApi\nTARGET Cardano.PlutusV3\nVALIDATOR Only \
+         SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n")
+       .Cabol_backend.Compile.artifacts
+   with
+  | Some _ -> ()
+  | None ->
+      print_endline "installed-api: forward CONTRACT produced no artifact";
+      exit 1);
   print_endline A.language_id
 |}
   in
@@ -524,36 +548,35 @@ let private_units =
     "Syntax_expression_parser"; "Syntax_for_parser"; "Syntax_nongoal";
     "Syntax_validation" ]
 
-let test_compile_program_rejects_unknown_label label _ =
+(* Lane 99 r22 (B1, ruling option (a)): Basic_ir.compile_program is deleted
+   with the retired route — a client naming it (with any label) fails at the
+   OCaml compiler with "Unbound value", so the old unknown-label pins go
+   with the route. *)
+let test_compile_program_is_gone _ =
   let source_text =
-    Printf.sprintf
-      {|
+    {|
 module Ir = Cabol_adabasic.Adabasic.Basic_ir
 let program = Ir.require_positive ~name:"installed-api" ~x:1
-let _ = Ir.compile_program ~%s:(assert false) program
+let _ = Ir.compile_program program
 |}
-      label
   in
-  let executable = Filename.temp_file "adabasic_compile_program_label" ".exe" in
+  let executable = Filename.temp_file "adabasic_compile_program_gone" ".exe" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove executable with Sys_error _ -> ())
     (fun () ->
-      with_source "adabasic_compile_program_label" source_text (fun source ->
+      with_source "adabasic_compile_program_gone" source_text (fun source ->
         let result = compile source executable in
         assert_bool
           (Printf.sprintf
-             "compile_program ~%s unexpectedly compiled\nstdout=%s\nstderr=%s"
-             label result.stdout result.stderr)
+             "deleted compile_program unexpectedly compiled\nstdout=%s\nstderr=%s"
+             result.stdout result.stderr)
           (result.status <> 0);
         assert_bool
           (Printf.sprintf
-             "compile_program ~%s was not rejected as an unknown label\nstdout=%s\nstderr=%s"
-             label result.stdout result.stderr)
-          (contains result.stderr label
-           && (contains result.stderr "this labeled argument"
-               || contains result.stderr "unknown label"
-               || contains result.stderr "The labels"
-               || contains result.stderr "cannot be applied"))))
+             "deleted compile_program was not reported as unbound\nstdout=%s\nstderr=%s"
+             result.stdout result.stderr)
+          (contains result.stderr "Unbound value"
+           && contains result.stderr "compile_program")))
 
 let suite =
   "adabasic-installed-api"
@@ -586,12 +609,8 @@ let suite =
          "Basic_eval_validation is not importable (M33)"
          >:: test_retired_module_is_not_importable "Basic_eval_validation";
          "reg_M33_surface_census" >:: reg_M33_surface_census;
-         "compile_program rejects ~source_files"
-         >:: test_compile_program_rejects_unknown_label "source_files";
-         "compile_program rejects ~name_locs"
-         >:: test_compile_program_rejects_unknown_label "name_locs";
-         "compile_program rejects ~program_loc"
-         >:: test_compile_program_rejects_unknown_label "program_loc";
+         "Basic_ir.compile_program is gone (B1)"
+         >:: test_compile_program_is_gone;
        ]
        @ List.map
            (fun unit_name ->

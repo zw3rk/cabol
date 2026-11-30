@@ -1,0 +1,18 @@
+' Capability probe ABA-08: unsanctioned context projections are absent.
+' Mirror of the sanctioned `REQUIRE Owner IN Ctx.Signers` shape with the
+' unsanctioned TxOutputs projection (Owner bound as a CONST so the
+' refusal is about the field, not the name; the CONST twin is the
+' control and compiles). Must refuse (unknown ScriptContext field);
+' if it ever compiles, every ABA-08 gap claim is false.
+' r32 B7: the previous PARAMETER spelling is withdrawn — its Signers
+' twin refused for falling off the end (no ACCEPT), so the refusal did
+' not isolate the projection.
+CONTRACT Probe08
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.TxOutputs
+    ACCEPT
+END VALIDATOR
+END CONTRACT

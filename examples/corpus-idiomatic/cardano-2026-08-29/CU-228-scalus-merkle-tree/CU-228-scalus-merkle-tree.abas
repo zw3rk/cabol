@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): membership needs blake2b_256, bytestring ops and the merkleUp walk (MerkleTree.scala:30-35); the surface refuses the projection below.
 ' unit-id: CU-228-scalus-merkle-tree
 ' corpus-row: CC-0228
 ' source-repo: scalus3/scalus
@@ -37,27 +38,35 @@
 '   depth parameter is needed (:13-14), and depth D costs D+1
 '   blake2b_256 calls (:16).
 '
-' None of that policy is expressible on this surface. There is no
-' hash builtin spelling -- crypto predicates are pre-lock (ABA-20;
-' the CU-086 record) -- and no byte-string primitive at all: no
-' length read, byte index, slice, or append (the source's
+' None of that policy is expressible on this surface. SHA2_256 spells
+' (probe ABA-20-sha2-ok.abas) but the needed blake2b_256 does not --
+' other crypto predicates are pre-lock (ABA-20; the CU-086 record) --
+' and byte-string length/index/slice/append stay outside the attested CONST boundary
+' (probe ABA-16-const-bytes.abas covers ByteString CONSTs): no length read,
+' byte index, slice, or append (the source's
 ' lengthOfByteString/indexByteString/sliceByteString/
 ' appendByteString, :32,:50-51,:53-54), and no sanctioned
 ' constant-literal spelling exists to carry a root or a sibling
-' (FAM-2, ABA-16). merkleUp is a recursive function: no function
-' form exists (ABA-20) and no loop exists (ABA-13), and the walk's
-' trip count is data-derived -- the proof's own length (:48,:55) --
-' so no constant-bound unrolling spells it either. The mod-33
-' well-formedness gate (:33) needs a bytestring length read and an
-' integer modulus; neither has a locked-surface spelling (the
-' surface attests comparison and membership only -- the fixture's
-' >= and IN -- and equality is unattested in code across the
-' accepted artifacts, the CU-085 record). With hash and walk both
-' unspellable, the root equality (:35) has no computable side.
+' (FAM-2, ABA-16). merkleUp is a recursive function: named
+' non-recursive FUNCTIONs exist (verified compiling on this base)
+' but recursion ([ABAS-E2230]) and loops (ABA-13) do not, and the
+' walk's trip count is data-derived -- the proof's own length
+' (:48,:55) -- so no constant-bound unrolling spells it either.
+' The source's val bindings (:31,:32,:34) inline: LET spells in legacy
+' bodies (probe ABA-20-let-arith.abas) but CONTEXT arms admit only
+' REQUIRE legs ([ABAS-CTX-CORE], pinned by ABA-20-let.abas), so no arm-LET
+' names them ([ABAS-E2101]); they inline. The mod-33
+' well-formedness gate (:33) needs a bytestring length read, which has
+' length reads stay unattested (the integer modulus spells -- MOD, probe
+' ABA-20-int-mod.abas -- but there is no length to feed it; scalar =
+' spells, probe ABA-20-keyhash-eq.abas, but neither side here is
+' computable). With hash and walk both unspellable, the root
+' equality (:35) has no computable side (hash side exceeds the SHA2-only spelling per ABA-20-sha2-ok; walk side needs iteration per ABA-20-recursion).
 '
-' root, element and proof are caller-supplied arguments, not
-' validator parameters: this surface has no parameter construct,
-' and relocating them into a spender-supplied datum would move
+' root, element and proof are caller-supplied per-call arguments, not
+' deploy-time validator parameters (PARAMETERs spell, probe
+' ABA-13-foreach-ok.abas binds three, but these are not instance);
+' relocating them into a spender-supplied datum would move
 ' membership configuration into transaction data -- a trust-model
 ' change (ABA-24) -- so they are recorded, not relocated (the
 ' CU-063/CU-085 posture). No USES module is declared: the library
@@ -66,27 +75,31 @@
 ' CU-085/CU-086/CU-087 posture).
 '
 ' The source's checks are require-based: they fail the transaction
-' when a proof is malformed or membership does not hold. This
-' validator therefore fails closed (ABA-22 rung b) rather than
-' accept a spend whose membership is unproven.
+' when a proof is malformed or membership does not hold. The validator
+' code below is therefore a REJECT record (ABA-22 rung b) rather
+' than an accept of a spend whose membership is unproven.
 '
-' Net acceptance relation: this validator accepts nothing. The
-' source's verifyMembership accepts exactly when the proof length
-' is a multiple of 33 (zero included -- a depth-0 tree whose root
-' must equal blake2b_256(element)) and the interleaved walk over
-' its direction/sibling chunks recomputes the expected root. It is
-' strictly stronger -- accepts strictly fewer transactions -- than
-' any validator embedding the source helpers, and must not be
-' deployed in the source's place.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 99
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM ProofInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, membership still (probe ABA-03-bare-datum.abas)
+' needs blake2b_256, bytestring ops, and the merkleUp walk; the
+' source guard stands. The source's verifyMembership accepts
+' exactly when the proof length is a multiple of 33 and the
+' interleaved walk recomputes the expected root (zero included --
+' a depth-0 tree whose root must equal blake2b_256(element)); no
+' acceptance is claimed here.
 
 CONTRACT FamilyMerkleTree
 TARGET PlutusV3
 
 VALIDATOR VerifyMembership
     SPENDING CONTEXT Ctx
+    DIM ProofInputs AS Integer = Ctx.Inputs
 
     ' The leaf hash, the mod-33 length gate, the interleaved proof
-    ' walk and the root equality have no locked-surface reading;
+' walk (ABA-20-recursion) and the root equality (hash side beyond ABA-20-sha2-ok) have no locked-surface reading;
     ' nothing is authorized without them.
     REJECT "merkle tree membership cannot be verified on this surface"
 END VALIDATOR

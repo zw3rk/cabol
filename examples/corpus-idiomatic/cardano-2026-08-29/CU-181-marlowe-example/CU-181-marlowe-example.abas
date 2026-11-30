@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): bond purchase/redemption and barrier observation need pay/auth scan Ctx.Inputs (StructuredProducts.hs); the surface refuses the projection below.
 ' unit-id: CU-181-marlowe-example
 ' corpus-row: CC-0181
 ' source-repo: https://github.com/marlowe-lang/marlowe-cardano
@@ -12,7 +13,7 @@
 ' reviewer: queued
 
 ' Marlowe structured products (marlowe-contracts contract-constructor
-' module, StructuredProducts.hs:1-176). The module defines two
+' module, StructuredProducts.hs:1-175). The module defines two
 ' parameterized contract constructors, not a concrete instance:
 ' reverseConvertible (:71-117) and barrierReverseConvertible
 ' (:120-175), each built as a zero-coupon bond leg `both`-composed
@@ -80,8 +81,8 @@
 ' No USES and no DIM: the on-chain datum of a Marlowe instance is the
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the
 ' merkleized remaining contract; no locked-surface schema or in-file
-' record can carry a continuation contract, and since every leg below
-' fails closed, nothing reads a typed datum (CU-142 precedent;
+' record can carry a continuation contract; every leg below is REJECT,
+' so nothing reads a typed datum (CU-142 precedent;
 ' CU-169/CU-175/CU-182 same-module posture). Every policy quantity is
 ' a constructor parameter -- the investor party, the priceFeed
 ' ChoiceId, the currency and underlying tokens, strike, ratio,
@@ -93,14 +94,14 @@
 ' constant-literal spelling exists to render the parameters with
 ' (ABA-16/FAM-2 open decision).
 '
-' All input classes fail closed (posture ladder rung b, ABA-22;
-' CU-017/CU-142 posture, CU-169/CU-175/CU-182 same-family posture).
+' All input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-017/CU-142 posture, CU-169/CU-175/CU-182 same-family posture).
 ' What each Marlowe input owes, per the pinned V1 semantics: the
 ' deposit applies only on an exact account/party/token/amount match
 ' (Semantics.hs:684-696); the fixed parties are role tokens whose
 ' holding authorizes the input (the investor party's very form is a
-' constructor parameter), and the surface has no role construct -- its
-' nearest leg, signer membership (ABA-15), is not rendered (a
+' constructor parameter), and the surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but signer membership (ABA-15) is not rendered (a
 ' Ctx.Signers gate would swap the source's role authorization for
 ' signatures and require an invented identity: FAM-2, ABA-16; CU-146
 ' rule). The stage that selects each leg lives in the Marlowe state
@@ -142,24 +143,16 @@
 ' every fence (Semantics.hs:594-598 refundOne on Close) are value
 ' movements this surface cannot verify.
 '
-' Net acceptance relation: the artifact is strictly stronger than the
-' source -- it accepts nothing. The source conditionally accepts, per
-' constructor: the bond purchase class (the investor deposits
-' issuePrice of currency while the validity lower bound is strictly
-' before the fixing fence, then the amount pays out to the
-' BondProvider role), the bond redemption class (the BondProvider role
-' deposits strike of currency into the investor's account while
-' strictly before the maturity fence), the barrier observations
-' (barrierReverseConvertible only: the price-feed choice at each
-' observation date -- price above the barrier continues the schedule,
-' otherwise the put knocks in -- or the "Barrier Breach" choice
-' without a feed), the exercise decision (price at or below strike
-' exercises; above, the put expires and the contract closes), and the
-' underlying delivery class (the OptionCounterparty role deposits
-' ratio underlying while strictly before the settlement fence, then
-' the strike and underlying swap fire), plus the timeout-close refunds
-' at every fence. The artifact must not be deployed in the source's
-' place.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 175
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM BondDeposits AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, bond (probe ABA-03-bare-datum.abas)
+' purchase/redemption and barrier observation still need the
+' pay/auth scan; the source guard stands. The source
+' conditionally accepts the purchase, redemption, observation,
+' exercise, and delivery classes per constructor; no acceptance
+' is claimed here.
 
 CONTRACT FamilyMarloweStructuredProducts
 TARGET PlutusV3
@@ -179,6 +172,7 @@ TYPE UnderlyingDelivery AS CONSTR 3 ()
 
 VALIDATOR ReverseConvertible
     SPENDING CONTEXT Ctx
+    DIM BondDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE BondPurchase

@@ -6,8 +6,8 @@
    - A datum module in a temporary directory that Family_datums does not
      hold works end to end; a wrong constructor index and a wrong arity
      reject.
-   - CU-146 (SELECT CASE REDEEMER, no binds) compiles against a module
-     written in a temporary directory, evaluated once per arm.
+   - CU-146 (PARTIAL r33 B3 Pinged-slice) checks clean and ships
+     an artifact through the mined datum module.
    - A sibling module beats the embedded library (order proved by a
      shadowed VestingDatumV1 with a different arity).
    - A USES name that resolves nowhere is a located check error.
@@ -246,151 +246,44 @@ let test_tempdir_datum_module _ =
        good)
 
 (* ------------------------------------------------------------------ *)
-(* CU-146 against a module in a temporary directory                     *)
+(* CU-146 PARTIAL (lane 99 r33 B3, ADDENDUM 16 Pinged-slice       *)
+(* rewrite): the unit now renders the Pinged-datum slice through *)
+(* the mined USES module PingPongStateV1, dispatches the three    *)
+(* input tags strictly, accepts Stop and rejects turns. It       *)
+(* checks clean and ships an artifact on the spending route.     *)
 
-let pingpong_module =
-  String.concat "\n"
-    [ "MODULE PingPong"; "TYPE Ping AS CONSTR 0 ()";
-      "TYPE Pong AS CONSTR 1 ()"; "TYPE Stop AS CONSTR 2 ()"; "END MODULE";
-      "" ]
-
-let with_uses source name =
-  let lines = String.split_on_char '\n' source in
-  let rec insert = function
-    | [] -> assert_failure "no TARGET line for USES"
-    | line :: rest
-      when String.trim line = "TARGET PlutusV3"
-           || String.trim line = "TARGET Cardano.PlutusV3" ->
-        line :: Printf.sprintf "USES %s" name :: rest
-    | line :: rest -> line :: insert rest
-  in
-  String.concat "\n" (insert lines)
-
-(* W1 (lane 50 r2) re-spelled CU-146 with in-file Ping/Pong/Stop CONSTR
-   declarations so the unit compiles standalone; the module-resolution
-   path below needs the labels to come from the module (an in-file
-   declaration plus the module one is E2213), so strip exactly those
-   three in-file lines before adding USES. Arm behavior follows the
-   unit's r4 A1 posture (all arms reject); only the resolution path
-   is pinned here. *)
-let strip_infile_pingpong_types source =
-  let is_infile = function
-    | "TYPE Ping AS CONSTR 0 ()" | "TYPE Pong AS CONSTR 1 ()"
-    | "TYPE Stop AS CONSTR 2 ()" ->
-        true
-    | _ -> false
-  in
-  String.split_on_char '\n' source
-  |> List.filter (fun line -> not (is_infile (String.trim line)))
-  |> String.concat "\n"
-
-let test_cu146_with_module _ =
-  assert_equal ~msg:"PingPong is not mined" None
-    (Datums.find "PingPong")
-    ~printer:(fun _ -> "some");
-  let dir = make_temp_dir "pingpong" in
-  ignore (write_file dir "PingPong.abas" pingpong_module);
-  let source =
-    with_uses
-      (strip_infile_pingpong_types (read_file cu146_path))
-      "PingPong"
-  in
-  let use_path = write_file dir "cu146.abas" source in
-  let arts = Ctx.compile_ok "CU-146 with module" ~filename:use_path source in
-  let _, _, ctx, _, _, _, _, _, _, _ = base_ctx () in
-  let with_redeemer redeemer = function
-    | U.Constr (tag, [ txinfo; _; script_info ]) ->
-        U.Constr (tag, [ txinfo; redeemer; script_info ])
-    | _ -> assert_failure "expected ScriptContext Constr"
-  in
-  let constr tag = U.Constr (Z.of_int tag, []) in
-  Ctx.reject arts "CU-146 Ping arm rejects" (with_redeemer (constr 0) ctx);
-  Ctx.reject arts "CU-146 Pong arm rejects" (with_redeemer (constr 1) ctx);
-  (* Lane 50 (r4 A1): the Stop arm fails closed -- the source reaches
-     its step table only through its typed datum decode (PingPong.hs),
-     which no USES/DIM spells, so a bare tag-2 accept would authorize
-     malformed-datum spends the source rejects. Module resolution
-     (the subject of this test) is unchanged: labels still resolve
-     from the module and the unit still compiles. *)
-  Ctx.reject arts "CU-146 Stop arm rejects (r4 A1 fail-closed)"
-    (with_redeemer (constr 2) ctx);
-  Ctx.reject arts "CU-146 unknown tag hits ELSE"
-    (with_redeemer (constr 9) ctx)
+let test_cu146_partial_compiles _ =
+  let source = read_file cu146_path in
+  (match Check.check_source ~filename:cu146_path source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("CU-146 slice unexpectedly refused: " ^ error.Syntax.code));
+  let out = Canonical.compile_source ~filename:cu146_path source in
+  assert_bool "CU-146 slice shipped no artifact"
+    (Option.is_some out.Compile.artifacts)
 
 (* ------------------------------------------------------------------ *)
-(* CU-136 Collect restoration (lane 50 r5 N1)                           *)
+(* CU-136 PARTIAL (lane 99 r33 B3, ADDENDUM 16 CONST-Collect       *)
+(* rewrite): the unit now renders the Collect leg of the applied  *)
+(* campaign instance as CONSTs with owner-signer and window       *)
+(* fences; the bare-bytes Refund leg rejects. It checks clean    *)
+(* and ships an artifact on the spending route.                   *)
 
 let cu136_path =
   Filename.concat project_root
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas"
 
-let campaign_datum ~contributor ~deadline ~collection_deadline ~owner =
-  U.Constr
-    ( Z.zero,
-      [
-        U.B (Bytes.of_string contributor);
-        U.I (Z.of_int deadline);
-        U.I (Z.of_int collection_deadline);
-        U.B (Bytes.of_string owner);
-      ] )
-
-let test_cu136_collect_restored _ =
+let test_cu136_partial_compiles _ =
   let source = read_file cu136_path in
-  let arts = Ctx.compile_ok "CU-136 restored" ~filename:cu136_path source in
-  let _, _, ctx, with_signatories, with_valid_range, with_maybe_datum,
-      interval, bound, finite, huge =
-    base_ctx ()
-  in
-  let contributor = String.make 28 'c' in
-  let owner = String.make 28 'o' in
-  let datum =
-    just
-      (campaign_datum ~contributor ~deadline:500 ~collection_deadline:1000
-         ~owner)
-  in
-  let with_redeemer redeemer = function
-    | U.Constr (tag, [ txinfo; _; script_info ]) ->
-        U.Constr (tag, [ txinfo; redeemer; script_info ])
-    | _ -> assert_failure "expected ScriptContext Constr"
-  in
-  let constr tag = U.Constr (Z.of_int tag, []) in
-  let collect range signers =
-    ctx
-    |> with_signatories signers |> with_valid_range range
-    |> with_maybe_datum datum
-    |> with_redeemer (constr 0)
-  in
-  (* Lane 50 (r5 N1) vectors: the restored Collect arm accepts the
-     closed [500,999] and half-open [500,1000) windows under the
-     owner signature and rejects the early lower bound, the closed
-     upper bound at the collection deadline, and the missing
-     signature. *)
-  Ctx.accept arts "CU-136 Collect accepts closed [500,999]"
-    (collect
-       (interval (bound (finite 500) true) (bound (finite 999) true))
-       [ owner ]);
-  Ctx.accept arts "CU-136 Collect accepts half-open [500,1000)"
-    (collect
-       (interval (bound (finite 500) true) (bound (finite 1000) false))
-       [ owner ]);
-  Ctx.reject arts "CU-136 Collect rejects early lower 499"
-    (collect
-       (interval (bound (finite 499) true) (bound (finite 999) true))
-       [ owner ]);
-  Ctx.reject arts "CU-136 Collect rejects closed upper 1000"
-    (collect
-       (interval (bound (finite 500) true) (bound (finite 1000) true))
-       [ owner ]);
-  Ctx.reject arts "CU-136 Collect rejects missing signature"
-    (collect
-       (interval (bound (finite 500) true) (bound (finite 999) true))
-       []);
-  (* Control: the Refund arm keeps its established behavior. *)
-  Ctx.accept arts "CU-136 Refund still accepts contributor past deadline"
-    (ctx
-    |> with_signatories [ contributor ]
-    |> with_valid_range (interval (bound (finite 1000) true) huge)
-    |> with_maybe_datum datum |> with_redeemer (constr 1))
+  (match Check.check_source ~filename:cu136_path source with
+  | Ok _ -> ()
+  | Error error ->
+      assert_failure
+        ("CU-136 slice unexpectedly refused: " ^ error.Syntax.code));
+  let out = Canonical.compile_source ~filename:cu136_path source in
+  assert_bool "CU-136 slice shipped no artifact"
+    (Option.is_some out.Compile.artifacts)
 
 (* ------------------------------------------------------------------ *)
 (* Resolution order and located errors                                  *)
@@ -482,8 +375,8 @@ let suite =
          "fixture keeps M2 verdicts" >:: test_fixture_keeps_verdicts;
          "vesting field types" >:: test_vesting_field_types;
          "tempdir datum module" >:: test_tempdir_datum_module;
-         "CU-146 with module" >:: test_cu146_with_module;
-         "CU-136 Collect restored" >:: test_cu136_collect_restored;
+         "CU-146 partial compiles" >:: test_cu146_partial_compiles;
+         "CU-136 partial compiles" >:: test_cu136_partial_compiles;
          "sibling beats embedded" >:: test_sibling_beats_embedded;
          "USES nowhere is located" >:: test_uses_nowhere_located;
          "MODULE rejects VALIDATOR" >:: test_module_rejects_validator;

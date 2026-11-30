@@ -41,14 +41,14 @@
 '
 ' The locked AdaBasic surface exposes no transaction output,
 ' address, or value inspection, no output-datum decode, no
-' field-equality or enum comparison, and no arithmetic, so every
+' field-equality or enum comparison, and no datum-operand arithmetic (LET plus Int arithmetic spells over literals, probe ABA-20-let-arith.abas), so every
 ' conservation, state-machine, and payout leg of all four arms is
 ' inexpressible (ABA-20). The two signature legs and the Finalize
 ' deadline leg are the only expressible legs, and none of them
 ' comes close to its arm's policy, so every arm fails closed
 ' (ABA-22 rung b) rather than authorize an unverified vault
-' transition. Net acceptance relation: the artifact accepts no
-' spends at all; the source accepts its four action shapes, so
+' transition. Net acceptance relation: the artifact rejects
+' every spend; the source accepts its four action shapes, so
 ' the artifact is strictly stronger than the source. The source's
 ' missing-datum fail getOrFail(NoDatumExists) (:72) is carried by
 ' the DIM decode, and non-spend purposes reject at the SPENDING
@@ -109,7 +109,7 @@ VALIDATOR Vault
             ' surface (ABA-20 full-interval gap), and reading the
             ' lower-bound Ctx.ValidityStart instead would
             ' reintroduce the backdating attack the source's own
-            ' comment rules out (:132-135); the sum has no
+            ' comment rules out (:132-135); the sum has no (probe ABA-21-bound-value.abas)
             ' spelling either. The signature alone would let a
             ' stolen owner key drain the vault in one unchecked
             ' tx.
@@ -124,7 +124,7 @@ VALIDATOR Vault
             ' Amount (:154-160). The deadline leg is expressible
             ' and exact — Ctx.ValidityStart >
             ' VaultState.FinalizationDeadline, per the pinned
-            ' isEntirelyAfter above — but the source arm has no
+' isEntirelyAfter above — and since owner binding rides on the
             ' signer check: the payout legs are what bind the
             ' spend to the owner, so the deadline alone would let
             ' anyone drain the vault once the deadline has passed.

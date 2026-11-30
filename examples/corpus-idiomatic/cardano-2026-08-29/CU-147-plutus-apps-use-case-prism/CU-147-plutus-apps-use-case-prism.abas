@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24) RevokeCredential leg needs mint-field access for the token burn (StateMachine.hs:71-76); the surface refuses the projection below.
 ' unit-id: CU-147-plutus-apps-use-case-prism
 ' corpus-row: CC-0147
 ' source-repo: IntersectMBO/plutus-apps
@@ -10,6 +11,13 @@
 ' date: 2026-09-27
 ' lane: w3-cu-0147-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 116 (`DIM BurnedToken AS Integer = Ctx.Mint`);
+' the mint-field projection named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Prism credential state machine (plutus-apps use case
 ' Prism/StateMachine.hs). The on-chain entry is the state-machine
@@ -35,7 +43,7 @@
 ' pattern). Disclosed trust-model change: the checked parties are
 ' now whoever the spending datum names instead of compile-time
 ' applied constants. The token name/value feed only the
-' inexpressible burn leg below, so they are not carried (CU-154
+' inexpressible burn leg below, so they are not carried (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the burn leg has no mint operand; CU-154
 ' pattern: parameters feeding gapped legs stay out of the datum).
 '
 ' IDState's Active/Revoked constructors carry no payload and have
@@ -59,16 +67,17 @@
 ' would authorize spends that consume the credential with no
 ' continuing script output (funds to a key address), a class the
 ' source rejects. Output and value access are unexposed
-' (ABA-08/ABA-20), so the arm fails closed (ABA-22 rung b,
-' r4 A1), matching the Revoke arm's posture.
+' (ABA-08/ABA-20), so the arm below is an unconditional REJECT
+' (ABA-22 rung b, r4 A1 intended record; the file does not check).
 '
 ' RevokeCredential (:71-76) keeps its one expressible leg -- the
-' credential authority must sign (:73) -- and then fails closed
-' (ABA-22 rung b): the source destroys the token with
+' credential authority must sign (:73) -- and is an unshipped REJECT
+' record (ABA-22 rung b; record only): the source destroys
+' the token with
 ' mustMintValue (inv ucToken) (:74, "-- Destroy the token") and
-' moves to State Revoked with an empty value (:75). Mint-field
-' inspection has no sanctioned spelling here (the CU-092 mint
-' gap; ABA-20) and neither has the continuation output, and
+' moves to State Revoked with an empty value (:75). The continuation output
+' is unspellable here (ABA-08-ctx-outputs.abas), so the burn leg fails closed
+' with or without a mint inspection spelling, and
 ' accepting a revoke without the burn proof would retire the
 ' credential while its token stays live -- an unverified state
 ' transition.
@@ -78,11 +87,14 @@
 ' compile/codec plumbing; neither has an on-chain counterpart on
 ' this surface.
 '
-' Net acceptance relation (revised r4 A1): strictly stronger
-' than the source -- every arm fails closed (ABA-22 rung b).
-' This unit has rejection coverage only (no accept-leg evidence).
+' Net acceptance relation (revised r4 A1; intended record; nothing ships --
+' see the lane-99-r27 note above). The source's PresentCredential arm keeps
+' the credential alive only under a holder signature plus a continuing
+' State Active output, and its RevokeCredential arm additionally burns the
+' token. The arms below are unshipped REJECT records; no accept-leg evidence is claimed.
 ' The holder is datum-named rather than instance-pinned
-' (ABA-24(3)); that relocation is moot under reject-all.
+' (ABA-24(3)); that relocation is moot under the intended reject-all
+' record.
 '
 ' Schema note: USES IDStateV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at
@@ -101,6 +113,7 @@ USES IDStateV1
 
 VALIDATOR Credential
     SPENDING CONTEXT Ctx
+    DIM BurnedToken AS Integer = Ctx.Mint
     ' Decode the credential record once; a missing or malformed
     ' datum rejects here before any policy runs (LD-A3).
     DIM CredentialDatum AS IDState = Ctx.Datum
@@ -113,8 +126,8 @@ VALIDATOR Credential
             ' S5) -- which needs output and value access this
             ' surface does not expose (ABA-08/ABA-20). The
             ' signature alone does not prove the machine
-            ' continues, so the arm fails closed (ABA-22 rung b,
-            ' r4 A1).
+            ' continues, so the arm below is an unconditional REJECT
+            ' (ABA-22 rung b, r4 A1 intended record).
             REJECT "credential continuation cannot be verified"
         CASE RevokeCredential
             ' The credential authority must sign
@@ -122,9 +135,9 @@ VALIDATOR Credential
             REQUIRE CredentialDatum.AuthorityAddress IN Ctx.Signers
             ' The source's revoke also burns the credential token
             ' and parks the machine at Revoked
-            ' (StateMachine.hs:74-75); mint inspection and the
-            ' continuation output have no sanctioned spelling here,
-            ' so the arm fails closed after the signature gate.
+            ' (StateMachine.hs:74-75, ABA-08-ctx-outputs.abas); the continuation output
+            ' has no sanctioned spelling on this surface (ABA-08-ctx-outputs.abas), so the
+            ' REJECT below stands after the signature gate (intended record; the file does not check).
             REJECT "credential token burn cannot be verified"
         CASE ELSE
             ' Any other redeemer shape fails the source's IDAction

@@ -11,7 +11,7 @@
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: contract: FamilyVesting | target: PlutusV3 | validators: 1 | validator 1: Vesting (purpose: SPENDING, body items: 2)
+- diagnostic: contract: VestingSlice | target: PlutusV3 | validators: 1 | validator 1: Spend (purpose: SPENDING, body items: 2)
 
 ## cabol
 

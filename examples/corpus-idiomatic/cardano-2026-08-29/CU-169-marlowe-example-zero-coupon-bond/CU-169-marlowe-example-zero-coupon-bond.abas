@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): 50/53 ADA role deposits before T1/T2 need role-auth + exact-match + payouts (zero-coupon-bond.yaml; Semantics.hs:684-694); the surface refuses the projection below.
 ' unit-id: CU-169-marlowe-example-zero-coupon-bond
 ' corpus-row: CC-0169
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -10,6 +11,13 @@
 ' date: 2026-09-30
 ' lane: w6-cu-0169-adabasic
 ' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 122 (`DIM BondInputs AS Integer = Ctx.Inputs`);
+' the role-deposit and payout input/output legs named there are unspellable
+' per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
 
 ' Marlowe zero-coupon bond (marlowe-cli inline role-based CLI test,
 ' testName "Zero-Coupon Bond", zero-coupon-bond.yaml:1). The YAML embeds
@@ -51,18 +59,20 @@
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the
 ' merkleized remaining contract; no locked-surface schema or in-file
 ' record can carry a continuation contract, and since every leg below
-' fails closed, nothing reads a typed datum (CU-142 precedent). The
+' is an unshipped REJECT record (record only), nothing reads a typed
+' datum (CU-142 precedent). The
 ' four policy constants (principal 50000000, repayment add 50000000
 ' and 3000000, timeouts 1929587625000 and 1961123625000) therefore stay
 ' source literals documented here instead of relocating into a datum
 ' (ABA-24(3) not triggered: no leg reads a datum).
 '
-' Both input classes fail closed (posture ladder rung b, ABA-22;
-' CU-017/CU-142 posture, CU-212 accept arm). What each Marlowe input
+' Both input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-017/CU-142 posture, CU-212 accept arm; record only --
+' nothing ships, see the lane-99-r27 note above). What each Marlowe input
 ' owes, per the pinned V1 semantics: the deposit applies only on an
 ' exact account/party/token/amount match (Semantics.hs:684-694); the
 ' party is a role token whose holding authorizes the input, and this
-' surface has no role construct -- its nearest leg, signer membership
+' surface leaves role-token holdings unreadable (probe ABA-20-value-predicate.abas) -- its nearest leg, signer membership
 ' (ABA-15), is not rendered here; the pay moves value out of the
 ' account to a role payout (Semantics.hs:599-616, giveMoney :576-581),
 ' which needs output/value access the surface does not expose (ABA-08,
@@ -86,8 +96,8 @@
 ' timeout-close refunds (Semantics.hs:594-598 refundOne on Close),
 ' which are value movements this surface cannot verify.
 '
-' Net acceptance relation: the artifact is strictly stronger than the
-' source -- it accepts nothing. The source accepts the lend class (the
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts the lend class (the
 ' lender role deposits 50 ADA while the validity lower bound is
 ' strictly before 1929587625000), the repay class (the borrower role
 ' deposits 53 ADA while strictly before 1961123625000), and the
@@ -109,6 +119,7 @@ TYPE Repay AS CONSTR 1 ()
 
 VALIDATOR ZeroCouponBond
     SPENDING CONTEXT Ctx
+    DIM BondInputs AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Lend
@@ -116,8 +127,8 @@ VALIDATOR ZeroCouponBond
             ' :35-43). The source owes this arm: the deposit applies
             ' on an exact account/party/token/amount match of 50 ADA
             ' by role LenderRoleToken (Semantics.hs:684-694); role
-            ' holding authorizes it, with no role construct or
-            ' renderable signer leg here; the arm must land while the
+            ' holding authorizes it; role-token holdings stay unreadable (probe ABA-20-value-predicate.abas),
+            ' and the signer leg stays unrendered here; the arm must land while the
             ' validity lower bound is strictly before 1929587625000
             ' (:82; Semantics.hs:620-630); the contract then pays the
             ' 50 ADA to the borrower role (:44-53) and advances to

@@ -42,20 +42,22 @@ Lane uncertainties for the reviewer: Parse gate not executed: the ask forbids pa
 
 ## adabasic
 
-- Mint entry unrenderable (ABA-20: only SPENDING CONTEXT sanctioned): mint() (:84-253) with CreateIdentity (:87-116), AddDelegate (:118-171), PublishAttribute (:173-244) and Burn (:246-251) has no artifact.
+- Mint entry unrendered (MINTING CONTEXT validators spell and evaluate on this surface, probe ABA-20-minting-own.abas): mint() (:84-253) with CreateIdentity (:87-116), AddDelegate (:118-171), PublishAttribute (:173-244) and Burn (:246-251) has no artifact in this file.
 - PublishAttribute's delegation window (:204-211) also needs the finite validity upper bound (:208-210); full-interval access has no locked spelling (ABA-20) — doubly inexpressible beyond the purpose gap.
 - Token-name construction "i"/"d"/"a" ++ blake2b_224 (:68-80) needs bytestring concatenation and a crypto builtin — both unattested (ABA-20).
 - TransferOwnership new-owner signature (:285-289) inexpressible: redeemer payload binding beyond LD-A4 constructor selection is unattested (ABA-20).
 - TransferOwnership remaining legs — token lookup (:276-277), output-at-index (:292), own-address (:293-296), returned-token quantity (:298-301), inline new datum (:303-305), datum-reflects-new-owner (:307) — need output/value/iteration access (ABA-13/ABA-20); arm fails closed after the one kept leg (ABA-22 rung b).
-- RevokeDelegate legs — token lookup (:311), reference-input owner scan (:315, :370-384), owner signature (:317-320), exact -1 burn (:323-326) — all inexpressible; REJECT fail-closed.
+- RevokeDelegate legs — token lookup (:311), reference-input owner scan (:315, :370-384), owner signature (:317-320), exact -1 burn (:323-326) — all inexpressible; REJECT fail-closed. (probe ABA-08-ctx-inputs.abas)
 - RevokeAttribute legs (:330, :333, :341-344) same shape as RevokeDelegate; REJECT fail-closed.
 - findTokenWithPrefix (:353-367) and findIdentityOwner (:370-384) need map/list iteration and value access (ABA-13).
 - Three datum shapes share one script address; the single sanctioned typed decode spells IdentityDatum, so delegation-/attribute-datum runs reject at the DIM (instance/trust-model disclosure, CU-012 pattern).
 - USES IdentityDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at this base); DelegationDatum/AttributeDatum exist in comments only.
-- Net acceptance relation: the artifact accepts no spends; the source accepts well-formed owner+new-owner-signed transfers and owner-signed revocations with reference inputs and exact burns — the artifact is strictly stronger (fail-closed).
+- Net acceptance relation: the artifact rejects every spend; the source accepts well-formed owner+new-owner-signed transfers and owner-signed revocations with reference inputs and exact burns — the artifact is strictly stronger (fail-closed).
 - No ABA-21 helper mapping was needed: the rendered spend entry has no validity-range comparison; the source's only fences ride the unrendered mint entry.
 
 Lane uncertainties for the reviewer: purpose: records 'spending' — the rendered entry — while the source is a combined minting+spending DataParameterizedValidator; the mint entry is disclosed as a capability gap (CU-012 precedent for the same repo's combined Scalus validators). DIM-forces-IdentityDatum follows CU-012's multi-datum disclosure; a DIM-less reject-all ladder was considered and rejected because it would drop the datum-presence/shape check the source enforces. The parse route (dune exec adabasic -- parse) was NOT run: the work order forbids parsers/builds; verification is controller-owned, and the A5/A6 accepted-pending-route protocol applies to any locked form the pre-lock route rejects. Reviewer is queued; nothing here is self-accepted.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-014-cardano-foundation-template-decentralize.abas:90:27 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

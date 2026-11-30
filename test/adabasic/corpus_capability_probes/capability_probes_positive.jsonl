@@ -1,0 +1,26 @@
+{"tag": "ABA-20", "probe": "ABA-20-keyhash-eq.abas", "detail": "PaymentKeyHash CONSTs and scalar = over key hashes compile."}
+{"tag": "ABA-16", "probe": "ABA-16-const-bytes.abas", "detail": "ByteString CONST literals (empty and non-empty) and scalar = compile."}
+{"tag": "ABA-20", "probe": "ABA-20-let-arith.abas", "detail": "LET named intermediates + Int arithmetic in a legacy SELECT body compile."}
+{"tag": "ABA-13", "probe": "ABA-13-foreach-ok.abas", "detail": "PARAMETER + bounded FOR EACH output scan (paid-to + SUM) compiles; only general per-output decomposition is missing."}
+{"tag": "ABA-20", "probe": "ABA-20-or-and.abas", "detail": "Boolean OR/AND over signer + datum + ValidityStart legs compile."}
+{"tag": "ABA-20", "probe": "ABA-21-validity-end-fence.abas", "detail": "Ctx.ValidityEnd fence (REQUIRE Ctx.ValidityEnd < bound) compiles; only the mirrored direction is refused."}
+{"tag": "ABA-20", "probe": "ABA-20-value-predicate.abas", "detail": "INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST value predicates compile; only exact per-output pinning is missing."}
+{"tag": "ABA-20", "probe": "ABA-20-sha2-ok.abas", "detail": "SHA2_256_EQ over redeemer preimage + datum digest compiles; only SHA3_256 is missing."}
+{"tag": "ABA-20", "probe": "ABA-20-function-ok.abas", "detail": "Named non-recursive FUNCTION + call compiles; only recursion (E2230) is missing."}
+{"tag": "ABA-20", "probe": "ABA-20-function-ctx.abas", "detail": "FUNCTION taking the ScriptContext as a parameter compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-function-helper.abas", "detail": "Helper FUNCTION over Ctx projections passed as arguments compiles."}
+{"tag": "ABA-03", "probe": "ABA-03-zero-field-datum.abas", "detail": "Zero-field datum decodes: DIM AS pinged = Ctx.Datum through USES PingPongStateV1 compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-minting-own.abas", "detail": "MINTING CONTEXT + MINTS_OWN_* inspection compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-spend-mint-watch.abas", "detail": "Spending-side MINTS_ASSET_EXACTLY with datum operands compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-infile-type.abas", "detail": "In-file TYPE declarations (Coins AS LIST OF Integer MAX 4; LockDatum RECORD) compile; LockDatum feeds WITH DATUM AS."}
+{"tag": "ABA-20", "probe": "ABA-20-int-mod.abas", "detail": "Integer MOD operator compiles."}
+{"tag": "ABA-08", "probe": "ABA-08-redeemer-key-view.abas", "detail": "Scalar redeemer key view elaborates in REQUIRE position (REQUIRE Ctx.Redeemer IN Ctx.Signers); record or indexed access does not elaborate there (fields bind only under match-when)."}
+{"tag": "ABA-20", "probe": "ABA-20-rewarding.abas", "detail": "REWARDING CONTEXT + WITH PAYLOAD + REWARD_PAYS_TO_KEY compiles; only the delegated-policy legs are missing."}
+{"tag": "ABA-16", "probe": "ABA-16-empty-sentinel.abas", "detail": "Datum ByteString field compared against a CONST literal in a REQUIRE leg compiles (DIM plus scalar =)."}
+{"tag": "ABA-20", "probe": "ABA-20-certifying.abas", "detail": "CERTIFYING CONTEXT validator with CONST owner signer leg compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-voting.abas", "detail": "VOTING CONTEXT validator with CONST owner signer leg compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-proposing.abas", "detail": "PROPOSING CONTEXT validator with CONST owner signer leg compiles."}
+{"tag": "ABA-16", "probe": "ABA-16-const-int.abas", "detail": "CONST Integer in a REQUIRE arithmetic leg over a datum Int field compiles and evaluates."}
+{"tag": "ABA-20", "probe": "ABA-20-arith-mul.abas", "detail": "REQUIRE with integer multiplication and equality over a datum Int field compiles and evaluates."}
+{"tag": "ABA-08", "probe": "ABA-08-redeemer-field.abas", "detail": "In-file RECORD and CONSTR types feed WITH DATUM AS and MATCH WHEN AS; the bound redeemer field signs."}
+{"tag": "ABA-21", "probe": "ABA-21-validity-start-fence.abas", "detail": "Lower-bound validity fence (REQUIRE Ctx.ValidityStart > Deadline) compiles and evaluates."}

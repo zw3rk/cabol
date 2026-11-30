@@ -42,8 +42,9 @@
 '   (ABA-08, ABA-13, ABA-20 value predicates).
 ' - Oracle condition (contract.py:82-91): needs reference-input
 '   access, the resolved output's datum, a PublishParams decode (no
-'   USES schema provides it, and in-file type declarations are
-'   pre-lock, ABA-20), and the strict info > limit comparison.
+'   USES schema provides it, and in-file TYPEs cannot feed a DIM per
+'   probe ABA-03-flat-record.abas), and the strict info > limit
+'   comparison.
 ' - Accepting a claim without them would pay out an unverified
 '   claim, so the Claim arm rejects after its expressible legs.
 '

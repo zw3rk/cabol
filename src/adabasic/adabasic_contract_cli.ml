@@ -72,10 +72,9 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
-(* FAM-1 (lane 96): the retirement is armed (see
-   [Residual_sc_surface.retirement_enabled]); the contract route parses
-   only CONTRACT sources as on main, so no narrowing guard is installed
-   here. *)
+(* FAM-1 (lane 99 r19): older-route retirement is unconditional (no
+   switch); the contract route parses only CONTRACT sources as on main,
+   so no narrowing guard is installed here. *)
 
 (* Catalog identity names still select the factory overlay when the caller
    supplies complete factory flags. Incomplete Claim/Cancel/Authorize flags
@@ -676,11 +675,21 @@ let missing_validator_message name found =
         "[ABAS-CLI-CONTRACT-VALIDATOR] source has no %s validator (found %s)"
         name (String.concat ", " names)
 
+(* Lane 99 r32 B4: every [ABAS-CLI-CONTRACT-POLICY] refusal carries the
+   validator's file:line:col (review r31 N2). *)
+let policy_refusal (validator : Core.validator) message =
+  let at = validator.Core.span.Syntax.start in
+  Printf.sprintf "%s:%d:%d: [ABAS-CLI-CONTRACT-POLICY] %s" at.Syntax.filename
+    at.Syntax.line at.Syntax.column message
+
+(* Lane 99 r32 B4: the source-agreement refusal is located like every
+   other [ABAS-CLI-CONTRACT-POLICY] refusal (review r31 N2). *)
 let agree_beneficiary beneficiary (validator : Core.validator) =
   match beneficiary, stated_signer_keyhashes validator with
   | Some cli, (src, _) :: _ when not (Bytes.equal cli src) ->
-      cli_error "ABAS-CLI-CONTRACT-POLICY"
-        "--beneficiary-hex does not match the source CONST/literal signer"
+      Error
+        (policy_refusal validator
+           "--beneficiary-hex does not match the source CONST/literal signer")
   | _ -> Ok ()
 
 let compile_output_file request =
@@ -887,6 +896,189 @@ let resolve_pending_catalog request (validator_name, missing_flag) source =
           cli_error "ABAS-CLI-CONTRACT-MISSING"
             (missing_flag ^ " is required"))
 
+(** Lane 99 r27 N1: contract routes surface language warnings (ABAS-W
+    codes) on success — today exactly the R1/R2 always-accept warning
+    [ABAS-W2406] — exactly as [compile] and [check] do. Backend
+    structural notes stay silent here; a Warning never changes the exit
+    status. *)
+let print_contract_warnings (diags : Diagnostic.t list) =
+  List.iter
+    (fun (d : Diagnostic.t) ->
+      if d.Diagnostic.severity = Diagnostic.Warning
+         && String.length d.Diagnostic.code >= 6
+         && String.sub d.Diagnostic.code 0 6 = "ABAS-W"
+      then prerr_endline (Diagnostic.to_string d))
+    diags
+
+(* Lane 99 r31 C2: bind Source_validator policy flags to a factory
+   (no-CONTEXT) validator's declared PARAMETERs as Plutus Data — the
+   originals' applyCode encoding. Hex flags bind PaymentKeyHash
+   parameters, [--deadline] binds PosixTime, [--minimum] binds Integer
+   or Lovelace, all in declaration order with the flag priority
+   beneficiary, custodian, signer_a, signer_b, signer_c. Returns [None]
+   when no flags are given (the template path, unchanged) and
+   [Some values] on full declaration-order coverage. Anything else is a
+   located refusal — a flag that binds no PARAMETER, an unbound
+   PARAMETER, or a type no flag covers — so no flag is silently ignored.
+   Lane 99 r32 B4: CONTEXT validators and validators with no PARAMETER
+   never reach this mapping either — a given flag there is a located
+   refusal, never a silent template (ADDENDUM 12(1): a silently ignored
+   input compiles something wrong). Every refusal below carries the
+   validator's file:line:col (review r31 N2). *)
+let source_validator_params (named : source_validator_policy)
+    (validator : Core.validator) :
+    ((string * Cabol_uplc.Uplc_ast.data) list option, string) result =
+  let hex_flags =
+    [ ("--beneficiary-hex", named.beneficiary);
+      ("--custodian-hex", named.custodian);
+      ("--signer-a-hex", named.signer_a);
+      ("--signer-b-hex", named.signer_b);
+      ("--signer-c-hex", named.signer_c) ]
+  in
+  let given =
+    List.filter_map
+      (fun (flag, is_given) -> if is_given then Some flag else None)
+      ([ ("--deadline", named.deadline <> None);
+         ("--minimum", named.minimum <> None) ]
+      @ List.map (fun (flag, value) -> (flag, value <> None)) hex_flags)
+  in
+  (* CONTEXT and PARAMETER are mutually exclusive on the surface, so a
+     CONTEXT validator always has no PARAMETERs: the CONTEXT refusal is
+     checked first so it names the real reason. *)
+  if given = [] then Ok None
+  else if validator.Core.context <> None then
+    Error
+      (policy_refusal validator
+         (Printf.sprintf
+            "CONTEXT validator %s takes no contract policy flags (%s); the \
+             policy it checks is written in the source"
+            validator.Core.name (String.concat ", " given)))
+  else if validator.Core.parameters = [] then
+    (* Lane 99 r32 B8 (gen1 contract): a key-hex flag that agrees with a
+       stated source signer (source CONST or key literal) is redundant but
+       consistent — the template already bakes that key, so the flag takes
+       effect trivially. Anything else binds nothing: located refusal. *)
+    let stated =
+      List.map fst (stated_signer_keyhashes validator)
+    in
+    let hex_unmatched =
+      List.filter_map
+        (fun (flag, value) ->
+          match value with
+          | None -> None
+          | Some bytes ->
+              if List.exists (Bytes.equal bytes) stated then None
+              else Some flag)
+        hex_flags
+    in
+    let other_given =
+      List.filter_map
+        (fun (flag, is_given) -> if is_given then Some flag else None)
+        [ ("--deadline", named.deadline <> None);
+          ("--minimum", named.minimum <> None) ]
+    in
+    (match hex_unmatched @ other_given with
+    | [] -> Ok None
+    | unmatched ->
+        Error
+          (policy_refusal validator
+             (Printf.sprintf
+                "%s binds no PARAMETER of validator %s, which declares \
+                 none; pass no policy flags for the template"
+                (String.concat ", " unmatched) validator.Core.name)))
+  else
+    let take_hex used =
+      List.find_opt
+        (fun (flag, _) -> not (List.mem flag used))
+        (List.filter_map
+           (fun (flag, value) ->
+             match value with None -> None | Some bytes -> Some (flag, bytes))
+           hex_flags)
+    in
+    let rec bind used acc = function
+      | [] -> Ok (List.rev acc, used)
+      | (binding : Core.binding) :: rest -> (
+          match binding.Core.typ with
+          | Core.PaymentKeyHash -> (
+              match take_hex used with
+              | None ->
+                  Error
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "validator %s declares PARAMETER %s AS \
+                           PaymentKeyHash but no key-hex policy flag \
+                           (--beneficiary-hex, --custodian-hex, \
+                           --signer-a/b/c-hex) is left to bind it"
+                          validator.Core.name binding.Core.declared_name))
+              | Some (flag, bytes) ->
+                  bind (flag :: used)
+                    ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.B bytes)
+                    :: acc)
+                    rest)
+          | Core.PosixTime -> (
+              match named.deadline with
+              | None ->
+                  Error
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "validator %s declares PARAMETER %s AS PosixTime \
+                           but --deadline is not given"
+                          validator.Core.name binding.Core.declared_name))
+              | Some _ when List.mem "--deadline" used ->
+                  Error
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "--deadline is already bound and cannot also bind \
+                           PARAMETER %s of validator %s"
+                          binding.Core.declared_name validator.Core.name))
+              | Some z ->
+                  bind ("--deadline" :: used)
+                    ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.I z)
+                    :: acc)
+                    rest)
+          | Core.Integer | Core.Lovelace -> (
+              match named.minimum with
+              | None ->
+                  Error
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "validator %s declares PARAMETER %s AS %s but \
+                           --minimum is not given"
+                          validator.Core.name binding.Core.declared_name
+                          (if binding.Core.typ = Core.Integer then "Integer"
+                           else "Lovelace")))
+              | Some _ when List.mem "--minimum" used ->
+                  Error
+                    (policy_refusal validator
+                       (Printf.sprintf
+                          "--minimum is already bound and cannot also bind \
+                           PARAMETER %s of validator %s"
+                          binding.Core.declared_name validator.Core.name))
+              | Some z ->
+                  bind ("--minimum" :: used)
+                    ((binding.Core.declared_name, Cabol_uplc.Uplc_ast.I z)
+                    :: acc)
+                    rest)
+          | _ ->
+              Error
+                (policy_refusal validator
+                   (Printf.sprintf
+                      "validator %s declares PARAMETER %s of a type no \
+                       contract policy flag binds; pass no flags for the \
+                       template"
+                      validator.Core.name binding.Core.declared_name)))
+    in
+    match bind [] [] validator.Core.parameters with
+    | Error _ as failure -> failure
+    | Ok (values, used) -> (
+        match List.find_opt (fun flag -> not (List.mem flag used)) given with
+        | Some flag ->
+            Error
+              (policy_refusal validator
+                 (Printf.sprintf "%s binds no PARAMETER of validator %s" flag
+                    validator.Core.name))
+        | None -> Ok (Some values))
+
 let prepare_source_validator ?requested_optimization request named source =
   match Canonical.check_source ~skip_single_validator_rule:true ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
@@ -899,29 +1091,46 @@ let prepare_source_validator ?requested_optimization request named source =
                   (fun (validator : Core.validator) -> validator.name)
                   contract.validators))
       | Some selected -> (
+          let artifacts_of (outcome : Cabol_backend.Compile.compile_outcome) =
+            match outcome.artifacts with
+            | Some artifacts
+              when not (Diagnostic.has_error outcome.diagnostics) ->
+                print_contract_warnings outcome.diagnostics;
+                Ok
+                  (Prepared_source
+                     (request, selected.name, artifacts, source))
+            | _ ->
+                Error
+                  (let text =
+                     String.concat "\n"
+                       (List.map Diagnostic.to_string outcome.diagnostics)
+                   in
+                   if text = "" then
+                     "adabasic compile-contract: source validator did not \
+                      compile"
+                   else text)
+          in
           match agree_beneficiary named.beneficiary selected with
           | Error message -> Error message
           | Ok () -> (
-              let outcome =
-                Canonical.compile_source_for_output_with ?requested_optimization
-                  ~output_file:(compile_output_file request)
-                  ~filename:request.contract_source source
-              in
-              match outcome.artifacts with
-              | Some artifacts
-                when not (Diagnostic.has_error outcome.diagnostics) ->
-                  Ok
-                    (Prepared_source
-                       (request, selected.name, artifacts, source))
-              | _ ->
-                  Error
-                    (let text =
-                       String.concat "\n"
-                         (List.map Diagnostic.to_string outcome.diagnostics)
-                     in
-                     if text = "" then
-                       "adabasic compile-contract: source validator did not compile"
-                     else text))))
+              match source_validator_params named selected with
+              | Error message -> Error message
+              | Ok None ->
+                  artifacts_of
+                    (Canonical.compile_source_for_output_with
+                       ?requested_optimization
+                       ~output_file:(compile_output_file request)
+                       ~filename:request.contract_source source)
+              | Ok (Some applied) -> (
+                  match
+                    Canonical.compile_contract_parameterized
+                      ?requested_optimization
+                      ~output_file:(compile_output_file request)
+                      ~filename:request.contract_source source contract
+                      selected applied
+                  with
+                  | Error message -> Error message
+                  | Ok outcome -> artifacts_of outcome))))
 
 let prepare_request ?requested_optimization request source =
   match request.policy with
@@ -1063,8 +1272,19 @@ let explain_prepared contract = function
         Arts.string_of_residual_mode
           (Option.value ~default:Arts.Residual artifacts.Arts.residual_mode)
       in
-      explain_checked contract ~validator ~purpose:"Spending"
-        ~residual_mode ~fingerprint:artifacts.Arts.build_fingerprint
+      (* Lane 99 r27 N1: never report a purpose the script does not
+         declare — the old hard-coded "Spending" lied on purpose-free
+         (R1) and purpose-agnostic (R2) validators. *)
+      let purpose =
+        match selected_validator validator contract with
+        | Some selected -> (
+            match selected.Core.purpose with
+            | None -> "NONE"
+            | Some declared -> Basic_core.purpose_name declared)
+        | None -> "UNKNOWN"
+      in
+      explain_checked contract ~validator ~purpose ~residual_mode
+        ~fingerprint:artifacts.Arts.build_fingerprint
         ~policy_identity:"source" ~source_filename:request.contract_source
         ~source_content:source
 

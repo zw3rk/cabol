@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend/mint coupling needs tx.mint + redeemer-pair lookup (tx-level-minter.ak:20-36); the surface refuses the projection below.
 ' unit-id: CU-084-transaction-level-minting
 ' corpus-row: CC-0084
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -16,6 +17,7 @@ TARGET PlutusV3
 
 VALIDATOR ValidateMint
     SPENDING CONTEXT Ctx
+    DIM MintedPolicyTokens AS Integer = Ctx.Mint
 
     ' Transaction-level minting pattern (Anastasia Labs
     ' aiken-design-patterns). The source is a library, not a validator: it
@@ -37,18 +39,31 @@ VALIDATOR ValidateMint
     '
     ' None of that policy is expressible on this surface. There is no mint
     ' field access, no redeemers list or indexed pair lookup, no
-    ' script-purpose value or equality test, no spelling for the script's
-    ' own policy id, and no dict/asset token projection. Functions and
-    ' higher-order callbacks do not exist, so the arbitrary mint logic the
+    ' script-purpose value or equality test (probe ABA-20-minting-own.abas), no spelling for the script's
+    ' own policy id, and no dict/asset token projection. Higher-order
+    ' callbacks do not exist (named FUNCTIONs do, probe
+    ' ABA-20-function-ok.abas, but none take per-policy logic), so the
+    ' arbitrary mint logic the
     ' pattern delegates to cannot be represented. The minting half of the
-    ' coupling has no boundary either: only SPENDING CONTEXT is sanctioned,
-    ' so the mint policy endpoint itself cannot be written here. The source
+    ' coupling has no boundary either (probe ABA-20-minting-own.abas; a MINTING CONTEXT endpoint spells, but the coupled dispatch has no boundary):
+    ' (probe ABA-20-minting-own.abas compiles MINTING CONTEXT with
+    ' MINTS_OWN_* inspection), but the pattern's mint half needs arbitrary
+    ' per-policy callback logic, which no endpoint shape carries, so the
+    ' mint policy endpoint itself cannot be written here (probe ABA-20-minting-own.abas pins the spelled MINTING boundary, but the arbitrary per-policy logic it needs has none).
+    ' The source
     ' carries no datum schema, and the pattern is datum-agnostic.
     '
     ' The source's spend-side checks are expect-based: they fail the
-    ' transaction when the spend/mint coupling does not hold. This
-    ' validator therefore fails closed rather than accept a spend whose
-    ' mint-coupling proof is owed.
+    ' transaction when the spend/mint coupling does not hold (recorded
+    ' source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 20. Needs
+    ' source guard per line-1 comment: the spend/mint coupling via
+    ' tx.mint and redeemer-pair lookup remains unproven here, so no spend
+    ' is authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
     REJECT "spend-mint coupling cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

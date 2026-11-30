@@ -31,7 +31,7 @@ Captured at `2026-08-11T14:45:34Z` from base `204b14f5db67f9f075e0f4434b79fdc6c2
 | Language | Primary sources | Supplemental family sources | Total sources | Top-level sources | Public example target |
 |---|---:|---:|---:|---:|---|
 | PasCard | 48 | 12 | 60 | 7 | `make examples-pascard` |
-| AdaBasic | 18 | 13 | 31 | 3 | `make examples-adabasic` |
+| AdaBasic | 24 | 13 | 37 | 9 | `make examples-adabasic` |
 | CardaLog | 17 | 15 | 32 | 6 | `make examples-cardalog` |
 | Karda | 9 | 13 | 22 | 5 | `make examples-karda` |
 

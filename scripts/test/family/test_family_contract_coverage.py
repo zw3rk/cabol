@@ -59,7 +59,37 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=153", result.stdout)
+        self.assertIn("inventory=159", result.stdout)
+
+    def test_source_ids_are_stable(self):
+        # B1 (lane-99 r33): census source ids are assigned once and never
+        # renumbered. The committed map is the authority; the manifest must
+        # agree with it row for row, and the cross-language oracle ids pinned
+        # by test/karda/test_enrolled_bounds_purpose.ml must keep resolving
+        # to the same enrolled paths.
+        import json as _json
+        id_map = _json.loads(law.SOURCE_ID_MAP.read_text())
+        manifest = law.load_manifest()
+        rows = manifest["source_rows"]
+        self.assertEqual(len(rows), len(id_map))
+        for row in rows:
+            self.assertEqual(id_map[row[1]], row[0])
+        self.assertEqual(
+            {row[0] for row in rows}, set(id_map.values()))
+        oracle = {
+            "source-038": "examples/family/contracts/FC00-always-accept/karda/port.karda",
+            "source-047": "examples/family/contracts/FC01-vesting/karda/claim.karda",
+            "source-048": "examples/family/contracts/FC01-vesting/karda/port.karda",
+            "source-049": "examples/family/contracts/FC01-vesting/karda/refund.karda",
+            "source-056": "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+            "source-061": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+            "source-066": "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
+            "source-077": "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+            "source-088": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+            "source-094": "examples/family/contracts/FC07-gift-simple/karda/port.karda",
+        }
+        for sid, path in oracle.items():
+            self.assertEqual(id_map[path], sid)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -408,22 +438,22 @@ class CensusTests(unittest.TestCase):
         self.assertNotIn("vector_rows", manifest)
         self.assertLess(len(law.MANIFEST.read_bytes()), 180000)
         # The census grows by about 16 lines for each source row in this
-        # one-value-per-line layout. It currently owns 153 source rows. The guard is
+        # one-value-per-line layout. It currently owns 159 source rows. The guard is
         # here to stop the census bloating, not to freeze legitimate corpus
         # growth, so it tracks the corpus with margin rather than being removed.
-        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3700)
+        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3800)
 
     def test_inventory_attacks(self):
         manifest = law.load_manifest()
         tracked = law.tracked_files()
         src = law.source_rows(manifest, tracked)
         live = law.live_inventory_counts(manifest, src)
-        self.assertEqual(live["source_total"], 153)
+        self.assertEqual(live["source_total"], 159)
         self.assertEqual(live["implementation_total"], 40)
         self.assertEqual(live["frontend_by_language"], {
-            "PasCard": 15, "AdaBasic": 14, "Karda": 15, "CardaLog": 15,
+            "PasCard": 15, "AdaBasic": 20, "Karda": 15, "CardaLog": 15,
         })
-        self.assertEqual(live["frontend_total"], 59)
+        self.assertEqual(live["frontend_total"], 65)
         self.assertEqual(live["showcase_by_language"], {
             "PasCard": 45, "AdaBasic": 17, "Karda": 7, "CardaLog": 17,
         })
@@ -431,7 +461,7 @@ class CensusTests(unittest.TestCase):
         stale_cache["inventory_assertion"]["source_total"] = 999
         with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):
             law.check_inventory_assertion(stale_cache, src)
-        self.assertIn("total source rows: 153", law.report_text(stale_cache))
+        self.assertIn("total source rows: 159", law.report_text(stale_cache))
         self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"

@@ -42,16 +42,20 @@ Lane uncertainties for the reviewer: License: this W7 row is a user-ruling promo
 
 ## adabasic
 
-- Source is a library of three functions, not a validator: FUNCTION definitions are unattested on the locked surface (ABA-20); rendered as one SPENDING validator (CU-084/CU-085/CU-087 same-repo posture) - intentional deviation.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 42 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.withdrawals + redeemer-pair lookup per the header.
+- Source is a library of three functions, not a validator: named FUNCTIONs exist, but validate_withdraw* take withdrawals/redeemer structures with no locked-surface spelling (ABA-08, no indexed access); rendered as one SPENDING validator (CU-084/CU-085/CU-087 same-repo posture) - intentional deviation.
 - validate_withdraw's redeemers lookup (list.at + expect Some at withdraw_redeemer_index; utils.ak:23, stake-validator.ak:54-55) inexpressible: no redeemers-list context projection (ABA-08) and no indexed list access.
-- ScriptPurpose equality Withdraw(Script(withdraw_script_hash)) (utils.ak:24, stake-validator.ak:57) inexpressible: no script-purpose value, no Script credential construction, no equality form on the locked surface.
-- validate_withdraw_with_amount's withdrawals lookup and credential equality (:59, :61) inexpressible: no withdrawals context projection, no Credential values.
-- Higher-order withdraw_redeemer_validator callback (:31, :50; applied :38, :63) unrepresented: no functions/closures (ABA-20); the delegated policy is carried in comments only.
+- ScriptPurpose equality Withdraw(Script(withdraw_script_hash)) (utils.ak:24, stake-validator.ak:57) inexpressible: no script-purpose value and no Script credential construction to compare (REWARDING CONTEXT spells per probe ABA-20-rewarding.abas, purpose-value comparison does not)
+(scalar = over key hashes spells, probe ABA-20-keyhash-eq.abas, but there are
+no credential operands on the locked surface).
+- validate_withdraw_with_amount's withdrawals lookup and credential equality (:59, :61) inexpressible: no withdrawals context projection, no Credential values (probe ABA-08-ctx-withdrawals.abas).
+- Higher-order withdraw_redeemer_validator callback (:31, :50; applied :38, :63) unrepresented: no closures/higher-order application (named FUNCTIONs exist but cannot receive logic as arguments); the delegated policy is carried in comments only.
 - validate_withdraw_minimal (:69-77) gets no separate entry; all three helpers collapse into one validator's owed-policy comments (CU-084 precedent for validate_mint_minimal).
-- The withdrawal (staking) endpoint of the trick has no boundary: only SPENDING CONTEXT is sanctioned (ABA-20 non-spending purposes); that leg is also not defined in this source file.
+- The withdrawal (staking) endpoint of the trick has no boundary: WITH Ctx.SCRIPT AS SPENDING is sanctioned, but the purpose-specific branches (withdrawals list, ScriptPurpose values, redeemers list) are inexpressible (ABA-08); that leg is also not defined in this source file.
 - withdraw_script_hash has no spelling: no script-hash constant literal exists (FAM-2 open decision, ABA-16); carried as a documented parameter, never fabricated.
 - No USES/datum module: the source defines no datum schema and is datum-agnostic; a stand-in module would fabricate a construct with no source counterpart (ABA-03), per the same-repo precedent.
-- Posture fail-closed: unconditional REJECT "withdraw-zero coupling cannot be verified on this surface"; net acceptance relation: the artifact accepts nothing - strictly stronger (accepts strictly fewer transactions) than any validator embedding the source helpers; not deployable in the source's place.
+- Recorded gap: unconditional REJECT "withdraw-zero coupling cannot be verified on this surface" sits below the check refusal (unreached; line 42); the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. Nothing here is deployable in the source's place.
 - Parse route (dune exec adabasic -- parse <file>) NOT run by this lane (ask forbids parsers/builds); locked-surface conformance is argued from fixture/authority/precedent forms and route verification is controller-owned (A5/A6).
 
 Lane uncertainties for the reviewer: purpose: the source defines no validator; chose 'spending' from the helpers' own docstring (:19-26) and the repo's only validator usage (spend validator, validators/examples/stake-validator.ak:15-43); the corpus row category is 'Stake validator / withdrawal' and a reviewer may want the withdrawal reading noted (same tension as sibling CU-084). License MIT is recorded verbatim per the work order; this is a user-ruling W7 promotion row and I did not independently check the corpus row's own license field (the upstream repo is MIT; row-level record is controller-owned). Parse route NOT run (ask forbids parsers/builds); accepted-pending-route verification per checklist A5/A6 is controller-owned. A sibling lane's .clog artifact sits in the same unit directory; untouched by this lane (interlock I-6).

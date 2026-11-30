@@ -35,18 +35,20 @@ Lane uncertainties for the reviewer: Parse gate NOT run — lane law reserves pa
 
 ## adabasic
 
-- Purpose gap: dual-purpose source (Minting/Spending dispatch, token_trust.py:16-27); locked surface has only SPENDING CONTEXT (ABA-20), so the Minting arm (own_address(policy_id), pid=policy_id, :17-19) is unrendered.
+- Purpose gap: dual-purpose source (Minting/Spending dispatch, token_trust.py:16-27); MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm, so the Minting arm (own_address(policy_id), pid=policy_id, :17-19) is unrendered.
 - 'Wrong purpose' rejection (:26-27) unspellable: the locked surface pins the purpose at the entry point.
 - Spending-branch own_addr/pid derivation (resolve_spent_utxo -> .address, policy_id_from_address, :24-25) unrendered: no spent-UTxO address projection or address-to-policy-id resolution on the surface (ABA-08).
-- Output loop (:28) unrendered: no loop construct on the locked surface (ABA-13); the entire per-output scan fails closed.
+- Output loop (:28) unrendered: general per-output iteration refuses (probe ABA-13-foreach.abas) while the bounded paid-to+SUM scan spells (probe ABA-13-foreach-ok.abas) but cannot carry the trust check; the entire per-output scan fails closed.
 - Trusted-token custody check (:32-33; TOKENNAME=b"trusted" :12) unrendered: no value lookup by policy id/token name, no address equality, no bytestring-literal spelling (ABA-16/FAM-2 open decision).
-- Output-datum requirement and resolution (:36-45) unrendered: no output access, no SomeOutputDatumHash/SomeOutputDatum/none discrimination, no datum-hash map lookup with Nothing() default.
+- Output-datum requirement and resolution (:36-45) unrendered: no output access, no SomeOutputDatumHash/SomeOutputDatum/none discrimination, no datum-hash map lookup with Nothing() default. (probe ABA-08-ctx-outputs.abas)
 - Output-datum signer authorization (:46-48) unrendered: Boolean OR unattested on the locked surface, no mint-map keys projection (PubKeyHash compared against mint policy ids is a gap).
 - USES RegistrationDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at base 2c2700dcc) -- same disclosure as CU-105.
 - Posture: fail-closed REJECT after the expressible signer REQUIRE (ABA-22(b)); net acceptance relation strictly stronger -- accepts nothing where the source accepts compliant spends; must not be deployed in the source's place.
 - Faithfulness note (not a deviation): datum fields subject and metadata are carried in the schema shape but never read, matching the source, which never reads them.
 
 Lane uncertainties for the reviewer: Parse route not run: the ask forbids parsers/builds, so verification is controller-owned; per the style guide the locked surface is accepted-pending-route at the campaign base anyway (the route rejects the locked fixture itself). Posture: REQUIRE-then-unconditional-REJECT combines CU-105's mixed posture (expressible leg rendered, failing leg rejected) with CU-017/CU-113's accept-nothing pattern; reviewer should confirm this beats pure reject-all under ABA-22 -- I judged the signer leg expressible, so rung (a) applies to it and rung (b) to the output scan. Purpose-header spelling 'spending/minting (dual-purpose; rendered as spending)' mirrors CU-113's accepted form. The note that an unresolvable datum hash defaults to Nothing() is read from source :39-41; that treating Nothing() as a Registration then fails is inferred from opshin typing, not executed (corpus code never executed).
+
+- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-116-muesliswap-on-chain-token-verification.abas:32:25 (ledger diagnostic; r29 B4 record).
 
 ## karda
 

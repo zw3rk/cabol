@@ -385,11 +385,12 @@
    "language_version": "0.0.0",
    "source_discovery": {
     "extension": ".abas",
-    "recursive_count": 18,
-    "public_top_level_count": 3,
+    "recursive_count": 24,
+    "public_top_level_count": 9,
     "make_target": "examples-adabasic",
     "human_sources": [
      "examples/adabasic/always_accept.abas",
+     "examples/adabasic/certifying_credential.abas",
      "examples/adabasic/identity/multisig_fc03.abas",
      "examples/adabasic/identity/recovery_vault_fc05.abas",
      "examples/adabasic/identity/vesting_fc01.abas",
@@ -405,11 +406,16 @@
      "examples/adabasic/legacy/vault_host_fold.abas",
      "examples/adabasic/legacy/vault_s3_cancel.abas",
      "examples/adabasic/legacy/vault_s3_residual_sc.abas",
+     "examples/adabasic/mint_once.abas",
+     "examples/adabasic/proposing_deposit.abas",
+     "examples/adabasic/rewarding_credential.abas",
      "examples/adabasic/shared_signer.abas",
-     "examples/adabasic/shared_valid_from.abas"
+     "examples/adabasic/shared_valid_from.abas",
+     "examples/adabasic/spending_signer.abas",
+     "examples/adabasic/voting_credential.abas"
     ],
     "supplemental_family_count": 13,
-    "total_language_source_count": 31,
+    "total_language_source_count": 37,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
      "examples/family/contracts/FC01-vesting/adabasic/claim.abas",

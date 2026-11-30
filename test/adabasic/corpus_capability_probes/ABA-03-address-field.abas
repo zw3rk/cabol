@@ -1,0 +1,18 @@
+' Capability probe ABA-03/address (lane 99 r33 B3): an Address-typed
+' datum field has no spelling on the locked surface. Mirror of the
+' attested zero-field record shape with the field typed Address, so
+' every other leg is valid and the only refusal is the Address type.
+' Must refuse; if it ever compiles, every no-Address-field gap claim
+' is false.
+CONTRACT ProbeAddress
+TARGET PlutusV3
+TYPE D AS RECORD
+  owner AS Address
+END TYPE
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

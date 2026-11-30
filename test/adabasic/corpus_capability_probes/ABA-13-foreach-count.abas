@@ -1,0 +1,20 @@
+' Capability probe ABA-13/foreach-count (lane 99 r34): counting
+' outputs into a non-Lovelace accumulator has no lowering. The live
+' reduction accumulator must have type Lovelace; the bounded
+' paid-to+SUM scan (probe ABA-13-foreach-ok.abas) is the only
+' sanctioned counting shape. Must refuse; if it ever compiles, every
+' list-count gap claim is false.
+CONTRACT Probe13Count
+TARGET PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+DIM Count AS Integer
+FOR EACH Output IN TRANSACTION OUTPUTS
+  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
+    SUM 1 INTO Count
+  END IF
+NEXT Output
+REQUIRE Count >= 1
+ACCEPT
+END VALIDATOR
+END CONTRACT

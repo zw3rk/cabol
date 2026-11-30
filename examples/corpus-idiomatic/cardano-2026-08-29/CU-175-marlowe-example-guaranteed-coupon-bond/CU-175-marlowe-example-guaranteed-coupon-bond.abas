@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): guarantee/fund/coupon/repay stages need deposit scan Ctx.Inputs (coupon-bond-guaranteed.yaml:38-177); the surface refuses the projection below.
 ' unit-id: CU-175-marlowe-example-guaranteed-coupon-bond
 ' corpus-row: CC-0175
 ' source-repo: marlowe-lang/marlowe-cardano
@@ -61,20 +62,20 @@
 ' No USES and no DIM: the on-chain datum of a Marlowe instance is the
 ' Marlowe state -- accounts, bound values, choices, minTime -- plus the
 ' merkleized remaining contract; no locked-surface schema or in-file
-' record can carry a continuation contract, and since every leg below
-' fails closed, nothing reads a typed datum (CU-142 precedent). The
+' record can carry a continuation contract; every leg below is REJECT,
+' so nothing reads a typed datum (CU-142 precedent). The
 ' policy constants (Principal 50000000, Interest 4000000, and the five
 ' fences) therefore stay source literals documented here instead of
 ' relocating into a datum (ABA-24(3) not triggered: no leg reads a
 ' datum).
 '
-' All four input classes fail closed (posture ladder rung b, ABA-22;
-' CU-017/CU-142 posture, CU-212 accept arm). What each Marlowe input
+' All four input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-017/CU-142 posture, CU-212 accept arm). What each Marlowe input
 ' owes, per the pinned V1 semantics: the deposit applies only on an
 ' exact account/party/token/amount match (Semantics.hs:684-696); every
 ' party in this contract is a role token whose holding authorizes the
-' input, and the surface has no role construct -- its nearest leg,
-' signer membership (ABA-15), is not rendered: a Ctx.Signers gate would
+' input, and the surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but signer membership (ABA-15) is not rendered: a Ctx.Signers gate would
 ' swap the source's role authorization for signatures and require an
 ' invented identity (FAM-2, ABA-16; CU-146 rule). The stage that
 ' selects each leg lives in the Marlowe state (accounts and the
@@ -102,7 +103,7 @@
 ' posture). The redeemer's list-and-merkleization wrapper (MarloweInput
 ' with MarloweTxInput = Input InputContent | MerkleizedTxInput
 ' InputContent BuiltinByteString, marlowe/src/Language/Marlowe/Scripts/
-' Types.hs:85-90) has no spelling here; the arms below discriminate the
+' Types.hs:85-90, beyond the scalar key view (ABA-08-redeemer-key-view.abas)) has no spelling here; the arms below discriminate the
 ' InputContent algebra (Semantics/Types.hs:338-341), the level the
 ' contract's own case arms match.
 '
@@ -119,22 +120,19 @@
 ' the timeout-close refunds (:152-157, :175-177; Semantics.hs:594-598
 ' refundOne on Close) are value movements this surface cannot verify.
 '
-' Net acceptance relation: the artifact is strictly stronger than the
-' source -- it accepts nothing. The source conditionally accepts the
-' guarantee class (the guarantor role deposits 62000000 into the
-' lender's account while the validity lower bound is strictly before
-' 1929587625000), the funding class (the lender role deposits 50000000
-' into the borrower's account while strictly before 1961123625000), the
-' coupon class (the borrower role deposits 4000000 into the lender's
-' account while strictly before 1992659625000, then again while
-' strictly before 2024195625000), and the repayment class (the borrower
-' role deposits 54000000 while strictly before 2055731625000), each
-' followed by its stage's account payout, plus the timeout continuations
-' -- the guarantee refund (:158-175) and the closes (:152-157,
-' :175-177). The off-chain lifecycle around the contract (wallet
-' creation, mint, prepare/autorun, balance checks, withdrawals,
-' coupon-bond-guaranteed.yaml:3-343) is driver and test content with no
-' on-chain counterpart on this surface.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 152
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM CouponDeposits AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, the (probe ABA-03-bare-datum.abas)
+' guarantee/fund/coupon/repay stages still need the deposit scan;
+' the source guard stands. The source conditionally accepts the
+' five deposit classes in their live windows plus the timeout
+' continuations; no acceptance is claimed here. The off-chain
+' lifecycle around the contract (wallet creation, mint,
+' prepare/autorun, balance checks, withdrawals,
+' coupon-bond-guaranteed.yaml:3-343) is driver and test content
+' with no on-chain counterpart on this surface.
 
 CONTRACT FamilyMarloweGuaranteedCouponBond
 TARGET PlutusV3
@@ -151,6 +149,7 @@ TYPE Repay AS CONSTR 3 ()
 
 VALIDATOR GuaranteedCouponBond
     SPENDING CONTEXT Ctx
+    DIM CouponDeposits AS Integer = Ctx.Inputs
 
     SELECT CASE REDEEMER
         CASE Guarantee

@@ -82,23 +82,36 @@
 ' decode and bare redeemer constructor selection. None of the policy
 ' is expressible on this surface: no transaction input, output,
 ' value or tx-datums access, no address or payment-credential
-' inspection, no quantity lookup or lovelace arithmetic for the oil
+' inspection, no per-output quantity lookup (asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) and Int
+' arithmetic spell, probes ABA-20-value-predicate.abas and
+' ABA-20-let-arith.abas, but not exact per-output pins) for the oil
 ' and fee legs, no sha3_256 for the share class name, no hash or
-' datum-variant equality (DatumHash/NoDatum), no boolean AND chains,
-' no iteration over the request indices or zip of inputs with
-' outputs, and no functions -- only Ctx.Signers and
-' Ctx.ValidityStart are sanctioned context projections (ABA-08), no
-' loop exists (ABA-13), the gap table is ABA-20. The deadline gate
-' reads the validity END (:57-58, :169); the only time projection is
-' Ctx.ValidityStart, the effective lower bound, and the full
-' interval is named but unspelled (ABA-20) -- comparing the deadline
-' against ValidityStart would swap the bound, so no deadline
-' REQUIRE is written here. Redeemer access is limited to bare SELECT
-' CASE constructor selection, so the request_indices payload cannot
-' be read (ABA-12, ABA-20).
+' datum-variant equality (DatumHash/NoDatum: no such values on the surface;
+' SHA2_256 spells, probe ABA-20-sha2-ok.abas, but not the datum-variant
+' test), no boolean AND chains over readable operands (AND/OR spell, probe
+' ABA-20-or-and.abas, but the conjuncts read iterated inputs/datums), no
+' general iteration over the request indices or zip of inputs with outputs
+' (bounded sanctioned-body scans spell, probe ABA-13-foreach-ok.abas, but
+' not this decomposition), and no helpers over these shapes (named scalar
+' FUNCTIONs spell, probe ABA-20-function-ok.abas). Beyond Ctx.Signers and
+' Ctx.ValidityStart the surface reads datum/redeemer views and fenced
+' bounds (probes ABA-08-redeemer-key-view.abas, ABA-21-validity-end-fence.abas),
+' not the inputs/outputs this policy needs (ABA-08); the gap table is
+' ABA-20. The deadline gate
+' reads the validity END (:57-58, :169); the fence direction spells this
+' gate (REQUIRE Ctx.ValidityEnd < bound, probe
+' ABA-21-validity-end-fence.abas) -- comparing the deadline against
+' ValidityStart would swap the bound, so the fence reads END, not START.
+' No deadline REQUIRE is written here because the arm is fail-closed at
+' dispatch on the input/output/iteration legs above. Scalar redeemer views spell in REQUIRE
+' positions (probe ABA-08-redeemer-key-view.abas) but record payloads do
+' not, so the request_indices payload cannot be read (ABA-12, ABA-20).
 '
-' The four PoolConfig parameters cannot be carried: this surface has
-' no sanctioned constant-literal spelling (ABA-16, FAM-2), and every
+' The four PoolConfig parameters cannot be carried: CONST literals
+' spell (probes ABA-16-const-bytes.abas, ABA-20-keyhash-eq.abas) but
+' baking instance config into them is a trust-model change (ABA-16,
+' FAM-2), and every
 ' consuming leg needs the missing machinery above, so relocating
 ' them into the datum would only distort the datum shape and the
 ' trust model (ABA-24(3), the CU-044/CU-128 posture).
@@ -108,7 +121,9 @@
 ' would authorize unverified fund movement. The ladder keeps the
 ' source's redeemer discrimination.
 '
-' Net relation: this validator accepts nothing -- strictly stronger
+' Net relation (unreached: refuses with [ABAS-E2288] at :149:22, so no
+' artifact ships): as written, the text would accept nothing --
+' strictly stronger
 ' (accepts strictly fewer transactions) than the source, which
 ' accepts a spending execution exactly when the decodes succeed, the
 ' indices are unique, at least one request is processed, and every

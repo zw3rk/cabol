@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): subscription legs need indexed input/output/reference reads, token proofs + installment arithmetic (payment-multi-validator.ak:48-144; validation.ak:223-686); the surface refuses the projection below.
 ' unit-id: CU-062-payment-subscription
 ' corpus-row: CC-0062
 ' source-repo: Anastasia-Labs/payment-subscription
@@ -51,7 +52,7 @@
 ' gap, not a rewrite; this validator is not deployable as the minting
 ' policy's replacement (CU-052, CU-113, CU-142, CU-150 precedent).
 '
-' Each spend leg fails closed (ABA-22 rung b); the policy it owes:
+' Each spend leg ends in REJECT as written (ABA-22 rung b); the policy it owes:
 ' - Extend (validation.ak:223-312): the spent input is this very UTxO
 '   (output-reference equality :241) paying to this policy's own script
 '   credential (:242-243); the service reference input carries the service
@@ -96,42 +97,42 @@
 ' service, account and penalty tokens and of the mint), compares addresses
 ' and script credentials, and reads the mint field; no value, address or
 ' mint predicate is sanctioned (ABA-20). The installments are lists
-' folded, taken, dropped and length-counted with integer arithmetic over
-' fees and interval products; there is no loop, no list algebra and no
-' arithmetic (ABA-13, ABA-20). Each leg decodes other UTxOs' inline data
-' into ServiceDatum / PaymentDatum / PenaltyDatum records; in-file type
-' declarations are pre-lock only (ABA-20) and no schema module resolves at
-' this base, so the artifact has no USES and no DIM, and the
-' Payment-vs-Penalty discrimination that splits the MerchantWithdraw,
-' Unsubscribe and SubscriberWithdraw legs is unobservable because every
-' leg fails closed (CU-142, CU-150 precedent). The redeemer payloads (the
+' folded, taken, dropped and length-counted with integer operators over
+' fees and interval products (integer arithmetic spells per probes ABA-20-let-arith.abas, ABA-20-int-mod.abas); general iteration refuses
+' (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas), and list algebra is unattested (ABA-13, ABA-20). Each leg decodes other UTxOs' inline data
+' into ServiceDatum / PaymentDatum / PenaltyDatum records; in-file TYPE declarations spell
+' (probe ABA-20-infile-type.abas), but no schema module resolves at
+' this base, so as written the artifact declares neither USES nor DIM, and the
+' Payment-vs-Penalty split across MerchantWithdraw/Unsubscribe/
+' SubscriberWithdraw is unobservable because as written every leg ends
+' in REJECT (CU-142, CU-150 precedent). The redeemer payloads (the
 ' indices, counts and interval amounts each constructor carries) are
 ' unreadable beyond the bare CASE labels (ABA-20), so the LD-A4 SELECT
 ' CASE shape is the only redeemed information here.
 '
 ' The two validator parameters service_policy_id and account_policy_id
 ' (:13) do not relocate into a datum (ABA-24(3)): there is no decoded
-' datum position to receive them, no sanctioned constant-literal spelling
+' datum position to receive them; policy-id literal spelling is unattested (ByteString/key-hash CONSTs spell per probes ABA-16-const-bytes.abas, ABA-20-keyhash-eq.abas)
 ' (ABA-16, FAM-2), and every consumer is an inexpressible leg (CU-150
 ' precedent).
 '
 ' The source's catch-all else(_) { fail } (:146-148) rejects every
-' non-mint/non-spend purpose; the SPENDING boundary here likewise rejects
-' any non-spending execution at the boundary (LD-A3). The source carries
+' non-mint/non-spend purpose; as written the SPENDING boundary here
+' ends non-spending executions in REJECT (LD-A3). The source carries
 ' no signer check, so none is added -- a fabricated Ctx.Signers gate would
 ' strengthen the policy (CU-142 precedent). The time fences the source
 ' consumes (upper bound :150; lower bounds validation.ak:424, :551) have
 ' no spellable consumer on this surface, and the full validity interval
 ' remains a recorded gap (ABA-20).
 '
-' Net acceptance relation vs the source: this validator accepts nothing.
-' The source accepts a subscription's life cycle when the indexed
-' inputs/outputs carry the required tokens at the required credentials,
-' the datum arithmetic chains correctly, the time fences hold, and the
-' mint field matches the leg. The artifact is strictly stronger than the
-' source (fail-closed rather than manufacture an accept), and because the
-' rendered boundary is SPENDING it is not deployable as the minting half's
-' replacement at all.
+' Recorded gap: the unit ships no artifact (check refuses at line 152),
+' so nothing is accepted, rejected, or fail-closed by it. The source
+' accepts a subscription's life cycle when the indexed inputs/outputs
+' carry the required tokens at the required credentials, the datum
+' arithmetic chains correctly, the time fences hold, and the mint field
+' matches the leg. Nothing here is deployable as the minting half's
+' replacement at all; no fail-closed posture is deployed by it since
+' check refuses first.
 
 CONTRACT FamilyPaymentSubscription
 TARGET PlutusV3
@@ -148,6 +149,11 @@ TYPE SubscriberWithdraw AS CONSTR 3 ()
 
 VALIDATOR Payment
     SPENDING CONTEXT Ctx
+    DIM SubscriptionInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 152 above;
+    ' the indexed input/output/reference-read, token-proof and installment
+    ' gaps need a source guard per the line-1 comment.
 
     SELECT CASE REDEEMER
         CASE Extend

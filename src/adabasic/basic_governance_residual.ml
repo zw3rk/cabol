@@ -35,12 +35,14 @@
        carries no Credential and is a well-formed "no"; an unknown voter
        tag fails closed at the decode.
 
-   - PROPOSING — ProposingScript = Constr 5 [Integer deposit,
-     ProposalProcedure]:
+   - PROPOSING — ProposingScript = Constr 5 [Integer index,
+     ProposalProcedure] (the Integer is the 0-based index into
+     txInfoProposalProcedures, never the deposit):
      * PROPOSAL_DEPOSIT_AT_LEAST(bound) — the proposal's deposit
-       (ScriptInfo's Integer, field 0) is >= the bound; a field bound
-       carries the runtime non-negative guard (a negative bound would
-       make >= trivially true), a negative literal is refused at check.
+       (ProposalProcedure field 0, a bare Integer) is >= the bound; a
+       field bound carries the runtime non-negative guard (a negative
+       bound would make >= trivially true), a negative literal is
+       refused at check.
      * PROPOSAL_ACTION_IS(kind) — the ProposalProcedure (Constr 0
        [deposit, returnAddress, governanceAction]) carries a governance
        action of the named Conway kind (ParameterChange 0 … Info 6); a
@@ -595,7 +597,8 @@ let plan_payload_binders supply (fields : Core.record_field list) =
             { Core.declared_name = field.Core.field_name;
               typ = field.Core.typ;
               kind = Core.Parameter;
-              span = field.Core.span }
+              span = field.Core.span;
+              origin = Core.Origin_dynamic }
           in
           let var =
             fresh supply ("payload_" ^ field.Core.field_name) field.Core.span
@@ -1016,9 +1019,23 @@ let payload_and_legs supply span ~(family : family) ~script_info_var
                     (Builder.prim sp C.PEq [ v sp raw_tag; i sp 0 ]
                        is_committee_k)))))
   | `Proposing ->
-      (* Constr 5 [Integer deposit, ProposalProcedure]: UnIData the deposit
-         (a non-integer deposit errors — fail closed, error term), keep the
-         procedure raw for the legs. *)
+      (* Constr 5 [Integer index, ProposalProcedure]: the deposit is field
+         0 of the ProposalProcedure (Constr 0 [deposit, returnAddr,
+         governanceAction]) — a bare Integer, since Plutus V3 Lovelace is
+         a transparent newtype. The ScriptInfo Integer at field 0 is the
+         0-based index into txInfoProposalProcedures, never the deposit
+         (lane 99 r27 B1: the old code UnIData'd the index). The index is
+         unread by every leg but kind-tested here (lane 99 r29 B1): a
+         non-integer index errors — fail closed, error term — per the
+         2026-11-09 ruling (a wrong Data kind in a ScriptInfo payload
+         field rejects by default). Unwrap the procedure (tag 0, exactly
+         3 fields, fail closed), UnIData its deposit field (a non-integer
+         deposit errors — fail closed, error term), and keep the procedure
+         raw for the legs. *)
+      let index_data = fresh supply "proposal_index_data" span in
+      let index_drop_k = fresh supply "proposal_index_drop_k" span in
+      let index_drop = fresh supply "proposal_index_drop" span in
+      let procedure_fields = fresh supply "proposal_procedure_fields" span in
       let deposit_data = fresh supply "proposal_deposit_data" span in
       let deposit_k = fresh supply "proposal_deposit_k" span in
       constr_tagged supply span ~label:"script-info"
@@ -1028,17 +1045,35 @@ let payload_and_legs supply span ~(family : family) ~script_info_var
            ~from_var:si_fields ~expected:2
            (list_field supply span ~label:"ProposingScript"
               ~from_var:si_fields ~index:P.ScriptInfo.Proposing.index_idx
-              ~field_var:deposit_data
-              (Builder.letcont sp deposit_k [ deposit_var ]
+              ~field_var:index_data
+              (Builder.letcont sp index_drop_k [ index_drop ]
                  (list_field supply span ~label:"ProposingScript"
                     ~from_var:si_fields
                     ~index:P.ScriptInfo.Proposing.procedure_idx
-                    ~field_var:procedure_data_var payload_decode)
+                    ~field_var:procedure_data_var
+                    (constr_tagged supply span ~label:"proposal-procedure"
+                       ~from_data:procedure_data_var ~tag:0
+                       ~reject_message:proposal_procedure_reject
+                       ~fields_var:procedure_fields
+                       (exact_list supply span ~label:"proposal-procedure"
+                          ~from_var:procedure_fields ~expected:3
+                          (list_field supply span
+                             ~label:"proposal-procedure"
+                             ~from_var:procedure_fields ~index:0
+                             ~field_var:deposit_data
+                             (Builder.letcont sp deposit_k [ deposit_var ]
+                                payload_decode
+                                (when_data_kind supply span
+                                   ~label:"proposal-procedure"
+                                   ~cell:deposit_data ~want:3
+                                   ~reject:proposal_procedure_reject
+                                   (Builder.prim sp C.PUnIData
+                                      [ v sp deposit_data ]
+                                      deposit_k)))))))
                  (when_data_kind supply span ~label:"ProposingScript"
-                    ~cell:deposit_data ~want:3
-                    ~reject:proposing_purpose_reject
-                    (Builder.prim sp C.PUnIData [ v sp deposit_data ]
-                       deposit_k)))))
+                    ~cell:index_data ~want:3 ~reject:proposing_purpose_reject
+                    (Builder.prim sp C.PUnIData [ v sp index_data ]
+                       index_drop_k)))))
 
 let backend_config version =
   let config = Config.default () in

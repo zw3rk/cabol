@@ -612,7 +612,7 @@ let lower_arm operands ~scope ?(d2_checks = false) ~datum_binders
         List.mapi
           (fun index (field : Core.constr_field) ->
             ({ Core.declared_name = field.field_name; typ = field.typ;
-               kind = Core.Parameter; span = field.span },
+               kind = Core.Parameter; span = field.span; origin = Core.Origin_dynamic },
              index))
           arm.constr.fields
     | Some binds -> binds
@@ -687,7 +687,7 @@ let lower_arm_in_context operands ~scope ?(d2_checks = false) ~datum_binders
         List.mapi
           (fun index (field : Core.constr_field) ->
             ({ Core.declared_name = field.field_name; typ = field.typ;
-               kind = Core.Parameter; span = field.span },
+               kind = Core.Parameter; span = field.span; origin = Core.Origin_dynamic },
              index))
           arm.constr.fields
     | Some binds -> binds
@@ -874,7 +874,7 @@ let nest_datum_fields ~scope ?(d2_checks = false)
             let binder = Fragment.datum_field_binder ~scope ~site ~index in
             let binding : Core.binding =
               { declared_name = field.field_name; typ = field.typ;
-                kind = Core.Parameter; span = field.span }
+                kind = Core.Parameter; span = field.span; origin = Core.Origin_dynamic }
             in
             collect (index + 1) ((binding, binder) :: binders)
               ((field, index, element, site) :: specs) rest)
@@ -958,7 +958,7 @@ let nest_datum_fields_in_context ~scope ?(d2_checks = false)
             let binder = Fragment.datum_field_binder ~scope ~site ~index in
             let binding : Core.binding =
               { declared_name = field.field_name; typ = field.typ;
-                kind = Core.Parameter; span = field.span }
+                kind = Core.Parameter; span = field.span; origin = Core.Origin_dynamic }
             in
             collect (index + 1) ((binding, binder) :: binders)
               ((field, index, element, site) :: specs) rest)
@@ -1294,6 +1294,7 @@ let nest_paid_legs_admitted (validator : Core.validator) (nest : nest) :
             typ = field.Core.typ;
             kind = Core.Parameter;
             span = field.Core.span;
+            origin = Core.Origin_dynamic;
           })
         record.Core.fields
   in

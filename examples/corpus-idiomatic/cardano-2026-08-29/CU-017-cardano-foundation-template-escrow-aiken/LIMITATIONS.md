@@ -7,7 +7,7 @@ deviation — never a silent simplification.
 ## adabasic
 
 - RecipientDeposit: source requires exactly one input and one output at the script address; no transaction input/output access on the locked surface (ABA-08) — gap; arm rejects.
-- RecipientDeposit: inline-datum decode of the input and output UTxOs (Initiation -> ActiveEscrow with initiator/recipient/bundle continuity) has no locked-surface spelling — gap; arm rejects.
+- RecipientDeposit: inline-datum decode of the input and output UTxOs (Initiation -> ActiveEscrow with initiator/recipient/bundle continuity) has no locked-surface spelling — gap; arm rejects. (probe ABA-08-ctx-outputs.abas)
 - RecipientDeposit: output value >= input value + recipient deposit with extra ada allowed (value_geq/merge/from_asset_list over PolicyId x AssetName x Int) — value predicates unattested (ABA-20) — gap.
 - CancelTrade Initiation regime (initiator signature alone reclaims) needs address_pub_key derivation from a datum Address; no Address->PaymentKeyHash spelling exists (FAM-2 forbids inventing identity) — gap.
 - CancelTrade ActiveEscrow regime: either-party signature (one_of_keys_signed) is a disjunction; boolean OR is unattested on the locked surface (ABA-20) — gap.
@@ -18,6 +18,8 @@ deviation — never a silent simplification.
 - Preserved policy: a missing or malformed escrow datum rejects at the DIM, mirroring the source's typed expects; USES EscrowDatumV1 presumes a schema module by the fixture's VestingDatumV1 convention (no in-repo schema exists).
 
 Lane uncertainties for the reviewer: 1) `USES EscrowDatumV1` follows the fixture's `USES VestingDatumV1` convention; no in-repo schema exists for either, so the exported type/variant spellings are presumed resolvable by the target interface. 2) Arms fail closed rather than emitting partial `REQUIRE ... IN Ctx.Signers` checks (e.g. CompleteTrade both-signed): such a check needs choice-typed datum field access (unattested) and would still manufacture success for unverified value conditions on an escrow; reviewer may prefer a different split. 3) `DIM` of a choice-typed schema local assumes LD-A3's 'general typed-local form' covers variant schemas; the fixture only shows a flat-record decode. 4) Parse route not run (work order forbids builds/parsers; controller verifies); at campaign base the route rejects locked-surface artifacts anyway (accepted-pending-route per style guide).
+
+- Check and compile (default and -O1) refuse with [ABAS-E2204] at CU-017-cardano-foundation-template-escrow-aiken.abas:37:17 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

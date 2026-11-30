@@ -160,8 +160,11 @@ let certifying_script_info ~index cert =
 
 let voting_script_info voter = d_constr P.ScriptInfo.voting_tag [ voter ]
 
-let proposing_script_info ~deposit procedure =
-  d_constr P.ScriptInfo.proposing_tag [ d_i deposit; procedure ]
+(* ProposingScript = Constr 5 [Integer index, ProposalProcedure]: the
+   Integer is the 0-based proposal index, never the deposit (lane 99
+   r27 B1). *)
+let proposing_script_info ~index procedure =
+  d_constr P.ScriptInfo.proposing_tag [ d_i index; procedure ]
 
 let spending_script_info d =
   d_constr P.ScriptInfo.spending_tag
@@ -207,10 +210,10 @@ let vote_ctx voter ~who () =
   base_context |> with_redeemer (payload_1 (credential who))
   |> with_script_info (voting_script_info voter)
 
-let propose_ctx ~deposit ~procedure ~bound ~who () =
+let propose_ctx ~index ~procedure ~bound ~who () =
   base_context
   |> with_redeemer (payload_2 (d_i bound) (credential who))
-  |> with_script_info (proposing_script_info ~deposit procedure)
+  |> with_script_info (proposing_script_info ~index procedure)
 
 (* ------------------------------------------------------------------ *)
 (* Compile + evaluate                                                  *)
@@ -496,34 +499,44 @@ let test_voter_credential_is_semantics _ =
 (* Semantics: PROPOSAL_DEPOSIT_AT_LEAST / PROPOSAL_ACTION_IS           *)
 
 let test_proposal_deposit_semantics _ =
-  let procedure =
-    proposal_procedure ~deposit:0 ~addr:(credential other_bytes)
-      ~action:action_info
-  in
   let arts =
     compile_artifacts ~label:"deposit"
       (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(Bound)")
   in
-  (* The ScriptInfo deposit is >= the payload bound. *)
+  (* The compared deposit is ProposalProcedure field 0 (lane 99 r27 B1);
+     the ScriptInfo Integer is the proposal index and never the deposit:
+     index 7 with a zero deposit rejects even against bound 5. *)
+  let ctx ~index ~deposit ~bound =
+    propose_ctx ~index
+      ~procedure:
+        (proposal_procedure ~deposit ~addr:(credential other_bytes)
+           ~action:action_info)
+      ~bound ~who:other_bytes ()
+  in
   assert_accept ~label:"deposit 100 >= 5" arts
-    (propose_ctx ~deposit:100 ~procedure ~bound:5 ~who:other_bytes ());
+    (ctx ~index:0 ~deposit:100 ~bound:5);
   assert_accept ~label:"deposit 100 >= 100" arts
-    (propose_ctx ~deposit:100 ~procedure ~bound:100 ~who:other_bytes ());
-  assert_reject ~label:"deposit 4 < 5" arts
-    (propose_ctx ~deposit:4 ~procedure ~bound:5 ~who:other_bytes ());
+    (ctx ~index:0 ~deposit:100 ~bound:100);
+  assert_accept ~label:"deposit 100 >= 5 at index 7" arts
+    (ctx ~index:7 ~deposit:100 ~bound:5);
+  assert_reject ~label:"deposit 4 < 5" arts (ctx ~index:0 ~deposit:4 ~bound:5);
+  assert_reject ~label:"deposit 0 at index 7" arts
+    (ctx ~index:7 ~deposit:0 ~bound:5);
+  assert_reject ~label:"deposit 0 at index 0" arts
+    (ctx ~index:0 ~deposit:0 ~bound:5);
   (* A payload-field bound carries the runtime non-negative guard: a
      negative bound makes >= trivially true and rejects. *)
   assert_reject ~label:"deposit negative field bound" arts
-    (propose_ctx ~deposit:100 ~procedure ~bound:(-3) ~who:other_bytes ());
+    (ctx ~index:0 ~deposit:100 ~bound:(-3));
   (* Literal bounds. *)
   let literal =
     compile_artifacts ~label:"deposit-500"
       (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(500)")
   in
   assert_accept ~label:"deposit literal 500 met" literal
-    (propose_ctx ~deposit:2_000_000 ~procedure ~bound:9 ~who:other_bytes ());
+    (ctx ~index:0 ~deposit:2_000_000 ~bound:9);
   assert_reject ~label:"deposit literal 500 below" literal
-    (propose_ctx ~deposit:499 ~procedure ~bound:9 ~who:other_bytes ())
+    (ctx ~index:0 ~deposit:499 ~bound:9)
 
 let test_proposal_action_semantics _ =
   let treasury_procedure =
@@ -539,23 +552,23 @@ let test_proposal_action_semantics _ =
       (propose_source "PROPOSAL_ACTION_IS(TREASURY_WITHDRAWALS)")
   in
   assert_accept ~label:"treasury action is treasury" treasury
-    (propose_ctx ~deposit:100 ~procedure:treasury_procedure ~bound:0
+    (propose_ctx ~index:0 ~procedure:treasury_procedure ~bound:0
        ~who:other_bytes ());
   assert_reject ~label:"info action is not treasury" treasury
-    (propose_ctx ~deposit:100 ~procedure:info_procedure ~bound:0
+    (propose_ctx ~index:0 ~procedure:info_procedure ~bound:0
        ~who:other_bytes ());
   let info =
     compile_artifacts ~label:"action-info" (propose_source "PROPOSAL_ACTION_IS(INFO)")
   in
   assert_accept ~label:"info action is info" info
-    (propose_ctx ~deposit:100 ~procedure:info_procedure ~bound:0
+    (propose_ctx ~index:0 ~procedure:info_procedure ~bound:0
        ~who:other_bytes ());
   assert_reject ~label:"treasury action is not info" info
-    (propose_ctx ~deposit:100 ~procedure:treasury_procedure ~bound:0
+    (propose_ctx ~index:0 ~procedure:treasury_procedure ~bound:0
        ~who:other_bytes ());
   (* A malformed ProposalProcedure (wrong constructor tag) fails closed. *)
   assert_reject ~label:"action malformed procedure" treasury
-    (propose_ctx ~deposit:100
+    (propose_ctx ~index:0
        ~procedure:(d_constr 2 [ d_i 100; credential other_bytes; action_info ])
        ~bound:0 ~who:other_bytes ());
   (* A governance action of an unknown kind fails closed. *)
@@ -564,7 +577,7 @@ let test_proposal_action_semantics _ =
       ~action:(d_constr 9 [])
   in
   assert_reject ~label:"action unknown kind" treasury
-    (propose_ctx ~deposit:100 ~procedure:unknown_action_procedure ~bound:0
+    (propose_ctx ~index:0 ~procedure:unknown_action_procedure ~bound:0
        ~who:other_bytes ())
 
 (* ------------------------------------------------------------------ *)
@@ -646,16 +659,45 @@ let test_malformed_proposing_script_info _ =
     compile_artifacts ~label:"proposing-malformed"
       (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(Bound)")
   in
-  (* A non-integer deposit errors on the explicit kind test
+  (* A non-integer procedure deposit errors on the explicit kind test
      (lane 48r2 S4) — fail closed, never a machine fault. *)
   assert_reject_policy_error ~label:"deposit not an integer" arts
     (base_context
      |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
      |> with_script_info
           (d_constr P.ScriptInfo.proposing_tag
-             [ credential cred_bytes;
+             [ d_i 0;
+               d_constr 0
+                 [ credential cred_bytes;
+                   credential other_bytes;
+                   action_info ] ]));
+  (* The ScriptInfo index is unread by every leg but kind-tested
+     (lane 99 r29 B1): a non-integer index errors — fail closed, error
+     term — per the 2026-11-09 ruling, even with a valid procedure. *)
+  assert_reject_policy_error ~label:"bytes proposing index" arts
+    (base_context
+     |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
+     |> with_script_info
+          (d_constr P.ScriptInfo.proposing_tag
+             [ d_b "x";
                proposal_procedure ~deposit:0
                  ~addr:(credential other_bytes) ~action:action_info ]));
+  assert_reject_policy_error ~label:"constr proposing index" arts
+    (base_context
+     |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
+     |> with_script_info
+          (d_constr P.ScriptInfo.proposing_tag
+             [ d_constr 0 [];
+               proposal_procedure ~deposit:0
+                 ~addr:(credential other_bytes) ~action:action_info ]));
+  (* The procedure is exactly Constr 0 [deposit; returnAddr; action]
+     (lane 99 r29 N1): a short procedure errors — fail closed. *)
+  assert_reject_policy_error ~label:"short proposal procedure" arts
+    (base_context
+     |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
+     |> with_script_info
+          (d_constr P.ScriptInfo.proposing_tag
+             [ d_i 0; d_constr 0 [ d_i 0; credential other_bytes ] ]));
   (* A zero-field ProposingScript errors on the exact-arity shape check. *)
   assert_reject_policy_error ~label:"proposing script info zero fields" arts
     (base_context
@@ -885,7 +927,7 @@ let test_gen7_empty_accept_unchanged _ =
                     (tx_cert_reg_staking (credential cred_bytes))
               | `Voting -> voting_script_info (voter_committee (credential cred_bytes))
               | `Proposing ->
-                  proposing_script_info ~deposit:0
+                  proposing_script_info ~index:0
                     (proposal_procedure ~deposit:0
                        ~addr:(credential other_bytes) ~action:action_info))
       in

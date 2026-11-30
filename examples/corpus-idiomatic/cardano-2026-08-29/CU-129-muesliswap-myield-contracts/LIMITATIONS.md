@@ -32,12 +32,14 @@ Lane uncertainties for the reviewer: Decisive reading: Plutus `after t range` is
 
 ## adabasic
 
-- Minting purpose unrenderable: only SPENDING CONTEXT is sanctioned (ABA-20) — boundary written as a spending stand-in; artifact must not be deployed as either kind of script in the source's place.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 89 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is mint-shape gate needing Ctx.Mint per the header.
+- Minting purpose unrendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) — boundary written as a spending stand-in; artifact must not be deployed as either kind of script in the source's place.
 - Mint-value gate inexpressible: no mint-value, own-policy-id, or per-token quantity projection and no map-shape equality on this surface (ABA-08).
 - Owner-signature leg has an expressible check form (IN Ctx.Signers, ABA-15) but its operand — hardcoded owner PKH a3f48e…274 — has no sanctioned constant-literal spelling (ABA-16, FAM-2 open decision).
 - MintingParams relocation into a datum (ABA-24(3) default) set aside with disclosure: the source policy has no datum, and the gate and deadline legs stay inexpressible even with parameters bound (CU-128 posture).
-- Deadline leg reads the validity range's upper bound (after h i = upperBound h > t); the surface spells only the effective lower bound Ctx.ValidityStart — full interval access recorded as a gap (ABA-08, ABA-20).
-- Posture is fail-closed (ABA-22 rung b): the validator accepts nothing — strictly stronger than the source (accepts strictly fewer transactions); net relation stated in the disclosure block.
+- Deadline leg reads the validity range's upper bound (after h i = upperBound h > t); closed-bound upper fences spell (probe ABA-21-validity-end-fence.abas) but the deadline leg belongs to the unrendered minting policy and is not rendered in this file.
+- Recorded gap (ABA-22 rung b): the unit ships no artifact (refuses at line 89); the REJECT is unreached, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts single-entry MYIELD mints/burns with owner signature (mints only before the 2022-08-27 deadline).
 - No USES and no DIM: the source defines no datum schema (lifted params, no datum in the signature); the unused redeemer gives SELECT CASE nothing to dispatch (CU-108 precedent).
 - Parse route `dune exec adabasic -- parse <file>` NOT run — forbidden for this lane (the controller verifies); artifact stands accepted-pending-route pending the controller's parse and the queued senior review.
 

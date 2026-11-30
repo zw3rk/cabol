@@ -1,0 +1,22 @@
+{"refusal": "[ABAS-E2218]", "probe": "ABA-08-ctx-outputs.abas", "tag": "ABA-08", "control": "ABA-08-ctx-outputs-control.abas", "detail": "unknown ScriptContext field \"TxOutputs\""}
+{"refusal": "[ABAS-A4G-UNSUPPORTED-BODY]", "probe": "ABA-13-foreach.abas", "tag": "ABA-13", "control": "ABA-13-foreach-control.abas", "detail": "live output loop body shape changed during checking"}
+{"refusal": "[ABAS-E2255]", "probe": "ABA-16-const-key.abas", "tag": "ABA-16", "control": "ABA-16-const-key-control.abas", "detail": "OUTPUTS_PAY_ASSET_AT_LEAST argument must be a ByteString datum field"}
+{"refusal": "[ABAS-E2226]", "probe": "ABA-20-crypto-sha3.abas", "tag": "ABA-20", "control": "ABA-20-crypto-sha3-control.abas", "detail": "unknown function \"SHA3_256_EQ\""}
+{"refusal": "[ABAS-CTX-CORE]", "probe": "ABA-20-let.abas", "tag": "ABA-20", "control": "ABA-20-let-control.abas", "detail": "CONTEXT arm bodies must contain only REQUIRE legs before ACCEPT"}
+{"refusal": "[ABAS-E2230]", "probe": "ABA-20-recursion.abas", "tag": "ABA-20", "control": "ABA-20-recursion-control.abas", "detail": "recursive FUNCTION call involving \"loop\""}
+{"tag": "ABA-03", "probe": "ABA-03-bare-datum.abas", "control": "ABA-03-bare-datum-control.abas", "refusal": "[ABAS-E2279]", "detail": "initialized DIM has no checked lowering"}
+{"tag": "ABA-08", "probe": "ABA-08-ctx-inputs.abas", "control": "ABA-08-ctx-inputs-control.abas", "refusal": "[ABAS-E2218]", "detail": "unknown ScriptContext field \"TxInputs\""}
+{"tag": "ABA-20", "probe": "ABA-20-bls-pairing.abas", "control": "ABA-20-bls-pairing-control.abas", "refusal": "[ABAS-E2226]", "detail": "unknown function \"BLS12_381_PAIRING_EQ\""}
+{"tag": "ABA-03", "probe": "ABA-03-constr-tag.abas", "control": "ABA-03-constr-tag-control.abas", "refusal": "[ABAS-E2279]", "detail": "initialized DIM has no checked lowering for this shape"}
+{"tag": "ABA-20", "probe": "ABA-20-param-select.abas", "control": "ABA-20-param-select-control.abas", "refusal": "[ABAS-CTX-CORE]", "detail": "CONTEXT validator body must be WITH"}
+{"tag": "ABA-20", "probe": "ABA-20-blake2b-256.abas", "control": "ABA-20-blake2b-256-control.abas", "refusal": "[ABAS-E2226]", "detail": "unknown function \"BLAKE2B_256_EQ\""}
+{"tag": "ABA-08", "probe": "ABA-08-ctx-withdrawals.abas", "control": "ABA-08-ctx-withdrawals-control.abas", "refusal": "[ABAS-E2218]", "detail": "unknown ScriptContext field \"Withdrawals\""}
+{"tag": "ABA-21", "probe": "ABA-21-bound-value.abas", "control": "ABA-21-bound-value-control.abas", "refusal": "[ABAS-E2401]", "detail": "Ctx.ValidityEnd has no supported lowering outside a fence comparison"}
+{"tag": "ABA-03", "probe": "ABA-03-address-field.abas", "control": "ABA-03-address-field-control.abas", "refusal": "[ABAS-E2201]", "detail": "unknown type \"Address\""}
+{"tag": "ABA-03", "probe": "ABA-03-option-field.abas", "control": "ABA-03-option-field-control.abas", "refusal": "[ABAS-E2101]", "detail": "malformed RECORD field declaration"}
+{"tag": "ABA-20", "probe": "ABA-20-rational.abas", "control": "ABA-20-rational-control.abas", "refusal": "[ABAS-E2201]", "detail": "unknown type \"Rational\""}
+{"tag": "ABA-03", "probe": "ABA-03-nested-datum.abas", "control": "ABA-03-nested-datum-control.abas", "refusal": "[ABAS-E2279]", "detail": "initialized DIM has no checked lowering for this shape"}
+{"tag": "ABA-13", "probe": "ABA-13-foreach-inputs.abas", "control": "ABA-13-foreach-inputs-control.abas", "refusal": "[ABAS-A4G-MISSING-OUTPUTS]", "detail": "expected OUTPUTS"}
+{"tag": "ABA-13", "probe": "ABA-13-foreach-count.abas", "control": "ABA-13-foreach-count-control.abas", "refusal": "[ABAS-A4G-ACCUMULATOR-TYPE]", "detail": "live reduction accumulator must have type Lovelace"}
+{"tag": "ABA-03", "probe": "ABA-03-flat-record.abas", "control": "ABA-03-flat-record-control.abas", "refusal": "[ABAS-E2279]", "detail": "initialized DIM has no checked lowering for this shape"}
+{"tag": "ABA-20", "probe": "ABA-20-redeemer-payload.abas", "control": "ABA-20-redeemer-payload-control.abas", "refusal": "[ABAS-CTX-CORE]", "detail": "unsupported REQUIRE in CONTEXT validator"}

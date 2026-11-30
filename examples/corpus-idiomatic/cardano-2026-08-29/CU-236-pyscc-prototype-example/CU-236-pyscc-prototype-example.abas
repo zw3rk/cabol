@@ -36,22 +36,29 @@
 ' maps the same check); the identity lives in the decoded datum, no
 ' identity literal is embedded (ABA-16). CancelDatum maps to the
 ' stand-in schema module CancelDatumV1 and the decoded local
-' SpendDatum (ABA-07); the locked surface has no in-file datum
-' declaration and no CONSTR_ID spelling (ABA-20), so the stand-in
+' SpendDatum (ABA-07); in-file datum declarations cannot feed a DIM
+' (probe ABA-03-constr-tag.abas → [ABAS-E2279]), so the stand-in
 ' module carries the record and its tag fidelity, and the source's
 ' raw-bytes equality is typed membership on the locked surface.
 '
 ' The source policy never inspects the redeemer, so the empty
 ' redeemer needs no SELECT CASE (the CU-148 unit-redeemer precedent).
-' The artifact therefore constrains no redeemer shape, where the
-' source's typed signature admits only the unit CONSTR_ID-0
-' CancelRedeemer (recorded gap, ABA-20).
+' The artifact therefore constrains no redeemer shape, matching the
+' source: the policy never inspects the redeemer (real_sc.py:13-14
+' checks only the signer), so the source accepts any redeemer shape.
+' The decided unread-data allowance is disclosed here and in battery
+' rows 4-5 (`I 0` source-ACCEPT annotation-only, `Constr 1` source
+' ACCEPT intent with no dynamic check).
 '
 ' Net acceptance relation: neither weaker nor stronger -- both accept
 ' a spend exactly when the datum's pubkey hash is among the
-' transaction's signatories, except for the datum/redeemer
-' constructor-tag fidelity noted above, which this surface cannot
-' spell.
+' transaction's signatories, except for the datum tag/arity class
+' this surface cannot spell (DECIDED ADDENDUM 2 -- a Constr-1 datum or
+' two-field Constr-0 datum the source intent accepts rejects here).
+' Redeemer shape is not an exception: both sides accept any shape
+' (noted above).
+' Non-spend (minting) purposes reject at the SPENDING CONTEXT
+' boundary.
 
 CONTRACT FamilyPysccCancel
 TARGET PlutusV3

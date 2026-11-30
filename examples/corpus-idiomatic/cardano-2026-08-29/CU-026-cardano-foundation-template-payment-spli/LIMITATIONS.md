@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Whole policy inexpressible: locked context exposes no tx input/output/value/own-input resolution (ABA-08, ABA-20) - validator fails closed with one REJECT (ABA-22 reject-all); net acceptance relation: artifact accepts strictly fewer spends than the source (it accepts none).
+- Whole policy inexpressible: locked context exposes no tx input/output/value/own-input resolution (refusing probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas) - validator fails closed with one REJECT (ABA-22 reject-all); net acceptance relation: artifact accepts strictly fewer spends than the source (it accepts none).
 - No iteration/map/sum on locked surface (ABA-13/ABA-20): input fold (Scala:56-77), output fold with per-payee AssocMap sums (79-92), and payee fold (94-109) are untranslated.
 - ADA-only contract-input rule (63-71), exact-split rule (102-106), all-payees-paid rule (109), and 0 <= remainder < nPayed (116-119) are unenforced; stated in the narrative only.
 - Validator parameter payeesData relocated into the decoded datum (ABA-24(3), CU-029 pattern): payee selection moves to output-datum configuration - recorded trust-model change.
@@ -16,6 +16,8 @@ deviation — never a silent simplification.
 - Parse gate not run by this lane (L-4): 'dune exec adabasic -- parse' was not executed; locked-surface conformance argued from the fixture, Phase 8 authority, and style guide; controller owns A5/A6 verification.
 
 Lane uncertainties for the reviewer: Contract/validator names kept identical to sibling unit CU-025 (FamilyPaymentSplit/Split); names carry no ABI meaning (LD-A3) and the controller may rename. PaymentSplitterPayeesV1 schema stand-in is a naming choice per the CU-022 shape-difference precedent (no schema products resolve at base 2c2700d); controller may reconcile with the registry. Header date pinned to 2026-09-22 by the work order although authored 2026-09-23 (followed the ask). Single-payee corner (split=None, Scala:110-111) skips the remainder check in the source; noted for completeness, immaterial under reject-all. Reviewer is literally 'queued'; a senior review is pending and I never self-accept.
+
+- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-026-cardano-foundation-template-payment-spli.abas:77:19 (ledger diagnostic; r29 B4 record).
 
 ## cabol
 

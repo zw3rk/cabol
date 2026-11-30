@@ -119,11 +119,17 @@ type binding_kind =
   | Const
   | Loop_variable
 
+type binding_origin =
+  | Origin_dynamic
+  | Origin_known_bytes of int
+  | Origin_known_key
+
 type binding = {
   declared_name : string;
   typ : typ;
   kind : binding_kind;
   span : Syntax.span;
+  origin : binding_origin;
 }
 
 type function_parameter = {
@@ -137,6 +143,7 @@ type function_signature = {
   parameters : function_parameter list;
   return_type : typ;
   span : Syntax.span;
+  return_origin : binding_origin;
 }
 
 type unary_operator =

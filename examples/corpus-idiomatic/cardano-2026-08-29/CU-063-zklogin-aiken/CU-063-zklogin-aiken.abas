@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): spend needs key split, extra-signatory proof, epoch fence + Groth16 verify (zk_login.ak:22-34); the surface refuses the projection below.
 ' unit-id: CU-063-zklogin-aiken
 ' corpus-row: CC-0063
 ' source-repo: eryxcoop/zklogin-aiken
@@ -46,7 +47,7 @@
 '   (ABA-20).
 '
 ' None of that policy is expressible here. There is no byte-array
-' take/drop or big-endian integer read, no hash builtin spelling
+' take/drop or big-endian integer read, no hash builtin spelling (probe ABA-20-crypto-sha3.abas)
 ' (crypto predicates are pre-lock, ABA-20), and no record-typed
 ' redeemer access beyond bare SELECT CASE REDEEMER selection - this
 ' redeemer is a struct with no variants to select (ABA-20). The
@@ -58,13 +59,13 @@
 ' view rejects when evaluated (LD-A3; the CU-089 record). No
 ' zero-knowledge or Groth16 verification exists on this surface,
 ' and the embedded verification key would need a byte-array
-' constant-literal spelling - no sanctioned constant spelling
+' constant-literal spelling (ByteString CONSTs spell per probe ABA-16-const-bytes.abas) - no Groth16 verifier spelling
 ' exists at all (FAM-2, ABA-16). There is no list head or iteration
-' (ABA-13) and no functions to carry zk_verify_or_fail (ABA-20).
+' (ABA-13); named non-recursive FUNCTIONs spell (probe ABA-20-function-ok.abas) but recursion refuses (probe ABA-20-recursion.abas), and zk_verify_or_fail has no carrier FUNCTION here (no Groth16 verifier spelling exists at all, FAM-2, ABA-16).
 '
 ' zk_login_id is deployment-time configuration: part of the script
-' hash and a bound Groth16 public input. The locked surface has no
-' parameter construct, and relocating it into a spender-supplied
+' hash and a bound Groth16 public input. The locked surface has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas;
+' relocating it into a spender-supplied
 ' datum would move the identity the proof must bind into
 ' transaction data, changing the policy (ABA-24); it is recorded,
 ' not relocated (CU-227/CU-060 posture). No USES module is declared:
@@ -73,28 +74,29 @@
 ' source counterpart (ABA-03; the CU-085/CU-086/CU-087 posture).
 '
 ' The source's checks are expect- and boolean-gated: they fail the
-' transaction when any leg fails. This validator therefore fails
-' closed (ABA-22) rather than authorize a spend whose zk
-' authentication is unproven.
-'
-' Net acceptance relation: this validator accepts nothing. The
-' source accepts a spend exactly when the redeemer's proofs list is
-' non-empty and its head proof passes Groth16 verification over
-' [eph_pk_high, eph_pk_low, zk_login_id, max_epoch] against the
-' embedded key, blake2b_224(ephemeral_public_key) is among the
-' transaction's extra signatories, and the validity range equals
-' the interval before max_epoch. It is strictly stronger - accepts
-' strictly fewer transactions - than any validator embedding the
-' source helpers, and must not be deployed in the source's place.
+' transaction when any leg fails (recorded source policy, not shipped).
+' The source accepts a spend exactly when the proofs list is non-empty
+' and its head proof passes Groth16 verification over the split key,
+' zk_login_id, and max_epoch with the signatory and epoch legs holding
+' (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 96. Needs
+' source guard per line-1 comment: key split, extra-signatory proof,
+' epoch fence, and Groth16 verification remain unproven here, so no
+' spend is authorized. The REJECT below is unreached; check refuses
+' first. Earlier drafts described a compiled artifact that no longer
+' ships; those descriptions are withdrawn. Nothing here is accepted,
+' rejected, or fail-closed, and nothing here authorizes deployment in the source's place.
 
 CONTRACT FamilyZkLogin
 TARGET PlutusV3
 
 VALIDATOR ZkLogin
     SPENDING CONTEXT Ctx
+    DIM ZkLoginInputs AS Integer = Ctx.Inputs
 
     ' The key split, the ephemeral-signature membership, the epoch
-    ' fence, and the Groth16 proof all have no locked-surface
+    ' fence, and the Groth16 proof all have no locked-surface (probe ABA-20-bls-pairing.abas)
     ' reading; nothing is authorized without them.
     REJECT "zk login cannot be verified on this surface"
 END VALIDATOR

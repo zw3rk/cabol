@@ -93,7 +93,7 @@ let check ~check_expr ~(functions : function_environment)
   let () = ignore functions in
   let output_binding =
     { Basic_core.declared_name = name.spelling; typ = Basic_core.TxOutput;
-      kind = Basic_core.Loop_variable; span = name.span }
+      kind = Basic_core.Loop_variable; span = name.span; origin = Basic_core.Origin_dynamic }
   in
   if String_map.mem (key name.spelling) environment then
     error_at name.span "ABAS-A4G-LOOP-SHADOW"

@@ -40,14 +40,16 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids buil
 
 ## adabasic
 
-- Whole policy inexpressible: no iteration or fold on the locked surface (ABA-13) - the input/index walk that is the pattern's core is unrenderable.
+- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 32 of the .abas. Needs source guard per line-1 comment.
+- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is indexed tx.inputs/outputs (one-to-one walk) per the header.
+- Whole policy unrendered: general iteration and folds refuse (probes ABA-13-foreach.abas, ABA-20-recursion.abas) - the input/index walk that is the pattern's core is unrenderable; the bounded paid-to+SUM scan spells (probe ABA-13-foreach-ok.abas) but cannot carry index walks.
 - No list values, indexed lookup (list.at), or list destructuring - the expect-Some lookups at paired indices (:39, :113-114) are unspellable.
 - Functions and higher-order callbacks (validation_logic, spend_redeemer_coercer_and_stake_credential_extractor) are gaps (ABA-20) - the delegated per-UTxO policy is unrepresentable.
-- No context projection for inputs, outputs, addresses, payment credentials, script purposes, or redeemers - sanctioned context is Ctx.Signers/Ctx.ValidityStart only (ABA-08).
+- No context projection for inputs, outputs, addresses, payment credentials, script purposes, or redeemers on this path (refusing probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas); Ctx.Signers/Ctx.ValidityStart reads spell (probe ABA-20-or-and.abas) but no other projection exists here.
 - ScriptHash values and Script(...) credential construction have no AdaBasic construct; script-hash constants have no sanctioned literal spelling (FAM-2 open decision, ABA-16).
 - Redeemer access limited to bare SELECT CASE REDEEMER selection (ABA-12/ABA-20) - the Spend-purpose test and Data coercion of variant two are unspellable.
 - Pairs<Int,Int> and Pairs<ScriptPurpose,Redeemer> types and the generic parameter a are unexpressible (ABA-20).
-- Posture: fail-closed reject-all (ABA-22(b)); net acceptance relation: strictly stronger (accepts no transactions) than any validator embedding either source helper.
+- Recorded gap (ABA-22(b)): no leg of either source helper is expressible; the REJECT sits below the check refusal (unreached; line 32) and the unit ships no artifact, so no fail-closed reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it.
 - No USES/DIM: source defines no datum schema (datum-agnostic helpers); a stand-in module would fabricate a construct (ABA-03), CU-084/CU-086 same-repo precedent.
 - purpose: spending is a disclosed row-subject decision (source library declares no validator); the withdraw-0 rewarding coupling of variant two is disclosed in comments, never swapped.
 - Subject choice (ABA-23): rendered the spending-validator integration point the helpers document; the row contains no separate alternative on-chain subject.

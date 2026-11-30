@@ -140,8 +140,8 @@ type stmt =
       [items] is the residual integer list; [threshold] is the value the
       summed items must reach to accept (sum ≥ threshold). This node does NOT
       host-fold the sum: [fold_stmt] reduces the item list to a literal so the
-      explain/host path can report the outcome, but [compile_program] routes a
-      top-level [Residual_sum] to [Residual.compile_outcome] — the decision is
+      explain/host path can report the outcome, but [Residual.compile_outcome] compiles a
+      top-level [Residual_sum] — the decision is
       made at UPLC runtime by the on-chain list walk (headList/tailList/unIData
       + PAdd + PLte), observed via [Eval_reference]. This is the surface/IR
       entry that reaches the residual path, not host-fold alone.
@@ -169,8 +169,8 @@ type stmt =
       is NOT the host-folded [For_each] (whose sum is a pre-folded boolean),
       and it is NOT real [Tx.Outputs] FOR EACH (it walks a host-derived range
       list, not a decoded on-chain outputs list). [from_i] must be ≤ [to_i];
-      the range length must be ≤ [Residual.max_n] (else [compile_program]
-      surfaces [ABAS-RESIDUAL-BOUND]).
+      the range length must be ≤ [Residual.max_n] (else the retired teaching route reported
+      [ABAS-RESIDUAL-BOUND] with no artifacts).
 
       [reject_message] (defaults to [Residual.default_reject_message]) is
       threaded into the residual CPS error term. *)
@@ -202,8 +202,8 @@ type stmt =
       program accepts iff the summed map values ≥ [threshold] (decided at UPLC
       runtime via [PLte], observed via [Eval_reference]). This is the MAP
       counterpart of [Residual_sum]: it reuses the W6/W7 list walk, not a new
-      residual. [map.values] length must be ≤ [Residual.max_n] (else
-      [compile_program] surfaces [ABAS-RESIDUAL-BOUND]).
+      residual. [map.values] length must be ≤ [Residual.max_n] (else the retired teaching route reported
+      [ABAS-RESIDUAL-BOUND] with no artifacts).
 
       This is {e not} a real [Tx.Outputs] FOR EACH (it walks a host-derived
       value list, not a decoded on-chain outputs list) — the same honest
@@ -236,7 +236,8 @@ type stmt =
       The program accepts iff the summed output amounts ≥ [threshold] (decided
       at UPLC runtime via [PLte], observed via [Eval_reference]). This reuses
       the W6/W7 list walk, not a new residual. [amounts] length must be ≤
-      [Residual.max_n] (else [compile_program] surfaces [ABAS-RESIDUAL-BOUND]).
+      [Residual.max_n] (else the retired teaching route reported [ABAS-RESIDUAL-BOUND]
+      with no artifacts).
 
       This is the closest residual stand-in to the dossier's real
       [Tx.Outputs] FOR EACH: it documents the host-prepared outputs list →
@@ -585,7 +586,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
       (* Honest host outcome for the fold/explain path: the residual walk would
          accept when sum ≥ threshold and reject otherwise. We compute that here
          so [fold_reject_message] / [explain] report the true accept/reject,
-         even though [compile_program] routes a top-level Residual_sum to the
+         even though a top-level Residual_sum compiles on the
          residual path (the UPLC makes the decision at runtime). [items] must
          be integer literals — a non-int item is a malformed program. *)
       let rec sum_items acc = function
@@ -607,8 +608,8 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
     (* Honest host outcome for the fold/explain path: the residual FOR walk
        would accept when the inclusive range [from_i..to_i] sums to ≥ threshold
        and reject otherwise. We compute that here so [fold_reject_message] /
-       [explain] report the true accept/reject, even though [compile_program]
-       routes a top-level Residual_for to the residual path (the UPLC makes the
+       [explain] report the true accept/reject, even though a top-level Residual_for compiles on the
+       residual path (the UPLC makes the
        decision at runtime). A range with [from_i > to_i] is empty (sum 0),
        matching the residual list-walk's empty-list branch. *)
     let range = Residual.range from_i to_i in
@@ -631,8 +632,8 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
       (* Honest host outcome for the fold/explain path: the residual map walk
          would accept when the summed map values ≥ threshold and reject
          otherwise. The map is looked up by name in [maps]; its integer value
-         list is exactly the residual list [compile_program] routes to the
-         on-chain walk. A missing map is a malformed program. *)
+         list is exactly the residual list the on-chain walk
+         compiles. A missing map is a malformed program. *)
       match lookup_map maps map_name with
       | None ->
           Error
@@ -660,8 +661,8 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
       (* Honest host outcome for the fold/explain path: the residual outputs
          walk would accept when the summed output amounts ≥ threshold and
          reject otherwise. The stand-in is looked up by name in [tx_outputs];
-         its integer amount list is exactly the residual list [compile_program]
-         routes to the on-chain walk. A missing stand-in is a malformed
+         its integer amount list is exactly the residual list the on-chain
+         walk compiles. A missing stand-in is a malformed
          program. *)
       match lookup_tx_outputs tx_outputs txo_name with
       | None ->
@@ -689,7 +690,7 @@ let rec fold_stmt (functions : func_def list) (tt : Basic_types.type_table)
          [cont] folded to (typically ACCEPT), [to_cps] silently compiled a
          plain accept, and [fold_reject_message] reported "no reject": a
          fabricated verdict. A top-level walk never reaches the fold
-         ([compile_program] routes it to the residual compile first); getting
+         (it compiles on the residual path, never through the fold); getting
          here means the walk sits among host statements, which is exactly the
          program shape that must be refused loudly, not guessed. *)
       Error
@@ -1127,303 +1128,15 @@ let residual_config_for (name : string) : Backend_config.t =
     residual_mode = Some Backend_artifacts.Residual;
   }
 
-let compile_residual_with_continuation_with ?requested_optimization (p : program) ~residual:(r : Cps_ast.program)
-    ~(cont : stmt) ~(purpose : Cabol_kernel.Script_context.purpose) :
-    Compile.compile_outcome =
-  match to_cps { p with body = cont } with
-  | Error msg ->
-      {
-        Compile.artifacts = None;
-        diagnostics =
-          [
-            Diagnostic.error ~code:"ADABASIC-E001" ~message:msg
-              ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
-          ];
-      }
-  | Ok k ->
-      let program =
-        { r with body = replace_success_halt k.body r.body }
-      in
-      let input : Backend_input.t =
-        {
-          program;
-          source_files = [];
-          field_strategy = No_fields;
-          language_id = "adabasic";
-          language_version = "0.0.0";
-          purpose = Some purpose;
-          source_map_locs = None;
-        }
-      in
-      Compile.compile_from_cps ?requested_optimization (residual_config_for r.name) input
-
-(** Compile a fully host-folded BasicIR program through the pure backend.
-
-    Default config requests a source-map v3 skeleton ([emit_source_map =
-    true]). FE does not yet supply full Class-A [source_map_locs] tables;
-    with [None] locs the backend still emits a valid map JSON (empty
-    name→loc tables) so teaching C01 artifacts satisfy “UPLC + source map”.
-
-    A program whose top-level body is [Residual_sum] is routed to the residual
-    path ([Residual.compile_outcome]) instead of the host-fold: the decision is
-    made at UPLC runtime by an on-chain list walk, not a pre-folded boolean.
-    This is the surface/IR entry that reaches the residual — not host-fold
-    alone. A non-top-level [Residual_sum] falls through to [to_cps], whose host
-    fold reduces it to a plain Accept/Reject program. *)
-let compile_residual_with_continuation __p1 ~residual:__p2 ~cont ~purpose =
-  compile_residual_with_continuation_with __p1 ~residual:__p2 ~cont ~purpose
-
-let compile_program_with ?requested_optimization ?config (p : program) : Compile.compile_outcome =
-  (* Peel a top-level host-declaration wrapper ([Map_dim] / [Tx_output_dim]):
-     a [DIM m AS MAP …] / [DIM outs AS TX_OUTPUTS …] is a pure host declaration
-     (no runtime effect), so the residual route looks through it to reach an
-     inner [Residual_map_sum] / [Residual_tx_outputs]. This lets a surface
-     [DIM m AS MAP …] followed by [REQUIRE MAP_SUM m >= N] (or a [DIM outs AS
-     TX_OUTPUTS …] followed by [REQUIRE TX_OUTPUT_SUM outs >= N]) route to the
-     on-chain values walk even though the host declaration syntactically wraps
-     the residual node. Returns the inner body, or the original body when it is
-     neither wrapper. *)
-  let peel_map_dim (s : stmt) : stmt =
-    match s with
-    | Map_dim { body; _ } -> body
-    | Tx_output_dim { body; _ } -> body
-    | _ -> s
-  in
-  (* Residual route: a top-level Residual_sum (or a Residual_map_sum under a
-     top-level Map_dim) compiles to the on-chain list walk
-     (Residual.compile_outcome), not the host fold. Items beyond the residual
-     bound surface as a single ABAS-RESIDUAL-BOUND diagnostic with no artifacts
-     — the same shape as the ABAS-BOUND FOR exceed. Returns [Some outcome] when
-     a residual compile happened, [None] for a non-residual program so the
-     caller falls through to the host fold. *)
-  let try_residual () : Compile.compile_outcome option =
-    match peel_map_dim p.body with
-    | Residual_sum { items; threshold; reject_message; cont } ->
-        let name = p.name in
-        (match Residual.make ~name items with
-        | Error m ->
-            Some
-              {
-                Compile.artifacts = None;
-                diagnostics =
-                  [
-                    Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND" ~message:m
-                      ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
-                  ];
-              }
-        | Ok c ->
-            Some
-              (compile_residual_with_continuation_with ?requested_optimization p ~cont
-                 ~residual:
-                   (Residual.compile_bounded_sum_residual ?reject_message
-                      ~threshold c)
-                 ~purpose:Cabol_kernel.Script_context.Spending))
-    | Residual_for { var = _; from_i; to_i; threshold; reject_message; cont }
-      ->
-      (* Residual FOR route: the inclusive range [from_i..to_i] becomes the
-         residual integer list, summed at UPLC runtime by the same on-chain
-         list walk ([Residual.compile_bounded_for_residual]). Range length
-         beyond the residual bound surfaces as a single ABAS-RESIDUAL-BOUND
-         diagnostic with no artifacts — the same shape as Residual_sum / the
-         ABAS-BOUND FOR exceed. *)
-      let name = p.name in
-      (match Residual.make_for ~name ~from_i ~to_i with
-       | Error m ->
-           Some
-             {
-               Compile.artifacts = None;
-               diagnostics =
-                 [
-                   Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND" ~message:m
-                     ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
-                 ];
-             }
-       | Ok c ->
-           (* [make_for] packed the range [from_i..to_i] into a [Residual.t] as
-              its items list, so [compile_outcome] runs the same on-chain list
-              walk over the range — [compile_bounded_for_residual] is the named
-              CPS-level entry that backs this. *)
-           Some
-             (compile_residual_with_continuation_with ?requested_optimization p ~cont
-                ~residual:
-                  (Residual.compile_bounded_for_residual ?reject_message
-                     ~threshold c)
-                ~purpose:Cabol_kernel.Script_context.Spending))
-    | Residual_map_sum { map_name; threshold; reject_message; cont } ->
-        (* Residual map route: the declared map's integer value list becomes the
-           residual list, walked at UPLC runtime by the same on-chain list walk.
-           The map is looked up by name in [p.maps] (a [Map_dim] declares it).
-           Value-list length beyond the residual bound surfaces as a single
-           ABAS-RESIDUAL-BOUND diagnostic with no artifacts — the same shape as
-           Residual_sum / Residual_for. A missing map is a malformed program
-           (surface parse rejects it; this is a defensive lower-layer guard). *)
-        let name = p.name in
-        (match lookup_map p.maps map_name with
-         | None ->
-             Some
-               {
-                 Compile.artifacts = None;
-                 diagnostics =
-                   [
-                     Diagnostic.error
-                       ~code:"ABAS-RESIDUAL-MAP"
-                       ~message:
-                         (Printf.sprintf
-                            "AdaBasic residual map %S not declared" map_name)
-                       ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
-                   ];
-               }
-         | Some m ->
-             let values = map_values m in
-             (match Residual.make ~name values with
-              | Error mmsg ->
-                  Some
-                    {
-                      Compile.artifacts = None;
-                      diagnostics =
-                        [
-                          Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND"
-                            ~message:mmsg ~origin:Diagnostic.Lowering
-                            ~language_id:"adabasic" ();
-                        ];
-                    }
-              | Ok c ->
-                  Some
-                    (compile_residual_with_continuation_with ?requested_optimization p ~cont
-                       ~residual:
-                         (Residual.compile_bounded_sum_residual ?reject_message
-                            ~threshold c)
-                       ~purpose:Cabol_kernel.Script_context.Spending)))
-    | Residual_sc_outputs_foreach { threshold; reject_message; cont } ->
-        (* A1: real SC Data FOR EACH over TxInfo.outputs (not host stand-in). *)
-        let purpose =
-          Option.value p.purpose
-            ~default:Cabol_kernel.Script_context.Spending
-        in
-        Some
-          (compile_residual_with_continuation_with ?requested_optimization p ~cont ~purpose
-             ~residual:
-               (Residual.compile_tx_outputs_foreach_cps ?reject_message
-                  ~need:threshold ()))
-    | Residual_tx_outputs { txo_name; threshold; reject_message; cont } ->
-        (* Residual Tx.Outputs route: the declared stand-in's output lovelace
-           amount list becomes the residual list, walked at UPLC runtime by the
-           same on-chain list walk. The stand-in is looked up by name in
-           [p.tx_outputs] (a [Tx_output_dim] declares it). Amount-list length
-           beyond the residual bound surfaces as a single ABAS-RESIDUAL-BOUND
-           diagnostic with no artifacts — the same shape as the other residual
-           routes. A missing stand-in is a malformed program (surface parse
-           rejects it; this is a defensive lower-layer guard) and surfaces a
-           distinct [ABAS-RESIDUAL-TX_OUTPUTS] code. *)
-        let name = p.name in
-        (match lookup_tx_outputs p.tx_outputs txo_name with
-         | None ->
-             Some
-               {
-                 Compile.artifacts = None;
-                 diagnostics =
-                   [
-                     Diagnostic.error
-                       ~code:"ABAS-RESIDUAL-TX_OUTPUTS"
-                       ~message:
-                         (Printf.sprintf
-                            "AdaBasic residual Tx.Outputs stand-in %S not \
-                             declared"
-                            txo_name)
-                       ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
-                   ];
-               }
-         | Some d ->
-             let amounts = tx_output_amounts d in
-             (match Residual.make ~name amounts with
-              | Error mmsg ->
-                  Some
-                    {
-                      Compile.artifacts = None;
-                      diagnostics =
-                        [
-                          Diagnostic.error ~code:"ABAS-RESIDUAL-BOUND"
-                            ~message:mmsg ~origin:Diagnostic.Lowering
-                            ~language_id:"adabasic" ();
-                        ];
-                    }
-              | Ok c ->
-                  Some
-                    (compile_residual_with_continuation_with ?requested_optimization p ~cont
-                       ~residual:
-                         (Residual.compile_bounded_sum_residual ?reject_message
-                            ~threshold c)
-                       ~purpose:Cabol_kernel.Script_context.Spending)))
-    | _ -> None
-  in
-  (* [None] from try_residual means "not a residual program" → fall through. *)
-  match try_residual () with
-  | Some outcome -> outcome
-  | None -> (
-  let config =
-    Option.value config ~default:(
-      let c = Backend_config.default () in
-      {
-        c with
-        language_id = "adabasic";
-        language_version = "0.0.0";
-        compiler_version = "adabasic-basic-ir";
-        deterministic_seed = "adabasic-basic-ir";
-        emit_source_map = true;
-        (* W5-008: a host-folded BasicIR program decides accept/reject at
-           compile time (this [fold_stmt] path), so stamp [Host_fold]. The
-           residual routes above ([try_residual]) already stamp [Residual]
-           inside their own [Backend_config] (see {!Residual.config_for}). *)
-        residual_mode = Some Backend_artifacts.Host_fold;
-      })
-  in
-  match to_cps p with
-  | Error msg ->
-      {
-        Compile.artifacts = None;
-        diagnostics =
-          [
-            Diagnostic.error ~code:"ADABASIC-E001" ~message:msg
-              ~origin:Diagnostic.Lowering ~language_id:"adabasic" ();
-          ];
-      }
-  | Ok program ->
-      let purpose =
-        match p.purpose with
-        | Some purp -> Some purp
-        | None -> Some Cabol_kernel.Script_context.Spending
-      in
-      let input : Backend_input.t =
-        {
-          program;
-          source_files = [];
-          field_strategy = No_fields;
-          language_id = "adabasic";
-          language_version = "0.0.0";
-          purpose;
-          source_map_locs = None;
-        }
-      in
-      Compile.compile_from_cps ?requested_optimization config input)
-
-(** BE-009 observational: compile then [Eval_reference.evaluate_validator].
-
-    Host-folded Accept → unit success; Reject → Failure (error term). A
-    top-level [Residual_sum] routes through the residual compile path, so the
-    accept/reject decision is made by the on-chain list walk — not a host
-    fold — and is observed here via [Eval_reference]. *)
-let compile_program ?config __p1 =
-  compile_program_with ?config __p1
-
-let evaluate_program_with ?requested_optimization ?config (p : program) : Eval_reference.t =
-  let out = compile_program_with ?requested_optimization ?config p in
-  match out.artifacts with
-  | None -> Eval_reference.Failure "AdaBasic compile failed before eval"
-  | Some arts -> Eval_reference.evaluate_validator arts
-
-(** Fixture: [DIM x AS INT = n; REQUIRE x > 0; ACCEPT]. *)
-let evaluate_program ?config __p1 =
-  evaluate_program_with ?config __p1
+(* Lane 99 r22 removed the retired teaching-route compile/eval entries
+   behind the retired Surface Legacy_program arm. Lane 99 r25
+   (ADDENDUM 15): the release surface is the `adabasic` executable — the
+   installed OCaml library is internal and unsupported. The pure AST
+   utilities above ([to_cps], [fold_stmt], [explain], the program
+   builders) stay as internal test-support: they build or inspect ASTs,
+   and the tests compose them with the [Residual] entries directly. An
+   older PROGRAM source retires with ABAS-SURFACE-RETIRED (facade) or
+   ABAS-CLI-LEGACY-RETIRE (CLI) before any lowering runs. *)
 
 let require_positive ~(name : string) ~(x : int) : program =
   {
@@ -1794,14 +1507,14 @@ let function_add2_gate ~(name : string) ~(a : int) ~(b : int) ~(expect : int) :
 
 (** ABAS-5 (W7): residual bounded list-walk sum fixture.
 
-    A top-level [Residual_sum] node. [compile_program] routes it to the
+    A top-level [Residual_sum] node, compiled on the
     residual path ([Residual.compile_outcome]), so the accept/reject decision
     is made at UPLC runtime by an on-chain list walk over [items]
     (headList/tailList/unIData + PAdd + PLte), observed via
     [Eval_reference] — not a host-folded boolean.
 
-    [items] length must be ≤ [Residual.max_n] (else [compile_program] emits an
-    [ABAS-RESIDUAL-BOUND] diagnostic with no artifacts). [~reject_message]
+    [items] length must be ≤ [Residual.max_n] (else the retired teaching
+    route reported [ABAS-RESIDUAL-BOUND] with no artifacts). [~reject_message]
     (optional) threads a custom message into the residual error term. *)
 let residual_sum_program ~(name : string) ~(items : int list) ~(threshold : int)
     ?(reject_message : string option) () : program =
@@ -1821,14 +1534,13 @@ let residual_sum_program ~(name : string) ~(items : int list) ~(threshold : int)
 
     A top-level [Residual_for] node: [FOR var = from_i TO to_i] interpreted as
     a residual list walk over the inclusive range [from_i..to_i].
-    [compile_program] routes it to [Residual.compile_bounded_for_residual], so
+    [Residual.compile_bounded_for_residual] compiles it, so
     the accept/reject decision is made at UPLC runtime by an on-chain list walk
     (headList/tailList/unIData + PAdd + PLte), observed via
     [Eval_reference] — not a host-folded boolean.
 
-    The range length [to_i - from_i + 1] must be ≤ [Residual.max_n] (else
-    [compile_program] emits an [ABAS-RESIDUAL-BOUND] diagnostic with no
-    artifacts). [from_i] may exceed [to_i] (empty range, sum 0).
+    The range length [to_i - from_i + 1] must be ≤ [Residual.max_n] (else the retired teaching route reported
+    [ABAS-RESIDUAL-BOUND] with no artifacts). [from_i] may exceed [to_i] (empty range, sum 0).
     [~reject_message] (optional) threads a custom message into the residual
     error term. *)
 let residual_for_program ~(name : string) ~(var : string) ~from_i ~to_i
@@ -1856,8 +1568,8 @@ let residual_for_program ~(name : string) ~(var : string) ~from_i ~to_i
     program [maps] table.
 
     [map_name] must resolve to a [map_decl] in [~map]'s entries. The value-list
-    length must be ≤ [Residual.max_n] (else [compile_program] emits an
-    [ABAS-RESIDUAL-BOUND] diagnostic with no artifacts). [~reject_message]
+    length must be ≤ [Residual.max_n] (else the retired teaching route reported
+    [ABAS-RESIDUAL-BOUND] with no artifacts). [~reject_message]
     (optional) threads a custom message into the residual error term. *)
 let residual_map_sum_program ~(name : string) ~(map_name : string)
     ~(map : map_decl) ~(threshold : int) ?(reject_message : string option) ()
@@ -1886,8 +1598,8 @@ let residual_map_sum_program ~(name : string) ~(map_name : string)
     table.
 
     [txo_name] must resolve to the [~tx_outputs] [tx_output_decl]. The
-    amount-list length must be ≤ [Residual.max_n] (else [compile_program] emits
-    an [ABAS-RESIDUAL-BOUND] diagnostic with no artifacts). [~reject_message]
+    amount-list length must be ≤ [Residual.max_n] (else the retired teaching route reported
+    [ABAS-RESIDUAL-BOUND] with no artifacts). [~reject_message]
     (optional) threads a custom message into the residual error term. *)
 let residual_tx_outputs_program ~(name : string) ~(txo_name : string)
     ~(txo : tx_output_decl) ~(threshold : int)
@@ -1907,7 +1619,7 @@ let residual_tx_outputs_program ~(name : string) ~(txo_name : string)
 
 (** ABAS-4: always-accept program stamped with a script purpose.
 
-    Purpose is threaded into [Backend_input.purpose] at [compile_program]
+    Purpose is threaded into [Backend_input.purpose]
     (default Spending when [None]). Used for multi-purpose teaching paths
     (SPENDING / MINTING / REWARDING / CERTIFYING / VOTING / PROPOSING). *)
 let purpose_accept ~(name : string)

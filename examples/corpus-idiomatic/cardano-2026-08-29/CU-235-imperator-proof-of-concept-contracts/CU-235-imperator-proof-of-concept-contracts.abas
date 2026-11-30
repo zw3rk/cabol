@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r30 B3): the source passes the key hash positionally (bytes, not a Constr record).
 ' unit-id: CU-235-imperator-proof-of-concept-contracts
 ' corpus-row: CC-0235
 ' source-repo: OpShin/imperator
@@ -26,20 +27,23 @@
 ' "VNI" error arm guards the entry-name dispatch).
 '
 ' Mapping: the count < 1 failure holds exactly when the key hash is
-' absent from the signatories, so the whole policy is the locked
-' membership form (ABA-15). Net acceptance relation: on the source's
-' bare key-hash datum encoding the artifact is strictly stronger -
-' the spend fails at the DIM decode; on the wrapped BeneficiaryDatum
-' record shape the policy relation is identical (same key hash, same
-' signatory list), modulo the recorded target-era note below.
+' absent from the signatories (membership form ABA-15), unreached
+' here (the DIM below refuses). Net acceptance relation: RECORDED
+' GAP — this unit ships no artifact and claims no acceptance. The
+' r29 one-field relocation is withdrawn: it decoded Constr 0 datums
+' the source rejects and rejected every bare key-hash datum the
+' source accepts. A factory-PARAMETER rewrite is not available
+' either: the source takes its redeemer positionally ("_", read by
+' position), which a datum/redeemer-blind parameter template would
+' mis-handle (class (c)).
 '
-' Recorded deviations: the source passes the key hash as the bare
-' datum itself (function(pkh, _, ctx)); this surface decodes the
-' datum through a USES schema record (ABA-03), so the key hash
-' travels as the record's Beneficiary field - an instance-format
-' change (CU-029/CU-148 datum relocation pattern). The counting loop
-' (validator.imp:6-12) and the four trace statements have no
-' locked-surface constructs (no loop, ABA-13; no trace statement);
+' Recorded deviations: the source passes the key hash positionally
+' as the bare datum itself (function(pkh, _, ctx) at
+' validator.pluto:1); the locked DIM decodes only tag-0 Constr
+' records through USES modules, so the bare positional datum has no (probe ABA-03-bare-datum.abas)
+' checked lowering (refused at the DIM below). The counting loop
+' (validator.imp:6-12) and the four trace statements (general iteration refuses, probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas, but observability mechanics drop anyway; trace emission is unmanifested)
+' have no other locked-surface constructs (loop refused, probe ABA-13-foreach.abas);
 ' they are observational mechanics that drop without changing
 ' acceptance (expressible-subset posture, ABA-22(a)). The ignored
 ' redeemer "_" needs no CASE. The compiled artifact's name-dispatch
@@ -53,13 +57,25 @@ CONTRACT FamilyImperatorSigCheck
 TARGET PlutusV3
 USES BeneficiaryDatumV1
 
+' Schema note: USES BeneficiaryDatumV1 is kept for the datum census;
+' no DIM resolves through it since the deficit is the bare positional
+' datum shape, not the module.
+
 VALIDATOR SigCheck
     SPENDING CONTEXT Ctx
-    DIM SpendDatum AS BeneficiaryDatum = Ctx.Datum
+    ' The source passes the key hash positionally as the bare datum
+    ' (function(pkh, _, ctx), validator.pluto:1): bytes, not a Constr
+    ' record. The locked DIM decodes only tag-0 Constr records
+    ' through USES modules; a bare-bytes DIM has no checked lowering (probe ABA-03-bare-datum.abas)
+    ' and is refused with [ABAS-E2279] at the line below. Do not
+    ' "fix" this by re-adding the one-field DIM: that decodes Constr
+    ' 0 datums the source rejects and rejects every positional datum
+    ' the source accepts (lane 99 r29 B3).
+    DIM Pkh AS ByteString = Ctx.Datum
 
-    ' The beneficiary key hash carried in the datum must be among the
-    ' transaction's signatories.
-    REQUIRE SpendDatum.Beneficiary IN Ctx.Signers
+    ' The key hash must be among the transaction's signatories
+    ' (validator.imp:8, sig =d pkh). Unreached (the DIM refuses).
+    REQUIRE Pkh IN Ctx.Signers
 
     ACCEPT
 END VALIDATOR

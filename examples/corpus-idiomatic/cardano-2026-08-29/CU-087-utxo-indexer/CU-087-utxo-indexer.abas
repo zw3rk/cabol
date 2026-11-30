@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): one-to-one walk needs indexed tx.inputs/outputs (multi-utxo-indexer.ak:15-55); the surface refuses the projection below.
 ' unit-id: CU-087-utxo-indexer
 ' corpus-row: CC-0087
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -28,6 +29,7 @@ TARGET PlutusV3
 
 VALIDATOR OneToOne
     SPENDING CONTEXT Ctx
+    DIM IndexedInputs AS Integer = Ctx.Inputs
 
     ' The source library's two helpers owe the following policy.
     '
@@ -59,11 +61,14 @@ VALIDATOR OneToOne
     ' fails "Too many indices specified" (:109) and unconsumed
     ' redeemers fail the spend (:130).
     '
-    ' None of that is expressible on this surface. There is no
-    ' iteration or fold (ABA-13), no list values, indexed lookup or
-    ' list destructuring, no pairs, no generic types, no functions or
-    ' higher-order callbacks to carry validation_logic or the redeemer
-    ' coercer (ABA-20), no context projection for inputs, outputs,
+    ' None of that is rendered by this file. General iteration and
+    ' folds refuse (probes ABA-13-foreach.abas, ABA-20-recursion.abas)
+    ' while the bounded paid-to+SUM scan spells (probe
+    ' ABA-13-foreach-ok.abas); no list values, indexed lookup or
+    ' list destructuring, no pairs, no generic types. Named FUNCTIONs
+    ' spell (probe ABA-20-function-ok.abas) but cannot carry
+    ' validation_logic, the redeemer coercer, or higher-order
+    ' callbacks; no context projection for inputs, outputs,
     ' addresses, credentials, script purposes or redeemers - only
     ' Ctx.Signers and Ctx.ValidityStart are sanctioned (ABA-08) - no
     ' ScriptHash values or Script credential construction, and no
@@ -73,13 +78,16 @@ VALIDATOR OneToOne
     ' unspellable (ABA-12, ABA-20).
     '
     ' Both helpers' checks are expect/fail-based: they abort the spend
-    ' when the one-to-one binding does not hold. This validator
-    ' therefore fails closed rather than accept a multi-UTxO state
-    ' transition whose indexing proof is owed (ABA-22(b)).
+    ' when the one-to-one binding does not hold (recorded source policy,
+    ' not shipped behavior).
     '
-    ' Net acceptance relation: the artifact accepts no spends at all -
-    ' it is strictly stronger (accepts strictly fewer transactions)
-    ' than any validator embedding either source helper.
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 32. Needs
+    ' source guard per line-1 comment: the indexed tx.inputs/outputs
+    ' one-to-one walk remains unproven here, so no spend is authorized.
+    ' The REJECT below is unreached; check refuses first. Earlier drafts
+    ' described a compiled artifact that no longer ships; those
+    ' descriptions are withdrawn.
     REJECT "multi-UTxO indexing cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

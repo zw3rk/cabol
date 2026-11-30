@@ -295,7 +295,9 @@ let span =
 let typ_ref name = { Basic_core.name; span }
 let expr typ node : Basic_core.expr = { Basic_core.node; typ; span }
 let statement id node : Basic_core.statement = { id; span; node }
-let binding name typ kind = { Basic_core.declared_name = name; typ; kind; span }
+let binding name typ kind =
+  { Basic_core.declared_name = name; typ; kind; span;
+    origin = Basic_core.Origin_dynamic }
 
 let hand_contract types parameters body =
   { Basic_core.name = "Hand"; target = Basic_core.PlutusV3;

@@ -24,8 +24,8 @@
 ' attribute tokens are non-transferable -- they must stay at the
 ' script address or burn (:58-60).
 '
-' Only the spending purpose is expressible on this surface (ABA-20:
-' only SPENDING CONTEXT is sanctioned), so the artifact renders
+' Spending is not the only purpose shell on this surface (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas),
+' but the whole mint entry exceeds those pins, so the artifact renders
 ' spend() alone; the whole mint entry is a recorded capability gap:
 ' CreateIdentity's one-shot parameterized-seed spend, inline-datum and
 ' own-address legs and exactly-one/only-token mint checks (:87-116),
@@ -44,7 +44,7 @@
 ' exposes one typed decode (LD-A3), so the DIM below spells
 ' IdentityDatum; delegation- and attribute-datum runs reject at the
 ' DIM before their CASE arms, as in sibling CU-012's donation-run
-' disclosure. Their arms are kept, with their inexpressible legs
+' disclosure. Their arms are kept, with their inexpressible legs (probe ABA-08-ctx-inputs.abas)
 ' recorded, so the SELECT CASE mirrors the source's SpendAction
 ' totality, and each arm fails closed.
 '
@@ -57,7 +57,7 @@
 ' newOwnerPkh; redeemer binding beyond LD-A4 constructor selection is
 ' unattested (ABA-20), so that leg is inexpressible here.
 '
-' Net acceptance relation: the artifact accepts no spends at all,
+' Net acceptance relation: the artifact rejects every spend,
 ' while the source accepts correctly formed owner- and new-owner-
 ' signed identity transfers and owner-signed delegation/attribute
 ' revocations with the required reference inputs and exact burns, so
@@ -92,12 +92,12 @@ VALIDATOR Identity
     SELECT CASE REDEEMER
         CASE TransferOwnership
             ' The identity-token lookup on the spent input
-            ' (findTokenWithPrefix, :276-277) is inexpressible: it
+            ' (findTokenWithPrefix, :276-277) is inexpressible: it (probe ABA-13-foreach.abas)
             ' scans a Value map by prefix (iteration + value access,
             ' ABA-13/ABA-20).
             ' Current-owner signature, in source order (:280-283).
             REQUIRE IdentityRecord.OwnerPkh IN Ctx.Signers
-            ' The remaining legs are inexpressible: the new-owner
+            ' The remaining legs are inexpressible: the new-owner (probe ABA-20-redeemer-payload.abas)
             ' signature (:285-289; redeemer payload binding, ABA-20),
             ' the identity output at index (:292), its own-address
             ' check (:293-296), the returned-token quantity (:298-301),
@@ -108,7 +108,7 @@ VALIDATOR Identity
             ' (ABA-22 rung b).
             REJECT "transfer cannot be verified"
         CASE RevokeDelegate
-            ' Every leg is inexpressible even before the DIM wrinkle:
+            ' Every leg is inexpressible even before the DIM wrinkle: (probe ABA-08-ctx-inputs.abas)
             ' the delegation-token lookup (:311), the owner lookup via
             ' reference-input scan (:315, :370-384), the owner
             ' signature it feeds (:317-320) and the exact -1 burn
@@ -118,7 +118,7 @@ VALIDATOR Identity
         CASE RevokeAttribute
             ' Same shape as RevokeDelegate: the attribute-token
             ' lookup (:330), the reference-input owner scan (:333) and
-            ' the exact -1 burn (:341-344) are all inexpressible.
+' the exact -1 burn (:341-344) need input scans and datum-sourced mint operands (exact pins spell with datum operands, probe ABA-20-spend-mint-watch.abas; TxInputs unknown, probe ABA-08-ctx-inputs.abas).
             REJECT "revoke attribute cannot be verified"
         CASE ELSE
             ' The source's redeemer.to[SpendAction] decode fails on

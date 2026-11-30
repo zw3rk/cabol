@@ -41,24 +41,29 @@ VALIDATOR WrappedToken
     ' is the first gap and there is no purpose dispatch; there is
     ' no policy-id projection from the script purpose, no address
     ' or payment-credential construction, no spent-UTxO resolution
-    ' by out_ref, no transaction input or output access, no
+    ' by out_ref, no transaction input or output access, no (probe ABA-08-ctx-inputs.abas)
     ' iteration over inputs or outputs, no value lookup by policy
-    ' id and token name, no mint-value access, no bytestring
-    ' concatenation for "w" + token_name, no quantity arithmetic
+' id and token name, no mint census beyond own-policy pins (probe ABA-20-minting-own.abas), no bytestring
+' concatenation for "w" + token_name, with no readable operands for quantity arithmetic over (subtraction, multiplication) or equality over amounts; the census reads refuse per probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas, and no
     ' (subtraction, multiplication) or equality over amounts, no
     ' helper functions, and no output-datum check. The source
     ' carries no datum schema, so there is no USES and no DIM; the
     ' three parameters are not relocated into a datum either: this
-    ' surface has no in-file type declaration, no schema module
+' surface has no schema module beyond flat in-file TYPEs (probe ABA-20-infile-type.abas spells those); none
     ' exists for this contract, and binding them would still leave
     ' the whole invariant unspellable.
     '
-    ' Net relation: this validator accepts nothing. The source
-    ' accepts a purpose execution exactly when the wrapping
+    ' The source accepts a purpose execution exactly when the wrapping
     ' invariant holds, including the burn direction where the mint
-    ' amount is negative. Fail-closed rather than manufacture an
-    ' accept; this validator must not be deployed as a spending
-    ' validator in the source's place.
+    ' amount is negative (recorded source policy, not shipped behavior).
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2218] at line 66. Needs
+    ' source guard per the in-body RECORDED GAP comment (lines 62-65): wrapping invariant unproven; REQUIRE (LockedMinusUnlocked) refused.
+    ' RECORDED GAP (lane 99 r24): the source enforces
+    ' (all_locked - all_unlocked) * wrapping_factor == all_minted over
+    ' inputs, outputs and mint (wrapped_token.py:86-98). No input,
+    ' output, value, mint, or quantity-arithmetic projection exists here.
+    REQUIRE Ctx.LockedMinusUnlocked >= 0
     REJECT "wrapped token invariant cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

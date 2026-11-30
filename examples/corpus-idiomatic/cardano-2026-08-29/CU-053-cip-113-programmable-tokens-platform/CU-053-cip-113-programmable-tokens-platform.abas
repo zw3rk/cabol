@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): blacklist init/insert/remove need input/output scans, mint quantities + datum decodes (blacklist_mint.ak:27-139); the surface refuses the projection below.
 ' unit-id: CU-053-cip-113-programmable-tokens-platform
 ' corpus-row: CC-0053
 ' source-repo: cardano-foundation/cip113-programmable-tokens-platform
@@ -71,14 +72,14 @@
 ' - Any non-Mint purpose fails (else(_), lines 143-145); CASE ELSE
 '   below carries that totality.
 '
-' Expressibility: the minting purpose has no boundary on this locked
-' surface - only SPENDING CONTEXT is sanctioned, and re-heading the
-' policy as a spending validator would swap its purpose - so the
-' policy body cannot be written, and this validator is a fail-closed
-' record of the owed policy, not a deployable replacement. Beyond the
+' Expressibility: the minting purpose exceeds MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary, not the node legs) on this locked
+' surface - MINTING CONTEXT validators spell and evaluate here, and re-heading the
+' policy as a spending validator would swap its purpose - so the policy
+' body is not rendered by this file, and this validator is an unreached record of (probe ABA-20-minting-own.abas)
+' the owed policy, not a deployable replacement. Beyond the
 ' purpose, none of the legs' conditions is spellable: there is no
 ' transaction input/output access or output-reference equality (the
-' one-shot utxo_ref check), no minted-value access and no
+' one-shot utxo_ref check), no minted-value census beyond own-policy pins (probe ABA-20-minting-own.abas spells those) and no
 ' token-quantity predicate (has_nft, quantity_of == -1), no
 ' list-length or exactly-N destructuring over node inputs and outputs,
 ' no inline-datum read or BlacklistNode decode on other UTxOs, no
@@ -86,21 +87,21 @@
 ' key check, the origin and sentinel names), and the insert/remove
 ' redeemer field key cannot be bound (only the LD-A4 bare
 ' SELECT CASE REDEEMER shape is sanctioned here). The validator
-' parameters utxo_ref and manager_pkh have no locked parameter form;
+' parameters utxo_ref and manager_pkh have no locked parameter form beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas;
 ' they are recorded here, not relocated to a datum (a mint policy has
 ' no spending datum, and moving the manager into transaction-
 ' controlled data would change the trust model), and no key hash or
 ' output-reference literal is fabricated.
 '
-' Posture: each leg authorizes a real state transition - initializing,
-' extending, or shrinking the sanction list - so accepting without the
-' owed verification would authorize unverified mints, burns, and list
-' rewiring; every leg fails closed (REJECT), one message per leg.
-'
-' Net acceptance relation vs the source: strictly stronger - this
-' artifact accepts nothing, while the source conditionally accepts the
-' one-shot init and the manager-signed, correctly ordered insert and
-' remove operations that keep the blacklist linked list well-formed.
+' Posture note: each leg authorizes a real state transition -
+' initializing, extending, or shrinking the sanction list - so spelling
+' an accept without the owed verification would authorize unverified
+' mints, burns, and list rewiring. Every leg keeps its REJECT below
+' (unreached — check refuses at line 119; the unit ships nothing, so no
+' posture is deployed and nothing is accepted, rejected, or fail-closed
+' by it). The source conditionally accepts the one-shot init and the
+' manager-signed, correctly ordered insert and remove operations that
+' keep the blacklist linked list well-formed.
 
 CONTRACT FamilyBlacklistMint
 TARGET PlutusV3
@@ -115,6 +116,11 @@ TYPE BlacklistRemove AS CONSTR 2 ()
 
 VALIDATOR BlacklistMint
     SPENDING CONTEXT Ctx
+    DIM BlacklistInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 119 above;
+    ' the input/output-scan, mint-quantity and datum-decode gaps need a
+    ' source guard per the line-1 comment.
 
     SELECT CASE REDEEMER
         CASE BlacklistInit
@@ -130,7 +136,7 @@ VALIDATOR BlacklistMint
             ' key length, single mint, covering-node ordering
             ' (covering.key < key < covering.next), and the two
             ' well-formed node outputs (updated covering node plus
-            ' inserted node) have no spelling on this surface.
+            ' inserted node) have no spelling on this surface. (probe ABA-08-ctx-outputs.abas)
             REJECT "blacklist insert cannot be verified"
         CASE BlacklistRemove
             ' Manager-signed ordered remove: burn exactly the removed

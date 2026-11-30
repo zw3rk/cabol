@@ -1,0 +1,32 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n18-aba20-sha3-twin-sha2.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. SHA2_256_EQ over redeemer preimage + datum digest compiles; only SHA3_256 is missing.
+' Capability probe ABA-20/crypto-twin (lane 99 r34): the SHA2_256_EQ
+' shape over a redeemer preimage and datum digest spells and compiles
+' on the locked surface (in-file CONSTR and RECORD types feeding
+' WITH DATUM AS and MATCH WHEN AS). Only SHA3_256 is missing
+' (refusing probe ABA-20-crypto-sha3.abas).
+CONTRACT ProbeCrypto
+TARGET PlutusV3
+TYPE Claim AS CONSTR 0 (preimage AS ByteString)
+TYPE LockDatum AS RECORD
+  buyer AS PaymentKeyHash
+  image AS ByteString
+END TYPE
+VALIDATOR V SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS LockDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE SHA2_256_EQ(preimage, image)
+        REQUIRE TRANSACTION_SIGNED_BY(buyer)
+        ACCEPT
+      WHEN OTHER
+        REJECT "no"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

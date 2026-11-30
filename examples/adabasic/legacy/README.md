@@ -20,4 +20,14 @@ directory (`always_accept.abas`, `shared_signer.abas`,
 `shared_valid_from.abas`), or `adabasic compile-contract` /
 `adabasic contract compile` for family FC ports.
 
+Lanes 99 r19-r22 deleted the older-route lowering (r19: narrowing /
+record / legs compilers; r22: the cardano-policy lowering, the FC03
+count/signer lowering and the teaching `Basic_ir` compile/eval fallback
+behind the retired `Surface` arm): these samples refuse with
+`ABAS-CLI-LEGACY-RETIRE` on the CLI (`ABAS-SURFACE-RETIRED` through
+the installed facade — legs name the older PROGRAM surface
+generically, bare `PROGRAM` sources retire at the `Surface` head),
+exit 1, no artifact — recorded-gap refusals, not rewrites (the
+archive's purpose is the retired surface itself).
+
 See `lode/language-family/SURFACE-RETIREMENT-POLICY.md`.

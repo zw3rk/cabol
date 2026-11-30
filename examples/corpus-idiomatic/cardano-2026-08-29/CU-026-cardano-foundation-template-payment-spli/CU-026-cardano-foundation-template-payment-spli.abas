@@ -45,7 +45,7 @@
 ' (ABA-22 reject-all posture); the policy each spend owes is
 ' stated above and in the lane limitations.
 '
-' The payees parameter has no validator-parameter construct on
+' The payees parameter has no faithful deployment-time pinning on (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas)
 ' this surface and relocates to the decoded datum by campaign
 ' default (ABA-24(3), CU-029 pattern): payee selection moves to
 ' output-datum configuration, so one script address can host many
@@ -54,8 +54,8 @@
 ' recorded fail-closed tightening - moot under reject-all; the
 ' redeemer stays unreferenced.
 '
-' Net acceptance relation: the artifact accepts strictly fewer
-' spends than the source - it accepts none; the source accepts
+' Net acceptance relation: the artifact rejects every spend
+' (strictly fewer than the source accepts); the source accepts
 ' well-formed equal splits funded by a payee. The SPENDING
 ' purpose constraint mirrors the source's spend entry
 ' (PaymentSplitterValidator.scala:39-45).

@@ -12,7 +12,9 @@
 ' reviewer: queued
 ' Hydra deposit (deposit.ak). No installed module declares
 ' head_id, deadline, and commits, and an in-file DIM does not
-' lower, so the deadline is not read. Both redeemer arms reject.
+' lower, so the deadline is not read. Both redeemer arms are written
+' REJECT (unreached — the file refuses at :27:5, ledger diagnostic,
+' and ships no artifact).
 ' Recover's integer is bound and unused: it is list.take's count.
 ' The checked loop sums lovelace. It does not hash outputs.
 CONTRACT HydraOnChainScripts

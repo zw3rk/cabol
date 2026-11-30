@@ -1,3 +1,4 @@
+' RECORDED GAP (lane 99 r24): RMint/RBurn legs need tx.mint inspection (plutus_nft.ak:23-46); the surface refuses the projection below.
 ' unit-id: CU-095-mesh-nft-minting-machine
 ' corpus-row: CC-0095
 ' source-repo: MeshJS/mesh
@@ -36,16 +37,16 @@
 '
 ' None of that policy is expressible on this locked surface. Only the
 ' SPENDING CONTEXT boundary is sanctioned (LD-A3), so the minting
-' purpose itself is the first and largest gap; this validator is a
-' fail-closed record of the owed policy, not a rewrite of it, and
-' must not be deployed as a spending validator in its place. There is
-' no transaction-input access or scan, no cross-input inline-datum
-' read, no bytestring concatenation or count rendering, and no mint
-' value inspection. The validator parameters have no spelling here
-' either: the surface fixes no constant-literal form (FAM-2) and the
-' policy has no script datum to relocate them into (the oracle datum
-' belongs to a different input), so they are recorded as a gap.
-' Every leg rejects: the artifact accepts nothing the source accepts.
+' purpose itself is the first and largest gap (recorded, not shipped).
+' There is no transaction-input access or scan, no cross-input (probe ABA-08-ctx-inputs.abas)
+' inline-datum read, no bytestring concatenation or count rendering,
+' and no mint census beyond own-policy pins (probe ABA-20-minting-own.abas spells those). The validator parameters have no
+' spelling here either: policy-id literals are unattested (ByteString CONSTs spell per probe ABA-16-const-bytes.abas, FAM-2); the policy
+' keeps its parameters recorded-not-relocated alongside a datum-free policy
+' (the oracle datum belongs to a different input); recorded as a gap.
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 62. Needs
+' source guard per line-1 comment: RMint/RBurn tx.mint inspection unproven; REJECTs unreached, check refuses first.
 CONTRACT FamilyPlutusNftMint
 TARGET PlutusV3
 
@@ -58,6 +59,7 @@ TYPE RBurn AS CONSTR 1 ()
 
 VALIDATOR PlutusNft
     SPENDING CONTEXT Ctx
+    DIM MintedValue AS Integer = Ctx.Mint
 
     SELECT CASE REDEEMER
         CASE RMint
