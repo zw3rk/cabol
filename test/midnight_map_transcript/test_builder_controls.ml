@@ -71,7 +71,7 @@ let validate ~dir ~abi json =
   write_file proof_artifacts "{}\n";
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-    ~proof_artifacts_file:proof_artifacts ~replay_input_path:(Some replay_path)
+    ~proof_artifacts_file:proof_artifacts ~replay_input_path:(Some replay_path) ()
 
 let assert_valid label result =
   assert_bool

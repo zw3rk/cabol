@@ -1,10 +1,35 @@
 let fail message = failwith message
 let check condition message = if not condition then fail message
+
+(* Dune runs test binaries with a build directory as cwd (_build/default for
+   custom test actions, the test's own build dir otherwise), so repo-relative
+   fixtures cannot assume a workspace-root cwd. Anchor reads at the workspace
+   root instead: honor DUNE_SOURCEROOT when it points at a checkout, else walk
+   up from the cwd to the directory containing dune-project. Display names
+   stay repo-relative; only the OS-level open is anchored. *)
+let workspace_root () =
+  let is_root dir = Sys.file_exists (Filename.concat dir "dune-project") in
+  match Sys.getenv_opt "DUNE_SOURCEROOT" with
+  | Some dir when is_root dir -> dir
+  | _ ->
+      let rec walk dir =
+        if is_root dir then dir
+        else
+          let parent = Filename.dirname dir in
+          if parent = dir then Sys.getcwd () else walk parent
+      in
+      walk (Sys.getcwd ())
+
+let repo_file rel =
+  let candidate = Filename.concat (workspace_root ()) rel in
+  if Sys.file_exists candidate then candidate else rel
+
 let fixture = "test/golden/midnight/map_read_js/map_read_js.cabol"
 let read_file path =
-  let channel = open_in_bin path in
+  let channel = open_in_bin (repo_file path) in
   Fun.protect ~finally:(fun () -> close_in_noerr channel) (fun () ->
     really_input_string channel (in_channel_length channel))
+let read_json path = Yojson.Safe.from_file (repo_file path)
 let parse_ir ?(filename = fixture) ?(source = read_file fixture) () =
   match Cabol_parser.Parse.parse_string ~filename source with
   | Error error -> fail (Cabol_parser.Parse.format_error error)
@@ -43,7 +68,7 @@ let test_authentic_cabol_roundtrip () =
    | Some cap -> check (member "id" cap = Some (`String "c1-map-bytes32-uint64-v1"))
        "C1 map capability did not survive the public product route"
    | None -> fail "public product route omitted its admitted C1 map capability");
-  let expected_exec = Yojson.Safe.from_file "test/golden/midnight/map_read_js/contract.midnight-exec.json.golden" in
+  let expected_exec = read_json "test/golden/midnight/map_read_js/contract.midnight-exec.json.golden" in
   check (exec = expected_exec)
     "typed CABOL route changed the established C1 execution/native shape";
   let native_of ir = Cabol_midnight.Direct_zkir_emit.official_text_json ~ir_minor:0 ir in
@@ -339,7 +364,7 @@ let test_field_data_insert_roundtrip () =
     | Error diagnostics -> fail ("Field insert default preparation failed: " ^
         String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
   let lowered_default = Cabol_midnight.Product_service.ir prepared_default in
-  let expected_exec = Yojson.Safe.from_file "test/golden/midnight/map_data_insert/contract.midnight-exec.json.golden" in
+  let expected_exec = read_json "test/golden/midnight/map_data_insert/contract.midnight-exec.json.golden" in
   check (Cabol_midnight.Exec_ir_emit.to_yojson lowered_default = expected_exec)
     "typed CABOL Field route changed the established execution shape";
   let native_of ~ir_major ir =
@@ -495,7 +520,7 @@ let test_uint64_standalone_insert_roundtrip () =
         String.concat "; " (List.map (fun d -> d.Cabol_midnight.Checked_input.code ^ ":" ^ d.message) diagnostics)) in
   check (Cabol_midnight.Product_service.ir prepared_default = ir)
     "typed CABOL Uint64 standalone lowering changed the native IR";
-  let expected_exec = Yojson.Safe.from_file "test/golden/midnight/map_insert_abi/contract.midnight-exec.json.golden" in
+  let expected_exec = read_json "test/golden/midnight/map_insert_abi/contract.midnight-exec.json.golden" in
   check (Cabol_midnight.Exec_ir_emit.to_yojson (Cabol_midnight.Product_service.ir prepared_default) = expected_exec)
     "typed CABOL Uint64 standalone route changed the established execution shape";
   let native_of ~ir_major ir =
@@ -563,7 +588,7 @@ let test_uint64_standalone_insert_roundtrip () =
       match List.find_opt (fun (name, _, _) -> name = "update_balance") v20_files with
       | None -> fail "Uint64 standalone zkir candidate for update_balance missing"
       | Some (_, _, content) ->
-          let golden = Yojson.Safe.from_file "test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden" in
+          let golden = read_json "test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden" in
           check (Yojson.Safe.from_string content = golden)
             "typed CABOL Uint64 standalone lowering changed the official zkir candidate");
     List.iter (fun (_name, _path, content) ->

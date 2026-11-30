@@ -404,9 +404,31 @@ let test_run_v3_era_conflict_fail_closed () =
    Checked_input boolean path is intentionally not used here: Boolean is
    not a v3 IrType (only Scalar<BLS12-381>/Bytes<32>/... are), so a boolean
    bundle fails v3 serialization with unknown-ir-type. *)
+(* Dune runs test binaries with a build directory as cwd (the test's own
+   build dir for default test actions, _build/default for custom ones), so
+   repo-relative fixtures cannot assume a workspace-root cwd. Anchor them at
+   the workspace root instead: honor DUNE_SOURCEROOT when it points at a
+   checkout, else walk up from the cwd to the directory containing
+   dune-project. *)
+let workspace_root () =
+  let is_root dir = Sys.file_exists (Filename.concat dir "dune-project") in
+  match Sys.getenv_opt "DUNE_SOURCEROOT" with
+  | Some dir when is_root dir -> dir
+  | _ ->
+      let rec walk dir =
+        if is_root dir then dir
+        else
+          let parent = Filename.dirname dir in
+          if parent = dir then Sys.getcwd () else walk parent
+      in
+      walk (Sys.getcwd ())
+
 let repo_path rel =
   if Sys.file_exists rel then rel
-  else Filename.concat (Sys.getcwd ()) rel
+  else
+    let candidate = Filename.concat (workspace_root ()) rel in
+    if Sys.file_exists candidate then candidate
+    else Filename.concat (Sys.getcwd ()) rel
 
 let rec remove_rec path =
   (try
