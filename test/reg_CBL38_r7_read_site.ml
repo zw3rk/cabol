@@ -23,10 +23,13 @@
    bytes; with a write before the read (`MOVE 1' then the COMPUTE) it
    faults `Type mismatch: Expected data constant' on both (review r6;
    HEAD keeps BASE's fault, no refusal).
-   ADD/SUBTRACT GIVING and MULTIPLY/DIVIDE statements do not exist in
-   the grammar (parser.mly has only AddStmt/SubtractStmt/ComputeStmt;
-   the lexer has no GIVING keyword): every spelling is a parse error
-   identical on BASE and HEAD.
+   ADD/SUBTRACT GIVING is a parse error with HEAD's own decided
+   diagnostic (lane 86 r25 ROUNDED grammar, ADDENDUM 14(1)) while
+   BASE keeps the generic one; MULTIPLY/DIVIDE statements do not
+   exist in the grammar (parser.mly has only
+   AddStmt/SubtractStmt/ComputeStmt; the lexer has no GIVING
+   keyword): those spellings stay parse errors identical on BASE
+   and HEAD.
 
    On frozen L38R6 the read-site detectors fail (add-direct,
    sub-direct, add-ose, sub-ose refuse; hook-add prints a Bytes
@@ -190,6 +193,19 @@ let assert_same_outcome ~rule ~src ~opt =
        ^ string_of_int rc_h ^ " " ^ out_h ^ " BASE rc=" ^ string_of_int rc_b
        ^ " " ^ out_b)
 
+(* HEAD compiles (its pluc outcome is probe-verified separately; see
+   the lane-86 note on the ose cells: with-clause programs carry check
+   code, so byte identity with BASE no longer holds). *)
+let assert_head_compiles ~rule ~src ~opt =
+  (match
+     compile head_exe src opt ~extra_env:head_sw_env
+       ~extra_args:head_sw_args
+   with
+  | 0, _, Some _ -> ()
+  | rc, err, _ ->
+      assert_failure
+        (rule ^ "@" ^ opt ^ ": HEAD rc=" ^ string_of_int rc ^ ": " ^ err))
+
 (* BASE compiles (its pluc outcome is probe-verified separately). *)
 let assert_base_compiles ~rule ~src ~opt =
   (match compile base_exe src opt with
@@ -219,6 +235,39 @@ let assert_head_matches_base_error ~rule ~src ~opt ~message =
             (rule ^ "@" ^ opt ^ ": want " ^ part ^ ", got: " ^ err)
             (starts_with part err))
         (String.split_on_char '\n' message)
+
+(* Lane 86 r31: HEAD refuses with its own decided diagnostic while
+   BASE refuses with the older generic one. HEAD and BASE must both
+   refuse rc=1; HEAD full output contains every [head_message] part
+   (the exact new code/span/text); BASE full output contains every
+   [base_message] part (the old wording, pinned as the pre-change
+   record). Used only where the branch diagnostic deliberately
+   supersedes the BASE wording (ADD/SUBTRACT GIVING after the lane
+   86 r25 ROUNDED grammar change, ADDENDUM 14(1)): the byte-identity
+   leg of [assert_head_matches_base_error] cannot hold there. *)
+let assert_head_new_parse_error ~rule ~src ~opt ~head_message
+    ~base_message =
+  (match (compile head_exe src opt, compile base_exe src opt) with
+  | (1, head_err, _), (1, base_err, _) ->
+      List.iter
+        (fun part ->
+          assert_bool
+            (rule ^ "@" ^ opt ^ ": HEAD want " ^ part ^ ", got: "
+           ^ head_err)
+            (starts_with part head_err))
+        (String.split_on_char '\n' head_message);
+      List.iter
+        (fun part ->
+          assert_bool
+            (rule ^ "@" ^ opt ^ ": BASE want " ^ part ^ ", got: "
+           ^ base_err)
+            (starts_with part base_err))
+        (String.split_on_char '\n' base_message)
+  | (rc_h, head_err, _), (rc_b, base_err, _) ->
+      assert_failure
+        (rule ^ "@" ^ opt ^ ": both must refuse rc=1; HEAD rc="
+       ^ string_of_int rc_h ^ " " ^ head_err ^ " BASE rc="
+       ^ string_of_int rc_b ^ " " ^ base_err))
 
 (* The hook prints [needle] (or never prints [absent]) at -O 1. *)
 let assert_hook ~rule ~name ~src ~needle ~absent =
@@ -299,8 +348,10 @@ let r7_sub_direct =
     (fun opt -> assert_same_outcome ~rule:"r7-sub-direct" ~src ~opt)
     [ "1"; "default" ]
 
-(* R7: scoped ADD (ON SIZE ERROR) takes the same direct-operand path:
-   HEAD compiles like BASE (pluc 1). Fails on L38R6. *)
+(* R7: scoped ADD (ON SIZE ERROR) takes the same direct-operand path.
+   Lane 86: with-clause programs carry check code, so HEAD bytes differ
+   from BASE by design; the rule pins compilation (not bytes). Probe
+   value (pluc, MINTING): HEAD 1 = BASE 1 (result fits, ON skipped). *)
 let r7_add_ose =
   "r7-add-ose" >:: fun _ ->
   let src =
@@ -308,11 +359,17 @@ let r7_add_ose =
       ~stmts:(move1 ^ "           ADD CURRENT-POLICY-ID TO WS-M" ^ ose ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-add-ose" ~src ~opt)
+    (fun opt ->
+      assert_head_compiles ~rule:"r7-add-ose" ~src ~opt;
+      assert_base_compiles ~rule:"r7-add-ose" ~src ~opt)
     [ "1"; "default" ]
 
-(* R7: scoped SUBTRACT takes the same direct-operand path: HEAD
-   compiles like BASE (pluc -1). Fails on L38R6. *)
+(* R7: scoped SUBTRACT takes the same direct-operand path.
+   Lane 86: SUBTRACT 1 FROM WS-M with WS-M PIC 9(4) VALUE 0 is a size
+   error (unsigned receiver rejects the negative result), so WS-M keeps
+   0 and the ON body (MOVE 0) is a no-op: probe value (pluc, MINTING)
+   HEAD 0 vs BASE -1 (unbounded store). The rule pins compilation
+   (not bytes, which carry the check code by design). *)
 let r7_sub_ose =
   "r7-sub-ose" >:: fun _ ->
   let src =
@@ -322,7 +379,9 @@ let r7_sub_ose =
        ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-sub-ose" ~src ~opt)
+    (fun opt ->
+      assert_head_compiles ~rule:"r7-sub-ose" ~src ~opt;
+      assert_base_compiles ~rule:"r7-sub-ose" ~src ~opt)
     [ "1"; "default" ]
 
 (* U1 (lane 38, R8): re-pinned from the R7 refusal. A program-wide
@@ -460,9 +519,23 @@ let r7_compute_div =
         ~message:arith_binary_msg)
     [ "1"; "default" ]
 
-(* R7: the grammar has no GIVING / MULTIPLY / DIVIDE statements, so
-   every spelling is a parse error identical on BASE and HEAD.
-   Passes on L38R6 too (retained pins). *)
+(* Lane 86 r32 (review r30 B7; ex r31 parse-identity): ADD/SUBTRACT
+   GIVING is a parse error on both exes, but HEAD reports its own
+   decided diagnostic. GIVING is unsupported in CABOL (the lexer has
+   no GIVING keyword), so HEAD names it as unsupported with the
+   COMPUTE rewrite instead of the r25/r31 ROUNDED-expectation wording
+   (ROUNDED is optional, so that wording misled): HEAD [PARSE-001]
+   18:26 (ADD) / 18:33 (SUBTRACT), pointing at GIVING with (GIVING is
+   not supported; write COMPUTE <receiver> = ... instead). The
+   receiver cannot interpolate (the marker action runs before the
+   statement reduces, and Menhir rule parameters take symbols, not
+   values), so the order's e.g. text ships verbatim. BASE
+   (pre-ROUNDED grammar) keeps the generic (18:32 / 18:39 Syntax
+   error) plus Unknown keyword (WS-N). HEAD reports PARSE-001 at
+   default and -O 1. MULTIPLY/DIVIDE statements still do not exist in
+   the grammar: those two cells stay byte-identical
+   (assert_head_matches_base_error).
+   Passes on L38R6 too (retained pins, old wording both sides). *)
 let r7_add_giving_parse =
   "r7-add-giving-parse" >:: fun _ ->
   let src =
@@ -471,8 +544,11 @@ let r7_add_giving_parse =
   in
   List.iter
     (fun opt ->
-      assert_head_matches_base_error ~rule:"r7-add-giving-parse" ~src ~opt
-        ~message:"18:32: Syntax error")
+      assert_head_new_parse_error ~rule:"r7-add-giving-parse" ~src ~opt
+        ~head_message:
+          "[PARSE-001]\n18:26: GIVING is not supported; write \
+           COMPUTE <receiver> = ... instead"
+        ~base_message:"18:32: Syntax error\nUnknown keyword")
     [ "1"; "default" ]
 
 let r7_sub_giving_parse =
@@ -483,8 +559,11 @@ let r7_sub_giving_parse =
   in
   List.iter
     (fun opt ->
-      assert_head_matches_base_error ~rule:"r7-sub-giving-parse" ~src ~opt
-        ~message:"18:39: Syntax error")
+      assert_head_new_parse_error ~rule:"r7-sub-giving-parse" ~src ~opt
+        ~head_message:
+          "[PARSE-001]\n18:33: GIVING is not supported; write \
+           COMPUTE <receiver> = ... instead"
+        ~base_message:"18:39: Syntax error\nUnknown keyword")
     [ "1"; "default" ]
 
 let r7_multiply_stmt_parse =

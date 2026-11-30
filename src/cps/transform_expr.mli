@@ -958,6 +958,18 @@ val check_cbl75_arith_operand :
   site:operand_read_site ->
   loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
 
+(** Lane 86 r25 (ADDENDUM 14(1)): the per-binary direct-side check the
+    classic arithmetic lowering runs (see [transform_arith_expr]):
+    only [AEOperand] sides are checked, at [`Arith]. The exact-fraction
+    lowering calls this at every [AEBinary] node so rounded statements
+    refuse the same operands with the same diagnostics. *)
+val check_cbl75_arith_sides :
+  Transform_context.context ->
+  statement:string ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  unit
+
 val transform_arith_expr :
   ?statement:string ->
   Transform_context.context ->
@@ -1001,3 +1013,102 @@ val check_move_literal_width :
   Transform_context.context ->
   Cabol_common.Ast.operand Cabol_common.Ast.node ->
   Cabol_common.Ast.operand -> unit
+
+(** Lane 86 r25/r29 (ADDENDUM 14(1), 17(1)): exact-decimal engine and
+    scale helpers shared with [Transform] (ADD/SUBTRACT/COMPUTE/MOVE
+    alignment). [num]/[den] are terms at the exact intermediate,
+    [slots]/[tens] the receiver fraction digits and trailing-P
+    positions, [rvar]/[tvar] the bound result. *)
+val lane86_binop :
+  Cps_ast.primop ->
+  Cps_ast.term -> Cps_ast.term -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_bind_pow10 :
+  int -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_bind_round :
+  Cps_ast.term ->
+  Cps_ast.term ->
+  int -> int -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_bind_trunc :
+  abs:bool ->
+  Cps_ast.term ->
+  Cps_ast.term ->
+  int -> int -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+
+val lane86_exact_combine :
+  Cabol_common.Ast.arithmetic_op ->
+  Cps_ast.term ->
+  Cps_ast.term ->
+  bool -> Cps_ast.term -> Cps_ast.term -> bool -> (Cps_ast.term -> Cps_ast.term -> bool -> Cps_ast.term) -> Cps_ast.term
+
+val lane86_operand_scale :
+  Transform_context.context -> Cabol_common.Ast.operand -> int
+
+val lane86_align_subscript :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  Cps_ast.term ->
+  (Cps_ast.term -> Cps_ast.term) ->
+  Cps_ast.term
+
+val lane86_convert_scale :
+  abs:bool ->
+  Cps_ast.term ->
+  int ->
+  int ->
+  int ->
+  Cps_ast.var -> (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+
+val lane86_receiver_rounding :
+  Transform_context.context -> string -> (int * int) option
+
+val lane86_expr_max_scale :
+  Transform_context.context ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> int
+
+val lane86_expr_has_divide :
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> bool
+
+val lane86_exact :
+  Transform_context.context ->
+  statement:string ->
+  zero:Cps_ast.term ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  (Cps_ast.term -> Cps_ast.term -> bool -> Cps_ast.term) -> Cps_ast.term
+
+(** CBL-88 (ADDENDUM 12(8) txid rule + ADDENDUM 12(1) fixed-width
+    ledger fields): the byte-slot kind for width judgments. *)
+type cbl88_slot =
+  | Cbl88_fixed of int
+  | Cbl88_max of int
+
+val check_cbl88_comparison :
+  Transform_context.context ->
+  op:Cabol_common.Ast.comparison_op ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
+  unit
+
+val check_cbl88_hash_operand :
+  Transform_context.context ->
+  slot:cbl88_slot ->
+  what:string -> Cabol_common.Ast.operand -> unit
+
+val check_cbl88_hex_literal :
+  Transform_context.context ->
+  slot:cbl88_slot -> what:string -> string -> unit
+
+val check_cbl88_policy_name_operands :
+  Transform_context.context ->
+  what:string ->
+  Cabol_common.Ast.operand -> Cabol_common.Ast.operand -> unit
+
+val check_cbl88_builtin_operands :
+  Transform_context.context ->
+  surface:string -> string -> Cabol_common.Ast.operand list -> unit
+
+val check_cbl88_inspect_for :
+  Transform_context.context ->
+  target:string -> Cabol_common.Ast.identifier -> unit

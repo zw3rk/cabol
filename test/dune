@@ -358,6 +358,38 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Lane 86 r27 item B: attached -O0..-O3 spelling equals the split twins.
+(test
+ (name reg_cli_attached_opt)
+ (libraries ounit2 unix)
+ (modules reg_cli_attached_opt)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; Lane 86 r27 item A: CBL-W87 R1 always-accept warning on every compiling path.
+(test
+ (name reg_CBL87_r1_warning)
+ (libraries ounit2 unix)
+ (modules reg_CBL87_r1_warning)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+; Lane 86 r27 item C: dev builds honour CABOL_DEBUG_PERFORM_CALL_BUDGET.
+(test
+ (name reg_debug_env_budget)
+ (libraries ounit2 unix)
+ (modules reg_debug_env_budget)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; H5: the seven previously-unreachable UPLC builtins keep their CALL
 ; surface; this canary fails if any of them loses its route again.
 (test
@@ -376,6 +408,78 @@
  (name reg_M5_statement_recursion)
  (libraries cabol_parser cabol_common cabol_validation ounit2)
  (modules reg_M5_statement_recursion))
+
+; Lane 86: ON SIZE ERROR follows COBOL — value cells for checked
+; arithmetic (ADD/SUBTRACT/COMPUTE, fit/no-fit/boundary, signed,
+; ROUNDED-as-target, div-zero, multi-receiver, nested, loop and
+; performed-paragraph at default/b0). Real pluc, default + -O0.
+(test
+ (name reg_CBL86_on_size_error)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_on_size_error)
+ (action
+  (run %{test})))
+
+; Lane 86 r9 NEW-ITEM: pasted-route loop-continuation value drops
+; (TEST AFTER / EXIT PERFORM CYCLE writes from performed paragraphs,
+; default and shared routes). Real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86b_pasted_loop_writes)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86b_pasted_loop_writes)
+ (action
+  (run %{test})))
+
+; Lane 86 r23: recursive PERFORM lowers through the shared call/return
+; path (WORKING-STORAGE threaded as state). Value cells for the user
+; example and each recursion class (self/mutual/THRU/loops/counters/
+; accumulators/depth ladder/dead cycle/no-base-case/ON SIZE ERROR/
+; SEARCH/GOBACK refusal/fall-through), real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86_recursive_perform)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_recursive_perform)
+ (action
+  (run %{test})))
+
+; Lane 86 r25 (ADDENDUM 14(1)): COBOL ROUNDED on ADD/SUBTRACT/COMPUTE
+; receivers (per-receiver flags, exact intermediate, size check on the
+; rounded value, reserved word). Real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86_rounded)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_rounded)
+ (action
+  (run %{test})))
+
+; Lane 86 r29 (ADDENDUM 17(1)): COBOL decimal alignment for V fields
+; in ADD/SUBTRACT/COMPUTE/MOVE/comparisons/VALUE clauses. Real pluc,
+; O3 (default) + O1.
+(test
+ (name reg_CBL86_decimal_align)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_decimal_align)
+ (action
+  (run %{test})))
+
+; Lane 86 r26 (review r22 B4+B5): SHARED-PARAGRAPH STATE — return
+; continuation into loop exits (B4 cells), earlier-loop writes
+; surviving a following loop (B5a cells), over-budget THRU with P
+; pasted and S shared (B5b cells, one generated past the sharing
+; budget), and the structural no-unit net biting on a deliberately
+; broken build. Real pluc, O3/O1/O0 + b0.
+(test
+ (name reg_CBL86_sizeerr_r26)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_sizeerr_r26)
+ (action
+  (run %{test})))
 
 ; M13: multi-use inlining must alpha-freshen spliced lambda binders.
 (test
@@ -1022,11 +1126,11 @@
 ; current state; no later statement of the iteration runs).
 ; Same value-level route (real exes, real pluc on PATH), at O1 and
 ; default. HEAD pins plus the recorded pre-fix MAIN
-; (CABOL_CBL44_MAIN, lane-41 exe) outcome. Without a MAIN exe its
-; assertions SKIP, never pass.
+; (CABOL_CBL44_MAIN, lane-41 exe) outcome, resolved via
+; test/ref_exe.ml (no hand-set env; a missing MAIN FAILS).
 (test
  (name reg_CBL44_perform_control)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL44_perform_control)
  (deps ../src/cabol.exe)
  (action
@@ -1276,10 +1380,22 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+(test
+ (name reg_CBL88_txid_width)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL88_txid_width)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Lane 38 round 2 (S4): homonym, precedence, Unknown-leniency and
 ; hook-agreement cells for CBL-74/75 and the CBL-67 extension.
-; BASE resolves via test/ref_exe.ml ($CABOL_L38_BASE override, else the
-; `make reference-exes` cache); a missing BASE FAILS.
+; Lane 86 r31: no hand-set env (CABOL_REVIEW_CLI from the stanza,
+; CABOL_L38_BASE via test/ref_exe.ml).
 (test
  (name reg_CBL38_homonyms_precedence_unknown)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
@@ -1294,8 +1410,8 @@
 
 ; Lane 38 round 3 (W1): write-precision cells for the shared
 ; classifier (equal-kind keeps, disagreeing/unproven drops).
-; BASE resolves via test/ref_exe.ml ($CABOL_L38_BASE override, else the
-; `make reference-exes` cache); a missing BASE FAILS.
+; Lane 86 r31: no hand-set env (CABOL_REVIEW_CLI from the stanza,
+; CABOL_L38_BASE via test/ref_exe.ml).
 (test
  (name reg_CBL38_write_precision)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
@@ -1310,9 +1426,9 @@
 
 ; Lane 38 round 5 (Z1-Z4): reviewer-R2 blocker cells for the SEARCH
 ; index write, the PERFORM/rest boundary, source-order flush and the
-; ignoring-read builtin view. HEAD is CABOL_REVIEW_CLI; BASE resolves
-; via test/ref_exe.ml ($CABOL_L38_BASE override, else the
-; `make reference-exes` cache); a missing BASE FAILS.
+; ignoring-read builtin view. Lane 86 r31: no hand-set env
+; (CABOL_REVIEW_CLI from the stanza, CABOL_L38_BASE via
+; test/ref_exe.ml).
 (test
  (name reg_CBL38_r5_blockers)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
@@ -1327,9 +1443,9 @@
 
 ; Lane 38 round 6 (R1/R2): refusal-phase cells — reviewer-R3 inputs
 ; report BASE's error (or the lane-38 refusal), source-order pins for
-; two lane-38 mismatches, and the site-specific hook pin. HEAD is
-; CABOL_REVIEW_CLI; BASE resolves via test/ref_exe.ml ($CABOL_L38_BASE
-; override, else the `make reference-exes` cache); a missing BASE FAILS.
+; two lane-38 mismatches, and the site-specific hook pin. Both exes
+; Lane 86 r31: no hand-set env (CABOL_REVIEW_CLI from the stanza,
+; CABOL_L38_BASE via test/ref_exe.ml).
 (test
  (name reg_CBL38_r6_refusal_phase)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
@@ -1361,9 +1477,9 @@
      (run %{test}))))))
 
 ; Lane 38 round 4 (X1-X4): blocker cells for SET fallback, written
-; built-ins, bare call positions and masking. HEAD is CABOL_REVIEW_CLI;
-; BASE resolves via test/ref_exe.ml ($CABOL_L38_BASE override, else the
-; `make reference-exes` cache); a missing BASE FAILS.
+; built-ins, bare call positions and masking. Lane 86 r31: no
+; hand-set env (CABOL_REVIEW_CLI from the stanza, CABOL_L38_BASE via
+; test/ref_exe.ml).
 (test
  (name reg_CBL38_r4_blockers)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps

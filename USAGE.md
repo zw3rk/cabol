@@ -227,13 +227,23 @@ an unknown name is an error for `ON` as well as `OFF`.
 Scope (user decision 2026-11-11): the `ledger-context` checks apply to
 scripts that declare or read a purpose. A script that declares no
 purpose (R1) compiles to `(lam ctx (con unit ()))` and accepts any
-argument, under every flag. The five R1 forms:
+argument, under every flag. Per user decision 2026-11-23 (ADDENDUM
+13(6)), such a compile additionally prints ONE located warning on
+stderr and still exits 0 with a byte-identical artifact, on every
+compiling path. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
 - PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
 - AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
+
+CABOL reports the R1 shape with a located compile warning (rule
+CBL-87), e.g. `prog.cabol:12:8: warning: [CBL-W87] this script accepts
+every transaction (no purpose declared)` at the `PROCEDURE DIVISION`
+header, and likewise warns for any purpose-agnostic script whose
+artifact accepts every well-formed transaction (decided by artifact
+semantics, not syntax); purposeful scripts stay silent.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
@@ -1029,7 +1039,7 @@ the callee or loop-body write that overwrites it. Where two
 installations genuinely may reach (an unknown branch, a test-before
 loop, a runtime `n TIMES` count), the diagnostic names the
 deterministic textually-last one; the choice can differ between the
-default (pasted) and shared routes, and a shared paragraph and its
+default (pasted), shared, and recursive call/return routes, and a shared paragraph and its
 pasted twin can report different token pairs for the same program
 (first error in lowering order wins per route). An `IF` with a
 literal condition folds (a dead arm never binds); `EVALUATE`
@@ -1085,7 +1095,7 @@ prog.cabol:24:12: error: [CBL-85] cannot MOVE a USAGE DATA value into the group 
 ```
 
 instead. The diagnostic is located at the `MOVE` statement's span, on
-both the pasted and the shared-`PERFORM` path, at the default and the
+the pasted, the shared-`PERFORM`, and the recursive-`PERFORM` call/return path, at the default and the
 zero call budget.
 
 For `USAGE DATA` sources, `MOVE` is defined as follows: into a
@@ -1229,7 +1239,8 @@ case), shadowing by another binder, or a binder-form bind of the name
 anywhere in the program (`SEARCH VARYING`, an `EVALUATE MATCHING` arm
 bind, a nested `PERFORM VARYING ... IN` install, a `PERFORM VARYING`
 counter — including inside performed paragraphs, which the lowering
-pastes at the `PERFORM` site) ends the
+pastes at the `PERFORM` site (or threads through the shared
+call/return edge for recursive `PERFORM`)) ends the
 fact — so comparing one with a numeric or
 alphanumeric literal or item is refused the same way (at comparison
 positions; `FUNCTION`-argument and arithmetic positions keep their
@@ -1287,6 +1298,36 @@ reads and table elements.
 
 Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-67 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Fixed-width ledger slots reject wrong-width comparisons (CBL-88)
+
+On the Cardano target, a comparison of a fixed-width ledger slot
+against compile-time-known bytes of another width can never match,
+so it is a located compile error (user decision 2026-11-23:
+ADDENDUM 12(8) txid rule and ADDENDUM 12(1) fixed-width ledger
+fields). Covered slots: `TX-ID` linkage leaves (the 32-byte
+transaction id), `SIGNATORIES` leaves (28-byte payment key hashes),
+`SELECT` hash/asset slots versus `SELECT` counterparts, and every
+hash/policy/name operand position (`ASSERT ... AT SCRIPT-HASH`,
+`VALIDATE SIGNATURES`, `COUNT`/`SUM` helpers, reference-input
+filters, continuing-asset clauses, asset builtins):
+
+```
+prog.cabol:15:15: error: [CBL-88] cannot compare TXID (32-byte transaction id) with the "abcde" literal (5 bytes): TXID (32-byte transaction id) is 32 bytes, so this check can never match
+hint: a transaction id is 64 hexadecimal characters (32 bytes), a 64-character x"..." hex literal, a txid-typed constant or parameter, or a value read from the ledger
+```
+
+The refusal is located at the known-width side (a literal-side
+refusal points at the literal's closing quote). Valid widths,
+txid-typed constants/parameters, and unknown-width ledger values
+lower exactly as before. Precedence: CBL-88 records during lowering
+and the final phase raises the smallest source-order refusal;
+lane 38's CBL-67 kind gate fires first wherever a kind mismatch
+coincides, and whole-`TxOutRef` slots stay kind-gated. Only
+`Equal`/`NotEqual` are gated; ordering stays lexicographic.
+Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
+Register entry: CBL-88 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## EVALUATE subject WHEN value compares by value
@@ -1534,7 +1575,8 @@ KEY`), except the entry index is ignored: the scan always starts
 at position 1. On a miss the index holds the table size plus one
 (COBOL leaves the index unpredictable there; CABOL pins the
 serial-scan value deterministically). This holds on the pasted
-(inlined) path and the shared-`PERFORM` path, and for `LINKAGE`
+(inlined) path, the shared-`PERFORM` path, and through recursive
+`PERFORM` call/return edges, and for `LINKAGE`
 (datum) tables as well as `WORKING-STORAGE` tables — including a
 `SEARCH` nested in another `SEARCH`'s `WHEN`/`AT END` arm. A
 `SEARCH` inside an inline `PERFORM` loop (`VARYING`, `UNTIL`,
@@ -1712,6 +1754,246 @@ table elements, unknown names and numeric `FUNCTION` results keep
 today's behavior. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule
 does not apply. Register entry: CBL-75 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## ON SIZE ERROR follows COBOL (CBL-86)
+
+On the Cardano target, an arithmetic statement — `ADD`, `SUBTRACT`,
+`COMPUTE` — carrying `ON SIZE ERROR` and/or `NOT ON SIZE ERROR`
+checks its result against each receiving field's `PIC` (user decision
+2026-11-13). The expression is evaluated once; then, per receiving
+field, the value is first aligned on the decimal point at the field's
+scale (ADDENDUM 17(1), user decision 2026-11-24/25): literals and
+operand reads take their decimal scale from their own picture (an
+integer literal or integer field has scale 0; `9V99` has scale 2;
+`99PP` positions are implied zeros); the exact sum is truncated
+toward zero at the field's scale — or, with `ROUNDED`, rounded
+half away from zero — and an unsigned receiving field takes the
+absolute value (COBOL `MOVE` rules). `ON SIZE ERROR` then decides on
+the aligned value:
+
+- if the aligned result fits the field's integer digits (an unsigned
+  field receiving a negative aligned result does not fit), it is
+  stored and the
+  `NOT ON SIZE ERROR` body runs. The integer digits follow the full
+  COBOL picture-editing rules: `9`, `Z` and `*` are digit positions;
+  a floating insertion string (`$$$`, `---`, `+++`) counts its float
+  characters minus one as digit positions (`$$$9` holds three digits);
+  every simple insertion character (`,`, `B`, `0`, `/`) inside a
+  floating string rides inside it — only the float characters count
+  (`$$,$$9` and `$$0$$9` each hold four digits); elsewhere `B`, `0`,
+  `/` and `,` are insertion characters, not digits; and the
+  `.` editing character (or `V`) is the decimal point, so `ZZ9.99`
+  has three integer digits. A picture is signed when it carries `S`,
+  a `-`/`+` sign, or the `CR`/`DB` debit symbols (a negative result
+  then fits, as in COBOL); any other numeric picture is unsigned, so
+  a negative result is a size error (user decision 2026-11-13);
+- if it does not fit and the statement carries `ON SIZE ERROR`, the
+  field keeps its old value and the `ON SIZE ERROR` body runs
+  instead;
+- if it does not fit and the statement carries only `NOT ON SIZE
+  ERROR`, the `NOT` body is skipped and the field stores the
+  truncated value (the low-order digits that fit: `COMPUTE N = 12`
+  into `PIC 9` stores `2`; a negative result into an unsigned field
+  stores the low-order digits of its absolute value per the `MOVE`
+  rules, so `SUBTRACT 1 FROM N` with `N = 0` into `PIC 9` stores `1`).
+
+Decimal alignment (ADDENDUM 17(1)) applies to every arithmetic
+statement, with or without the clause: a statement with no phrase
+aligns identically and only skips the overflow branch — also inside a
+handler body and in a program that carries the clause elsewhere.
+Pure-integer statements keep today's behaviour byte-for-byte.
+
+`DIVIDE` by zero (the `/` operator) with the clause is a size error,
+so the `ON SIZE ERROR` body runs (with `NOT` only, the `NOT` body is
+skipped and nothing stores); without the clause it faults as
+before, and a literal `/ 0` without the clause is still refused
+(`STMT002`). Truncation of excess fraction digits is not a size
+error — only the integer part is checked. A checked statement whose
+receiver has no derivable numeric bound is refused with a located
+`[CBL-86]` error naming the receiver and its declared shape — a
+`USAGE DATA` receiver, a group item, an undeclared name, or a
+non-numeric picture — because the historical lowering would silently
+drop the `ON SIZE ERROR` body. (The one exception is a zero divisor:
+a statement with no `PIC`-bounded receiver but a zero divisor still
+runs the `ON SIZE ERROR` body on divide-by-zero.) A `USAGE DATA`
+receiver with no clause keeps today's behaviour. With several
+receiving fields, each stores iff it fits and the `ON SIZE ERROR`
+body runs iff any one of them overflows. CABOL has no
+`MULTIPLY`/`DIVIDE` statements and no `GIVING`: `*` and `/` are only
+the `COMPUTE` operators and `ADD`/`SUBTRACT` take a single receiver.
+`ROUNDED` is implemented with COBOL semantics (user decision
+2026-11-24, ADDENDUM 14): `COMPUTE`, `ADD` and `SUBTRACT` accept a
+`ROUNDED` phrase on each receiving field — `COMPUTE N ROUNDED = 7 / 2`
+stores `4`; `ADD 100 TO N ROUNDED`; `SUBTRACT 1 FROM N ROUNDED`. The
+phrase rounds half away from zero at the receiver's last digit
+position: integer receivers round to the unit (`7 / 2` into `PIC 9`
+gives `4`; `0 - 7 / 2` into signed `S9` gives `-4`); `V` and
+editing-point (`.`) fraction positions round at the last fraction
+digit (`1 / 3` into `9V9` gives `0.3`, `2 / 3` gives `0.7`; a `9V99`
+field holding raw `5` (`0.05`) as the source into `9V9` rounds to
+`0.1`; a decimal literal such as `0.05` carries scale 2 and aligns
+like any other operand);
+numeric-edited receivers round at their editing decimal
+point (`1 / 8` into `ZZ9.99` gives `0.13`; only `9`/`Z`/`*`/`P`
+positions and floating runs count toward the scale, so `1 / 8` into
+`9.9B9` or `9.9/9` gives `0.13`, into `9.90` gives `0.1`, into
+`ZZ9.99DB` gives `0.13`); trailing-`P` receivers
+round at their last (`10^tp`) position (`750` into `9PP` gives `800`).
+The intermediate result is computed exactly (the full rational value,
+with operand reads at their own picture scale) and rounded once at the
+store, so halfway cases decide correctly. With several receiving fields
+the phrase is per receiver: `COMPUTE A ROUNDED B = 7 / 2` rounds `A` to
+`4` and keeps `B`'s truncation (`3`); rounding both rounds both. An
+unrounded receiver in a rounded statement keeps today's truncation
+exactly (the classic per-operation value). With `ON SIZE ERROR` the size
+check uses the `ROUNDED` value (`19 / 2` into `PIC 9` rounds to `10`,
+which overflows: the `ON` body runs and the field keeps its old value);
+with only `NOT ON SIZE ERROR` the field stores the rounded value
+truncated to the receiver width (the low-order digits that fit,
+fraction-aware) and the `NOT` body is skipped. Statements without
+`ROUNDED` align the exact result the same way and truncate toward
+zero at the receiver's scale instead of rounding: `ADD 1 TO M` with
+`M PIC 9V9` stores `1.0` (raw `10`), and `COMPUTE M = 1 / 3` stores
+`0.3` (raw `3`). `ROUNDED` is a reserved word and never
+a receiver field name: declaring a field named `ROUNDED`, or writing it
+where a receiver belongs (`COMPUTE ROUNDED = ...`,
+`ADD 1 TO ROUNDED`, a doubled `N ROUNDED ROUNDED`), is a located
+`[CBL-86]` error. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the phrase
+is refused with a located `TARGET019` diagnostic (`ROUNDED` is not
+supported under `MIDNIGHT-ZKIR-V1`; the Midnight lowering would
+otherwise keep the historical truncation), mirroring the `ON SIZE
+ERROR` `MIDNIGHT-ARITH-001` refusal.
+The checked lowering, the sign/width rules, and the `ZZZ`/`***`
+integer-zero initialisation change codegen only where the review
+found defects: all 810 tracked CABOL sources compile to
+byte-identical UPLC at default and `-O1` against the parent commit
+except the units the lane report lists as moved (each value-checked
+against its COBOL oracle or corpus original), and the changed
+behaviour is proven by the probe matrix and the regression suite
+instead.
+Statements without the clause keep today's lowering (no
+truncation).
+
+Nesting boundary: a checked take followed by further statements
+inside a `PERFORM n TIMES` loop that is itself inside one other
+inline loop (`TEST AFTER`, `UNTIL`, or `VARYING`) lowers to the
+COBOL value — the take's split is resolved inside the `TIMES` body
+and the joined values thread outward. A take nested three or more
+loops deep is refused with a located `[CBL-86]` diagnostic
+(three-deep propagation of overflow/fit states is not yet
+implemented) whenever its split would have to cross two loop exits:
+a take with a statement after it under two `TEST AFTER` loops, a
+take under a `PERFORM 1 TIMES` over two `TEST AFTER` loops
+(take-only and take-plus-trailing shapes alike — these compiled to
+a silent wrong value before, losing every effect), and the
+remaining triple-nest shapes the sweeps reach — a take in a `TEST
+AFTER` loop whose split must leave two loop exits, including `TEST
+BEFORE` and `VARYING` outers. A take sitting directly in a `TIMES`
+body inside one other loop lowers (its loop drops the split record
+and threads the joined values); three deep it lowers except under
+two enclosing `TEST AFTER` loops whose bodies are each a single
+nested loop (`TEST AFTER` over `TEST AFTER` over `TIMES`, and the
+`TEST AFTER` over counted-`TEST AFTER` over `TIMES` twin), which
+refuses located on every route — the base compiler computes a wrong
+value there, losing every effect.
+
+Boundaries carried over from the base compiler: a checked statement
+that reads or writes a scalar currently holding a `USAGE DATA` value
+faults at run time inside an inline loop exactly as the same read
+faults in straight-line code (`Type mismatch`); a receiver preserved
+on overflow keeps its `Data` representation and is readable only
+where a `Data`-holding scalar was readable before (so arithmetic on
+a preserved `Data` receiver faults; e.g. a multi-receiver `COMPUTE`
+whose first receiver overflows keeps its `Data` value and a later
+use of that receiver in arithmetic faults — the overflow itself is
+still detected and the `ON` body runs). Arithmetic stores
+(`ADD`, `SUBTRACT`, `COMPUTE`, with or without a `SIZE ERROR`
+clause) into `P`-scaled pictures store scaled values: only the
+leading digit positions receive digits and the stored value is a
+multiple of 10^tp, so `COMPUTE N = 7` into `PIC 9PP` stores `0`
+with or without a handler; `949` into `PIC 9PP` fits (stores `900`,
+runs `NOT ON SIZE ERROR`) while `1000` overflows (a size error is
+high-order loss only: `|v| >= 10^digits`, where the digit count
+already includes the `P` positions); leading-`P` (below-1) pictures
+truncate every non-zero integer to `0`. Scalar `MOVE` stores align
+on the decimal point like arithmetic stores (`MOVE 1.5 TO 9V9`
+holds raw `15`; `MOVE 1.59` truncates right to raw `15`; `MOVE 949`
+into `PIC 9PP` stores `900`); checked
+arithmetic into an array element scales exactly like the scalar
+case (checked `ADD 949` into `PIC 9PP` stores `900`), while `MOVE`
+into an array element aligns to the element picture exactly like
+the scalar and checked cases (`MOVE 949` into `PIC 9PP` stores
+`900`; lane 86 r33 closes the `MOVE` gap tracked in `lode/GAPS.md`).
+`DATA`, alphanumeric and group destinations keep the historical
+store. `COMP-5` fields are bounded by their `PIC` digits (no
+binary storage). A with-clause division nested inside inline loops lowers
+in every swept shape, including `Data`-holding receivers and live
+zero divisors (the `ON` body runs and receivers keep their values,
+as at depth 0/1); a take whose live arms genuinely disagree on one
+accumulator's representation keeps a located `[CBL-86]` backstop
+refusal instead of faulting at run time (no sweep shape reaches
+it).
+
+Grammar note: in `ON SIZE ERROR ADD 1 TO T NOT ON SIZE ERROR ...`
+the `NOT` clause binds to the inner `ADD` (COBOL's dangling rule),
+so the enclosing `COMPUTE` has no `NOT` clause and the spelling is
+a located `CABOL-SYNTAX-ERROR` — identically on the base compiler —
+not a lane issue.
+
+```cobol
+           ADD 100 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD.
+```
+
+with `01 WS-N PIC 9(3) VALUE 950.` leaves `WS-N` at `950` and sets
+`WS-F` to `7`; with `WS-N` at `0` it stores `100` and sets `WS-F` to
+`1`. The rule holds on the pasted and the shared-`PERFORM` path, and
+through recursive `PERFORM` call/return edges, at
+the default and the zero call budget, and inside every inline loop
+form — including a `SEARCH` in an `ON SIZE ERROR` handler inside a
+loop, whose stepped index threads out of the loop like the `NOT`
+body's. A recursive `PERFORM` call is a call edge, not a new inline-loop
+level: the loop-depth count above does not include call edges, and
+handler writes thread through recursive calls. Review r22 B4/B5
+(shared-paragraph state) closed this round on the probed shapes:
+performed-paragraph writes thread through loop-exit joins to the
+COBOL value, and a shared body with no threadable completion point
+is refused with a located `[CBL-86] unsupported shape` diagnostic
+naming the paragraph. The remaining boundary is a shared paragraph
+(over the sharing budget) holding a loop inside an `IF`/`EVALUATE`
+arm, which can still lower to `(con unit ())`; the
+triple-nest `[CBL-86]` refusals above are the other boundary.
+`Midnight` targets are unaffected by the checked-statement lowering;
+`ROUNDED` under `MIDNIGHT-ZKIR-V1` is refused (`TARGET019`).
+Register entry: CBL-86 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Recursive PERFORM uses call/return with shared WORKING-STORAGE
+
+`PERFORM P` runs the paragraph(s) and returns to the statement after
+the `PERFORM`, at any depth — including direct self-recursion
+(`P` performs `P`) and mutual recursion (`P` performs `R`, `R`
+performs `P` under an `IF`). A `PERFORM P THRU S` range that reaches
+a recursive paragraph runs the range with the same call/return
+edges; recursion inside `PERFORM n TIMES` / `UNTIL` / `VARYING`
+drivers, inside `ON SIZE ERROR` handlers, and inside `SEARCH ...
+WHEN` arms all lower to the COBOL value. `WORKING-STORAGE` is
+shared across entries (there are no per-call locals, as in COBOL),
+so counters and accumulators updated at one depth stay updated on
+unwind. Falling off the end of a performed paragraph returns to its
+caller instead of entering the next paragraph, so a paragraph
+textually after a performed one never runs by fall-through.
+Recursion depth is bounded only by the on-chain execution budget: a
+live cycle with no base case compiles and fails at evaluation (the
+budget runs out), never at compile time. Compile time stays bounded
+for every cycle shape. A `GOBACK` inside a live cycle cannot abandon
+the `PERFORM` stack, so it is a located compile refusal naming the
+cycle (paragraph names and `PERFORM` spans), never an unlocated
+diagnostic. Pure-integer straight-line statements without division
+lower byte-identically to before; loop lowerings (`VARYING` hoist,
+`TEST AFTER` step-before-test order), `MOVE`-into-array alignment,
+88/`SET` scaling, and the exact intermediate for division change
+UPLC bytes where they apply (values per the COBOL oracles; every
+moved unit is listed in the lane report with its value check).
 
 ## Subcommands
 
@@ -2187,7 +2469,10 @@ CABOL_PHASE_TIMINGS=1 cabol compile mycontract.cabol -O 3 -o out.uplc
 # one stderr line per paragraph (PERFORM sites, pasted CPS size)
 CABOL_DEBUG_PERFORM_SIZES=1 cabol compile mycontract.cabol -o out.uplc
 # test-only: replace the hybrid-PERFORM size budget S (n=0 forces every
-# paragraph reached from 2+ sites into a shared function)
+# paragraph reached from 2+ sites into a shared function). The budget S
+# still governs non-cyclic sharing only: paragraphs in a PERFORM cycle
+# always lower through shared call/return (one fix per cycle, depth
+# bounded by the on-chain execution budget), regardless of S.
 CABOL_DEBUG_PERFORM_CALL_BUDGET=0 cabol compile mycontract.cabol -o out.uplc
 # opt-in only: one stderr line per punted paragraph (reason it stayed
 # pasted); successful compiles are otherwise silent (ruling 25)
@@ -2196,6 +2481,15 @@ CABOL_DEBUG_PERFORM_PUNTS=1 cabol compile mycontract.cabol -o out.uplc
 # parameters, argument shapes)
 CABOL_DEBUG_PERFORM_CALLS=1 cabol compile mycontract.cabol -o out.uplc
 ```
+
+All `CABOL_DEBUG_*` variables (and the other compiler debug/dump/trace
+hooks listed in `src/common/debug_env.mli`: `CABOL_TOTALITY_TRACE*`,
+`CABOL_PHASE_TIMINGS`, `CABOL_BETA2_KEEPER_LOG`, `LANE90_DUMP_ELIDABLE`,
+the `CABOL_CARDALOG_TEST_FAIL_*` hooks) are test-only: the `dune test`
+builds honour them, while release builds (the nix flake, `--profile
+release`) ignore every one of them. A release binary compiled with
+`CABOL_DEBUG_PERFORM_CALL_BUDGET=0` in the environment emits the same
+artifact as without it; a test build honours the budget.
 
 ### Integration with pluc
 ```bash
@@ -2229,6 +2523,9 @@ scripts/test_pluc_integration.sh
 | `scripts/compile_all_contracts.sh` | Batch compile all test contracts |
 | `scripts/regression_test.sh` | Compile test/contracts and compare to goldens (manual) |
 | `make test-golden-uplc` | Fail-closed recompile+diff of `test/golden/*.uplc` (H6; also in `make test`) |
+| `scripts/test_cabol_purpose_evidence.py` | CABOL per-purpose evidence (ADDENDUM 12(4)): release CLI + approved pluc, accept/reject at default and -O1, mutants, R1 CBL-W87 row (`make test-cabol-purpose-evidence`) |
+| `make test-cabol-purpose-evidence` | Run the CABOL per-purpose evidence uncached (builds release CLI, restores dev tree) |
+| `make test-cabol-38-44-pins` | Run the CBL38/CBL44 red-pin suites uncached (r31 re-pins; bases via `make reference-exes`) |
 
 ### Midnight gate skip
 

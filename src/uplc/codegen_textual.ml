@@ -27,7 +27,7 @@ let plutus_v3_uplc_version = (1, 1, 0)
     line to stderr. Normal builds (flag unset) only pay one
     environment lookup per continuation binding. *)
 let cont_stats_enabled () =
-  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CONT_STATS"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =
@@ -40,61 +40,117 @@ let rec extract_field_path term =
   | TVar record_name -> Some (record_name, [])
   | _ -> None
 
-(** Environment for tracking variable bindings during code generation *)
+(** Environment for tracking variable bindings during code generation.
+    Lane 86 r32 (review r30 B4): maps, not association lists. Lookups
+    run once per variable/continuation occurrence; on deep join chains
+    the association-list scan was O(depth) each — the codegen share of
+    the B4 superlinearity. [Map.add] replaces, so shadowing keeps the
+    latest binding exactly as the cons-cell version did. *)
 module Env = struct
+  module StringMap = Map.Make (String)
+
   type t = {
-    conts : (string * term) list; (* Maps continuation names to UPLC terms *)
-    vars : (string * name) list; (* Maps CPS variables to exact UPLC binders *)
+    conts : term StringMap.t; (* Maps continuation names to UPLC terms *)
+    cont_uses : int StringMap.t;
+    (* Total jumps (applied + result-position) to each bound
+       continuation in its rest; consulted for the single-use move. *)
+    vars : name StringMap.t; (* Maps CPS variables to exact UPLC binders *)
     field_info : field_info; (* Field position information from field_analysis *)
   }
 
-  let empty = { conts = []; vars = []; field_info = empty_field_info }
+  let empty =
+    {
+      conts = StringMap.empty;
+      cont_uses = StringMap.empty;
+      vars = StringMap.empty;
+      field_info = empty_field_info;
+    }
 
-  let bind_cont k cont_term env =
-    { env with conts = (k, cont_term) :: env.conts }
+  let bind_cont k cont_term uses env =
+    {
+      env with
+      conts = StringMap.add k cont_term env.conts;
+      cont_uses = StringMap.add k uses env.cont_uses;
+    }
 
   let with_field_info fi env = { env with field_info = fi }
 
   let bind_var source_name uplc_name env =
-    { env with vars = (source_name, uplc_name) :: env.vars }
+    { env with vars = StringMap.add source_name uplc_name env.vars }
 
   let lookup_var source_name env =
-    match List.assoc_opt source_name env.vars with
+    match StringMap.find_opt source_name env.vars with
     | Some name -> name
     | None -> failwith (Printf.sprintf "Unbound CPS variable: %s" source_name)
 
   let lookup_cont k env =
-    match List.assoc_opt k env.conts with
+    match StringMap.find_opt k env.conts with
     | Some term -> term
-      | None -> failwith (Printf.sprintf "Unbound continuation: %s" k)
+    | None -> failwith (Printf.sprintf "Unbound continuation: %s" k)
+
+  let lookup_cont_uses k env =
+    match StringMap.find_opt k env.cont_uses with
+    | Some n -> n
+    | None -> failwith (Printf.sprintf "Untracked continuation: %s" k)
 end
 
 let fresh_cps_name source_name = fresh_name (sanitize_name source_name)
 
 (** Copy a term while assigning fresh uniques to its binders. Continuation
     terms are substituted at each application site, so sharing their original
-    binder uniques would otherwise create duplicate binders in the program. *)
+    binder uniques would otherwise create duplicate binders in the program.
+    Lane 86 r32 (review r30 B4): the renaming map replaces the
+    association list (O(depth) per variable under shadowing scopes). *)
+module NameMap = Map.Make (struct
+  type t = name
+
+  let compare = Stdlib.compare
+end)
+
 let alpha_freshen term =
   let rec go bindings = function
     | Uplc_ast.TLocated (loc, term) ->
         Uplc_ast.TLocated (loc, go bindings term)
     | Var name ->
-        Var (Option.value ~default:name (List.assoc_opt name bindings))
+        Var (Option.value ~default:name (NameMap.find_opt name bindings))
     | Lambda (name, body) ->
         let fresh =
           match name with
           | Name (text, _) -> fresh_name text
           | DeBruijn index -> DeBruijn index
         in
-        Lambda (fresh, go ((name, fresh) :: bindings) body)
-    | Apply (f, x) -> Apply (go bindings f, go bindings x)
-    | Delay body -> Delay (go bindings body)
-    | Force body -> Force (go bindings body)
+        Lambda (fresh, go (NameMap.add name fresh bindings) body)
+    | Apply (f, x) ->
+        Apply (go bindings f, go bindings x)
+    | Delay body ->
+        Delay (go bindings body)
+    | Force body ->
+        Force (go bindings body)
     | Case (scrutinee, branches) ->
         Case (go bindings scrutinee, List.map (go bindings) branches)
-    | (Constant _ | Error | Builtin _) as leaf -> leaf
+    | (Constant _ | Error | Builtin _) as leaf ->
+        leaf
   in
-  go [] term
+  go NameMap.empty term
+
+(** Lane 86 r32 (review r30 B4): single-use continuations move instead
+    of copying. Copying re-freshens the whole continuation per jump; on
+    nested join chains every jump re-copies all inner jumps' results
+    (850M nodes copied for a 315k-node term on the f10 probe) — and the
+    same nested copying is the codegen memory blowup (1.6GB RSS for an
+    88KB artifact). A continuation jumped to exactly once owns its
+    binders uniquely (codegen binders are globally fresh), so moving it
+    is sound: no duplicate binders, no capture — the same argument the
+    share path relies on. Shared ([Var]) continuations keep the copy
+    (one node, and the share site owns the numbering). Moving changes
+    binder numbering versus the freshened copies, so artifacts renumber
+    (values identical); goldens/sweeps re-pin with rationale. *)
+let take_cont k env =
+  let cont = Env.lookup_cont k env in
+  match cont with
+  | Var _ -> alpha_freshen cont
+  | _ when Env.lookup_cont_uses k env = 1 -> cont
+  | _ -> alpha_freshen cont
 
 (** Number of Force applications needed for polymorphic UPLC builtins.
     Monomorphic builtins (all types concrete) need 0. Polymorphic builtins
@@ -335,21 +391,33 @@ let rec generate_term_with_origin origin env = function
       let is_sweep_shared =
         String.length k >= 9 && String.sub k 0 9 = "shared_k_"
       in
+      (* Lane 86 r28 (review r26 B1): join continuations for checked
+         statements ([lane86_share_join_rest] mints ["lane86join_k_..."])
+         are the third producer of shared continuations (after the
+         sweep and lane 67r2 B1(a)): a checked join is used twice (one
+         jump per arm) with a tail that grows down the statement list,
+         so copy-per-use rebuilds the backend's exponential. They take
+         the same share path under the same profit test; single-use and
+         unprofitable bindings keep their historical shapes. *)
+      let is_lane86_join =
+        String.length k >= 13 && String.sub k 0 13 = "lane86join_k_"
+      in
       let uses =
         Cabol_cps.Optimize.count_contapp_uses k body
         + Cabol_cps.Optimize.count_primapp_uses k body
       in
       let share_profitable =
-        is_sweep_shared && uses > 1
+        (is_sweep_shared || is_lane86_join)
+        && uses > 1
         && (uses - 1) * node_count cont_lambda
              - uses * List.length param_bindings - 2
-             > 0
+            > 0
       in
       let env' =
         if share_profitable then
           let kvar = fresh_cps_name ("k_" ^ k) in
-          Env.bind_cont k (Var kvar) env
-        else Env.bind_cont k cont_lambda env
+          Env.bind_cont k (Var kvar) uses env
+        else Env.bind_cont k cont_lambda uses env
       in
       let body' = generate_term_with_origin origin env' body in
       let body'' =
@@ -401,7 +469,7 @@ let rec generate_term_with_origin origin env = function
           List.fold_left (fun acc arg -> Apply (acc, arg)) f_term args_terms)
   | TContApp (k, args) ->
       (* Continuation application *)
-      let cont_term = alpha_freshen (Env.lookup_cont k env) in
+      let cont_term = take_cont k env in
       let args_terms = List.map (generate_term_with_origin origin env) args in
       List.fold_left (fun acc arg -> Apply (acc, arg)) cont_term args_terms
   | TPrimApp (op, args, k) -> (
@@ -470,7 +538,7 @@ let rec generate_term_with_origin origin env = function
          compiler bug we want loud — silent fallback would hide
          a stage-N regression behind a runtime "always returns
          unit" symptom. *)
-      let cont_term = alpha_freshen (Env.lookup_cont k env) in
+      let cont_term = take_cont k env in
       Apply (cont_term, result))
   | TIf (cond, then_branch, else_branch) ->
       (* If-then-else using Force/Delay for laziness.

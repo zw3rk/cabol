@@ -61,7 +61,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT MARKET-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafe33333333".
+               "ababababababababababababababababababababababcafe33333333".
            SELECT ORACLE-SCRIPT ASSIGN TO
                SCRIPT-HASH
                "0123456789abcdef0123456789abcdef0123456789abcdef01234567".

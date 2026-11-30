@@ -138,6 +138,7 @@ let lookup (tbl : sym_table) (name : string) : field_type option =
 let operand_type (tbl : sym_table) (op : operand) : field_type option =
   match op with
   | OpInteger _ -> Some Numeric
+  | OpDecimal _ -> Some Numeric
   | OpLiteral _ -> Some Alphanumeric
   | OpBool _ -> Some Numeric  (* Bool flows through the numeric type slot;
                                  only CALL Bool-arg slots actually consume it. *)
@@ -495,7 +496,7 @@ let rec check_statement (ctx : check_context) (tbl : sym_table)
       check_optional_stmts ctx tbl on_size_error;
       check_optional_stmts ctx tbl not_on_size_error
 
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
       (* Type-check every COMPUTE target (multi-target #152). *)
       List.iter (fun id ->
         match lookup tbl id with
@@ -1113,7 +1114,7 @@ let is_data_item_operand = function
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
   | OpQualifiedArray _ ->
       true
-  | OpBool _ | OpInteger _ | OpLiteral _ | OpFunctionCall _ -> false
+  | OpBool _ | OpInteger _ | OpDecimal _ | OpLiteral _ | OpFunctionCall _ -> false
 
 (** The definite UPLC scalar kind of an argument, when the lowering
     fixes it: literals (transform_operand in Cabol_cps.Transform_expr
@@ -1126,6 +1127,7 @@ let definite_arg_kind op : definite_scalar option =
   match op with
   | OpBool _ -> Some SBool
   | OpInteger _ -> Some SInt
+  | OpDecimal _ -> Some SInt
   | OpLiteral _ -> Some SBytes
   | OpFunctionCall (fname, _) -> (
       match function_result_kind (normalise_function_name fname) with
@@ -1167,6 +1169,7 @@ let describe_operand tbl op : string =
   match op with
   | OpBool _ -> "a Boolean literal"
   | OpInteger _ -> "an integer literal"
+  | OpDecimal _ -> "a decimal literal"
   | OpLiteral _ -> "a string literal"
   | OpArrayAccess (id, _) -> Printf.sprintf "a Data array element of %s" id
   | OpQualifiedArray (field, _, _) ->
@@ -1415,14 +1418,14 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
   | MoveDisclosureStmt (src, dest) ->
       op_at src.loc src.node;
       op dest
-  | AddStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
-  | SubtractStmt { source; dest; disclosure = _; on_size_error; not_on_size_error }
+  | AddStmt { source; dest; disclosure = _; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { source; dest; disclosure = _; on_size_error; not_on_size_error; _ }
     ->
       op_at source.loc source.node;
       op dest;
       (match on_size_error with Some ss -> stmts ss | None -> ());
       (match not_on_size_error with Some ss -> stmts ss | None -> ())
-  | ComputeStmt { dest = _; extra_dests = _; expr; on_size_error; not_on_size_error }
+  | ComputeStmt { dest = _; extra_dests = _; expr; on_size_error; not_on_size_error; _ }
     ->
       arith expr;
       (match on_size_error with Some ss -> stmts ss | None -> ());

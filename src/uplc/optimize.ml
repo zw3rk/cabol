@@ -33,7 +33,7 @@ let factor_flat_bits = Factor_model.factor_flat_bits
     a fork+putenv bisection child, which inherits the parent's forced
     value across the fork. *)
 let disabled_passes () =
-  match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_UPLC_DISABLE" with
+  match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_UPLC_DISABLE" with
   | None -> []
   | Some value ->
       List.filter_map
@@ -174,6 +174,115 @@ module ExactNameSet = Set.Make (struct
   type t = name
   let compare = Stdlib.compare
 end)
+
+(** Lane 86 r32 (review r30 B4): count capped at [cap], exiting early.
+    [count_name_uses] walks the whole subtree per redex; the gates only
+    need 0-vs->=1 (deadbind, float branches) or 0/1/many (beta), so a
+    use near the root answers in O(distance) instead of O(subtree). *)
+let count_name_uses_capped cap name term =
+  let rec go acc = function
+    | _ when acc >= cap -> acc
+    | TLocated (_, t) -> go acc t
+    | Var n -> if n = name then acc + 1 else acc
+    | Lambda (n, body) -> if n = name then acc else go acc body
+    | Apply (f, x) -> go (go acc f) x
+    | Delay t -> go acc t
+    | Force t -> go acc t
+    | Case (scrutinee, branches) ->
+        List.fold_left go (go acc scrutinee) branches
+    | _ -> acc
+  in
+  go 0 term
+
+(** Lane 86 r32 (review r30 B4): use counts for every binder in one
+    traversal, each capped at [cap]. A pass consults the map (O(1))
+    instead of walking the term per redex. The map stays exact through
+    single-use inlines (the argument moves, counts are preserved) and
+    dead removals (counts only decrease, so a mapped 0 is a true 0);
+    a multi-use duplicating inline sets the dirty flag and the rest of
+    the pass falls back to exact per-redex walks. See the correctness
+    note on shadowing below. *)
+module NameUseMap = Map.Make (struct
+  type t = name
+  let compare = Stdlib.compare
+end)
+
+(** Lane 86 r32 (review r30 B4): graft-spine steps for the fused
+    beta/constfold fixpoint (see [subst_shared_paths]). *)
+type subst_step =
+  | SAppF
+  | SAppX
+  | SLam
+  | SDelay
+  | SForce
+  | SCaseS
+  | SCaseB of int
+  | SLoc
+
+(** Correctness note: unlike [count_name_uses], this traversal does not
+    skip occurrences under a same-name binder. Binders are globally
+    unique, so every occurrence is a genuine use of its single binder
+    and the map is exact. If duplicate names ever occurred, counting
+    every occurrence only ever overcounts — the safe direction for
+    every gate (keep instead of remove, duplicate instead of move). *)
+let build_use_map cap term =
+  let rec go acc = function
+    | TLocated (_, t) -> go acc t
+    | Var n ->
+        let c = try NameUseMap.find n acc with Not_found -> 0 in
+        if c >= cap then acc else NameUseMap.add n (c + 1) acc
+    | Lambda (_, body) -> go acc body
+    | Apply (f, x) -> go (go acc f) x
+    | Delay t -> go acc t
+    | Force t -> go acc t
+    | Case (scrutinee, branches) ->
+        List.fold_left go (go acc scrutinee) branches
+    | _ -> acc
+  in
+  go NameUseMap.empty term
+
+let map_uses map name = try NameUseMap.find name map with Not_found -> 0
+
+(** Lane 86 r32 (review r30 B4): term weight with an early exit past
+    [cap] (returns at least [cap + 1] without finishing the walk).
+    The multi-use inline gate only pays for tiny arguments (only
+    weight <= 3 can beat the binding overhead at 2 uses, <= 2 at 3
+    uses, = 1 at 4+), so capping by use count decides profitability
+    exactly in O(1): [weight_cap_for_uses]. *)
+let term_weight_capped cap term =
+  let rec go acc = function
+    | _ when acc > cap -> acc
+    (* TLocated carries no weight in [term_weight]; match it exactly. *)
+    | TLocated (_, t) -> go acc t
+    | Var _ | Constant _ | Builtin _ | Error -> acc + 1
+    | Lambda (_, body) -> go (acc + 1) body
+    | Apply (f, x) -> go (go (acc + 1) f) x
+    | Delay t -> go (acc + 1) t
+    | Force t -> go (acc + 1) t
+    | Case (scrutinee, branches) ->
+        List.fold_left go (go (acc + 1) scrutinee) branches
+  in
+  go 0 term
+
+(** Exact profitability cap for a use count (see [is_inline_profitable]
+    and [term_weight_capped]): [2+w > n*(w-1)] holds only for w below
+    the cap, so a capped walk at or past the cap is exactly
+    unprofitable. *)
+let weight_cap_for_uses = function
+  | 0 | 1 -> max_int (* unused or single-use: no weight walk at all *)
+  | 2 -> 3
+  | 3 -> 2
+  | _ -> 1
+
+(** Term size for the default-off pass timer (counts every node). *)
+let rec node_count = function
+  | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
+  | Apply (f, x) -> 1 + node_count f + node_count x
+  | Case (scrutinee, branches) ->
+      1 + node_count scrutinee
+      + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
+  | Var _ | Constant _ | Error | Builtin _ -> 1
+
 
 let rec free_name_set = function
   | TLocated (_, term) -> free_name_set term
@@ -378,54 +487,107 @@ let rec uplc_subst_name_fresh_copies target arg = function
           List.map (uplc_subst_name_fresh_copies target arg) branches )
   | term -> term
 
-let rec beta_reduce = function
-  | TLocated (loc, term) -> TLocated (loc, beta_reduce term)
-  | Apply (Lambda (name, body), arg) ->
-      let body' = beta_reduce body in
-      let arg' = beta_reduce arg in
-      let uses = count_name_uses name body' in
-      (* Soundness gates (in addition to the size-profitability check):
-         - Strictness: in strict UPLC the argument is evaluated eagerly
-           before the body runs. Inlining can move it under a Delay
-           (an if-branch), turning an unconditional evaluation into a
-           conditional one. For a non-total arg that changes whether the
-           script aborts, so only inline a non-total arg when at least
-           one use is strict (always evaluated), which keeps the
-           evaluation unconditional.
-         - Capture: exact-name substitution does not alpha-rename, so refuse to
-           substitute when it would capture a free variable of arg'. *)
-      let arg_is_total =
-        if Totality.trace_active () then
-          Totality.asked
-            (if occurs_strict_name name body' then "beta_profit" else "beta_strict")
-            arg'
-        else is_total arg'
+(** Lane 86 r32 (review r30 B4): beta reduction with linear-time gates.
+    Decisions are byte-exact with the naive traversal: the per-redex
+    [count_name_uses]/[term_weight] walks are replaced by a use-count
+    map built once per pass ([build_use_map], cap 4 covers every gate:
+    0/1/2/3/4+) and an early-exit weight walk capped at the exact
+    profitability bound ([weight_cap_for_uses]); gates evaluate in
+    fail-fast order so a skipped redex costs O(1). Unchanged subterms
+    come back physically equal (like [constant_fold_children]), so
+    callers can test change in O(1). *)
+let rec beta_reduce_mapped uses_map dirty = function
+  | TLocated (loc, term) as orig ->
+      let term' = beta_reduce_mapped uses_map dirty term in
+      if term' == term then orig else TLocated (loc, term')
+  | Apply (Lambda (name, body), arg) as orig ->
+      let body' = beta_reduce_mapped uses_map dirty body in
+      let arg' = beta_reduce_mapped uses_map dirty arg in
+      let rebuilt () =
+        if body' == body && arg' == arg then orig
+        else Apply (Lambda (name, body'), arg')
       in
-      let strictness_ok = arg_is_total || occurs_strict_name name body' in
-      if uses >= 1 && strictness_ok && subst_name_is_safe name arg' body' then
-        let w = term_weight arg' in
-        if uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses) then
+      let uses =
+        if !dirty then count_name_uses name body' else map_uses uses_map name
+      in
+      if uses < 1 then rebuilt ()
+      else if
+        (* Fail fast on size before any argument walk: a capped walk at
+           the exact profitability bound decides multi-use inlining
+           without reading a large argument (e.g. a join continuation).
+           Single-use needs no weight walk at all. *)
+        uses >= 2
+        && not
+             (is_inline_profitable
+                ~weight:(term_weight_capped (weight_cap_for_uses uses) arg')
+                ~uses)
+      then rebuilt ()
+      else
+        (* Soundness gates (in addition to the size-profitability check):
+           - Strictness: in strict UPLC the argument is evaluated eagerly
+             before the body runs. Inlining can move it under a Delay
+             (an if-branch), turning an unconditional evaluation into a
+             conditional one. For a non-total arg that changes whether the
+             script aborts, so only inline a non-total arg when at least
+             one use is strict (always evaluated), which keeps the
+             evaluation unconditional.
+           - Capture: exact-name substitution does not alpha-rename, so refuse to
+             substitute when it would capture a free variable of arg'. *)
+        (* Keep the historical gate order (strictness walk, then the
+           traced totality query labelled by it) so debug traces match. *)
+        let strict_first = occurs_strict_name name body' in
+        let arg_is_total =
+          if Totality.trace_active () then
+            Totality.asked
+              (if strict_first then "beta_profit" else "beta_strict")
+              arg'
+          else is_total arg'
+        in
+        let strictness_ok = arg_is_total || strict_first in
+        (* Historical multi-use rule (see the pass docstring): a
+           non-total argument never duplicates, even when duplication
+           is byte-cheaper — duplicating partial decoders expands
+           Blaster's proof-preparation workload. *)
+        let multi_ok = uses = 1 || arg_is_total in
+        (* Profitability is settled: single-use always pays; multi-use
+           passed the exact capped-weight check above. *)
+        if multi_ok && strictness_ok && subst_name_is_safe name arg' body'
+        then (
           (* Inline: either single use or small enough arg that
              duplication is cheaper than the let-binding overhead.
              Don't recurse into the result — the fixpoint loop handles it.
              M13: multi-use splices carry alpha-freshened binders. *)
           if uses = 1 then uplc_subst_name name arg' body'
-          else uplc_subst_name_fresh_copies name arg' body'
-        else
-          Apply (Lambda (name, body'), arg')
-      else
-        (* 0 uses, or inlining would be unsound (strictness/capture) —
-           leave the binding for dead-binding elimination to handle. *)
-        Apply (Lambda (name, body'), arg')
-  | Apply (f, arg) ->
-      Apply (beta_reduce f, beta_reduce arg)
-  | Lambda (name, body) ->
-      Lambda (name, beta_reduce body)
-  | Delay t -> Delay (beta_reduce t)
-  | Force t -> Force (beta_reduce t)
-  | Case (scrutinee, branches) ->
-      Case (beta_reduce scrutinee, List.map beta_reduce branches)
+          else (
+            dirty := true;
+            uplc_subst_name_fresh_copies name arg' body'))
+        else rebuilt ()
+  | Apply (f, arg) as orig ->
+      let f' = beta_reduce_mapped uses_map dirty f in
+      let arg' = beta_reduce_mapped uses_map dirty arg in
+      if f' == f && arg' == arg then orig else Apply (f', arg')
+  | Lambda (name, body) as orig ->
+      let body' = beta_reduce_mapped uses_map dirty body in
+      if body' == body then orig else Lambda (name, body')
+  | Delay t as orig ->
+      let t' = beta_reduce_mapped uses_map dirty t in
+      if t' == t then orig else Delay t'
+  | Force t as orig ->
+      let t' = beta_reduce_mapped uses_map dirty t in
+      if t' == t then orig else Force t'
+  | Case (scrutinee, branches) as orig ->
+      let scrutinee' = beta_reduce_mapped uses_map dirty scrutinee in
+      let branches' = List.map (beta_reduce_mapped uses_map dirty) branches in
+      if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+      then orig
+      else Case (scrutinee', branches')
   | term -> term
+
+(** Entry point: build the use-count map once, then run the mapped pass.
+    The [dirty] flag starts clear; a multi-use duplicating inline sets
+    it, and later redexes in the same pass fall back to exact walks. *)
+let beta_reduce term =
+  beta_reduce_mapped (build_use_map 4 term) (ref false) term
 
 (** Check if a term contains an Error node anywhere.
     Bindings whose arguments contain Error must be kept even when unused,
@@ -447,42 +609,70 @@ let rec contains_error = function
       || List.exists contains_error branches
   | Var _ | Constant _ | Builtin _ -> false
 
-let rec eliminate_dead_bindings = function
-  | TLocated (loc, term) -> TLocated (loc, eliminate_dead_bindings term)
-  | Apply (Lambda (name, body), arg) ->
-      let body' = eliminate_dead_bindings body in
-      let arg' = eliminate_dead_bindings arg in
-      if is_name_used name body' then
-        Apply (Lambda (name, body'), arg')
+(** Lane 86 r32 (review r30 B4): dead binding elimination consulting
+    a use-count map built once per pass instead of walking the body
+    per redex. A mapped 0 is a true 0 (removals only decrease counts);
+    a mapped hit with no actual use left merely defers the removal to
+    the next fixpoint iteration, so the fixpoint is unchanged. *)
+let rec eliminate_dead_bindings_mapped uses_map = function
+  | TLocated (loc, term) as orig ->
+      let term' = eliminate_dead_bindings_mapped uses_map term in
+      if term' == term then orig else TLocated (loc, term')
+  | Apply (Lambda (name, body), arg) as orig ->
+      let body' = eliminate_dead_bindings_mapped uses_map body in
+      let arg' = eliminate_dead_bindings_mapped uses_map arg in
+      if map_uses uses_map name > 0 then
+        (if body' == body && arg' == arg then orig
+         else Apply (Lambda (name, body'), arg'))
       else if contains_error arg' then
-        Apply (Lambda (name, body'), arg')  (* Keep: arg has intentional error paths *)
+        (if body' == body && arg' == arg then orig
+         else Apply (Lambda (name, body'), arg'))  (* Keep: arg has intentional error paths *)
       else if not (Totality.asked "deadbind" arg') then
         (* DEF-A-03 / decision D-2: an arg with no literal [Error] node can
            still fail at runtime (unConstrData on attacker-controlled Data,
            headList [], divideInteger x 0 — anything hitting
            [builtin_may_fail]). Dropping the binding would turn an
            unconditional rejection into an acceptance. Keep unless the arg
-           is provably total. *)
-        Apply (Lambda (name, body'), arg')
+           is provably total. Identity-preserving rebuild (like the arms
+           above): the fixpoint converges on physical identity. *)
+        (if body' == body && arg' == arg then orig
+         else Apply (Lambda (name, body'), arg'))
       else
         body'  (* x unused, arg is total — safe to drop *)
-  | Apply (f, x) ->
-      Apply (eliminate_dead_bindings f, eliminate_dead_bindings x)
-  | Lambda (name, body) ->
-      Lambda (name, eliminate_dead_bindings body)
-  | Delay t -> Delay (eliminate_dead_bindings t)
-  | Force t -> Force (eliminate_dead_bindings t)
-  | Case (scrutinee, branches) ->
-      Case
-        ( eliminate_dead_bindings scrutinee,
-          List.map eliminate_dead_bindings branches )
+  | Apply (f, x) as orig ->
+      let f' = eliminate_dead_bindings_mapped uses_map f in
+      let x' = eliminate_dead_bindings_mapped uses_map x in
+      if f' == f && x' == x then orig else Apply (f', x')
+  | Lambda (name, body) as orig ->
+      let body' = eliminate_dead_bindings_mapped uses_map body in
+      if body' == body then orig else Lambda (name, body')
+  | Delay t as orig ->
+      let t' = eliminate_dead_bindings_mapped uses_map t in
+      if t' == t then orig else Delay t'
+  | Force t as orig ->
+      let t' = eliminate_dead_bindings_mapped uses_map t in
+      if t' == t then orig else Force t'
+  | Case (scrutinee, branches) as orig ->
+      let scrutinee' = eliminate_dead_bindings_mapped uses_map scrutinee in
+      let branches' = List.map (eliminate_dead_bindings_mapped uses_map) branches in
+      if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+      then orig
+      else Case (scrutinee', branches')
   | term -> term
 
-(** Run dead binding elimination to fixpoint *)
+let eliminate_dead_bindings term =
+  eliminate_dead_bindings_mapped (build_use_map 1 term) term
+
+(** Run dead binding elimination to fixpoint.
+    Lane 86 r32 (review r30 B4): physical identity converges the loop.
+    [eliminate_dead_bindings_mapped] rebuilds only along changed paths
+    (every arm returns its input physically intact when nothing
+    changed), so [==] detects stability in O(1); the old structural
+    [=] walked the whole (hundreds-of-knodes) term every round. *)
 let eliminate_dead_bindings_fixpoint term =
   let rec go term =
     let term' = eliminate_dead_bindings term in
-    if term = term' then term else go term'
+    if term' == term then term else go term'
   in
   go term
 
@@ -490,20 +680,34 @@ let eliminate_dead_bindings_fixpoint term =
     This pattern arises from TIf codegen which wraps branches in
     Delay for laziness then Forces the result. After inlining or
     simplification, the Force and Delay become adjacent and can
-    be cancelled. *)
+    be cancelled.
+    Lane 86 r32 (review r30 B4): unchanged subterms come back physically
+    equal (like the other linear passes), so callers can test change
+    in O(1). *)
 let rec eliminate_force_delay = function
-  | TLocated (loc, term) -> TLocated (loc, eliminate_force_delay term)
+  | TLocated (loc, term) as orig ->
+      let term' = eliminate_force_delay term in
+      if term' == term then orig else TLocated (loc, term')
   | Force (Delay t) -> eliminate_force_delay t
-  | Apply (f, x) ->
-      Apply (eliminate_force_delay f, eliminate_force_delay x)
-  | Lambda (name, body) ->
-      Lambda (name, eliminate_force_delay body)
-  | Delay t -> Delay (eliminate_force_delay t)
-  | Force t -> Force (eliminate_force_delay t)
-  | Case (scrutinee, branches) ->
-      Case
-        ( eliminate_force_delay scrutinee,
-          List.map eliminate_force_delay branches )
+  | Apply (f, x) as orig ->
+      let f' = eliminate_force_delay f in
+      let x' = eliminate_force_delay x in
+      if f' == f && x' == x then orig else Apply (f', x')
+  | Lambda (name, body) as orig ->
+      let body' = eliminate_force_delay body in
+      if body' == body then orig else Lambda (name, body')
+  | Delay t as orig ->
+      let t' = eliminate_force_delay t in
+      if t' == t then orig else Delay t'
+  | Force t as orig ->
+      let t' = eliminate_force_delay t in
+      if t' == t then orig else Force t'
+  | Case (scrutinee, branches) as orig ->
+      let scrutinee' = eliminate_force_delay scrutinee in
+      let branches' = List.map eliminate_force_delay branches in
+      if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+      then orig
+      else Case (scrutinee', branches')
   | term -> term
 
 (** Run Force/Delay cancellation to fixpoint *)
@@ -776,33 +980,47 @@ let rec float_lets_inward = function
   | Apply (Lambda (name, body), arg) ->
       let body' = float_lets_inward body in
       let arg' = float_lets_inward arg in
-      (* Check if the body is an if-then-else and x is used in only one branch *)
+      (* Check if the body is an if-then-else and x is used in only one branch.
+         Lane 86 r32 (review r30 B4): the three branch counts exit early
+         (0 vs >= 1 is all the gate needs) and the condition is checked
+         first, so a used-in-condition binding skips the branch walks. *)
       (match body' with
        | Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
                               Delay then_br), Delay else_br)) ->
-           let then_uses = count_name_uses name then_br in
-           let else_uses = count_name_uses name else_br in
-           let cond_uses = count_name_uses name cond in
-           (* Floating the binding into a Delay'd branch defers the
-              argument's evaluation to when (and if) that branch is
-              forced. For a non-total argument that converts an
-              unconditional evaluation (and possible abort) into a
-              conditional one, changing semantics — so only float total
-              arguments. *)
-           if not (Totality.asked "float" arg') then
+           (* Only one branch may use the variable, never the condition:
+              decide with early-exit 0-vs->=1 counts, condition first. *)
+           let target =
+             if count_name_uses_capped 1 name cond > 0 then `Keep
+             else if count_name_uses_capped 1 name then_br = 0 then
+               if count_name_uses_capped 1 name else_br = 0 then `Keep
+               else `Else
+             else if count_name_uses_capped 1 name else_br > 0 then `Keep
+             else `Then
+           in
+           (* The totality gate stays exactly where it was: floating the
+              binding into a Delay'd branch defers the argument's
+              evaluation, so only float total arguments. *)
+           if target = `Keep || not (Totality.asked "float" arg') then
              Apply (Lambda (name, body'), arg')
-           else if cond_uses = 0 && then_uses > 0 && else_uses = 0 then
-             (* Used only in then-branch: float binding into Delay *)
-             Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
-                                  Delay (Apply (Lambda (name, then_br), arg'))),
-                           Delay else_br))
-           else if cond_uses = 0 && then_uses = 0 && else_uses > 0 then
-             (* Used only in else-branch: float binding into Delay *)
-             Force (Apply (Apply (Apply (Force (Builtin IfThenElse), cond),
-                                  Delay then_br),
-                           Delay (Apply (Lambda (name, else_br), arg'))))
-           else
-             Apply (Lambda (name, body'), arg')
+           else (
+             match target with
+             | `Then ->
+                 (* Used only in then-branch: float binding into Delay *)
+                 Force
+                   (Apply
+                      (Apply
+                         (Apply (Force (Builtin IfThenElse), cond),
+                          Delay (Apply (Lambda (name, then_br), arg'))),
+                       Delay else_br))
+             | `Else ->
+                 (* Used only in else-branch: float binding into Delay *)
+                 Force
+                   (Apply
+                      (Apply
+                         (Apply (Force (Builtin IfThenElse), cond),
+                          Delay then_br),
+                       Delay (Apply (Lambda (name, else_br), arg'))))
+             | `Keep -> Apply (Lambda (name, body'), arg'))
        | _ -> Apply (Lambda (name, body'), arg'))
   | Apply (f, x) -> Apply (float_lets_inward f, float_lets_inward x)
   | Lambda (name, body) -> Lambda (name, float_lets_inward body)
@@ -4659,7 +4877,7 @@ type factor_candidate_fate =
     change. Used by lane 43 (post-factor UPLC sharing) to find the
     duplicates the factoring pass leaves behind. *)
 let share_stats_enabled () =
-  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_UPLC_SHARE_STATS"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_UPLC_SHARE_STATS" = Some "1"
 
 (** Per-occurrence execution context of every candidate subterm visit:
     group key to innermost-first [(multiplicity, in_rec_body,
@@ -5549,7 +5767,7 @@ let keeper_is_declared base =
   || (String.contains base '_'
      && SSet.mem (keeper_unsanitise base) !span_keeper_decls)
 
-let keeper_logging () = Cabol_common.Debug_env.is_set "CABOL_BETA2_KEEPER_LOG"
+let keeper_logging () = Cabol_common.Debug_env.getenv_opt "CABOL_BETA2_KEEPER_LOG" <> None
 
 let keeper_log fmt =
   Printf.ksprintf
@@ -5729,14 +5947,6 @@ let beta2_reduce term =
   | _ :: _ -> keeper_log "leftover requests: %d (binder never met)" (List.length leftover));
   renamed |> beta_reduce |> eliminate_dead_bindings_fixpoint
 
-(** Term size for the default-off pass timer (counts every node). *)
-let rec node_count = function
-  | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
-  | Apply (f, x) -> 1 + node_count f + node_count x
-  | Case (scrutinee, branches) ->
-      1 + node_count scrutinee
-      + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
-  | Var _ | Constant _ | Error | Builtin _ -> 1
 
 (** Default-off continuation statistics (lane 42 W1): with
     [CABOL_DEBUG_CONT_STATS=1], each pipeline stage below reports one
@@ -5744,7 +5954,7 @@ let rec node_count = function
     Normal builds (flag unset) only pay one environment lookup per
     stage. *)
 let cont_stats_enabled () =
-  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CONT_STATS"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 let note_uplc_pass name term =
   if cont_stats_enabled () then
@@ -5766,6 +5976,421 @@ let optimize_o3_term ~factor term =
      then lazycase on pv11case's output as before. *)
   let module PT = Cabol_common.Phase_timings in
   let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
+  (* Lane 86 r32 (review r30 B4): forcedelay/beta/constfold to a local
+     fixpoint. Checked-statement join chains propagate constants one
+     join per outer round (~5 rounds per join: each round's forcedelay
+     cancels one pair, beta inlines the newly-constant guards,
+     constfold folds and selects — but beta already ran). Looping the
+     trio until it stops changing collapses the whole cascade into one
+     round; the budget only guards against a pathological cycle and
+     falling through to the outer round preserves convergence. *)
+  (* Exact (uncapped) use counts with the same traversal as
+     [build_use_map] (binders are globally unique, so name counts are
+     exact). The fused round refreshes the map on count-changing
+     steps instead of rebuilding it: an ifThenElse-select drops a
+     branch (subtract its uses), a single-use move zeroes its binder
+     (relocated uses preserve every other count), a multi-use dup
+     sets dirty (exact walks thereafter). *)
+  let rec use_counts acc = function
+    | TLocated (_, t) -> use_counts acc t
+    | Var n ->
+        let c = try NameUseMap.find n acc with Not_found -> 0 in
+        NameUseMap.add n (c + 1) acc
+    | Lambda (_, body) -> use_counts acc body
+    | Apply (f, x) -> use_counts (use_counts acc f) x
+    | Delay t -> use_counts acc t
+    | Force t -> use_counts acc t
+    | Case (scrutinee, branches) ->
+        List.fold_left use_counts (use_counts acc scrutinee) branches
+    | _ -> acc
+  in
+  let build_use_map_exact term = use_counts NameUseMap.empty term in
+  let note_dropped mapref dropped =
+    let sub = use_counts NameUseMap.empty dropped in
+    let map = !mapref in
+    mapref :=
+      NameUseMap.merge
+        (fun _ old subc ->
+          match old, subc with
+          | None, _ -> None
+          | Some c, None -> Some c
+          | Some c, Some d -> Some (max 0 (c - d)))
+        map sub
+  in
+  (* Lane 86 r32 (review r30 B4): root-to-use-site paths for the
+     fused pass. After an inline, only the graft spine (result root
+     down to each use site) can hold newly exposed redexes: sibling
+     subtrees are unchanged with exact counts, and argument interiors
+     keep their verdicts (single-use moves preserve every other
+     count; multi-use leftovers fall through to the next round, which
+     re-verifies). Reprocessing just the spine replaces the full
+     result re-walk. *)
+  let rec subst_shared_paths target arg body =
+    let prefix step paths = List.map (fun p -> step :: p) paths in
+    match body with
+    | TLocated (loc, Var name) when name = target ->
+        (relocate_variable_use loc arg, [ [] ])
+    | TLocated (loc, t) ->
+        let (t', paths) = subst_shared_paths target arg t in
+        if t' == t then (body, []) else (TLocated (loc, t'), prefix SLoc paths)
+    | Var name when name = target -> (arg, [ [] ])
+    | Var _ -> (body, [])
+    | Lambda (name, _) when name = target -> (body, [])
+    | Lambda (name, b) ->
+        let (b', paths) = subst_shared_paths target arg b in
+        if b' == b then (body, []) else (Lambda (name, b'), prefix SLam paths)
+    | Apply (f, x) ->
+        let (f', pf) = subst_shared_paths target arg f in
+        let (x', px) = subst_shared_paths target arg x in
+        if f' == f && x' == x then (body, [])
+        else (Apply (f', x'), prefix SAppF pf @ prefix SAppX px)
+    | Delay t ->
+        let (t', p) = subst_shared_paths target arg t in
+        if t' == t then (body, []) else (Delay t', prefix SDelay p)
+    | Force t ->
+        let (t', p) = subst_shared_paths target arg t in
+        if t' == t then (body, []) else (Force t', prefix SForce p)
+    | Case (s, bs) ->
+        let (s', ps) = subst_shared_paths target arg s in
+        let (bs', pbs) =
+          List.fold_right
+            (fun (i, b) (acc, paths) ->
+              let (b', p) = subst_shared_paths target arg b in
+              (b' :: acc, prefix (SCaseB i) p @ paths))
+            (List.mapi (fun i b -> (i, b)) bs)
+            ([], [])
+        in
+        if s' == s && List.for_all2 ( == ) bs' bs then (body, [])
+        else (Case (s', bs'), prefix SCaseS ps @ pbs)
+    | term -> (term, [])
+  in
+  (* Path-tracking multi-use substitution: each use site gets its own
+     alpha-freshened copy (mirrors [uplc_subst_name_fresh_copies'). *)
+  let rec subst_fresh_paths target arg body =
+    let prefix step paths = List.map (fun p -> step :: p) paths in
+    match body with
+    | TLocated (loc, t) ->
+        let (t', paths) = subst_fresh_paths target arg t in
+        if t' == t then (body, []) else (TLocated (loc, t'), prefix SLoc paths)
+    | Var n when n = target -> (alpha_freshen_binders arg, [ [] ])
+    | Var _ as var -> (var, [])
+    | Lambda (n, _) when n = target -> (body, [])
+    | Lambda (n, b) ->
+        let (b', paths) = subst_fresh_paths target arg b in
+        if b' == b then (body, []) else (Lambda (n, b'), prefix SLam paths)
+    | Apply (f, x) ->
+        let (f', pf) = subst_fresh_paths target arg f in
+        let (x', px) = subst_fresh_paths target arg x in
+        if f' == f && x' == x then (body, [])
+        else (Apply (f', x'), prefix SAppF pf @ prefix SAppX px)
+    | Delay t ->
+        let (t', p) = subst_fresh_paths target arg t in
+        if t' == t then (body, []) else (Delay t', prefix SDelay p)
+    | Force t ->
+        let (t', p) = subst_fresh_paths target arg t in
+        if t' == t then (body, []) else (Force t', prefix SForce p)
+    | Case (s, bs) ->
+        let (s', ps) = subst_fresh_paths target arg s in
+        let (bs', pbs) =
+          List.fold_right
+            (fun (i, b) (acc, paths) ->
+              let (b', p) = subst_fresh_paths target arg b in
+              (b' :: acc, prefix (SCaseB i) p @ paths))
+            (List.mapi (fun i b -> (i, b)) bs)
+            ([], [])
+        in
+        if s' == s && List.for_all2 ( == ) bs' bs then (body, [])
+        else (Case (s', bs'), prefix SCaseS ps @ pbs)
+    | term -> (term, [])
+  in
+  (* Collect locally-bound names in a freshened copy so the fused
+     round falls back to exact walks for them (their map counts do not
+     exist yet). The walk is over a tiny profitable argument. *)
+  let rec fresh_binders acc = function
+    | TLocated (_, t) -> fresh_binders acc t
+    | Lambda (n, b) -> fresh_binders (n :: acc) b
+    | Apply (f, x) -> fresh_binders (fresh_binders acc f) x
+    | Delay t | Force t -> fresh_binders acc t
+    | Case (s, bs) ->
+        List.fold_left fresh_binders (fresh_binders acc s) bs
+    | _ -> acc
+  in
+  let child_at t step =
+    match (t, step) with
+    | (TLocated (_, t), SLoc) -> Some t
+    | (Apply (f, _), SAppF) -> Some f
+    | (Apply (_, x), SAppX) -> Some x
+    | (Lambda (_, b), SLam) -> Some b
+    | (Delay t, SDelay) -> Some t
+    | (Force t, SForce) -> Some t
+    | (Case (s, _), SCaseS) -> Some s
+    | (Case (_, bs), SCaseB i) -> (
+        try Some (List.nth bs i) with _ -> None)
+    | _ -> None
+  in
+  let rebuild_child t step c c' =
+    if c' == c then t
+    else
+      match (t, step) with
+      | (TLocated (loc, _), SLoc) -> TLocated (loc, c')
+      | (Apply (_, x), SAppF) -> Apply (c', x)
+      | (Apply (f, _), SAppX) -> Apply (f, c')
+      | (Lambda (n, _), SLam) -> Lambda (n, c')
+      | (Delay _, SDelay) -> Delay c'
+      | (Force _, SForce) -> Force c'
+      | (Case (_, bs), SCaseS) -> Case (c', bs)
+      | (Case (s, bs), SCaseB i) ->
+          Case (s, List.mapi (fun j b -> if j = i then c' else b) bs)
+      | _ -> t
+  in
+  let beta_constfold_fixpoint_inner budget term =
+    (* Lane 86 r32 (review r30 B4): FUSED scheduling for the trio.
+       The rewrite decisions are exactly the three single passes'
+       node-level rules in the same fd/beta/cf order with the same
+       gates, but instead of re-traversing the whole term per round,
+       each node retries the three single-node steps to stability and
+       a beta inline recurses into its own result (like CPS
+       [shrink_term]). A checked-statement join chain then collapses
+       in one traversal instead of ~5 trio rounds per join; the round
+       loop below only re-verifies convergence. [budget] now counts
+       node firings (was: trio rounds); exhaustion returns the current
+       term exactly as before, and the outer O3 loop still runs its
+       own gated fixpoint. *)
+    let fuel = ref budget in
+    let fire () = if !fuel <= 0 then false else (decr fuel; true) in
+
+    (* Node-level constfold step (children already processed): the
+       [constant_fold] match arms without child recursion; results go
+       back through the node loop. *)
+    let folded_const left right value =
+      let rec origin = function
+        | TLocated (loc, Constant _) -> Some loc
+        | TLocated (_, inner) -> origin inner
+        | _ -> None
+      in
+      let result = Constant value in
+      match origin left, origin right with
+      | Some a, Some b when a = b -> TLocated (a, result)
+      | _ -> result
+    in
+    let rec cf_step mapref = function
+      | Apply (Apply (Builtin op, left), right) as term -> (
+          match op, view left, view right with
+          | AddInteger, Constant (Integer a), Constant (Integer b) ->
+              folded_const left right (Integer (Z.add a b))
+          | SubtractInteger, Constant (Integer a), Constant (Integer b) ->
+              folded_const left right (Integer (Z.sub a b))
+          | MultiplyInteger, Constant (Integer a), Constant (Integer b) ->
+              folded_const left right (Integer (Z.mul a b))
+          | DivideInteger, Constant (Integer a), Constant (Integer b)
+            when not (Z.equal b Z.zero)
+                 && not
+                      (Z.equal a (Z.pow (Z.of_int 2) 255)
+                       && Z.equal b Z.minus_one) ->
+              folded_const left right (Integer (Z.fdiv a b))
+          | QuotientInteger, Constant (Integer a), Constant (Integer b)
+            when not (Z.equal b Z.zero)
+                 && not
+                      (Z.equal a (Z.pow (Z.of_int 2) 255)
+                       && Z.equal b Z.minus_one) ->
+              folded_const left right (Integer (Z.div a b))
+          | EqualsInteger, Constant (Integer a), Constant (Integer b) ->
+              folded_const left right (Bool (Z.equal a b))
+          | LessThanInteger, Constant (Integer a), Constant (Integer b) ->
+              folded_const left right (Bool (Z.lt a b))
+          | LessThanEqualsInteger, Constant (Integer a), Constant (Integer b)
+            ->
+              folded_const left right (Bool (Z.leq a b))
+          | AppendByteString, Constant (ByteString a), Constant (ByteString b)
+            ->
+              folded_const left right (ByteString (Bytes.cat a b))
+          | EqualsByteString, Constant (ByteString a), Constant (ByteString b)
+            ->
+              folded_const left right (Bool (Bytes.equal a b))
+          | EqualsString, Constant (String a), Constant (String b) ->
+              folded_const left right (Bool (String.equal a b))
+          | EqualsData, Constant (Data a), Constant (Data b) ->
+              folded_const left right (Bool (a = b))
+          | AddInteger, Constant (Integer n), _ when Z.equal n Z.zero ->
+              right
+          | AddInteger, _, Constant (Integer n) when Z.equal n Z.zero ->
+              left
+          | MultiplyInteger, Constant (Integer n), _ when Z.equal n Z.one ->
+              right
+          | MultiplyInteger, _, Constant (Integer n) when Z.equal n Z.one ->
+              left
+          | SubtractInteger, _, Constant (Integer n) when Z.equal n Z.zero ->
+              left
+          | DivideInteger, _, Constant (Integer n) when Z.equal n Z.one ->
+              left
+          | _ -> term)
+      | Force
+          (Apply
+             ( Apply (Apply (Force (Builtin IfThenElse), condition), then_branch),
+               else_branch )) as term -> (
+          match view condition with
+          | Constant (Bool true) ->
+              (note_dropped mapref else_branch;
+               Force then_branch)
+          | Constant (Bool false) ->
+              (note_dropped mapref then_branch;
+               Force else_branch)
+          | _ -> term)
+      | term -> term
+    and fd_step = function
+      | Force (Delay t) -> t
+      | term -> term
+    and beta_firing mapref dirty = function
+      | Apply (Lambda (name, body), arg) as orig ->
+          (* Identical gates to [beta_reduce_mapped]'s redex arm; the
+             children are already processed by the traversal below, so
+             no recursion here. An inline returns its use-site paths;
+             the node loop reprocesses just the graft spine. *)
+          let uses =
+            if ExactNameSet.mem name !dirty then
+              (count_name_uses name) body
+            else map_uses !mapref name
+          in
+          if uses < 1 then (orig, [], false)
+          else if
+            uses >= 2
+            && not
+                 (is_inline_profitable
+                    ~weight:
+                      (term_weight_capped (weight_cap_for_uses uses) arg)
+                    ~uses)
+          then (orig, [], false)
+          else
+            let strict_first =
+              (occurs_strict_name name) body
+            in
+            let arg_is_total =
+              if Totality.trace_active () then
+                Totality.asked
+                  (if strict_first then "beta_profit" else "beta_strict")
+                  arg
+              else is_total arg
+            in
+            let strictness_ok = arg_is_total || strict_first in
+            let multi_ok = uses = 1 || arg_is_total in
+            if
+              multi_ok && strictness_ok
+              && subst_name_is_safe name arg body
+            then (
+              if uses = 1 then (
+                let (r, paths) =
+                  (subst_shared_paths name arg) body
+                in
+                if paths = [] then (r, [], false)
+                else (
+                  mapref := NameUseMap.add name 0 !mapref;
+                  (r, paths, false)))
+              else (
+                (* Per-name dirty: only the argument's free names gain
+                   uses, so only they fall back to exact walks; every
+                   other name keeps its (refreshed) map count. *)
+                dirty :=
+                  ExactNameSet.union
+                    (free_name_set arg) !dirty;
+                (subst_fresh_paths name arg) body
+                  |> fun (r, paths) -> (r, paths, true)))
+            else (orig, [], false)
+      | term -> (term, [], false)
+    and fused mapref dirty term =
+      (* Hoisted out of the per-node loop: [pass_enabled] reads the
+         environment on every call. *)
+      let fd_on = pass_enabled "forcedelay" in
+      let rec go ctx t =
+        (* Post-order: children first (share-preserving), then the
+           node loop to stability. *)
+        let t =
+          match t with
+          | TLocated (loc, t) as orig ->
+              let t' = go ctx t in
+              if t' == t then orig else TLocated (loc, t')
+          | Apply (f, x) as orig ->
+              let f' = go ctx f in
+              let x' = go ctx x in
+              if f' == f && x' == x then orig else Apply (f', x')
+          | Lambda (name, body) as orig ->
+              let body' = go ctx body in
+              if body' == body then orig else Lambda (name, body')
+          | Delay t as orig ->
+              let t' = go ctx t in
+              if t' == t then orig else Delay t'
+          | Force t as orig ->
+              let t' = go ctx t in
+              if t' == t then orig else Force t'
+          | Case (scrutinee, branches) as orig ->
+              let scrutinee' = go ctx scrutinee in
+              let branches' = List.map (go ctx) branches in
+              if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+              then orig
+              else Case (scrutinee', branches')
+          | term -> term
+        in
+        loop ctx t
+      and loop ctx t =
+        if !fuel <= 0 then t
+        else
+          let t1 = if fd_on then fd_step t else t in
+          let (t2, paths, dup) = beta_firing mapref dirty t1 in
+          (* A beta inline exposes redexes along the graft spine only:
+             reprocess result root down to each use site. fd/cf results
+             only rewrap processed children, so the loop suffices. *)
+          let t2 =
+            if t2 == t1 then t2
+            else (process_paths ctx t2 paths dup)
+          in
+          let t3 = cf_step mapref t2 in
+          if t3 == t then t
+          else (
+            if fire () then loop ctx t3 else t3)
+
+      and process_paths ctx t paths dup =
+        List.fold_left (fun t p -> descend_into ctx t p dup) t paths
+      and descend_into ctx t path dup =
+        if !fuel <= 0 then t
+        else
+          match path with
+          | [] ->
+              if dup then (
+                (* A freshened copy interior is new: exact walks for its
+                   fresh binders, then normalize it fully. *)
+                dirty :=
+                  ExactNameSet.union
+                    (ExactNameSet.of_list (fresh_binders [] t))
+                    !dirty;
+                go 1 t)
+              else loop 1 t
+          | step :: rest -> (
+              match child_at t step with
+              | None ->
+                  t
+              | Some c ->
+                  let c' = descend_into ctx c rest dup in
+                  let t' = rebuild_child t step c c' in
+                  (* Always re-loop graft-spine nodes: a splice below can
+                     make this node a redex even when the child itself is
+                     stable (the use-site application becomes a beta
+                     redex once its function is spliced). *)
+                  loop ctx t')
+      in
+      go 0 term
+    in
+    let rec rounds term =
+      if !fuel <= 0 then term
+      else (
+        let term' =
+          fused (ref (build_use_map_exact term)) (ref ExactNameSet.empty) term
+        in
+        if term' == term then term
+        else rounds term')
+    in
+    rounds term
+  in
+  let beta_constfold_fixpoint term = beta_constfold_fixpoint_inner 10000 term in
+
   let rec fixpoint round term =
     if PT.enabled () then PT.note_size ~round "fixpoint-in" (node_count term);
     let term =
@@ -5780,8 +6405,7 @@ let optimize_o3_term ~factor term =
       |> timed ~round "identity" optimize_identity_applications
       |> timed ~round "forcedelay" (gate "forcedelay" eliminate_force_delay_fixpoint)
       |> timed ~round "deadbind" eliminate_dead_bindings_fixpoint
-      |> timed ~round "beta" beta_reduce
-      |> timed ~round "constfold" constant_fold
+      |> timed ~round "beta-constfold" beta_constfold_fixpoint
       |> timed ~round "eta" (gate "eta" eta_reduce_fixpoint)
       |> timed ~round "float" (gate "float" float_lets_inward_fixpoint)
       |> timed ~round "deadbind2" eliminate_dead_bindings_fixpoint
@@ -5946,15 +6570,23 @@ let depth_fits term =
 let ensure_encodable_depth term =
   if depth_fits term then Some term
   else
-    let rung1 = term |> beta_reduce |> eliminate_dead_bindings_fixpoint in
+    let rung1 =
+      term
+      |> beta_reduce
+      |> eliminate_dead_bindings_fixpoint
+    in
     if depth_fits rung1 then Some rung1
     else
       let rung2 =
-        rung1 |> constant_fold |> eliminate_dead_bindings_fixpoint
+        rung1
+        |> constant_fold
+        |> eliminate_dead_bindings_fixpoint
       in
       if depth_fits rung2 then Some rung2
       else
-        let rung3 = optimize_o3_term ~factor:true rung2 in
+        let rung3 =
+          optimize_o3_term ~factor:true rung2
+        in
         if depth_fits rung3 then Some rung3 else None
 
 (** Apply optimizations based on level *)
@@ -5982,6 +6614,6 @@ let optimize_at_level level term =
       |> note_uplc_pass "o2-beta"
       |> constant_fold
       |> note_uplc_pass "o2-constfold"
-      |> eliminate_dead_bindings_fixpoint  (* Re-run after beta reduction *)
+      |> eliminate_dead_bindings_fixpoint
       |> note_uplc_pass "o2-deadbind2"
   | Cabol_common.Optimization_level.O3 -> optimize_o3_term ~factor:true term

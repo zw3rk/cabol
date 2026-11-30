@@ -100,6 +100,12 @@ and operand =
       identifier * identifier list (* field OF group OF record *)
   | OpLiteral of literal
   | OpInteger of integer
+  | OpDecimal of integer * integer
+    (** Decimal literal with an explicit decimal point ([1.5] is
+        [OpDecimal (15, 1)]): the scaled integer value and its fraction
+        scale. Lane 86 r29 (ADDENDUM 17(1)): literals align on the
+        decimal point, so the scale travels with the literal. The
+        scaled value always lies within +/- (2^62-1). *)
   | OpBool of bool
     (** Bool literal. Accepted in operand position so [CALL] can pass
         TRUE/FALSE to UPLC builtins that take a Bool flag (e.g.
@@ -241,6 +247,10 @@ type statement =
       source : operand node;
       dest : operand;
       disclosure : bool;
+      rounded : bool;
+      (** Lane 86 r25 (ADDENDUM 14(1)): the [ROUNDED] phrase —
+          round half away from zero at the receiver's last digit
+          position instead of truncating. *)
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
@@ -248,6 +258,9 @@ type statement =
       source : operand node;
       dest : operand;
       disclosure : bool;
+      rounded : bool;
+      (** Lane 86 r25 (ADDENDUM 14(1)): the [ROUNDED] phrase — see
+          [AddStmt.rounded]. *)
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
@@ -255,11 +268,17 @@ type statement =
       dest : identifier;
       (** Primary (first) target — preserved for back-compat with
           every site that only ever needed one. *)
+      dest_rounded : bool;
+      (** Lane 86 r25 (ADDENDUM 14(1)): [ROUNDED] on the primary
+          receiver. *)
       extra_dests : identifier list;
       (** Additional targets for the COBOL `COMPUTE A B C = expr`
           form. Empty list ≡ classic single-target COMPUTE. CPS
           lowers the expression once and MOVE-shadows the result
           into each extra target. *)
+      extra_rounded : bool list;
+      (** Lane 86 r25 (ADDENDUM 14(1)): per-receiver [ROUNDED]
+          flags, aligned with [extra_dests]. *)
       expr : arithmetic_expr node;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;

@@ -11,6 +11,9 @@ val with_compiler_state_lock : (unit -> 'a) -> 'a
 
 (** Generate fresh variable names *)
 val fresh_var : string -> var
+
+(** Lane 86 r29: exact 10^n by integer arithmetic. *)
+val int_pow10 : int -> int
 val fresh_cont : string -> cont
 val reset_var_counter : unit -> unit
 
@@ -392,14 +395,14 @@ val is_data_bound : string -> bool
 val unmark_data_bound : string -> unit
 
 (** Lane 68 r2 B1: loop-machinery provenance (see the .ml comment).
-    [mark_loop_machinery self vars] records the counter/step variables
-    a loop lowering generated for the fix spine bound by [self];
-    [loop_machinery_of self] is [None] for spines no PERFORM lowering
-    registered (non-PERFORM fix builders). Cleared by
-    [reset_var_counter] between compilations. *)
-val loop_machinery_names : (string, string list) Hashtbl.t
-val mark_loop_machinery : string -> string list -> unit
-val loop_machinery_of : string -> string list option
+    [mark_loop_machinery self vars] records the counter/step
+    (variable, declared-store) pairs a loop lowering generated for
+    the fix spine bound by [self]; [loop_machinery_of self] is [None]
+    for spines no PERFORM lowering registered (non-PERFORM fix
+    builders). Cleared by [reset_var_counter] between compilations. *)
+val loop_machinery_names : (string, (string * bool) list) Hashtbl.t
+val mark_loop_machinery : string -> (string * bool) list -> unit
+val loop_machinery_of : string -> (string * bool) list option
 
 (** Run [body ()] with [current_stmt_loc] temporarily set to [loc].
     Restores the previous value (even on exception) so nested

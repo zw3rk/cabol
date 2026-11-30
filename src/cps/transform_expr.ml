@@ -257,6 +257,277 @@ let find_data_desc ctx name =
   | None ->
       List.find_map (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
+
+(** Lane 86 r29 (ADDENDUM 17(1)): decimal-scale engine, moved verbatim from [Transform] except for the noted r29 additions. [find_pic], [find_data_desc], [transform_operand], [maybe_unwrap_int], [is_linkage_field_expr] and [check_cbl75_arith_sides] are the locals of this module. Lane 86 r33: the block sits early so the subscript and table read sites in the lowering chain can use it. *)
+
+let lane86_receiver_rounding ctx name =
+  match find_pic ctx name with
+  | None -> None
+  | Some pic -> Transform_perf.pic_decimal_slots pic
+
+(** Lane 86 r25 (ADDENDUM 14(1)): fraction-digit scale of one operand
+    read: integer literals, FUNCTION results and LENGTH OF counts are
+    unit values (scale 0); a field read contributes its picture's
+    fraction slots (V / editing-point positions — a 9V99 field holding
+    raw 5 reads as the exact value 0.05; a below-1 PP9 field reads
+    at its 3 fraction slots). Unresolvable or non-numeric operands
+    read at scale 0. *)
+let lane86_operand_scale ctx op =
+  (* Lane 86 r29 (ADDENDUM 17(1)): a decimal literal reads at its own
+     written scale ([0.5] reads as 5/10); USAGE DATA fields read at
+     scale 0 (the DATA route is unaffected). *)
+  match op with
+  | OpDecimal (_, s) -> s
+  | _ -> (
+      let usage_of = function
+        | OpIdentifier id -> (
+            match find_data_desc ctx id with
+            | Some d -> d.usage
+            | None -> None)
+        | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) -> (
+            match find_data_desc ctx arr with
+            | Some d -> d.usage
+            | None -> None)
+        | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
+            match find_data_desc ctx field with
+            | Some d -> d.usage
+            | None -> None)
+        | _ -> None
+      in
+      let pic_of = function
+        | OpIdentifier id -> find_pic ctx id
+        | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) ->
+            find_pic ctx arr
+        | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+            find_pic ctx field
+        | OpInteger _ | OpLiteral _ | OpBool _ | OpFunctionCall _ -> None
+        | OpDecimal _ -> None
+      in
+      match usage_of op with
+      | Some Data -> 0
+      | _ -> (
+          match pic_of op with
+          | None -> 0
+          | Some pic -> (
+              match Transform_perf.pic_decimal_slots pic with
+              | None -> 0
+              | Some (slots, _) -> slots)))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): apply a binary primop to two terms,
+    binding the result — direct-style sequencing for the exact and
+    rounding builders below. *)
+let lane86_binop op a b v body =
+  let k = fresh_cont "rnd" in
+  TLetCont (k, [v], body, TPrimApp (op, [a; b], k))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): bind [v] to 10^n. Powers past 18
+    digits exceed the 63-bit integer literal range, so wider powers
+    multiply 18-digit (or smaller) chunks — the same chunking as
+    [bind_size_modulus], which the rounding and exact builders rely
+    on for large fraction scales (e.g. V9(36) receivers). *)
+let lane86_bind_pow10 n v body =
+  if n <= 18 then TLet (v, mk_value (VInt (Utils.int_pow10 n)), body)
+  else
+    let rec chunks n = if n <= 18 then [ n ] else 18 :: chunks (n - 18) in
+    let rec chain acc_var = function
+      | [] -> TLet (v, mk_var acc_var, body)
+      | c :: rest ->
+          let p_var = fresh_var "rndp10" in
+          TLet
+            ( p_var,
+              mk_value (VInt (Utils.int_pow10 c)),
+              lane86_binop PMul (mk_var acc_var) (TVar p_var) acc_var
+                (chain acc_var rest) )
+    in
+    (match chunks n with
+    | [] -> TLet (v, mk_value (VInt 1), body)
+    | c :: rest ->
+        let acc_var = fresh_var "rndacc" in
+        TLet (acc_var, mk_value (VInt (Utils.int_pow10 c)), chain acc_var rest))
+
+(** Lane 86 r25 (ADDENDUM 14(1)): guard one exact division: when the
+    divisor's exact numerator is zero the intermediate is undefined
+    (genuine divide by zero — the hoisted classic guard only sees the
+    truncated divisor value, which can be nonzero here). Routes to
+    [zero] (the ON body on the checked path, a fault off it),
+    otherwise runs [rest]. *)
+let lane86_exact_div_guard n2 zero rest =
+  let is_zero = fresh_var "exzero" in
+  lane86_binop PEq n2 (mk_value (VInt 0)) is_zero
+    (TIf (TVar is_zero, zero, rest))
+
+(* Lane 86 r25 (ADDENDUM 14(1)): the exact intermediate result as a
+    rational [(num, den)] with [den > 0] by construction — the full
+    COBOL intermediate, computed once and rounded once at the store.
+    [k] receives the num term, the den term and a static flag telling
+    whether the den term is the constant 1; every num subterm is
+    referenced exactly once, so the built term stays linear without
+    rebinding below the top level. Den terms are always variable
+    references or the constant 1, hence free to reference twice (the
+    one-sided combinations below reuse the surviving den as the
+    result den). Reads reuse [transform_operand] (with the same
+    linkage-Data unwrap the classic lowering performs) at their
+    picture scale; [AELengthOf] and FUNCTION leaves reuse the classic
+    lowering (unit values). Every [AEBinary] node runs the classic
+    direct-side check, so rounded statements refuse the same operands
+    with the same diagnostics. Division normalises the divisor sign
+    (no division primop runs: the combination is exact); a zero
+    divisor makes [den] zero, which the caller guards — the hoisted
+    truncated guards (checked path) fire first on the classic value,
+    and [lane86_exact_div_guard] below routes an exact-zero divisor
+    (whose classic value can be nonzero) to the zero handler.
+    Lane 86 r25b (compile-time finding): a division-free all-integer
+    chain keeps den 1 throughout, so each Add/Sub/Mul costs one
+    primop bind — the same shape as the classic lowering. Without
+    this, every Add paid four primop binds (plus a constant-den bind
+    per leaf) and the backend's per-binder fixpoint walks turned the
+    over-budget ROUNDED paragraph quadratic (300-term exact chain:
+    ~10x transform, ~30x cps-optimize/codegen/uplc-optimize vs the
+    identical chain without ROUNDED; 1000 terms never finished). *)
+(** Lane 86 r25 (ADDENDUM 14(1)): bind [rvar] to
+    round-half-away-from-zero(num/den) at the receiver unit:
+    [slots] fraction digits and [tens] trailing-P positions, i.e.
+    [r = sign * ((2*|num|*10^slots + den*10^tens)
+    quot (2*den*10^tens)) * 10^tens]. The quotient runs on
+    non-negative integers (floor = exact), so a halfway remainder
+    rounds away from zero. Requires den > 0 (the division guard
+    proves it on the checked path; off it a zero den faults, like
+    the classic division). Powers are chunked past 18 digits (see
+    [lane86_bind_pow10]). *)
+let lane86_bind_round num den slots tens rvar body =
+  let lt = fresh_var "rlt" and negnum = fresh_var "rnegnum" in
+  let abs = fresh_var "rabs" and a = fresh_var "ra" in
+  let d = fresh_var "rd" and two_a = fresh_var "rtwoa" in
+  let up = fresh_var "rup" and lo = fresh_var "rlo" in
+  let q = fresh_var "rq" in
+  let negq = fresh_var "rnegq" and signed = fresh_var "rsigned" in
+  let u = fresh_var "runit" and m = fresh_var "rmult" in
+  lane86_binop PLt num (mk_value (VInt 0)) lt
+    (lane86_binop PSub (mk_value (VInt 0)) num negnum
+       (TLet (abs, TIf (TVar lt, TVar negnum, num),
+        lane86_bind_pow10 slots m
+          (lane86_binop PMul (TVar abs) (TVar m) a
+            (lane86_bind_pow10 tens u
+              (lane86_binop PMul den (TVar u) d
+                (* two_a = 2A; up = 2A + D; lo = 2D;
+                   rounded-abs = (2A + D) quot 2D. *)
+                (lane86_binop PAdd (TVar a) (TVar a) two_a
+                  (lane86_binop PAdd (TVar two_a) (TVar d) up
+                    (lane86_binop PAdd (TVar d) (TVar d) lo
+                      (lane86_binop PQuotient (TVar up) (TVar lo) q
+                        (lane86_binop PSub (mk_value (VInt 0)) (TVar q) negq
+                          (TLet
+                             ( signed,
+                               TIf (TVar lt, TVar negq, (TVar q)),
+                               lane86_binop PMul (TVar signed) (TVar u)
+                                 rvar body )))))))))))))
+
+(** Lane 86 r29 (ADDENDUM 17(1)): bind [tvar] to
+    trunc-toward-zero(num/den) at the receiver unit: [slots] fraction
+    digits and [tens] trailing-P positions, i.e.
+    [t = truncsign(num/den * 10^slots) * 10^tens] where truncsign is
+    truncation toward zero ([abs] takes the absolute value instead —
+    unsigned receivers, COBOL MOVE rules). Requires den > 0 (same
+    provenance as [lane86_bind_round]). The one-sided [tvar] bind
+    mirrors the round binder: with [abs] the rounded-scaled value
+    passes through one absolute-value bind first. *)
+let lane86_bind_trunc ~abs num den slots tens tvar body =
+  let lt = fresh_var "tlt" and negnum = fresh_var "tnegnum" in
+  let absv = fresh_var "tabsv" and a = fresh_var "ta" in
+  let d = fresh_var "td" in
+  let q = fresh_var "tq" in
+  let negq = fresh_var "tnegq" and signed = fresh_var "tsigned" in
+  let u = fresh_var "tunit" and m = fresh_var "tmult" in
+  (* The truncated magnitude lands in [mag]; the sign arm then
+     binds [tvar] to the signed (or absolute, for unsigned receivers)
+     scaled value. *)
+  let mag =
+    if abs then fresh_var "tmag"
+    else tvar
+  in
+  let finish =
+    if not abs then body
+    else
+      let isneg = fresh_var "tabsn" and negt = fresh_var "tabst" in
+      lane86_binop PLt (TVar mag) (mk_value (VInt 0)) isneg
+        (lane86_binop PSub (mk_value (VInt 0)) (TVar mag) negt
+           (TLet (tvar, TIf (TVar isneg, TVar negt, TVar mag), body)))
+  in
+  lane86_binop PLt num (mk_value (VInt 0)) lt
+    (lane86_binop PSub (mk_value (VInt 0)) num negnum
+       (TLet (absv, TIf (TVar lt, TVar negnum, num),
+        lane86_bind_pow10 slots m
+          (lane86_binop PMul (TVar absv) (TVar m) a
+            (lane86_bind_pow10 tens u
+              (lane86_binop PMul den (TVar u) d
+                (* quot on non-negatives is floor = truncation. *)
+                (lane86_binop PQuotient (TVar a) (TVar d) q
+                  (lane86_binop PSub (mk_value (VInt 0)) (TVar q) negq
+                    (TLet (signed, TIf (TVar lt, TVar negq, TVar q),
+                      lane86_binop PMul (TVar signed) (TVar u) mag
+                        finish))))))))))
+
+(** Lane 86 r29 (ADDENDUM 17(1)): the maximum fraction-digit scale of
+    the leaves of an arithmetic expression (fields by picture,
+    decimal literals by written scale, everything else 0). A zero
+    result keeps the historical lowering; a nonzero result routes
+    through the exact engine. *)
+let rec lane86_expr_max_scale ctx expr =
+  match expr.node with
+  | AEOperand op -> lane86_operand_scale ctx op
+  | AELengthOf _ -> 0
+  | AEBinary (l, _, r) ->
+      max (lane86_expr_max_scale ctx l) (lane86_expr_max_scale ctx r)
+
+(** Lane 86 r33 (ADDENDUM 18): whether an arithmetic expression
+    contains a division. Per-operation truncation can only change the
+    stored value across a division (addition, subtraction and
+    multiplication of integers are exact), so an all-integer
+    expression needs the exact intermediate exactly when it divides.
+    Callers keep the classic lowering byte-for-byte when this is
+    false and no scale is involved. *)
+let rec lane86_expr_has_divide expr =
+  match expr.node with
+  | AEOperand _ -> false
+  | AELengthOf _ -> false
+  | AEBinary (_, Divide, _) -> true
+  | AEBinary (l, _, r) ->
+      lane86_expr_has_divide l || lane86_expr_has_divide r
+
+(** Lane 86 r29 (ADDENDUM 17(1)): bind [vvar] to [src_term] (a raw
+    integer at fraction scale [s]) converted to receiver
+    [(slots, tens)] by truncation toward zero; [abs] takes the
+    absolute value (unsigned receivers, COBOL MOVE rules). [k]
+    receives the bound variable. Callers keep the verbatim path when
+    no conversion is needed; this builder always binds (fresh code
+    only). *)
+let lane86_convert_scale ~abs src_term s slots tens vvar k =
+  let cv = fresh_var "mcraw" in
+  let d = fresh_var "mcden" in
+  TLet (cv, src_term,
+    lane86_bind_pow10 s d
+      (lane86_bind_trunc ~abs (TVar cv) (TVar d) slots tens vvar (k vvar)))
+
+(** Lane 86 r33 (ADDENDUM 17(1)): convert a table subscript to the
+    integer domain (truncate toward zero, no absolute value — a
+    negative subscript stays out-of-range and faults exactly as the
+    raw walker faults). [k] receives the bound integer variable.
+    Scale-free subscripts call [k] on the term unchanged, so
+    integer indexing lowers byte-for-byte; decimal-literal
+    subscripts keep their located refusal at their own site.
+    [k] receives the aligned integer term. *)
+let lane86_align_subscript ctx idx idx_term k =
+  match idx with
+  | OpDecimal _ ->
+      Error.raise (UnsupportedPattern
+        "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
+  | _ ->
+      let s = lane86_operand_scale ctx idx in
+      if s = 0 then k idx_term
+      else
+        let cv = fresh_var "suba" in
+        lane86_convert_scale ~abs:false idx_term s 0 0 cv (fun v -> k (TVar v))
+
 (** Lane 37 rounds 15-16 (controller decisions J1/K1): the synthetic
     alias description for a REDEFINES window — the lowering's own
     record [info] (redef_pic, base_pic, offset, length, base_field),
@@ -2395,6 +2666,22 @@ let check_cbl84_flow_scope ctx body =
       let writes = !Utils.cbl84_unbound_writes in
       let callargs = !Utils.cbl84_callarg_uses in
       let searchrefs = !Utils.cbl84_search_refs in
+      (* Lane 86 r32 (review r30 B4): index the record tables by
+         lowering sequence number. Every entry carries a globally
+         unique sequence ([find_*] below scanned the whole list per
+         occurrence — quadratic on big programs). Unique keys make
+         the hash lookup exactly the old first match. *)
+      let index_by_q proj tbl =
+        let h = Hashtbl.create (max 16 (List.length tbl)) in
+        List.iter (fun e -> Hashtbl.add h (proj e) e) tbl;
+        h
+      in
+      let install_by_q = index_by_q (fun (_, _, _, qq) -> qq) installs in
+      let use_by_q = index_by_q (fun (_, _, _, qq) -> qq) uses in
+      let callarg_by_q =
+        index_by_q (fun (_, _, _, _, _, _, qq) -> qq) callargs
+      in
+      let write_by_q = index_by_q (fun (_, _, _, qq) -> qq) writes in
       (* Structural equality on source spans (names aside): two
          wrappers around one statement share every field. *)
       let loc_equal (a : loc) (b : loc) =
@@ -2414,18 +2701,10 @@ let check_cbl84_flow_scope ctx body =
          ([Utils.cbl84_tag_binder]/[cbl84_tag_occ], propagated
          through rebuilt spines by the [cbl84_carry_*] calls at each
          copy site). No spelling or span search anywhere below. *)
-      let find_install q =
-        List.find_opt (fun (_, _, _, qq) -> qq = q) installs
-      in
-      let find_use q =
-        List.find_opt (fun (_, _, _, qq) -> qq = q) uses
-      in
-      let find_callarg q =
-        List.find_opt (fun (_, _, _, _, _, _, qq) -> qq = q) callargs
-      in
-      let find_write q =
-        List.find_opt (fun (_, _, _, qq) -> qq = q) writes
-      in
+      let find_install q = Hashtbl.find_opt install_by_q q in
+      let find_use q = Hashtbl.find_opt use_by_q q in
+      let find_callarg q = Hashtbl.find_opt callarg_by_q q in
+      let find_write q = Hashtbl.find_opt write_by_q q in
       (* Lane 69 r9, rule 2: a missing identity never refuses — it
          is counted here for the report. *)
       let gap kind at detail = Utils.cbl84_record_gap kind at detail in
@@ -2848,9 +3127,12 @@ let check_cbl84_flow_scope ctx body =
       (* Lane 69 r11: whether a lowering sequence is a SEARCH
          record sequence (anchor tags only — occurrence tags are
          uses, arguments and writes). *)
-      let is_search_seq q =
-        List.exists (fun (_, _, _, qq, _) -> qq = q) searchrefs
+      let searchref_by_q =
+        let h = Hashtbl.create (max 16 (List.length searchrefs)) in
+        List.iter (fun (_, _, _, qq, _) -> Hashtbl.add h qq ()) searchrefs;
+        h
       in
+      let is_search_seq q = Hashtbl.mem searchref_by_q q in
       (* Lane 69 r13 (review r12 B1): post-loop reaching
          installations. The lowering records, per loop, the
          (name, installation-seq) pairs its body establishes for
@@ -3046,9 +3328,7 @@ let check_cbl84_flow_scope ctx body =
                   (* Lane 69 r21: this write emission is visited (see
                      [seen_writes]). *)
                   Hashtbl.replace seen_writes wq ();
-                  match
-                    List.find_opt (fun (_, _, _, q) -> q = wq) writes
-                  with
+                  match Hashtbl.find_opt write_by_q wq with
                   | Some (name, op, _, _) ->
                       ignore
                         (consider ~is_write:true ~first_wins:true wq name
@@ -3545,7 +3825,7 @@ let check_cbl84_flow_scope ctx body =
        (generated plumbing only) instead of asserting it.
        Reported before the refusal below (which raises), so a
        refusing program still reports its gaps. *)
-    (match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_CBL84_GAPS" with
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CBL84_GAPS" with
     | None | Some "" -> ()
     | Some _ ->
         List.iter
@@ -4170,7 +4450,7 @@ let rec check_cbl77_operand ctx ?loc op =
         List.iter (check_cbl77_operand ctx) idxs
     | OpFunctionCall (_fname, args) ->
         List.iter (check_cbl77_operand ctx) args
-    | OpLiteral _ | OpInteger _ | OpBool _ -> ()
+    | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> ()
 
 (** Refuse an ambiguous 88 condition-name reference, mirroring
     [transform_condition_identifier]'s own branch order: a bare name
@@ -4683,7 +4963,7 @@ let rec refuse_operand_element ctx ?loc op =
         args)
   | OpArrayAccess (_, indices) | OpQualifiedArray (_, _, indices) ->
       List.iter (refuse_operand_element ctx) indices
-  | OpLiteral _ | OpInteger _ | OpBool _ -> ()
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> ()
 
 (** The bare spelling an operand reads ([None] for non-identifier
     operands). Shared by the override-holding lookups, which are
@@ -6956,6 +7236,8 @@ let cbl76_value_fallback = function
   | Some (OpLiteral s) -> Printf.sprintf "%S" s
   | Some (OpIdentifier id) -> id
   | Some (Cabol_common.Ast.OpInteger n) -> string_of_int n
+  | Some (Cabol_common.Ast.OpDecimal (v, sc)) ->
+      Cabol_common.Ast_pp.decimal_literal_text v sc
   | Some (Cabol_common.Ast.OpBool b) -> if b then "TRUE" else "FALSE"
   | _ -> "?"
 
@@ -7033,7 +7315,10 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
 let cbl78_violates (desc : data_description) =
   desc.declared_type = Some Cabol_common.Ast.DtByteString
   && (match desc.value with
-     | Some (Cabol_common.Ast.OpInteger _ | Cabol_common.Ast.OpBool _) ->
+     | Some
+         (Cabol_common.Ast.OpInteger _
+         | Cabol_common.Ast.OpDecimal _
+         | Cabol_common.Ast.OpBool _) ->
          true
      | _ -> false)
 
@@ -7099,7 +7384,7 @@ let check_cbl78_bytestring_values ~cbl57_active data_div =
                   byte string cannot hold a number"
                  desc.name pic class_ value_text )))
 
-(** Lane 45 R5: true iff [desc] declares a numeric item (any usage,
+(* Lane 45 R5: true iff [desc] declares a numeric item (any usage,
     any level) with an integer VALUE that does not fit the PIC:
     either the VALUE needs more digits than the picture holds, or it
     is negative while the picture is unsigned. Standard VALUE rules
@@ -7109,18 +7394,71 @@ let check_cbl78_bytestring_values ~cbl57_active data_div =
     fits; a signed picture accepts a negative VALUE whose digits fit.
     (Digit width is [Redefines_utils.pic_length], which skips the S
     and V positions.) *)
+(** Lane 86 r29 (ADDENDUM 17(1)): true iff aligning the literal
+    value [v/10^s_dec] to the receiver unit overflows the 63-bit
+    carrier (the init binding saturates; the violation refuses with
+    a location). *)
+let cbl80_decimal_overflows pic v s_dec =
+  match Transform_perf.pic_decimal_slots pic with
+  | None -> false
+  | Some unit ->
+      Transform_perf.align_init_value ~ptrunc:true v s_dec unit = None
+
+(** Lane 86 r29: the integer-VALUE twin (integer VALUEs skip
+    trailing-P truncation, so [~ptrunc:false], matching the init
+    binding). *)
+let cbl80_violates_int_over63 pic n =
+  match Transform_perf.pic_decimal_slots pic with
+  | None -> false
+  | Some unit ->
+      Transform_perf.align_init_value ~ptrunc:false n 0 unit = None
+
 let cbl80_violates (desc : data_description) =
   (desc.redefines = None || desc.value <> None)
   && (match desc.picture with
      | Some pic when Transform_perf.pic_is_numeric_storage pic -> (
+         let signed =
+           String.contains (String.uppercase_ascii pic) 'S'
+         in
          match desc.value with
-         | Some (Cabol_common.Ast.OpInteger n) ->
+         | Some (Cabol_common.Ast.OpInteger n) -> (
              let digits = String.length (string_of_int (abs n)) in
-             let width = Redefines_utils.pic_length pic in
-             let signed =
-               String.contains (String.uppercase_ascii pic) 'S'
+             (* Lane 86 r32 (review r30 B3): the integer width is
+                the integer-digit slots ([Transform_perf.pic_int_slots]),
+                not the total picture length: [PIC 9V9 VALUE 12]
+                refuses (two integer digits into one slot) while
+                [VALUE 1.5] fits. Zero always fits. *)
+             let width = Transform_perf.pic_int_slots pic in
+             (* Lane 86 r29: the aligned value must also fit the
+                63-bit carrier (a huge VALUE into a wide V picture
+                passes the digit count but cannot bind). *)
+             let over63 =
+               match Transform_perf.pic_decimal_slots pic with
+               | None -> false
+               | Some unit ->
+                   Transform_perf.align_init_value ~ptrunc:false n 0 unit
+                   = None
              in
-             digits > width || (n < 0 && not signed)
+             (n <> 0 && digits > width)
+             || (n < 0 && not signed)
+             || over63)
+         | Some (Cabol_common.Ast.OpDecimal (v, s)) -> (
+             (* Lane 86 r29: the integer part digits keep the
+                digit-count rule; a negative decimal into an unsigned
+                picture refuses; a scaled value past the 63-bit
+                carrier refuses. Extra fraction digits truncate at
+                init (MOVE rules), they never refuse.
+                Lane 86 r32 (review r30 B3): like the integer branch,
+                the integer part compares against the integer-digit
+                slots: [PIC 9V9 VALUE 12.5] refuses, [VALUE 1.5]
+                fits, and a zero integer part always fits. *)
+             let int_digits =
+               String.length (string_of_int (abs v)) - s
+             in
+             let width = Transform_perf.pic_int_slots pic in
+             (v <> 0 && int_digits > width)
+             || (v < 0 && not signed)
+             || cbl80_decimal_overflows pic v s)
          | _ -> false)
      | _ -> false)
 
@@ -7165,6 +7503,8 @@ let check_cbl80_numeric_value_fits ~cbl57_active data_div =
           | None -> (
               match desc.value with
               | Some (Cabol_common.Ast.OpInteger n) -> string_of_int n
+              | Some (Cabol_common.Ast.OpDecimal (v, s)) ->
+                  Cabol_common.Ast_pp.decimal_literal_text v s
               | _ -> "?")
         in
         let pic =
@@ -7180,13 +7520,43 @@ let check_cbl80_numeric_value_fits ~cbl57_active data_div =
               Printf.sprintf
                 "PIC %s is unsigned but the VALUE is negative; add S \
                  to the PIC or use a non-negative VALUE" pic
+          | Some (Cabol_common.Ast.OpDecimal (v, _))
+            when v < 0
+                 && not
+                      (String.contains (String.uppercase_ascii pic) 'S')
+            ->
+              Printf.sprintf
+                "PIC %s is unsigned but the VALUE is negative; add S \
+                 to the PIC or use a non-negative VALUE" pic
+          | Some (Cabol_common.Ast.OpDecimal (v, s))
+            when cbl80_decimal_overflows pic v s ->
+              Printf.sprintf
+                "the VALUE %s aligned to PIC %s exceeds the 63-bit \
+                 integer range; use a smaller VALUE or fewer fraction \
+                 digits" value_text pic
+          | Some (Cabol_common.Ast.OpInteger n)
+            when cbl80_violates_int_over63 pic n ->
+              Printf.sprintf
+                "the VALUE %s aligned to PIC %s exceeds the 63-bit \
+                 integer range; use a smaller VALUE or fewer fraction \
+                 digits" value_text pic
           | Some (Cabol_common.Ast.OpInteger n) ->
               let digits = String.length (string_of_int (abs n)) in
-              let width = Redefines_utils.pic_length pic in
+              let width = Transform_perf.pic_int_slots pic in
               Printf.sprintf "%s needs %d digit%s but PIC %s holds %d; \
                               use a wider PIC or a smaller VALUE"
                 value_text digits
                 (if digits = 1 then "" else "s")
+                pic width
+          | Some (Cabol_common.Ast.OpDecimal (v, s)) ->
+              let int_digits =
+                max 1 (String.length (string_of_int (abs v)) - s)
+              in
+              let width = Transform_perf.pic_int_slots pic in
+              Printf.sprintf "%s needs %d integer digit%s but PIC %s holds %d; \
+                              use a wider PIC or a smaller VALUE"
+                value_text int_digits
+                (if int_digits = 1 then "" else "s")
                 pic width
           | _ -> Printf.sprintf "does not fit PIC %s" pic
         in
@@ -7798,7 +8168,7 @@ let lane37_entry_live writes scope entry =
     through the lowering's own locals instead. *)
 let rec lane37_operand_proofs proofs_of writes ctx scope op =
   match op with
-  | OpInteger _ -> [ `Int ]
+  | OpInteger _ | OpDecimal _ -> [ `Int ]
   | OpLiteral _ -> [ `Bytes ]
   | OpBool _ -> [ `Bool ]
   | OpFunctionCall (fname, _) ->
@@ -8378,7 +8748,7 @@ let lane37_dest_keys ctx dest =
                     last;
                 ]
           | [] -> lane37_write_keys ctx field))
-  | OpLiteral _ | OpInteger _ | OpBool _ | OpArrayAccess _
+  | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ | OpArrayAccess _
   | OpQualifiedArray _ | OpFunctionCall _ ->
       []
 
@@ -8542,7 +8912,7 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
         (lane37_dest_spelling dest)
       @ lane37_writes_of_opt_list ctx scope on_size_error
       @ lane37_writes_of_opt_list ctx scope not_on_size_error
-  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+  | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
       let write =
         match expr.node with
         | AEOperand op -> W_copy op
@@ -9869,7 +10239,7 @@ let lane37_split_hook_names s =
 
 let lane37_debug_names : string list option Lazy.t =
   lazy
-    (match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_OPERAND_KIND" with
+    (match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_OPERAND_KIND" with
     | None -> None
     | Some s ->
         let names =
@@ -10625,6 +10995,7 @@ let lane76_reaching_repr ctx op =
       Transform_context.Lane76_data
   | Cabol_common.Ast.OpLiteral _ -> Transform_context.Lane76_bytes
   | Cabol_common.Ast.OpInteger _ -> Transform_context.Lane76_int
+  | Cabol_common.Ast.OpDecimal _ -> Transform_context.Lane76_int
   | Cabol_common.Ast.OpBool _ -> Transform_context.Lane76_unknown
   | Cabol_common.Ast.OpFunctionCall (fname, _) -> (
       match
@@ -10669,7 +11040,7 @@ let ws_desc_is_binary_data_int (d : data_description) =
 let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
   let kind =
     match op with
-    | OpInteger _ -> `Int
+    | OpInteger _ | OpDecimal _ -> `Int
     | OpLiteral _ -> `Bytes
     | OpBool _ -> `Bool
     | OpFunctionCall (fname, _) ->
@@ -11005,6 +11376,7 @@ let operand_check_info ?(site : operand_read_site = `Other) ctx op
   match op with
   | OpLiteral _ -> { kind = KBytes; pic = None }
   | OpInteger _ -> { kind = KInt; pic = None }
+  | OpDecimal _ -> { kind = KInt; pic = None }
   | OpBool _ -> { kind = KBool; pic = None }
   (* N3 (round 8): no separate CURRENT-POLICY-ID / minting-payload
      rows — named operands (identifiers included) take the shared
@@ -11136,6 +11508,9 @@ let describe_cbl67_operand op info =
              (List.map Cabol_common.Ast_pp.show_operand args))
     | OpLiteral s -> Printf.sprintf "Data literal \"%s\"" s
     | OpInteger n -> Printf.sprintf "Data literal %d" n
+    | OpDecimal (v, s) ->
+        Printf.sprintf "Data decimal literal %s"
+          (Cabol_common.Ast_pp.decimal_literal_text v s)
     | OpBool b ->
         Printf.sprintf "Data Boolean literal %s" (if b then "TRUE" else "FALSE")
   else
@@ -11164,6 +11539,9 @@ let describe_cbl67_operand op info =
   | OpQualifiedArray (arr, _, _) -> named arr
   | OpLiteral s -> Printf.sprintf "alphanumeric literal \"%s\"" s
   | OpInteger n -> Printf.sprintf "numeric literal %d" n
+  | OpDecimal (v, s) ->
+      Printf.sprintf "decimal literal %s"
+        (Cabol_common.Ast_pp.decimal_literal_text v s)
   | OpFunctionCall (fname, args) ->
       Printf.sprintf "%s result of FUNCTION %s(%s)" num_or_alpha fname
         (String.concat ", "
@@ -11471,6 +11849,602 @@ let check_cbl67_comparison ctx ~op left right =
                      "hint: Data supports only equality comparisons; \
                       use FUNCTION EQ-DATA" )))
     | _ -> ())
+
+(** CBL-88 (user decision 2026-11-23: ADDENDUM 12(8) txid rule and
+    ADDENDUM 12(1) non-txid fixed-width ledger fields). A comparison
+    of a fixed-width ledger slot against compile-time-known bytes of
+    a different width can never match, so it is a located compile
+    error on the Cardano target; Midnight is unaffected (same gate
+    as CBL-57/CBL-67).
+
+    Slots (width-certain ledger reads): SELECT byte bindings by kind
+    (SCRIPT-HASH / KEY-HASH / POLICY-ID are 28-byte hashes,
+    DATUM-HASH is 32 bytes, ASSET-NAME is at most 32 bytes),
+    CURRENT-POLICY-ID and the minting payload symbol (28-byte
+    currency symbols; Ada travels through the lovelace legs, which
+    take no symbol slot), and linkage leaves under a FIELD-INDEX
+    TX-ID group (the 32-byte transaction id) or a SIGNATORIES group
+    (28-byte payment key hashes). Whole-TxOutRef slots
+    (CURRENT-SPENDING-UTXO, SELECT ... UTXO-REFERENCE) stay
+    kind-gated by lane 38's CBL-67 extension — a non-UTXO
+    counterpart already refuses there while UTxO and ledger-DATA
+    counterparts keep today's lowering — so they carry no CBL-88
+    slot of their own.
+
+    Known widths: quoted and hex literals (the lexer already decoded
+    [x"..."] to bytes, so the length is exact), SELECT literals by
+    kind (hex-decoded for hashes, raw for asset names; malformed
+    literals stay silent here — the lowering's own invalid-hex
+    error still reports them), and FUNCTION results of exactly-known
+    width (APPEND-BYTESTRING sums its known arguments, SLICE-BYTES
+    with a zero start inside a known input is its length argument,
+    CONS-BYTES adds one, and the SHA-256 / SHA3-256 / BLAKE2B-256 /
+    KECCAK-256 digests are 32 bytes while BLAKE2B-224 is 28).
+    Everything else — WORKING-STORAGE and LINKAGE items (mutable or
+    decoder-unenforced widths), script parameters (sidecar values),
+    datum and ledger reads, unknown FUNCTION results — is unknown
+    and stays silent, exactly like the CBL-66/67 Unknown rule;
+    valid widths lower exactly as before (a pure check: no term
+    changes, so default and -O1 artifacts are identical).
+
+    Only Equal/NotEqual are gated: ordering on different widths is
+    lexicographic, never dead. Like lane 38, the check records
+    during lowering and the final phase raises the smallest
+    source-order refusal, so any other compile error still wins.
+    The refusal is located at the known wrong-width side. *)
+type cbl88_slot =
+  | Cbl88_fixed of int
+  | Cbl88_max of int
+
+let cbl88_violates slot k =
+  match slot with
+  | Cbl88_fixed w -> k <> w
+  | Cbl88_max m -> k > m
+
+let cbl88_is_hex_digit c =
+  (c >= '0' && c <= '9')
+  || (c >= 'a' && c <= 'f')
+  || (c >= 'A' && c <= 'F')
+
+(** Decoded byte length of a SELECT hash literal: even-length hex
+    text decodes to half its length (the empty literal binds zero
+    bytes); odd-length or non-hex text is malformed — [None], so the
+    lowering's own invalid-hex error still reports it. *)
+let cbl88_hex_len s =
+  let n = String.length s in
+  if n mod 2 <> 0 then None
+  else if String.for_all cbl88_is_hex_digit s then Some (n / 2)
+  else None
+
+let cbl88_select_entry ctx id =
+  List.find_opt (fun (n, _, _) -> same_ident n id) ctx.select_cbl88
+
+let cbl88_known_select_bytes (kind, lit) =
+  match kind with
+  | Cbl88_hash _ -> cbl88_hex_len lit
+  | Cbl88_asset -> Some (String.length lit)
+  | Cbl88_txoutref -> None
+
+let cbl88_slot_of_select kind =
+  match kind with
+  | Cbl88_hash w -> Some (Cbl88_fixed w)
+  | Cbl88_asset -> Some (Cbl88_max 32)
+  | Cbl88_txoutref -> None
+
+(** CBL-88: the description of the FIELD-INDEX group named [name],
+    searching every linkage record recursively. Role-splitting
+    ([Linkage_role.explode_field_roots]) hoists an indexed group into
+    its own record carrying only the group's subordinates — the
+    group's own description (and FIELD-INDEX) stays behind in the
+    original record — so a resolution rooted at the hoisted record
+    (param = group name, path below it) must consult the group
+    description itself. Returns the first name match carrying an
+    explicit FIELD-INDEX; [None] when no indexed group bears the
+    name. *)
+let cbl88_indexed_group_desc ctx name =
+  let rec search_entries entries =
+    match entries with
+    | [] -> None
+    | e :: rest -> (
+        match e.node with
+        | DataDescription d ->
+            if same_ident d.name name && d.field_index <> None then Some d
+            else (
+              match search_entries d.subordinates with
+              | Some _ as found -> found
+              | None -> search_entries rest)
+        | ConditionName _ -> search_entries rest)
+  in
+  let rec search_records = function
+    | [] -> None
+    | (_, _, entries) :: rest -> (
+        match search_entries entries with
+        | Some _ as found -> found
+        | None -> search_records rest)
+  in
+  search_records ctx.linkage_records
+
+(** CBL-88: the fixed byte width of a linkage leaf read whose
+    ancestor chain carries a bytes-valued txInfo FIELD-INDEX role —
+    a TX-ID group reads txInfo.id (always 32 bytes); a SIGNATORIES
+    group reads the 28-byte payment key hashes. Any other role
+    (maps, datums, lists of records) carries no CBL-88 slot. *)
+let cbl88_linkage_group_slot ctx (result : Field_resolver.resolution_result) =
+  let tx_id = Cabol_common.Plutus_v3.TxInfo.tx_id in
+  let signatories = Cabol_common.Plutus_v3.TxInfo.signatories in
+  let rec find_entries records params =
+    match records, params with
+    | (_, _, entries) :: rest_records, param_name :: rest_params ->
+        if same_ident param_name result.param_name then Some entries
+        else find_entries rest_records rest_params
+    | _ -> None
+  in
+  match find_entries ctx.linkage_records ctx.linkage_param_names with
+  | None -> None
+  | Some entries ->
+      let rec walk entries path =
+        match path with
+        | [] -> None
+        | seg :: rest -> (
+            match
+              List.find_opt
+                (fun e ->
+                  match e.node with
+                  | DataDescription d -> same_ident d.name seg
+                  | ConditionName _ -> false)
+                entries
+            with
+            | None -> None
+            | Some e -> (
+                match e.node with
+                | ConditionName _ -> None
+                | DataDescription d -> (
+                    let here =
+                      match d.field_index with
+                      | Some i when i = tx_id -> Some (Cbl88_fixed 32)
+                      | Some i when i = signatories -> Some (Cbl88_fixed 28)
+                      | _ -> None
+                    in
+                    (match here with
+                    | Some _ as found -> found
+                    | None -> walk d.subordinates rest))))
+      in
+      (match walk entries result.field_path with
+      | Some _ as found -> found
+      | None -> (
+          (* Hoisted-record fallback: the walk starts below the
+             indexed group itself, so no chain link carries the
+             FIELD-INDEX. Read it off the group description. *)
+          match cbl88_indexed_group_desc ctx result.param_name with
+          | Some d -> (
+              match d.field_index with
+              | Some i when i = tx_id -> Some (Cbl88_fixed 32)
+              | Some i when i = signatories -> Some (Cbl88_fixed 28)
+              | _ -> None)
+          | None -> None))
+
+(** CBL-88: the leaf description a linkage resolution denotes, or
+    [None] when the path leaves the declared records. Mirrors the
+    matching in [Field_resolver.find_field_hierarchical] (same
+    records, same case-insensitive descent). *)
+let cbl88_linkage_leaf_desc ctx (result : Field_resolver.resolution_result)
+    =
+  let rec find_entries records params =
+    match records, params with
+    | (_, _, entries) :: rest_records, param_name :: rest_params ->
+        if same_ident param_name result.param_name then Some entries
+        else find_entries rest_records rest_params
+    | _ -> None
+  in
+  match find_entries ctx.linkage_records ctx.linkage_param_names with
+  | None -> None
+  | Some entries ->
+      let rec walk entries path =
+        match path with
+        | [] -> None
+        | seg :: rest -> (
+            match
+              List.find_opt
+                (fun e ->
+                  match e.node with
+                  | DataDescription d -> same_ident d.name seg
+                  | ConditionName _ -> false)
+                entries
+            with
+            | None -> None
+            | Some e -> (
+                match e.node with
+                | ConditionName _ -> None
+                | DataDescription d -> (
+                    match rest with
+                    | [] -> Some d
+                    | _ -> (
+                        match walk d.subordinates rest with
+                        | Some _ as found -> found
+                        | None -> None))))
+      in
+      (match walk entries result.field_path with
+      | Some _ as found -> found
+      | None -> (
+          (* Hoisted-record fallback: the target names the indexed
+             group itself (empty path under its own record). *)
+          match cbl88_indexed_group_desc ctx result.param_name with
+          | Some _ as found -> found
+          | None -> None))
+
+(** CBL-88: true when an INSPECT target denotes a TxInInfo-row list —
+    a linkage group carrying FIELD-INDEX INPUTS or
+    REFERENCE-INPUTS. Membership over such a target meets whole
+    TxOutRef rows (projected for SELECT ... UTXO-REFERENCE names),
+    so a width-certain non-TxOutRef FOR item can never match. *)
+let cbl88_target_is_txininfo_rows ctx target =
+  match resolve_operand_decl ctx (Cabol_common.Ast.OpIdentifier target) with
+  | D_bare (R_linkage result) | D_linkage_qual result -> (
+      match cbl88_linkage_leaf_desc ctx result with
+      | Some d -> (
+          match d.field_index with
+          | Some i ->
+              i = Cabol_common.Plutus_v3.TxInfo.inputs
+              || i = Cabol_common.Plutus_v3.TxInfo.reference_inputs
+          | None -> false)
+      | None -> false)
+  | _ -> false
+
+(** CBL-88: the fixed-width ledger slot an operand denotes, with its
+    description for the diagnostic — or [None] when the operand is
+    not a width-certain slot (mutable items, parameters, unknown or
+    whole-TxOutRef reads stay silent). *)
+let cbl88_slot_of_operand ctx op =
+  let linkage_slot what resolve_op =
+    match resolve_operand_decl ctx resolve_op with
+    | D_bare (R_linkage result) | D_linkage_qual result -> (
+        match cbl88_linkage_group_slot ctx result with
+        | Some (Cbl88_fixed 32 as slot) ->
+            Some (slot, Printf.sprintf "%s (32-byte transaction id)" what)
+        | Some (Cbl88_fixed _ as slot) ->
+            (* The only other linkage-group width is the 28-byte
+               payment key hash (SIGNATORIES). *)
+            Some (slot, Printf.sprintf "%s (28-byte payment key hash)" what)
+        | Some (Cbl88_max _) | None -> None)
+    | _ -> None
+  in
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> (
+      match cbl88_select_entry ctx id with
+      | Some (_, kind, _) -> (
+          match cbl88_slot_of_select kind with
+          | Some slot ->
+              let what =
+                match kind with
+                | Cbl88_hash w ->
+                    Printf.sprintf "SELECT %s (%d-byte hash)" id w
+                | Cbl88_asset ->
+                    Printf.sprintf "SELECT %s (token name, at most 32 bytes)"
+                      id
+                | Cbl88_txoutref -> id
+              in
+              Some (slot, what)
+          | None -> None)
+      | None ->
+          if id = "CURRENT-POLICY-ID" then
+            Some
+              (Cbl88_fixed 28, "CURRENT-POLICY-ID (28-byte minting policy)")
+          else if is_minting_payload_symbol ctx id then
+            Some
+              ( Cbl88_fixed 28,
+                Printf.sprintf "%s (28-byte minting policy symbol)" id )
+          else linkage_slot id op)
+  | Cabol_common.Ast.OpQualified (field, _) -> linkage_slot field op
+  | Cabol_common.Ast.OpArrayAccess (field, _) ->
+      (* Subscripted reads resolve as [R_unknown] (no qualified path
+         to descend), so resolve the bare field name — the same leaf
+         the read denotes. *)
+      linkage_slot field (Cabol_common.Ast.OpIdentifier field)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) -> linkage_slot field op
+  | _ -> None
+
+(** CBL-88 (ADDENDUM 12(8), spent-input membership): over a
+    TxInInfo-row target, the FOR item meets whole spent-input
+    references (projected to TxOutRef for SELECT ... UTXO-REFERENCE
+    names). A width-certain non-TxOutRef FOR item — a SELECT
+    hash/asset binding of any width, CURRENT-POLICY-ID or the
+    minting payload symbol — is bytes against TxOutRef rows and can
+    never match. UTXO-REFERENCE names, the script's own TxOutRef and
+    unknown or ledger values keep today's membership. Located at the
+    FOR item's own span when recorded, else the statement span. *)
+let check_cbl88_inspect_for ctx ~target id =
+  if ctx.cbl57_active && cbl88_target_is_txininfo_rows ctx target then
+    match cbl88_slot_of_operand ctx (Cabol_common.Ast.OpIdentifier id) with
+    | Some (_, what) ->
+        let at =
+          match resolve_id_loc ctx id with
+          | Some l -> l
+          | None -> (
+              match !Utils.current_stmt_loc with
+              | Some l -> l
+              | None -> dummy_loc)
+        in
+        Utils.lane38_record at "CBL-88"
+          (Printf.sprintf
+             "cannot count %s in %s: the rows are whole spent-input \
+              references (TxOutRef: 32-byte transaction id plus index) \
+              but %s is bytes, so this tally can never match\n\
+              hint: INSPECT ... TALLYING ... FOR a SELECT ... \
+              UTXO-REFERENCE name, or a value read from the ledger (a \
+              txid slot takes a 64-hex literal (32 bytes), a \
+              txid-typed constant or parameter, or a ledger value)"
+             what target what)
+    | None -> ()
+
+(** CBL-88: the compile-time-known byte length of an operand — or
+    [None] when the width is not known at compile time (mutable
+    items, parameters, ledger reads and unknown FUNCTION results
+    stay silent). *)
+let rec cbl88_known_bytes_of_operand ctx op =
+  match op with
+  | Cabol_common.Ast.OpLiteral s -> Some (String.length s)
+  | Cabol_common.Ast.OpIdentifier id -> (
+      match cbl88_select_entry ctx id with
+      | Some (_, kind, lit) -> cbl88_known_select_bytes (kind, lit)
+      | None -> None)
+  | Cabol_common.Ast.OpFunctionCall (fname, args) -> (
+      let key = Cabol_validation.Type_checker.canonical_function_key fname in
+      let known sub = cbl88_known_bytes_of_operand ctx sub in
+      let known_int = function
+        | Cabol_common.Ast.OpInteger n -> Some n
+        | _ -> None
+      in
+      (match key, args with
+      | "APPEND-BYTESTRING", [ a; b ] -> (
+          match known a, known b with
+          | Some x, Some y -> Some (x + y)
+          | _ -> None)
+      | "CONS-BYTES", [ i; bs ] -> (
+          match known_int i, known bs with
+          | Some _, Some y -> Some (1 + y)
+          | _ -> None)
+      | "SLICE-BYTES", [ start; len; bs ] -> (
+          match known_int start, known_int len, known bs with
+          | Some 0, Some n, Some m when n >= 0 && n <= m -> Some n
+          | _ -> None)
+      | ( "SHA-256" | "SHA3-256" | "BLAKE2B-256" | "KECCAK-256" ), [ _ ] ->
+          Some 32
+      | "BLAKE2B-224", [ _ ] -> Some 28
+      | _ -> None))
+  | _ -> None
+
+(** CBL-88: describe the known wrong-width side (truncating long
+    literals so the diagnostic stays one screen line). *)
+let cbl88_describe_known ctx op k =
+  let show_lit s =
+    if String.length s <= 24 then Printf.sprintf "\"%s\"" s
+    else Printf.sprintf "\"%s...\"" (String.sub s 0 24)
+  in
+  match op with
+  | Cabol_common.Ast.OpLiteral s ->
+      Printf.sprintf "the %s literal (%d bytes)" (show_lit s) k
+  | Cabol_common.Ast.OpIdentifier id -> (
+      match cbl88_select_entry ctx id with
+      | Some _ -> Printf.sprintf "SELECT %s (%d bytes)" id k
+      | None -> Printf.sprintf "%s (%d bytes)" id k)
+  | Cabol_common.Ast.OpFunctionCall (fname, args) ->
+      Printf.sprintf "FUNCTION %s(%s) (%d bytes)" fname
+        (String.concat ", " (List.map Cabol_common.Ast_pp.show_operand args))
+        k
+  | _ -> Printf.sprintf "the value (%d bytes)" k
+
+(** CBL-88: describe what the slot accepts. *)
+let cbl88_slot_hint = function
+  | Cbl88_fixed 32 ->
+      "hint: a transaction id is 64 hexadecimal characters (32 bytes), a \
+       64-character x\"...\" hex literal, a txid-typed constant or \
+       parameter, or a value read from the ledger"
+  | Cbl88_fixed 28 ->
+      "hint: a 28-byte hash is 56 hexadecimal characters, a 56-character \
+       x\"...\" hex literal, a hash-typed constant or parameter, or a \
+       value read from the ledger"
+  | Cbl88_fixed w ->
+      Printf.sprintf
+        "hint: this ledger field is %d bytes; compare a %d-byte value, a \
+         constant or parameter of that width, or a value read from the \
+         ledger"
+        w w
+  | Cbl88_max m ->
+      Printf.sprintf
+        "hint: this ledger field is at most %d bytes; compare a value of \
+         at most %d bytes, or a value read from the ledger"
+        m m
+
+(** CBL-88: refuse one directed comparison — the slot side denotes
+    the fixed-width ledger field, [known_op] is the other side.
+    Fires only when the other side is compile-time-known bytes of a
+    violating width; located at the known side. *)
+let cbl88_refuse_directed ctx slot slot_what known_op known_loc =
+  match cbl88_known_bytes_of_operand ctx known_op with
+  | Some k when cbl88_violates slot k ->
+      let expectation =
+        match slot with
+        | Cbl88_fixed w -> Printf.sprintf "is %d bytes" w
+        | Cbl88_max m -> Printf.sprintf "is at most %d bytes" m
+      in
+      Utils.lane38_record known_loc "CBL-88"
+        (Printf.sprintf "cannot compare %s with %s: %s %s, so this check \
+                         can never match\n\
+                         %s"
+           slot_what
+           (cbl88_describe_known ctx known_op k)
+           slot_what expectation (cbl88_slot_hint slot))
+  | _ -> ()
+
+(** CBL-88 for comparisons: every Equal/NotEqual condition position
+    (IF, PERFORM UNTIL, EVALUATE WHEN, AND/OR/NOT — all funnel
+    through the CondCompare arm) shares this gate. No-op when
+    CBL-57 is inactive (non-Cardano target). *)
+let check_cbl88_comparison ctx ~op left right =
+  if ctx.cbl57_active then
+    match op with
+    | Equal | NotEqual -> (
+        let left_op =
+          match left.node with
+          | AEOperand lop -> Some lop
+          | _ -> None
+        in
+        let right_op =
+          match right.node with
+          | AEOperand lop -> Some lop
+          | _ -> None
+        in
+        match left_op, right_op with
+        | Some lop, Some rop -> (
+            (match cbl88_slot_of_operand ctx lop with
+            | Some (slot, what) ->
+                cbl88_refuse_directed ctx slot what rop right.loc
+            | None -> ());
+            match cbl88_slot_of_operand ctx rop with
+            | Some (slot, what) ->
+                cbl88_refuse_directed ctx slot what lop left.loc
+            | None -> ())
+        | _ -> ())
+    | _ -> ()
+
+(** CBL-88 for hash-operand positions (ASSERT ... AT SCRIPT-HASH,
+    VALIDATE SIGNATURES, COUNT/SUM helpers, reference-input filters,
+    continuing-asset clauses): the operand must not be
+    compile-time-known bytes of a width the slot cannot hold.
+    Unknown widths (items, parameters, ledger reads) stay silent.
+    Located at the operand's own span when recorded, else the
+    statement span. *)
+let check_cbl88_hash_operand ctx ~slot ~what op =
+  if ctx.cbl57_active then
+    let at =
+      match resolve_operand_loc ctx op with
+      | Some l -> l
+      | None -> (
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc)
+    in
+    match cbl88_known_bytes_of_operand ctx op with
+    | Some k when cbl88_violates slot k ->
+        let expectation =
+          match slot with
+          | Cbl88_fixed w -> Printf.sprintf "is %d bytes" w
+          | Cbl88_max m -> Printf.sprintf "is at most %d bytes" m
+        in
+        Utils.lane38_record at "CBL-88"
+          (Printf.sprintf "cannot compare %s with %s: %s %s, so this check \
+                           can never match\n\
+                           %s"
+             what
+             (cbl88_describe_known ctx op k)
+             what expectation (cbl88_slot_hint slot))
+    | _ -> ()
+
+(** CBL-88 for raw hex literal text (SELECT ... UTXO-REFERENCE
+    and REFERENCE-INPUT hash spellings, resolved before the
+    preamble): the decoded width must fit the slot. Malformed text
+    stays silent here — the binding's own invalid-hex error still
+    reports it. Located under the current statement span (the SELECT
+    clauses carry no per-clause span; the lowering tags them with
+    the ENVIRONMENT DIVISION location). *)
+let check_cbl88_hex_literal ctx ~slot ~what lit =
+  if ctx.cbl57_active then
+    match cbl88_hex_len lit with
+    | Some k when cbl88_violates slot k ->
+        let at =
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc
+        in
+        let show =
+          if String.length lit <= 30 then Printf.sprintf "\"%s\"" lit
+          else Printf.sprintf "\"%s...\"" (String.sub lit 0 30)
+        in
+        let expectation =
+          match slot with
+          | Cbl88_fixed w -> Printf.sprintf "is %d bytes" w
+          | Cbl88_max m -> Printf.sprintf "is at most %d bytes" m
+        in
+        Utils.lane38_record at "CBL-88"
+          (Printf.sprintf "cannot use %s for %s: it decodes to %d bytes but \
+                           %s %s, so this check can never match\n%s"
+             show what k what expectation (cbl88_slot_hint slot))
+    | _ -> ()
+
+(** CBL-88 for currency-symbol / token-name operand pairs (asset
+    lookups, continuing-asset clauses, reference-input filters):
+    the policy slot is 28 bytes, the token-name slot is at most 32
+    bytes. Both empty is the Ada lovelace leg (no symbol slot), so
+    it stays silent; a single empty side is still a dead check. *)
+let check_cbl88_policy_name_operands ctx ~what policy_op name_op =
+  if is_empty_literal_operand policy_op && is_empty_literal_operand name_op
+  then ()
+  else (
+    check_cbl88_hash_operand ctx
+      ~slot:(Cbl88_fixed 28)
+      ~what:(what ^ " currency symbol (28-byte policy id)")
+      policy_op;
+    check_cbl88_hash_operand ctx
+      ~slot:(Cbl88_max 32)
+      ~what:(what ^ " token name (at most 32 bytes)")
+      name_op)
+
+(** CBL-88: builtin hash/policy/name operand widths, shared by the
+    FUNCTION surface (called at the dispatch head below) and the
+    statement-CALL surface ([Transform.check_cbl88_call_operands]
+    delegates here). [surface] is ["FUNCTION"] or ["CALL"]. [name]
+    matches case-insensitively with underscores read as hyphens, and
+    only the exact USING shapes the builders accept are gated — any
+    other shape keeps the dispatcher's own arity error (a recorded
+    refusal is discarded when the lowering raises). Whole-address
+    operands (AT-ADDRESS legs) carry no CBL-88 slot: an address is
+    not bare bytes. *)
+let check_cbl88_builtin_operands ctx ~surface name args =
+  let norm =
+    String.map
+      (fun c -> if c = '_' then '-' else c)
+      (String.uppercase_ascii name)
+  in
+  let hash what op = check_cbl88_hash_operand ctx ~slot:(Cbl88_fixed 28) ~what op
+  in
+  let pair what p n = check_cbl88_policy_name_operands ctx ~what p n in
+  let tag rest = Printf.sprintf "%s \"%s\"%s" surface norm rest in
+  match norm, args with
+  | ( "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT-TX-OUTPUTS-AT-SCRIPT"
+    | "COUNT-TX-REFERENCE-INPUTS-AT-SCRIPT" ),
+    [ h ] ->
+      hash (tag " script hash (28 bytes)") h
+  | ( "READ-INPUT-DATUM-FIELD-INT" | "READ-INPUT-DATUM-FIELD-BYTES"
+    | "READ-INPUT-DATUM-FIELD-DATA" | "READ-OUTPUT-DATUM-FIELD-INT"
+    | "READ-OUTPUT-DATUM-FIELD-BYTES" | "READ-OUTPUT-DATUM-FIELD-DATA"
+    | "READ-REFERENCE-INPUT-DATUM-FIELD-INT"
+    | "READ-REFERENCE-INPUT-DATUM-FIELD-BYTES"
+    | "READ-REFERENCE-INPUT-DATUM-FIELD-DATA" ),
+    [ h; _ ] ->
+      hash (tag " script hash (28 bytes)") h
+  | ( "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM-OUTPUT-VALUE-AT-SCRIPT"
+    | "COUNT-TX-INPUTS-AT-SCRIPT-WITH-ASSET"
+    | "COUNT-TX-OUTPUTS-AT-SCRIPT-WITH-ASSET" ),
+    [ h; p; n ] ->
+      hash (tag " script hash (28 bytes)") h;
+      pair (tag "") p n
+  | ( "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM-INPUT-VALUE-AT-ADDRESS" ),
+    [ _; p; n ] ->
+      pair (tag "") p n
+  | ( "VALUE-OF-INPUT-ASSET" | "VALUE-OF-OUTPUT-ASSET"
+    | "VALUE-OF-NTH-INPUT-ASSET" | "VALUE-OF-NTH-OUTPUT-ASSET" ),
+    [ _; p; n ] ->
+      pair (tag "") p n
+  | ( "VALUE-OF-MINT-ASSET" | "VALUE-SPENT-OF-ASSET"
+    | "SUM-OUTPUT-VALUE-OF-ASSET" | "SUM-REFERENCE-INPUT-VALUE-OF-ASSET" ),
+    [ p; n ] ->
+      pair (tag "") p n
+  | "VALUE-PAID-TO-PUBKEY", [ k; p; n ] ->
+      hash (tag " payment key hash (28 bytes)") k;
+      pair (tag "") p n
+  | "COUNT-MINT-ASSETS-UNDER-POLICY", [ p ] ->
+      hash (tag " policy (28 bytes)") p
+  | _ -> ()
 
 (** CBL-67 for condition names (lane 36 R7, controller decision M1,
     user decision D2 "every comparison position"): a condition name is
@@ -11896,6 +12870,9 @@ let describe_cbl67_l38_operand _ctx op (info : operand_check_info) =
       | Cabol_common.Ast.OpLiteral s ->
           Printf.sprintf "alphanumeric \"%s\"" s
       | Cabol_common.Ast.OpInteger n -> Printf.sprintf "numeric %d" n
+      | Cabol_common.Ast.OpDecimal (v, s) ->
+          Printf.sprintf "numeric %s"
+            (Cabol_common.Ast_pp.decimal_literal_text v s)
       | Cabol_common.Ast.OpFunctionCall (fname, args) when info.kind = KBool ->
           Printf.sprintf "Bool FUNCTION %s(%s)" fname
             (String.concat ", "
@@ -12597,6 +13574,11 @@ and transform_operand ?(whole = None) ?loc ctx op =
          constant" type mismatches at runtime. *)
       mk_value (VByteString (Bytes.of_string s))
   | OpInteger n -> mk_value (VInt n)
+  (* Lane 86 r29 (ADDENDUM 17(1)): a decimal literal lowers to its
+     scaled integer value; the scale travels separately (see
+     [lane86_operand_scale]) so operands align on the decimal
+     point. *)
+  | OpDecimal (v, _) -> mk_value (VInt v)
   | OpBool b -> mk_value (VBool b)
   | OpArrayAccess (arr, indices) -> (
       (* MAP-OF dispatch (#163): if [arr] was declared with a
@@ -13092,6 +14074,38 @@ and transform_operand ?(whole = None) ?loc ctx op =
       in
       let unary_fn op kname  = primop_term op kname 1 in
       let binary_fn op kname = primop_term op kname 2 in
+      (* Lane 86 r33 (ADDENDUM 17(1) completion): the *-INTEGER
+         builtins read integer values — a V-scaled operand truncates
+         toward zero (COBOL MOVE rules), exactly like a subscript or
+         a TIMES count, instead of feeding the raw storage to the
+         primop. Integer operands pass through unchanged. *)
+      let int_primop_term primop kname expected_arity =
+        if List.length arg_terms <> expected_arity then
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
+               fname expected_arity))
+        else
+          prepare_native_args (fun unwrapped_terms ->
+            let rec align ops terms k =
+              match ops, terms with
+              | [], [] -> k []
+              | op :: ops', t :: terms' ->
+                  let s = lane86_operand_scale ctx op in
+                  if s = 0 then align ops' terms' (fun ts -> k (t :: ts))
+                  else
+                    let cv = fresh_var "intarg" in
+                    lane86_convert_scale ~abs:false t s 0 0 cv
+                      (fun v ->
+                        align ops' terms' (fun ts -> k (TVar v :: ts)))
+              | _ -> k terms (* length mismatch — caller checks *)
+            in
+            align args unwrapped_terms (fun int_terms ->
+              let k = fresh_cont kname in
+              let r = fresh_var (kname ^ "_result") in
+              TLetCont (k, [r], TVar r,
+                TPrimApp (primop, int_terms, k))))
+      in
+      let int_binary_fn op kname = int_primop_term op kname 2 in
       let ternary_fn op kname = primop_term op kname 3 in
       let lift_data_arg ?(whole = None) op =
         (* CBL-62: [lift_data_arg] call sites are KData FUNCTION
@@ -13427,6 +14441,10 @@ and transform_operand ?(whole = None) ?loc ctx op =
                "FUNCTION %s is not the canonical spelling; use FUNCTION %s"
                fname canonical)
       | _ -> ());
+      (* CBL-88 (ADDENDUM 12(8) + 12(1)): builtin hash/policy/name
+         operand widths. Records during lowering; the final phase
+         raises the smallest source-order refusal. *)
+      check_cbl88_builtin_operands ctx ~surface:"FUNCTION" fname args;
       let call_term =
         (match fn_upper with
        (* Cryptographic hashes. *)
@@ -13509,25 +14527,25 @@ and transform_operand ?(whole = None) ?loc ctx op =
        | "BYTESTRING-TO-INTEGER"
                               -> binary_fn PByteStringToInteger  "bs2i"
        | "ADD-INTEGER"
-                              -> binary_fn PAdd "add_integer"
+                              -> int_binary_fn PAdd "add_integer"
        | "SUBTRACT-INTEGER"
-                              -> binary_fn PSub "subtract_integer"
+                              -> int_binary_fn PSub "subtract_integer"
        | "MULTIPLY-INTEGER"
-                              -> binary_fn PMul "multiply_integer"
+                              -> int_binary_fn PMul "multiply_integer"
        | "DIVIDE-INTEGER"
-                              -> binary_fn PDiv "divide_integer"
+                              -> int_binary_fn PDiv "divide_integer"
        | "QUOTIENT-INTEGER"
-                              -> binary_fn PQuotient "quotient_integer"
+                              -> int_binary_fn PQuotient "quotient_integer"
        | "REMAINDER-INTEGER"
-                              -> binary_fn PRemainder "remainder_integer"
+                              -> int_binary_fn PRemainder "remainder_integer"
        | "MOD-INTEGER"
-                              -> binary_fn PMod "mod_integer"
+                              -> int_binary_fn PMod "mod_integer"
        | "EQ-INTEGER"
-                              -> binary_fn PEq "eq_integer"
+                              -> int_binary_fn PEq "eq_integer"
        | "LESS-THAN-INTEGER"
-                              -> binary_fn PLt "lt_integer"
+                              -> int_binary_fn PLt "lt_integer"
        | "LE-INTEGER"
-                              -> binary_fn PLte "le_integer"
+                              -> int_binary_fn PLte "le_integer"
        | "EQ-DATA" ->
            expect_args "EQ-DATA" 2 (fun () ->
              match args with
@@ -14085,6 +15103,9 @@ and lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices =
               TPrimApp (PTailList, [term], k))
         in
         apply_tails cobol_idx list_term
+    | OpDecimal _ ->
+        Error.raise (UnsupportedPattern
+          "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
     | _ ->
         (* Dynamic (non-literal) COBOL 1-based index. Mirrors
            ListUpdate.update_at_dynamic_index: emit a fix that
@@ -14108,7 +15129,7 @@ and lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices =
                  <> None
           | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
           | OpArrayAccess _ -> true
-          | OpLiteral _ | OpInteger _ | OpBool _
+          | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _
           | OpFunctionCall _ -> false
         in
         let bind_idx body =
@@ -14151,7 +15172,8 @@ and lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices =
         in
         let zero_based_idx = fresh_var "fnd_zi" in
         let cobol_one = fresh_var "fnd_cobol_one" in
-        bind_idx (fun idx_term ->
+        bind_idx (fun idx_raw ->
+          lane86_align_subscript ctx idx idx_raw (fun idx_term ->
           TLet (find_fn,
             TApp (mk_value (VBuiltin "fix"), [
               TApp (mk_value (VBuiltin "lambda"), [
@@ -14167,7 +15189,7 @@ and lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices =
                 TApp (TApp (TVar find_fn, [list_term]),
                   [TVar zero_based_idx]),
                 TPrimApp (PSub, [idx_term; TVar cobol_one],
-                  k_sub)))))
+                  k_sub))))))
   in
   match indices with
   | [idx] -> generate_list_access arr_term idx
@@ -14327,6 +15349,9 @@ and lower_direct_occurs_child ctx arr indices
                  "OCCURS-group subfield index %d is not 1-based" n));
           (* COBOL 1-based → 0-based: subtract 1 *)
           walk_to_head (n - 1) source destructure_element
+      | OpDecimal _ ->
+          Error.raise (UnsupportedPattern
+            "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
       | _ ->
           (* DEF-B-04 / D-7: dynamic COBOL 1-based index. This
              path used to fall back to the head element silently.
@@ -14348,7 +15373,7 @@ and lower_direct_occurs_child ctx arr indices
                    <> None
             | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
             | OpArrayAccess _ -> true
-            | OpLiteral _ | OpInteger _ | OpBool _
+            | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _
             | OpFunctionCall _ -> false
           in
           let bind_idx body =
@@ -14390,7 +15415,8 @@ and lower_direct_occurs_child ctx arr indices
           in
           let zero_based_idx = fresh_var "fnd_zi" in
           let cobol_one = fresh_var "fnd_cobol_one" in
-          bind_idx (fun idx_term ->
+          bind_idx (fun idx_raw ->
+            lane86_align_subscript ctx idx idx_raw (fun idx_term ->
             TLet (find_fn,
               TApp (mk_value (VBuiltin "fix"), [
                 TApp (mk_value (VBuiltin "lambda"), [
@@ -14406,7 +15432,7 @@ and lower_direct_occurs_child ctx arr indices
                   TApp (TApp (TVar find_fn, [source]),
                     [TVar zero_based_idx]),
                   TPrimApp (PSub, [idx_term; TVar cobol_one],
-                    k_sub))))))
+                    k_sub)))))))
   in
   (match indices with
    | [idx] -> generate_indexed_subfield group_term idx
@@ -14480,7 +15506,7 @@ and legacy_flat_qualified_read ctx record field indices =
                ctx.linkage_records ctx.linkage_param_names id <> None
       | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
       | OpArrayAccess _ -> true
-      | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> false
+      | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _ | OpFunctionCall _ -> false
     in
     let bind_idx body =
       if idx_is_data then
@@ -14518,7 +15544,8 @@ and legacy_flat_qualified_read ctx record field indices =
     in
     let zero_based_idx = fresh_var "qa_zi" in
     let cobol_one = fresh_var "qa_cobol_one" in
-    bind_idx (fun idx_term ->
+    bind_idx (fun idx_raw ->
+      lane86_align_subscript ctx idx idx_raw (fun idx_term ->
       TLet (find_fn,
         TApp (mk_value (VBuiltin "fix"), [
           TApp (mk_value (VBuiltin "lambda"), [
@@ -14532,11 +15559,14 @@ and legacy_flat_qualified_read ctx record field indices =
           let k_sub = fresh_cont "qa_zi" in
           TLetCont (k_sub, [zero_based_idx],
             TApp (TApp (TVar find_fn, [acc_term]), [TVar zero_based_idx]),
-            TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub)))))
+            TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub))))))
   in
   let access idx acc_term =
     match idx with
     | OpInteger n -> literal_index n acc_term
+      | OpDecimal _ ->
+          Error.raise (UnsupportedPattern
+            "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
     | _ -> dynamic_index idx acc_term
   in
   match indices with
@@ -14640,6 +15670,9 @@ and transform_nested_occurs_read ?loc ctx arr indices
                  (Printf.sprintf
                     "OCCURS-group subfield index %d is not 1-based" n));
              nwalk_to_head (n - 1) (TVar entries) on_head
+         | OpDecimal _ ->
+             Error.raise (UnsupportedPattern
+               "a table subscript must be an integer: a decimal literal cannot index a table (move the truncated value into an integer field first)")
          | _ ->
              let idx_term = transform_operand ctx idx in
              let idx_is_data =
@@ -14651,7 +15684,7 @@ and transform_nested_occurs_read ?loc ctx arr indices
                      <> None
                | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
                | OpArrayAccess _ -> true
-               | OpLiteral _ | OpInteger _ | OpBool _
+               | OpLiteral _ | OpInteger _ | OpDecimal _ | OpBool _
                | OpFunctionCall _ -> false
              in
              let bind_idx body =
@@ -14944,6 +15977,7 @@ let lift_operand_to_data ?(whole = None) ctx op =
     SUBTRACT at the statement hooks in [Transform]); positions
     without a statement (for example arithmetic embedded in a
     condition) use the generic "arithmetic" label. *)
+
 let rec transform_arith_expr ?(statement = "arithmetic") ctx expr =
   TLocated (expr.loc, transform_arith_expr_body ~statement ctx expr)
 
@@ -15093,7 +16127,7 @@ and transform_arith_expr_body ~statement ctx expr =
     Data values, and PEqualsData compares two Data values
     type-agnostically — works for List of B (bytestrings),
     List of I (integers), List of Constr (records), etc. *)
-let cond_contains_walker ctx list_id item_data =
+and cond_contains_walker ctx list_id item_data =
   (* DEF-B-09: freshen the self binder. *)
   let self_v = fresh_var "self" in
   let check_fn = fresh_var "check_contains" in
@@ -15149,7 +16183,7 @@ let cond_contains_walker ctx list_id item_data =
 (** First data_description named [name] anywhere in the linkage
     records (classify_occurs_group's scan): the leaf declaration the
     IS [NOT] OMITTED probe reads its shape from. *)
-let find_datum_description linkage_records name =
+and find_datum_description linkage_records name =
   let rec scan entries =
     List.find_map
       (fun entry ->
@@ -15168,7 +16202,7 @@ let find_datum_description linkage_records name =
     a comparison read of it is bound exactly as main compiled it; a
     wrong-purpose read is refused by [require_scriptinfo_name_purpose]
     on the normal path, which this refusal must not preempt. *)
-let is_scriptinfo_name id =
+and is_scriptinfo_name id =
   List.exists
     (fun (n, _, _) -> same_ident n id)
     scriptinfo_name_purposes
@@ -15181,6 +16215,149 @@ let is_scriptinfo_name id =
     it); the list only exempts them from the undeclared-comparison
     refusal, which must not newly refuse a name the DATA DIVISION
     binds. *)
+and lane86_exact ctx ~statement ~zero expr k =
+  match expr.node with
+  | AEOperand op ->
+      let raw = transform_operand ~loc:expr.loc ctx op in
+      let is_data = is_linkage_field_expr ctx expr in
+      let scale = lane86_operand_scale ctx op in
+      if scale = 0 then
+        (* Denominator one: no pow10 bind. A variable or constant
+           operand needs no read bind either (free to reference);
+           anything else is bound once so it still evaluates once. *)
+        let den = mk_value (VInt 1) in
+        (match raw with
+        | TVar y ->
+            maybe_unwrap_int is_data y (fun u ->
+                k (TVar u) den true)
+        | TValue _ when not is_data -> k raw den true
+        | _ ->
+            let x = fresh_var "ex" in
+            TLet
+              ( x,
+                raw,
+                maybe_unwrap_int is_data x (fun u ->
+                    k (TVar u) den true) ))
+      else
+        let x = fresh_var "ex" in
+        let d = fresh_var "exden" in
+        TLet
+          ( x,
+            raw,
+            maybe_unwrap_int is_data x (fun u ->
+                lane86_bind_pow10 scale d (k (TVar u) (TVar d) false)) )
+  | AEBinary (l, (Add | Subtract | Multiply as op), r) ->
+      check_cbl75_arith_sides ctx ~statement l r;
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 one1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 one2 ->
+              lane86_exact_combine op n1 d1 one1 n2 d2 one2 k))
+  | AEBinary (l, Divide, r) ->
+      check_cbl75_arith_sides ctx ~statement l r;
+      lane86_exact ctx ~statement ~zero l (fun n1 d1 one1 ->
+          lane86_exact ctx ~statement ~zero r (fun n2 d2 one2 ->
+              (* Normalise the divisor sign (d2 > 0 invariant): when
+                 n2 < 0 use -n2. The guard then proves den > 0: a
+                 genuine exact-zero divisor routes to [zero], which
+                 the hoisted classic guard misses when the truncated
+                 divisor value is nonzero. Lane 86 r28 (review r26
+                 B3): negating the divisor alone flips the quotient
+                 sign (7 / -2 gave +4), so negate the numerator too:
+                 both arms select the negated value under [neg]. *)
+              let neg = fresh_var "exneg" and n2n = fresh_var "exn2n" in
+              let n2_neg = fresh_var "exn2neg" in
+              let n1n = fresh_var "exn1n" and n1_neg = fresh_var "exn1neg" in
+              lane86_binop PLt n2 (mk_value (VInt 0)) neg
+                (lane86_binop PSub
+                   (mk_value (VInt 0))
+                   n2 n2_neg
+                   (lane86_binop PSub
+                      (mk_value (VInt 0))
+                      n1 n1_neg
+                      (TLet
+                         ( n2n,
+                           TIf (TVar neg, TVar n2_neg, n2),
+                           TLet
+                             ( n1n,
+                               TIf (TVar neg, TVar n1_neg, n1),
+                               lane86_exact_div_guard (TVar n2n) zero
+                                 (lane86_exact_combine Divide (TVar n1n)
+                                    d1 one1 (TVar n2n) d2 one2 k) ) ))))))
+  | AELengthOf _ ->
+      let t = transform_arith_expr ~statement ctx expr in
+      k t (mk_value (VInt 1)) true
+
+and lane86_exact_combine op n1 d1 one1 n2 d2 one2 k =
+  match op with
+  | Add | Subtract ->
+      let add = match op with Add -> PAdd | _ -> PSub in
+      if one1 && one2 then
+        (* (n1/1) +/- (n2/1): one primop, den stays 1. *)
+        let nv = fresh_var "exn" in
+        lane86_binop add n1 n2 nv (k (TVar nv) (mk_value (VInt 1)) true)
+      else if one1 then
+        (* (n1/1) +/- (n2/d2) = (n1*d2 +/- n2)/d2. *)
+        let t1 = fresh_var "exa" and nv = fresh_var "exn" in
+        lane86_binop PMul n1 d2 t1
+          (lane86_binop add (TVar t1) n2 nv (k (TVar nv) d2 false))
+      else if one2 then
+        (* (n1/d1) +/- (n2/1) = (n1 +/- n2*d1)/d1. *)
+        let t2 = fresh_var "exb" and nv = fresh_var "exn" in
+        lane86_binop PMul n2 d1 t2
+          (lane86_binop add n1 (TVar t2) nv (k (TVar nv) d1 false))
+      else
+        let t1 = fresh_var "exa" and t2 = fresh_var "exb" in
+        let nv = fresh_var "exn" and dv = fresh_var "exd" in
+        lane86_binop PMul n1 d2 t1
+          (lane86_binop PMul n2 d1 t2
+             (lane86_binop add (TVar t1) (TVar t2) nv
+                (lane86_binop PMul d1 d2 dv
+                   (k (TVar nv) (TVar dv) false))))
+  | Multiply ->
+      let nv = fresh_var "exn" in
+      if one1 && one2 then
+        lane86_binop PMul n1 n2 nv
+          (k (TVar nv) (mk_value (VInt 1)) true)
+      else if one1 then
+        (* (n1/1) * (n2/d2): den survives. *)
+        lane86_binop PMul n1 n2 nv (k (TVar nv) d2 false)
+      else if one2 then
+        lane86_binop PMul n1 n2 nv (k (TVar nv) d1 false)
+      else
+        let dv = fresh_var "exd" in
+        lane86_binop PMul n1 n2 nv
+          (lane86_binop PMul d1 d2 dv (k (TVar nv) (TVar dv) false))
+  | Divide ->
+      (* The divisor arrives normalised with den > 0 (see the walker):
+         the combination is exact with no division primop. *)
+      let nv = fresh_var "exn" and dv = fresh_var "exd" in
+      lane86_binop PMul n1 d2 nv
+        (lane86_binop PMul d1 n2 dv (k (TVar nv) (TVar dv) false))
+
+(** Lane 86 r29 (ADDENDUM 17(1)): scale-aware comparison of two
+    arithmetic sides: both sides lower through the exact intermediate
+    ([lane86_exact], which also runs the classic operand checks), an
+    exact-zero divisor faults like a classic division by zero, and
+    [finish] receives the two aligned comparison terms to emit the
+    decision — the cross products ([c1 = n1*d2], [c2 = n2*d1], dens
+    positive by construction), or the two numerators directly when both
+    denominators are the static 1 (all-integer sides keep the historical
+    term byte-for-byte) — the caller mirrors the classic arm's
+    primop/negation shapes. *)
+let lane86_compare_scaled ctx ~statement left right finish =
+  let fault =
+    let k0 = fresh_cont "cmpdiv0" in
+    let dead = fresh_var "cmpdead" in
+    TLetCont (k0, [dead], mk_value VUnit,
+      TPrimApp (PDiv, [mk_value (VInt 1); mk_value (VInt 0)], k0))
+  in
+  lane86_exact ctx ~statement ~zero:fault left (fun n1 d1 one1 ->
+      lane86_exact ctx ~statement ~zero:fault right (fun n2 d2 one2 ->
+          if one1 && one2 then finish n1 n2
+          else
+            let c1 = fresh_var "cmpc1" and c2 = fresh_var "cmpc2" in
+            lane86_binop PMul n1 d2 c1
+              (lane86_binop PMul n2 d1 c2 (finish (TVar c1) (TVar c2)))))
+
 let rec collect_indexed_by_entries acc entries =
   List.fold_left
     (fun acc entry ->
@@ -15212,8 +16389,8 @@ let collect_data_index_names ctx =
     Bound-but-undeclared names keep their binding: an enclosing
     loop's counter (and its binder-stack siblings), a MATCHING arm
     bind, a program-wide procedure write (implicit MOVE/… locals,
-    including writes inside NOT ON SIZE ERROR handler bodies — the
-    ON handler is dropped at lowering and never binds), a
+    including writes inside size-error handler bodies (since lane 86
+    both the NOT ON and the ON handler lower and bind), a
     whole-program MATCHING arm bind, a SEARCH/SEARCH ALL index
     (explicit VARYING or generated TABLE_IDX), and a V3
     ScriptInfo identity name (preamble-bound; the purpose gate still
@@ -15472,6 +16649,11 @@ and transform_condition_body ~position ctx cond =
          alphanumeric-with-numeric comparison before the type dispatch
          below (which would otherwise emit an ill-typed builtin). *)
       check_cbl67_comparison ctx ~op left right;
+      (* CBL-88 (ADDENDUM 12(8) + 12(1)): a fixed-width ledger slot
+         against compile-time-known bytes of a different width can
+         never match. Records during lowering; the final phase raises
+         the smallest source-order refusal. *)
+      check_cbl88_comparison ctx ~op left right;
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
       let wrap_operands body_fn =
@@ -15511,9 +16693,21 @@ and transform_condition_body ~position ctx cond =
          (CBL-74 in a FUNCTION argument, purpose gates, the txoutref
          ordering gate above: all fire first) — and allocates nothing
          itself. *)
+      (* Lane 86 r29 (ADDENDUM 17(1)): when either side carries a
+         fraction scale (V-pictured field or decimal literal), the
+         raw-integer comparison would compare unaligned magnitudes, so
+         both sides lower through the exact intermediate and the
+         decision compares cross products. Byte/data/linkage sides
+         stay on the historical path, as do scale-free sides. *)
+      let scaled =
+        (not either_txoutref) && (not both_data) && (not either_bs)
+        && (lane86_expr_max_scale ctx left > 0
+           || lane86_expr_max_scale ctx right > 0)
+      in
       let cmp_term =
         TLetCont (k, [cmp_result], TVar cmp_result,
-        TLet (x, transform_arith_expr ctx left,
+        (if not scaled then
+          TLet (x, transform_arith_expr ctx left,
           TLet (y, transform_arith_expr ctx right,
             wrap_operands (fun x_ref y_ref ->
               let xv = TVar x_ref and yv = TVar y_ref in
@@ -15536,7 +16730,33 @@ and transform_condition_body ~position ctx cond =
                   let gt_result = fresh_var "gt_result" in
                   TLet (gt_result, TPrimApp (lt_op, [yv; xv], k),
                     TIf (TVar gt_result, mk_value (VBool false),
-                      mk_value (VBool true))))))) in
+                      mk_value (VBool true))))))
+        else
+          TLetCont (k, [cmp_result], TVar cmp_result,
+          (* GreaterThan/NotGreaterThan swap the sides so the single
+             PLt decision keeps the historical operand order. *)
+          let (l, r) =
+            match op with
+            | GreaterThan | NotGreaterThan -> (right, left)
+            | _ -> (left, right)
+          in
+          let negate =
+            match op with
+            | NotEqual | NotLessThan | NotGreaterThan -> true
+            | _ -> false
+          in
+          let prim =
+            match op with
+            | Equal | NotEqual -> PEq
+            | _ -> PLt
+          in
+          lane86_compare_scaled ctx ~statement:"IF" l r (fun c1v c2v ->
+            if not negate then TPrimApp (prim, [c1v; c2v], k)
+            else
+              let ne_result = fresh_var "cmpneg_result" in
+              TLet (ne_result, TPrimApp (prim, [c1v; c2v], k),
+                TIf (TVar ne_result, mk_value (VBool false),
+                  mk_value (VBool true))))))) in
       check_cbl67_bool_utxo ctx left right;
       cmp_term
   | CondIdentifier (cond_name, var_name) ->
@@ -15961,6 +17181,21 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                operand_check_kind ctx (OpLiteral "")
            | _ -> KUnknown
          in
+         (* Lane 86 r33 (ADDENDUM 17(1)): the parent's fraction-digit
+            scale. An 88 VALUE integer compares against the parent's
+            COBOL value, so at a V-scaled parent the literal scales up
+            by 10^slots at run time (a P-scaled parent stores its
+            COBOL value raw, so slots — fraction digits only — is the
+            whole factor). Scale-free parents keep the historical
+            constant byte-for-byte. *)
+         let parent_slots =
+           match parent_info.pic with
+           | None -> 0
+           | Some pic -> (
+               match Transform_perf.pic_decimal_slots pic with
+               | None -> 0
+               | Some (s, _) -> s)
+         in
          (* M1 (lane 36 R7): the condition name is an implicit
             comparison of its parent with this VALUE — refuse a proven
             kind mismatch with CBL-67 at the condition-name
@@ -15981,9 +17216,24 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
          let cc_result = fresh_var "cond_check_result" in
          let primop = if value_is_bytestring then PEqualsByteString else PEq in
          let unwrap = if value_is_bytestring then PUnBData else PUnIData in
+         (* Lane 86 r33 (ADDENDUM 17(1)): at a V-scaled parent the
+            integer VALUE scales up by 10^slots at run time (see
+            [parent_slots] above); the scaled comparison binds two
+            fresh variables, so it runs only on that path.
+            Bytestring values and scale-free parents keep the
+            historical comparison byte-for-byte. *)
          let body unwrapped_term =
-           TLetCont (k, [cc_result], TVar cc_result,
-             TPrimApp (primop, [unwrapped_term; value_term], k))
+           match value_term with
+           | TValue (VInt n) when (not value_is_bytestring) && parent_slots > 0 ->
+               let d = fresh_var "cc_scale" in
+               let scaled = fresh_var "cc_scaled" in
+               lane86_bind_pow10 parent_slots d
+                 (lane86_binop PMul (mk_value (VInt n)) (TVar d) scaled
+                    (TLetCont (k, [cc_result], TVar cc_result,
+                       TPrimApp (primop, [unwrapped_term; TVar scaled], k))))
+           | _ ->
+               TLetCont (k, [cc_result], TVar cc_result,
+                 TPrimApp (primop, [unwrapped_term; value_term], k))
          in
          if var_is_linkage then
            let holder = fresh_var "cc_var" in

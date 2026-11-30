@@ -38,7 +38,8 @@ let head_exe =
 
 (** Base exe: the lane-36 final compiler at the pinned commit, via
     test/ref_exe.ml ($CABOL_L38_BASE override, else the `make
-    reference-exes` cache); a missing BASE FAILS. *)
+    reference-exes` cache); a missing BASE FAILS (never silently
+    passes). Lane 86 r31: resolution only, assertions unchanged. *)
 let base_exe = Ref_exe.resolve Ref_exe.L38_base
 
 type outcome =

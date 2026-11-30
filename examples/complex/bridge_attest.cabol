@@ -52,7 +52,7 @@
        REFERENCE-SCRIPT-CONTROL.
            SELECT BRIDGE-SCRIPT ASSIGN TO
                SCRIPT-HASH
-               "abababababababababababababababababababababcafebbbbbbbb".
+               "ababababababababababababababababababababababcafebbbbbbbb".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

@@ -1,0 +1,32 @@
+      * Lane 86 r31 per-purpose evidence: SPENDING.
+      *
+      * Real condition: the script only spends the expected input:
+      * the TxOutRef index (field 1 of CURRENT-SPENDING-UTXO) must be
+      * 3. Accept context: SpendingScript over TxOutRef (txid, 3).
+      * Reject context: same script with index 4. Returns the index.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EV-SPENDING-UTXO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-N PIC 9(4) VALUE 0.
+       01 WS-IDX PIC 9(9) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * EVIDENCE-CONDITION-BEGIN
+           CALL "data-constr-field-int"
+              USING CURRENT-SPENDING-UTXO 1
+              RETURNING WS-IDX.
+           IF WS-IDX IS NOT EQUAL TO 3
+              REJECT BECAUSE "expected spending input index 3"
+           END-IF.
+      * EVIDENCE-CONDITION-END
+           MOVE WS-IDX TO WS-N.
+           GOBACK RETURNING WS-N.
+       END CONTRACT EV-SPENDING-UTXO.

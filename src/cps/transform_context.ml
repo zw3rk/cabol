@@ -217,6 +217,18 @@ type lane76_value_repr =
 (** Uppercase user-name spelling used as a [lane76_value_repr] key. *)
 type lane76_repr_key = string
 
+(** CBL-88 (ADDENDUM 12(8) txid rule + ADDENDUM 12(1) fixed-width
+    ledger fields): the byte-slot kind of a SELECT binding.
+    [Cbl88_hash w] is a hex-decoded fixed-width hash ([w] is 28 or
+    32 bytes); [Cbl88_asset] is a raw token-name literal (at most 32
+    bytes); [Cbl88_txoutref] is a whole-TxOutRef term (never bare
+    bytes — its comparisons stay kind-gated by lane 38). DATUM,
+    ADDRESS and REFERENCE-INPUT bindings carry no CBL-88 slot. *)
+type cbl88_select_kind =
+  | Cbl88_hash of int
+  | Cbl88_asset
+  | Cbl88_txoutref
+
 type context = {
   vars : (identifier * var) list;
   (** Variable name mappings *)
@@ -267,6 +279,12 @@ type context = {
       Values bound to these names are TxOutRef Data constants —
       INSPECT TALLYING uses this to project field 0 of TxInInfo
       list elements before comparing via equalsData. *)
+  select_cbl88 : (string * cbl88_select_kind * string) list;
+  (** CBL-88 SELECT byte slots: authored name, slot kind, literal
+      text — populated from the ENVIRONMENT DIVISION SELECT clauses
+      in [Transform.transform_program_unlocked] next to the SELECT
+      name lists above; empty on hand-built lowering-API contexts
+      (whose checks stay off the Cardano target anyway). *)
   select_script_names : string list;
   (** Identifiers bound by SELECT ... ASSIGN TO byte-string constants.
       Values bound to these names are [B bytes] Data ByteStrings.
@@ -296,6 +314,17 @@ type context = {
       accumulators, linkage-leaf caches and function parameters record
       the kind the shadowed binding has in the installing (parent)
       context — exactly what peeling the layer would classify. *)
+  loop_carried : string list;
+  (** Lane 86 r26 (review r22 B5): names bound by enclosing inline-loop
+      fix-spine accumulator lambdas (counters/key-values plus body
+      accumulators, outermost first), visible to a nested loop lowered
+      in the enclosing loop's rest position. A nested loop threads the
+      names it does not itself bind as pass-through accumulator
+      parameters, so state written before, inside and after every loop
+      reaches the code after the nested loop instead of being dropped
+      at its application boundary. Plain field: [{ ctx with ... }]
+      copies preserve it; each loop lowering extends it around its own
+      rest lowering only (body lowering inherits it unchanged). *)
   paragraph_bodies : (identifier * Cps_ast.term) list;
   (** Pre-transformed CPS bodies of named paragraphs, indexed by name.
       [PERFORM] and [PERFORM ... THRU] retrieve these and splice them
@@ -618,7 +647,258 @@ type context = {
       answer a read that resolves to another; anything the record
       does not prove under the read's own binding is
       [Lane76_unknown]. *)
+  lane86_pending_checked : lane86_pending_checked option ref;
+  (** Lane 86 r2 (review r1 B2): a checked arithmetic statement
+      (ADD/SUBTRACT/COMPUTE with ON SIZE ERROR and/or NOT ON SIZE
+      ERROR) whose size-join is ambiguous stashes its per-arm
+      reaching states and a rest-combining closure here while its
+      own lowering returns; the immediately enclosing statement
+      sequencer takes it (matched by physical statement identity),
+      lowers the following statements once per distinct arm state,
+      and assembles the arms. A reference cell so every
+      [{ ctx with ... }] copy shares it; each stash is consumed by
+      exactly one sequencer step (stale entries are cleared
+      unread). *)
+  lane86_loop_flag : string option ref;
+  (** Lane 86 r2 (review r1 B2): arm flag variable for loop
+      cooperation, minted on demand (see [lane86_loop_single]):
+      [None] unless an ambiguous checked statement in a
+      single-statement loop body stashed and bound it. A reference
+      cell so every [{ ctx with ... }] copy shares it; saved and
+      restored around nested loops. *)
+  lane86_loop_single : bool ref;
+  (** Lane 86 r2 (review r1 B3): true while a loop lowers a
+      single-statement body that may be an ambiguous checked
+      statement. Checked lowering mints [lane86_loop_flag] on demand
+      only in this case, so no-clause programs (which never stash)
+      mint no fresh variables and keep byte-identical output. A
+      reference cell so every [{ ctx with ... }] copy shares it;
+      saved and restored around nested loops. *)
+  lane86_has_size_clause : bool;
+  (** Lane 86 r3 (review r2 F1): true when the program carries an
+      ON SIZE ERROR or NOT ON SIZE ERROR clause on any
+      ADD/SUBTRACT/COMPUTE (computed by a read-only pre-pass over
+      every paragraph before lowering). The WS-PIC-Data to group
+      conversion applies only then; clause-free programs keep the
+      CBL-85 refusal byte-for-byte. A plain field: set once at
+      procedure entry, every [{ ctx with ... }] copy preserves it. *)
+  lane86_arm_sinks : lane86_arm_sink list ref;
+  (** Lane 86 r3 (review r2 F6): stack of enclosing arm-record
+      sinks. A loop lowering pushes [LoopSink] around its body
+      lowering; a paragraph lowering pushes [ParaSink]. A
+      statement-level take whose stash splits exactly two ways (no
+      divisor arm, no per-receiver tree) records its arm flag and
+      post-tail end states on the top sink and rebinds the flag as
+      the take assembly's value, so an enclosing TEST AFTER loop
+      exit (or a single-PERFORM loop body via the paragraph table)
+      can lower the post-loop rest once per arm and select by the
+      flag. Empty in straight-line code, so takes there keep the
+      historical value and record nothing. A reference cell so
+      every [{ ctx with ... }] copy shares it; each loop/paragraph
+      lowering saves, pushes a fresh sink, and restores.
+      r8 (review r6 B2) removed the r6 pre-loop snapshot stack with
+      the divisor-take refusal it fed. *)
+  lane86_para_arms : (string * lane86_arm_record) list ref;
+  (** Lane 86 r3 (review r2 F6): arm records for paragraphs whose
+      lowering recorded exactly one arm split, keyed by paragraph
+      name. A TEST AFTER loop whose body is a single PERFORM of
+      such a paragraph binds the pasted flag value and selects its
+      post-loop rest per arm. Paragraphs selected as shared
+      functions have their entry dropped (their flag stays inside
+      the function). A reference cell so every [{ ctx with ... }]
+      copy shares it. *)
+  lane86_arm_complex : bool ref;
+  (** Lane 86 r3 (review r2 F6): set when a divisor take or
+      per-receiver tree fires inside the current sink. Those splits
+      need more than one boolean flag, so a loop exit with exactly
+      one boolean record still declines selection when this is set.
+      Saved and restored by each loop/paragraph sink push/pop. *)
+  lane86_outer_esc : string option ref;
+  (** Lane 86 r3 (nested value export): the enclosing loop's
+      exit-capture variable. Set from the loop's own [esc_opt]
+      before its body is lowered (so a nested exit knows whether
+      its tuple will be captured); saved and restored by each
+      loop/paragraph sink push/pop. *)
+  lane86_take_below : int ref;
+  (** Lane 86 r11 (review r9 B3): maximum [lane86_loop_depth] at
+      which a SIZE ERROR take lowered inside the current loop-body
+      lowering (0 when none). Every split-producing take lowering
+      marks it ([lane86_flag_wrap] fires on all of them: both arm
+      bodies, the divisor zero-test body, and every per-receiver
+      tree leaf body). Saved and reset by each sink push; popped by
+      accumulation (the parent sees the deepest take in the whole
+      subtree). A custom single-nested-loop splice with no selectable
+      record above a take at depth >= 3 discards the take's split
+      (the nested exit tuple is dropped by the splice-through), so
+      it refuses located (see the until-exit selection). *)
+  lane86_loop_depth : int ref;
+  (** Lane 86 r11 (review r9 B3): number of inline-loop lowerings
+      enclosing the statement currently lowering. Incremented by
+      every loop lowering (UNTIL/VARYING via [lane86_push_sink],
+      TIMES around its body lowering); paragraphs do not count.
+      Saved and restored with the sink cells. Compared against the
+      sink count at take time: a strict excess means a loop on the
+      path pushed no arm sink (PERFORM TIMES), so the enclosing
+      splice cannot thread the take's flag scope outward. *)
 }
+
+(** Lane 86 r3 (review r2 F6): one recorded checked-statement arm
+    split. [arm_flag] is the flag variable the take rebound as its
+    assembly's value (bound by both arms, dominating the loop
+    exit); [arm_ovf_end]/[arm_fit_end] are the representation end
+    states after that statement's intra-body tail;
+    [arm_stmt] is the checked statement (physical identity, kept
+    to the loop body's top level: takes nested in handlers or
+    IF/EVALUATE arms record too, and the loop only selects on a
+    record whose statement is its own top-level body).
+    [arm_nesting] is the number of loops enclosing the take at
+    lowering time (the [LoopSink] entries below the sink-stack top
+    then; paragraph sinks are not loops and do not count). A take
+    nested two loops deep needs the depth-3 tuple repack chain the
+    loop exits do not build, so a real split at [arm_nesting >= 2]
+    is refused with a located diagnostic instead of faulting; a
+    take with one enclosing loop (or none) forwards as today.
+    [arm_gap_up] is the take-time excess of [lane86_loop_depth]
+    over the sink count (own sink included): the number of loops
+    above the take's loop that pushed no arm sink. A TEST AFTER
+    consumer above such a loop reads the arm flag out of scope,
+    so it refuses located (see the until-exit selection). *)
+and lane86_arm_record = {
+  arm_flag : string;
+  arm_ovf_end : (lane76_repr_key * lane76_value_repr) list;
+  arm_fit_end : (lane76_repr_key * lane76_value_repr) list;
+  arm_stmt : statement node;
+  arm_exports : string list;
+  arm_nesting : int;
+  arm_gap_up : int;
+}
+
+(** Lane 86 r3 (review r2 F6): where a take records its arm split.
+    [LoopSink] collects one loop body lowering's records (exactly
+    one top-level record selects the loop exit; a TEST AFTER loop
+    with an empty rest and exactly one record re-exports it to the
+    enclosing sink and exits with the flag as its value, so nested
+    loops compose). [ParaSink] collects one paragraph lowering's
+    records (exactly one is saved to [lane86_para_arms]). *)
+and lane86_arm_sink =
+  | LoopSink of lane86_arm_record list ref
+  | ParaSink of string * lane86_arm_record list ref
+
+(** Lane 86 r2 (review r1 B1/B2): per-arm continuation data for one
+    checked arithmetic statement. The statement lowering builds its
+    core (value, checks, stores, handler bodies) as usual, snapshots
+    the representation state at the end of each arm, and — when the
+    arm-end states disagree — stashes this record; the enclosing
+    sequencer lowers the rest of the statement list once per
+    distinct arm state ([pending_div0]/[pending_ovf]/[pending_fit])
+    and calls [pending_combine] with the three rest terms (the
+    divisor rest is ignored when [pending_div0] is [None]). When the
+    arm-end states agree the statement keeps the historical single
+    lowering and nothing is stashed. *)
+and lane86_pending_checked = {
+  pending_stmt : statement node;
+  (** Physical identity of the checked statement (matched with [==]
+      by the enclosing sequencer). *)
+  pending_div0 : (lane76_repr_key * lane76_value_repr) list option;
+  (** Reaching state down the zero-divisor arm ([None] when the
+      expression does not divide). *)
+  pending_ovf : (lane76_repr_key * lane76_value_repr) list;
+  (** Reaching state down the size-overflow arm (after the fitting
+      receivers stored and the ON body ran). *)
+  pending_fit : (lane76_repr_key * lane76_value_repr) list;
+  (** Reaching state down the fit arm (after every store and the NOT
+      body ran). *)
+  pending_combine :
+    (Cps_ast.term -> Cps_ast.term -> Cps_ast.term) ->
+    Cps_ast.term ->
+    Cps_ast.term ->
+    Cps_ast.term ->
+    Cps_ast.term;
+  (** [pending_combine seq rest_div0 rest_ovf rest_fit] builds the
+      complete statement-plus-rest term, sequencing each arm prefix
+      with its rest via [seq] (the sequencer's completion-point
+      threading, already closed over the in-scope loop-exit
+      stack). The divisor rest is ignored when [pending_div0] is
+      [None]. Unused when [pending_ovf_tree] is [Some] (the tree
+      path assembles instead). *)
+  pending_ovf_tree : lane86_ovf_tree option;
+  (** Per-receiver overflow patterns (Lane 86 r3, review r2 F5):
+      [None] for a single overflow arm ([pending_ovf] serves every
+      overflow pattern). [Some] when two or more bounded receivers
+      disagree with their stored representations: the overflow arm
+      splits by which receivers preserved, and the take lowers the
+      rest once per pattern end state. *)
+}
+
+and lane86_ovf_tree = {
+  tree_leaf_ends :
+    (int * (lane76_repr_key * lane76_value_repr) list) list;
+  (** Handler-end reaching state per non-empty overflow pattern
+      ([mask] bit [i] = the [i]-th ambiguous bounded receiver
+      overflowed; mask 0 = the all-ambiguous-fit pattern, present
+      only when some unambiguous bounded receiver can overflow
+      alone). The take lowers the rest under each distinct end
+      state. *)
+  tree_combine :
+    (Cps_ast.term -> Cps_ast.term -> Cps_ast.term) ->
+    Cps_ast.term ->
+    (int -> Cps_ast.term) ->
+    Cps_ast.term ->
+    Cps_ast.term;
+  (** [tree_combine seq rest_div0 rest_of_leaf rest_fit] builds the
+      shared skeleton with full pattern selection:
+      [rest_of_leaf mask] is the rest lowered under that leaf's end
+      state (mask 0 included when present); the fit arm uses
+      [rest_fit]. *)
+}
+
+(** Lane 86 r3: loops enclosing the statement currently lowering:
+    the [LoopSink] entries below the sink-stack top. At take-lowering
+    time the top is the take's own sink (a loop lowering its body) or
+    a paragraph sink (a take directly in a paragraph); either way
+    everything below the top encloses the take. Paragraph sinks are
+    not loops and do not count. *)
+let lane86_enclosing_loop_count ctx =
+  match !(ctx.lane86_arm_sinks) with
+  | _ :: rest ->
+      List.fold_left
+        (fun n -> function LoopSink _ -> n + 1 | ParaSink _ -> n)
+        0 rest
+  | [] -> 0
+
+(** Lane 86 r2 (review r1 B2): normalise a representation snapshot
+    for comparison (newest install per key wins, then sort): two
+    arm-end states are equal iff the same names prove the same
+    representations. *)
+let lane86_norm_state st =
+  let rec dedupe seen = function
+    | [] -> []
+    | (k, r) :: rest ->
+        if List.mem k seen then dedupe seen rest
+        else (k, r) :: dedupe (k :: seen) rest
+  in
+  List.sort compare (dedupe [] st)
+
+(** Lane 86 r2: true iff every given arm-end state proves the same
+    representations (the checked statement's join is exact, so one
+    lowering of the following statements serves every arm). *)
+let lane86_states_agree states =
+  match states with
+  | [] | [ _ ] -> true
+  | first :: rest ->
+      let norm = lane86_norm_state first in
+      List.for_all (fun s -> lane86_norm_state s = norm) rest
+
+(** Lane 86 r2: take this statement's stashed checked-statement data
+    (set while its own lowering returns), clearing the cell either
+    way. A stash for any other statement is stale and is cleared
+    unread. Shared with the loop lowerings (module-cycle freedom). *)
+let take_lane86_pending ctx stmt =
+  match !(ctx.lane86_pending_checked) with
+  | None -> None
+  | Some p ->
+      ctx.lane86_pending_checked := None;
+      if p.pending_stmt == stmt then Some p else None
 
 (** Key a user name by the exact binding spelling the lowering
     creates. COBOL names are case-insensitive, but the lowering
@@ -771,9 +1051,11 @@ let empty_context =
     working_storage_entries = [];
     cbl77_decls = [];
     select_utxo_names = [];
+    select_cbl88 = [];
     select_script_names = [];
     select_env_loc = dummy_loc;
     local_overrides = [];
+    loop_carried = [];
     paragraph_bodies = [];
     paragraph_function_writes = [];
     paragraph_callees = [];
@@ -816,6 +1098,16 @@ let empty_context =
     data_index_names = [];
     program_binders_available = false;
     lane76_value_repr = ref [];
+    lane86_pending_checked = ref None;
+    lane86_loop_flag = ref None;
+    lane86_loop_single = ref false;
+    lane86_has_size_clause = false;
+    lane86_arm_sinks = ref [];
+    lane86_para_arms = ref [];
+    lane86_arm_complex = ref false;
+    lane86_outer_esc = ref None;
+    lane86_take_below = ref 0;
+    lane86_loop_depth = ref 0;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

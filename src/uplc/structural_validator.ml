@@ -35,6 +35,12 @@ type structural_result = {
 
 module UniqueMap = Map.Make (Int)
 
+module NameSet = Set.Make (struct
+  type t = name
+
+  let compare = Stdlib.compare
+end)
+
 let find_duplicate_binder_uniques term =
   let rec walk seen = function
     | TLocated (_, term) -> walk seen term
@@ -66,77 +72,100 @@ let find_duplicate_binder_uniques term =
   in
   snd (walk UniqueMap.empty term)
 
-(** Check for unused bindings *)
+(** Check for unused bindings.
+    Lane 86 r32 (review r30 B4): one linear pass. The old code walked
+    each binder's whole body ([is_used_in]) — quadratic on join chains.
+    Every binder takes a pre-order serial; a name->stack map attributes
+    each occurrence to its innermost same-name binder, exactly the old
+    shadowing rule (an occurrence under a same-name rebinder never
+    counts for the outer binder), so a serial count of 0 is exactly
+    "unused". Reported order matches the old reversed pre-order. *)
 let find_unused_bindings term =
-  let rec collect_bindings term acc =
-    match term with
-    | TLocated (_, term) -> collect_bindings term acc
-    | Lambda (name, body) -> 
-        let used = is_used_in name body in
-        let acc' = if not used then UnusedBinding name :: acc else acc in
-        collect_bindings body acc'
-    | Apply (f, x) -> 
-        collect_bindings f (collect_bindings x acc)
-    | Delay t -> collect_bindings t acc
-    | Force t -> collect_bindings t acc
-    | Case (scrutinee, branches) ->
-        List.fold_left (fun acc branch -> collect_bindings branch acc)
-          (collect_bindings scrutinee acc) branches
-    | _ -> acc
-  
-  and is_used_in name term =
-    match term with
-    | TLocated (_, term) -> is_used_in name term
-    | Var n -> n = name
-    | Lambda (n, body) -> 
-        if n = name then false  (* Shadowed *)
-        else is_used_in name body
-    | Apply (f, x) -> is_used_in name f || is_used_in name x
-    | Delay t -> is_used_in name t
-    | Force t -> is_used_in name t
-    | Case (scrutinee, branches) ->
-        is_used_in name scrutinee
-        || List.exists (is_used_in name) branches
-    | _ -> false
+  let counts = Hashtbl.create 1024 in
+  let stack_of = Hashtbl.create 1024 in
+  let order = ref [] in
+  let serial = ref 0 in
+  let push name =
+    incr serial;
+    let s = !serial in
+    Hashtbl.add counts s 0;
+    let st = try Hashtbl.find stack_of name with Not_found -> [] in
+    Hashtbl.replace stack_of name (s :: st);
+    order := (s, name) :: !order
   in
-  collect_bindings term []
+  let pop name =
+    match Hashtbl.find stack_of name with
+    | _ :: rest -> Hashtbl.replace stack_of name rest
+    | [] -> ()
+  in
+  let use name =
+    match (try Hashtbl.find stack_of name with Not_found -> []) with
+    | s :: _ -> Hashtbl.replace counts s (Hashtbl.find counts s + 1)
+    | [] -> ()
+  in
+  let rec walk term =
+    match term with
+    | TLocated (_, term) -> walk term
+    | Var name -> use name
+    | Lambda (name, body) ->
+        push name;
+        walk body;
+        pop name
+    | Apply (f, x) ->
+        walk f;
+        walk x
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | _ -> ()
+  in
+  walk term;
+  List.filter_map
+    (fun (s, name) ->
+      if Hashtbl.find counts s = 0 then Some (UnusedBinding name) else None)
+    !order
 
 (** Detect free (unbound) variables — a free variable in generated UPLC
-    is always a compiler bug, so this is classified as SevError. *)
+    is always a compiler bug, so this is classified as SevError.
+    Lane 86 r32 (review r30 B4): one linear pass. The bound list
+    ([List.mem], O(depth) per variable) and the appends are replaced by
+    a bound set and a reversed accumulator. Issue order is unchanged
+    (left-to-right, scrutinee before branches). *)
 let find_free_variables term =
-  let rec check env term =
+  let rec check env acc term =
     match term with
-    | TLocated (_, term) -> check env term
+    | TLocated (_, term) -> check env acc term
     | Var name ->
-        if List.mem name env then []
-        else [FreeVariable name]
-    | Lambda (name, body) -> check (name :: env) body
-    | Apply (f, x) -> check env f @ check env x
-    | Delay t -> check env t
-    | Force t -> check env t
+        if NameSet.mem name env then acc else FreeVariable name :: acc
+    | Lambda (name, body) -> check (NameSet.add name env) acc body
+    | Apply (f, x) -> check env (check env acc f) x
+    | Delay t -> check env acc t
+    | Force t -> check env acc t
     | Case (scrutinee, branches) ->
-        check env scrutinee
-        @ List.concat_map (check env) branches
-    | _ -> []  (* Constant, Error, Builtin — no variables *)
+        List.fold_left (check env) (check env acc scrutinee) branches
+    | _ -> acc (* Constant, Error, Builtin — no variables *)
   in
-  check [] term
+  List.rev (check NameSet.empty [] term)
 
-(** Check for redundant force-delay patterns *)
+(** Check for redundant force-delay patterns.
+    Lane 86 r32 (review r30 B4): linear via a reversed accumulator;
+    issue order unchanged. *)
 let find_redundant_force_delay term =
-  let rec check term =
+  let rec check acc term =
     match term with
-    | TLocated (_, term) -> check term
-    | Force (Delay t) -> 
-        RedundantForceDelay :: check t
-    | Lambda (_, body) -> check body
-    | Apply (f, x) -> check f @ check x
-    | Delay t -> check t
-    | Force t -> check t
+    | TLocated (_, term) -> check acc term
+    | Force (Delay t) -> check (RedundantForceDelay :: acc) t
+    | Lambda (_, body) -> check acc body
+    | Apply (f, x) -> check (check acc f) x
+    | Delay t -> check acc t
+    | Force t -> check acc t
     | Case (scrutinee, branches) ->
-        check scrutinee @ List.concat_map check branches
-    | _ -> []
+        List.fold_left check (check acc scrutinee) branches
+    | _ -> acc
   in
-  check term
+  List.rev (check [] term)
 
 (** Check nesting depth *)
 let check_nesting_depth term =
@@ -157,63 +186,67 @@ let check_nesting_depth term =
   let depth = measure_depth term 0 in
   if depth > 20 then [DeepNesting (depth, 20)] else []
 
-(** Check for large constants *)
+(** Check for large constants.
+    Lane 86 r32 (review r30 B4): linear via a reversed accumulator;
+    issue order unchanged (each constant yields at most one issue). *)
 let check_large_constants term =
-  let rec check term =
+  let rec check acc term =
     match term with
-    | TLocated (_, term) -> check term
-    | Constant c -> check_constant_size c
-    | Lambda (_, body) -> check body
-    | Apply (f, x) -> check f @ check x
-    | Delay t -> check t
-    | Force t -> check t
+    | TLocated (_, term) -> check acc term
+    | Constant c -> check_constant_size acc c
+    | Lambda (_, body) -> check acc body
+    | Apply (f, x) -> check (check acc f) x
+    | Delay t -> check acc t
+    | Force t -> check acc t
     | Case (scrutinee, branches) ->
-        check scrutinee @ List.concat_map check branches
-    | _ -> []
-  
-  and check_constant_size = function
-    | ByteString bs when Bytes.length bs > 1024 ->
-        [LargeConstant ("ByteString", Bytes.length bs)]
-    | String s when String.length s > 1024 ->
-        [LargeConstant ("String", String.length s)]
-    | List (_, items) when List.length items > 100 ->
-        [LargeConstant ("List", List.length items)]
-    | Data d -> check_data_size d
-    | _ -> []
-  
-  and check_data_size = function
-    | DataList items when List.length items > 100 ->
-        [LargeConstant ("DataList", List.length items)]
-    | Map pairs when List.length pairs > 100 ->
-        [LargeConstant ("Map", List.length pairs)]
-    | _ -> []
-  in
-  check term
+        List.fold_left check (check acc scrutinee) branches
+    | _ -> acc
 
-(** Check for common Y combinator patterns *)
+  and check_constant_size acc = function
+    | ByteString bs when Bytes.length bs > 1024 ->
+        LargeConstant ("ByteString", Bytes.length bs) :: acc
+    | String s when String.length s > 1024 ->
+        LargeConstant ("String", String.length s) :: acc
+    | List (_, items) when List.length items > 100 ->
+        LargeConstant ("List", List.length items) :: acc
+    | Data d -> check_data_size acc d
+    | _ -> acc
+
+  and check_data_size acc = function
+    | DataList items when List.length items > 100 ->
+        LargeConstant ("DataList", List.length items) :: acc
+    | Map pairs when List.length pairs > 100 ->
+        LargeConstant ("Map", List.length pairs) :: acc
+    | _ -> acc
+  in
+  List.rev (check [] term)
+
+(** Check for common Y combinator patterns.
+    Lane 86 r32 (review r30 B4): linear via a reversed accumulator;
+    issue order unchanged. *)
 let validate_recursion_patterns term =
-  let rec check term =
+  let rec check acc term =
     match term with
-    | TLocated (_, term) -> check term
+    | TLocated (_, term) -> check acc term
     (* Y combinator pattern: λf.(λx.f (delay (x x))) (λx.f (delay (x x))) *)
-    | Lambda (f, Apply (Lambda (x1, Apply (Var f', Delay (Apply (Var x1', Var x1'')))), 
-                       Lambda (x2, Apply (Var f'', Delay (Apply (Var x2', Var x2'')))))) 
+    | Lambda (f, Apply (Lambda (x1, Apply (Var f', Delay (Apply (Var x1', Var x1'')))),
+                       Lambda (x2, Apply (Var f'', Delay (Apply (Var x2', Var x2''))))))
       when f = f' && f = f'' && x1 = x1' && x1 = x1'' && x2 = x2' && x2 = x2'' ->
-        []  (* Valid Y combinator *)
-    
+        acc (* Valid Y combinator *)
+
     (* Check for missing delay in recursion *)
     | Lambda (_, Apply (Var _, Apply (Var x, Var x'))) when x = x' ->
-        [MissingDelayInRecursion]
-    
-    | Apply (f, x) -> check f @ check x
-    | Lambda (_, body) -> check body
-    | Delay t -> check t
-    | Force t -> check t
+        MissingDelayInRecursion :: acc
+
+    | Apply (f, x) -> check (check acc f) x
+    | Lambda (_, body) -> check acc body
+    | Delay t -> check acc t
+    | Force t -> check acc t
     | Case (scrutinee, branches) ->
-        check scrutinee @ List.concat_map check branches
-    | _ -> []
+        List.fold_left check (check acc scrutinee) branches
+    | _ -> acc
   in
-  check term
+  List.rev (check [] term)
 
 (** Count builtin applications to detect potentially inefficient code *)
 let count_builtin_applications term =
@@ -234,37 +267,61 @@ let count_builtin_applications term =
   let total = count term in
   if total > 50 then [ExcessiveBuiltinApplications total] else []
 
-(** Detect unreachable code patterns *)
+(** Detect unreachable code patterns.
+    Lane 86 r32 (review r30 B4): one linear pass. The old code ran
+    [has_error] on every application function — quadratic on deep
+    terms. [herr] below replicates [has_error] exactly (true only for a
+    literal [Error], a lambda with a literal [Error] body, or a case
+    containing one; applications, delays, forces and other lambdas never
+    count, so no descent into them), computed bottom-up in the same
+    pass. Issues are built as difference lists, so the order matches
+    the old code exactly (notably the "Right side" issue precedes the
+    function's own issues). *)
 let find_unreachable_code term =
   let rec check term =
     match term with
     | TLocated (_, term) -> check term
     | Apply (Lambda (_, Error), _) ->
-        [UnreachableCode "Lambda always returns error"]
+        ((fun rest -> UnreachableCode "Lambda always returns error" :: rest), true)
     | Apply (Error, _) ->
-        [UnreachableCode "Applying error"]
+        ((fun rest -> UnreachableCode "Applying error" :: rest), true)
     | Force Error ->
-        [UnreachableCode "Forcing error"]
-    | Lambda (_, body) -> check body
-    | Apply (f, x) -> 
-        if has_error f then 
-          UnreachableCode "Right side of application unreachable" :: check f
-        else check f @ check x
-    | Delay t -> check t
-    | Force t -> check t
+        ((fun rest -> UnreachableCode "Forcing error" :: rest), true)
+    | Lambda (_, body) -> (
+        let d, _ = check body in
+        let herr = match body with Error -> true | _ -> false in
+        (d, herr))
+    | Apply (f, x) -> (
+        let df, hf = check f in
+        if hf then
+          ((fun rest ->
+             UnreachableCode "Right side of application unreachable"
+             :: df rest),
+           true)
+        else
+          let dx, hx = check x in
+          ((fun rest -> df (dx rest)), hx))
+    | Delay t -> (
+        let d, _ = check t in
+        (d, false))
+    | Force t -> (
+        let d, _ = check t in
+        (d, false))
     | Case (scrutinee, branches) ->
-        check scrutinee @ List.concat_map check branches
-    | _ -> []
-  
-  and has_error = function
-    | TLocated (_, term) -> has_error term
-    | Error -> true
-    | Lambda (_, Error) -> true
-    | Case (scrutinee, branches) ->
-        has_error scrutinee || List.exists has_error branches
-    | _ -> false
+        let ds, hs = check scrutinee in
+        let d, h =
+          List.fold_left
+            (fun (d, h) b ->
+              let db, hb = check b in
+              ((fun rest -> d (db rest)), h || hb))
+            (ds, hs) branches
+        in
+        (d, h)
+    | Error -> ((fun rest -> rest), true)
+    | _ -> ((fun rest -> rest), false)
   in
-  check term
+  let d, _ = check term in
+  d []
 
 (** Check for missing error handlers in validators *)
 let check_error_handling term =

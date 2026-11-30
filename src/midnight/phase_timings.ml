@@ -51,7 +51,12 @@ type phase =
   | Package_assets
   | Package_metadata_write
 
-let from_env () = Sys.getenv_opt "CABOL_MIDNIGHT_PHASE_TIMINGS" = Some "1"
+(* Lane 86 r32 (review r30 NONBLOCKING): compiler debug variables
+   route through [Cabol_common.Debug_env], which ignores them in
+   release-profile builds — the release binary no longer honours
+   [CABOL_MIDNIGHT_PHASE_TIMINGS]. *)
+let from_env () =
+  Cabol_common.Debug_env.getenv_opt "CABOL_MIDNIGHT_PHASE_TIMINGS" = Some "1"
 
 let label = function
   | Compile -> "compile"

@@ -1247,7 +1247,7 @@ let bounded_manifest ~input_file ~source ~(plan : Bounded_auth_plan.candidate) ~
   (* L47 test seam (precedent: CABOL_CARDALOG_TEST_FAIL_RENAME_AT): makes
      the typed-error path observable end to end so the CLI boundary can be
      proven to render it as a diagnostic, not an unhandled exception. *)
-  (match Cabol_common.Debug_env.get_opt "CABOL_CARDALOG_TEST_FAIL_MANIFEST" with
+  (match Cabol_common.Debug_env.getenv_opt "CABOL_CARDALOG_TEST_FAIL_MANIFEST" with
    | Some "1" ->
        raise
          (Manifest_internal_error

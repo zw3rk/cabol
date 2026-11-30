@@ -20,6 +20,31 @@ type transform_stmts_fn =
 val has_terminal_unit : Cps_ast.term -> bool
 val replace_terminal_unit :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+(* Lane 86 r26 (review r22 B4): sequence a shared-function body's
+   return continuation after every loop exit in every conditional
+   arm (loop-aware; [replace_terminal_unit]-identical on loop-free
+   bodies). *)
+val thread_shared_tail :
+  site:string -> Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+(* Lane 86 r26 (review r22 B4): kapp-aware loop-exit threading for
+   shared function bodies (rewrites exactly the unit-valued kernel
+   exits; loop-free and already-returning trees unchanged). *)
+val push_shared_tail :
+  site:string -> Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+(* Lane 86 r26 (review r22 B4): kernel-aware unit-escape check (sees
+   loop-kernel exits; a unit inside a sound wrap is protected). *)
+val shared_body_escapes_unit : Cps_ast.var -> Cps_ast.term -> bool
+(* Lane 86 r26 (review r22 B4): fail the compile with a located
+   unsupported-shape error naming the paragraph when a shared
+   function body can escape with unit instead of applying its return
+   continuation (r28: states the unsupported shape, not "internal
+   error"). *)
+val assert_shared_body_returns :
+  para:string ->
+  khead:Cps_ast.var ->
+  Cabol_common.Ast.loc option ->
+  Cps_ast.term ->
+  unit
 (* Lane 44: [?exit_conts] lists the in-scope loop-exit join
    continuations (innermost first). An application of one of them (an
    EXIT PERFORM transfer) already runs the loop's exit code with the
@@ -31,6 +56,15 @@ val append_after_loop_exits :
   ?force_gate:bool ->
   ?exit_conts:Cps_ast.cont list ->
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+
+val sequence_stmt_rest :
+  append_site:string ->
+  exit_site:string ->
+  join_site:string ->
+  Cps_ast.cont list ->
+  Cps_ast.term ->
+  Cps_ast.term ->
+  Cps_ast.term
 val contains_exit_app : Cps_ast.cont list -> Cps_ast.term -> bool
 val as_bare_exit_transfer : Cps_ast.cont list -> Cps_ast.term -> bool
 val refuse_exit_unthreadable : ?site:string -> Cps_ast.term -> 'a
@@ -83,6 +117,63 @@ val maybe_report_paragraph_sizes :
 val maybe_report_punts : (string * string) list -> unit
 val body_has_exit_perform :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> bool
+(* Lane 86 r3 (review r2 F6): arm-record sinks, per-arm rest
+   selection, custom body shapes, paragraph table support. *)
+val lane86_push_sink :
+  Transform_context.context ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool
+   * string option * int * int)
+  * Transform_context.lane86_arm_record list ref
+val lane86_pop_sink :
+  Transform_context.context ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool
+   * string option * int * int)
+  * Transform_context.lane86_arm_record list ref ->
+  Transform_context.lane86_arm_record list
+val lane86_gap_up :
+  Transform_context.context -> int
+val lane86_top_records :
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  Transform_context.lane86_arm_record list ->
+  Transform_context.lane86_arm_record list
+val lane86_reexport :
+  Transform_context.context ->
+  Transform_context.lane86_arm_record -> bool
+val lane86_select_rest :
+  string ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+  ((Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+   Cps_ast.term) ->
+  Cps_ast.term
+val lane86_refine_ends_with_entry :
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list
+val lane86_install_ends_aliased :
+  Transform_context.context ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list ->
+  (Transform_context.lane76_repr_key * Transform_context.lane76_value_repr) list
+type lane86_custom_body =
+  | CustomLoop
+  | CustomPerform of string
+val lane86_custom_body_shape :
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  lane86_custom_body option
+val lane86_para_sink_push :
+  Transform_context.context ->
+  string ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool
+   * string option)
+  * Transform_context.lane86_arm_record list ref
+val lane86_para_sink_pop :
+  Transform_context.context ->
+  string ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  (string option * bool * Transform_context.lane86_arm_sink list * bool
+   * string option)
+  * Transform_context.lane86_arm_record list ref ->
+  unit
 val collect_body_mutations :
   ?condition_values:(string * (string * string) list) list ->
   ?set_parent:(string -> string) ->
@@ -179,10 +270,6 @@ val transitive_reads :
   (string * Cps_ast.term) list ->
   Transform_context.context ->
   (string, string list) Hashtbl.t
-val cyclic_paragraphs :
-  string list ->
-  (string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
-  string list
 val body_free_vars_list : Cps_ast.term -> string list
 val mentioned_identifiers :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> string list
@@ -201,11 +288,36 @@ type func_spec = {
   linkage_params : string list;
   linkage_unwrap : string list;
   results : string list;
+  stag : int option;
+}
+type scc_group = {
+  gmembers : string list;
+  gspecs : func_spec list;
+  gname : string;
+  gkname : string;
+  gtag : string;
+  gself : string;
 }
 type selection = {
   funcs : func_spec list;
   punts : (string * string) list;
+  groups : scc_group list;
+  rec_refusals : (string * string) list;
+  scc_info : (string * string list) list;
 }
+val scc_paragraphs :
+  string list ->
+  (string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
+  string list list
+val is_cycle_member :
+  string list list -> has_self_edge:(string -> bool) -> string -> bool
+val perform_site_locs :
+  string list ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node list ->
+  (string * Cabol_common.Ast.loc) list
+val build_scc_dispatch :
+  tagvar:Cps_ast.var ->
+  (int * Cps_ast.term * Cabol_common.Ast.loc option) list -> Cps_ast.term
 val select_functions :
   ctx:Transform_context.context ->
   para_stmts:(string * Cabol_common.Ast.statement Cabol_common.Ast.node list) list ->
@@ -239,4 +351,6 @@ type func_entry = {
 val resolve_function_markers :
   ctx:Transform_context.context ->
   funcs:func_entry list ->
-  top_hole:Cps_ast.term option -> Cps_ast.term -> Cps_ast.term
+  top_hole:Cps_ast.term option ->
+  ?seed:string list ->
+  ?scc_info:(string * string list) list -> Cps_ast.term -> Cps_ast.term

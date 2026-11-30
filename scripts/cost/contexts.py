@@ -556,9 +556,9 @@ SIGNER_A = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 SIGNER_B = "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
 SIGNER_C = "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
 AUTHORITY_TX = bytes.fromhex("11" * 32)
-# The CABOL FC04 reference names this 28-byte UTXO id, not a 32-byte TxId.
+# The CABOL FC04 reference names this 32-byte authority TxId (CBL-88 repair).
 CABOL_MINT_AUTH = bytes.fromhex(
-    "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
+    "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
 )
 HELLO = b"Hello, World!"
 HELLO_PADDED = b"Hello, World!" + b" " * 7

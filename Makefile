@@ -195,6 +195,29 @@ setup: ## Show how to enter the devshell (dune init would scaffold a new project
 reference-exes: ## Build pinned reference compilers into the stable cache (CABOL_REF_DIR)
 	@timeout 14400 bash scripts/reference-exes.sh
 
+.PHONY: test-cabol-38-44-pins
+test-cabol-38-44-pins: ## Run the CBL38/CBL44 red-pin suites uncached (r31 re-pins)
+	@echo "CBL38/CBL44 red-pin suites: HEAD from this tree, BASE/MAIN via the"
+	@echo "make reference-exes cache (test/ref_exe.ml; no hand-set env needed)."
+	@echo "CABOL_REVIEW_CLI is defaulted below; CABOL_L38_BASE/CABOL_CBL44_MAIN"
+	@echo "resolve via the cache (override with env to point elsewhere)."
+	@DUNE_CACHE=disabled timeout 1800 dune build -j 1 src/cabol.exe test/reg_CBL44_perform_control.exe test/reg_CBL38_r4_blockers.exe test/reg_CBL38_r5_blockers.exe test/reg_CBL38_r6_refusal_phase.exe test/reg_CBL38_r7_read_site.exe test/reg_CBL38_homonyms_precedence_unknown.exe test/reg_CBL38_write_precision.exe
+	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL44_perform_control.exe
+	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_homonyms_precedence_unknown.exe
+	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_r4_blockers.exe
+	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_r5_blockers.exe
+	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_r6_refusal_phase.exe
+	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_r7_read_site.exe
+	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_write_precision.exe
+
+.PHONY: test-cabol-purpose-evidence
+test-cabol-purpose-evidence: ## CABOL per-purpose evidence (ADDENDUM 12(4)): release CLI + approved pluc
+	@echo "CABOL per-purpose evidence: release CLI from this tree, approved pluc,"
+	@echo "authentic contexts (scripts/cost/contexts.py), default + -O1, mutants."
+	@DUNE_CACHE=disabled dune build -j 1 --profile release src/cabol.exe; \
+	CABOL_RELEASE_CLI=$$(pwd)/_build/default/src/cabol.exe timeout 1800 python3 scripts/test_cabol_purpose_evidence.py --cabol $$(pwd)/_build/default/src/cabol.exe; rc=$$?; \
+	DUNE_CACHE=disabled dune build -j 1 @install; exit $$rc
+
 build: ## Build the CABOL compiler
 	@echo "Building CABOL compiler..."
 	@dune build

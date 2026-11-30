@@ -870,8 +870,9 @@ let r21_cells =
     ("R21-c16-ctr-write-after-loop-live", "REG-C84-R21-c16-ctr-write-after-loop-live", r21_source_c16_ctr_write_after_loop_live,
      Refused "REG-C84-R21-c16-ctr-write-after-loop-live.cabol:16:20: error: [CBL-84] QQ is not declared; did you mean qq (declared at 13:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-c16-ctr-write-after-loop-live.cabol:16:20: error: [CBL-84] QQ is not declared; did you mean qq (declared at 13:28)? Names are case-sensitive.");
+    (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
     ("R21-c17-ctr-thru-twice-read-before-X", "REG-C84-R21-c17-ctr-thru-twice-read-before-X", r21_source_c17_ctr_thru_twice_read_before_X,
-     CompiledValue "(program 1.1.0 (con integer 0))",
+     Refused "REG-C84-R21-c17-ctr-thru-twice-read-before-X.cabol:17:24: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it",
      Refused "REG-C84-R21-c17-ctr-thru-twice-read-before-X.cabol:17:24: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it");
     ("R21-c17-ctr-thru-twice-read-before", "REG-C84-R21-c17-ctr-thru-twice-read-before", r21_source_c17_ctr_thru_twice_read_before,
      Refused "REG-C84-R21-c17-ctr-thru-twice-read-before.cabol:17:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 19:28)? Names are case-sensitive.",
@@ -1140,33 +1141,39 @@ let r21_cells =
     ("R21-c61-ctr-para-loop-main-write", "REG-C84-R21-c61-ctr-para-loop-main-write", r21_source_c61_ctr_para_loop_main_write,
      Refused "REG-C84-R21-c61-ctr-para-loop-main-write.cabol:14:22: error: [CBL-84] QQ is not declared; did you mean qq (declared at 17:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-c61-ctr-para-loop-main-write.cabol:14:22: error: [CBL-84] QQ is not declared; did you mean qq (declared at 17:28)? Names are case-sensitive.");
+    (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
     ("R21-c62-ctr-para-twice-read-in-para-before-loop-X", "REG-C84-R21-c62-ctr-para-twice-read-in-para-before-loop-X", r21_source_c62_ctr_para_twice_read_in_para_before_loop_X,
-     CompiledValue "(program 1.1.0 (con integer 0))",
+     Refused "REG-C84-R21-c62-ctr-para-twice-read-in-para-before-loop-X.cabol:17:24: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it",
      Refused "REG-C84-R21-c62-ctr-para-twice-read-in-para-before-loop-X.cabol:17:24: error: [BE-CPS-WF] qq is read where no declaration or loop counter reaches it");
     ("R21-c62-ctr-para-twice-read-in-para-before-loop", "REG-C84-R21-c62-ctr-para-twice-read-in-para-before-loop", r21_source_c62_ctr_para_twice_read_in_para_before_loop,
      Refused "REG-C84-R21-c62-ctr-para-twice-read-in-para-before-loop.cabol:17:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 18:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-c62-ctr-para-twice-read-in-para-before-loop.cabol:17:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 18:28)? Names are case-sensitive.");
+    (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
     ("R21-x09-thru-M-chain-direct", "REG-C84-R21-x09-thru-M-chain-direct", r21_source_x09_thru_M_chain_direct,
-     CompiledValue "(program 1.1.0 (con integer 0))",
-     CompiledValue "(program 1.1.0 (con integer 0))");
+     Refused "REG-C84-R21-x09-thru-M-chain-direct.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it",
+     Refused "REG-C84-R21-x09-thru-M-chain-direct.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it");
+    (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
     ("R21-x10-thru-M-evaluate-deadarm", "REG-C84-R21-x10-thru-M-evaluate-deadarm", r21_source_x10_thru_M_evaluate_deadarm,
-     CompiledValue "(program 1.1.0 (con integer 0))",
-     CompiledValue "(program 1.1.0 (con integer 0))");
+     Refused "REG-C84-R21-x10-thru-M-evaluate-deadarm.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it",
+     Refused "REG-C84-R21-x10-thru-M-evaluate-deadarm.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it");
+    (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
     ("R21-x11-thru-M-runtime-if", "REG-C84-R21-x11-thru-M-runtime-if", r21_source_x11_thru_M_runtime_if,
-     CompiledValue "(program 1.1.0 (con integer 0))",
-     CompiledValue "(program 1.1.0 (con integer 0))");
+     Refused "REG-C84-R21-x11-thru-M-runtime-if.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it",
+     Refused "REG-C84-R21-x11-thru-M-runtime-if.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it");
     ("R21-x12-thru-L-reread", "REG-C84-R21-x12-thru-L-reread", r21_source_x12_thru_L_reread,
      Refused "REG-C84-R21-x12-thru-L-reread.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it",
      Refused "REG-C84-R21-x12-thru-L-reread.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it");
+    (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
     ("R21-x13-thru-M-perform-X", "REG-C84-R21-x13-thru-M-perform-X", r21_source_x13_thru_M_perform_X,
-     CompiledValue "(program 1.1.0 (con integer 0))",
-     CompiledValue "(program 1.1.0 (con integer 0))");
+     Refused "REG-C84-R21-x13-thru-M-perform-X.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it",
+     Refused "REG-C84-R21-x13-thru-M-perform-X.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it");
     ("R21-y01-thru-before-lo-counter", "REG-C84-R21-y01-thru-before-lo-counter", r21_source_y01_thru_before_lo_counter,
      Refused "REG-C84-R21-y01-thru-before-lo-counter.cabol:16:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 18:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-y01-thru-before-lo-counter.cabol:16:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 18:28)? Names are case-sensitive.");
+    (* Controller ruling 2026-11-23 (lane 86 r20 Q1-a): GIGO read — lane 69's decided [BE-CPS-WF] refusal at the recorded read span, re-pinned from value 0. *)
     ("R21-y01-thru-before-lo-counter-X", "REG-C84-R21-y01-thru-before-lo-counter-X", r21_source_y01_thru_before_lo_counter_X,
-     CompiledValue "(program 1.1.0 (con integer 0))",
-     CompiledValue "(program 1.1.0 (con integer 0))");
+     Refused "REG-C84-R21-y01-thru-before-lo-counter-X.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it",
+     Refused "REG-C84-R21-y01-thru-before-lo-counter-X.cabol:16:24: error: [BE-CPS-WF] QQ is read where no declaration or loop counter reaches it");
     ("R21-y03-main-after-loop-M", "REG-C84-R21-y03-main-after-loop-M", r21_source_y03_main_after_loop_M,
      Refused "REG-C84-R21-y03-main-after-loop-M.cabol:16:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 13:28)? Names are case-sensitive.",
      Refused "REG-C84-R21-y03-main-after-loop-M.cabol:16:24: error: [CBL-84] QQ is not declared; did you mean qq (declared at 13:28)? Names are case-sensitive.");

@@ -9582,6 +9582,10 @@ source order and stashes their CPS bodies in `ctx.paragraph_bodies`.
 the call site — not via lambda application — so TLet shadows from
 ADD / MOVE flow forward through the sequence combinator.
 `perform_thru_test.cabol` exercises a 3-step accumulator.
+Non-recursive paragraphs keep this inline splice; paragraphs in a
+PERFORM cycle lower through shared call/return instead (lane 86
+r23), so the splice rule above no longer covers recursive
+paragraphs.
 
 ### GAP-N5: Qualified WS field access (Resolved)
 
@@ -9689,7 +9693,7 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 | GAP-M2: No V3 script purpose | Purpose-specific preambles |
 | GAP-M3: No PERFORM UNTIL | Fix combinator loops |
 | GAP-M4: No qualified fields | Field resolver |
-| GAP-M5: No ON SIZE ERROR | Scope terminators |
+| GAP-M5: No ON SIZE ERROR (closed 2026-11-13, lane 86: checked ADD/SUBTRACT/COMPUTE lowering, CBL-86; r24 2026-11-24: full picture-editing bounds, unresolvable-bound `[CBL-86]` refusals, `SEARCH`-in-`ON`-handler index threading; open B4/B5 shared-paragraph state and `ROUNDED` pending per ADDENDUM 14; r28 2026-11-25: B4/B5 closed on the probed shapes, `ROUNDED` ships (B2 float runs through `,`/`B`, B3 negative-divisor sign, B4 edited-scale digit positions only, B5 Midnight `TARGET019` refusal)) | Scope terminators |
 | GAP-M6: No EVALUATE ranges | THRU/THROUGH support |
 | GAP-M7: Validation not in pipeline | Post-parse integration |
 | GAP-M8: Dynamic CALL | Compile-time dispatch |
@@ -9794,3 +9798,110 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   `grep -n "TError _msg" src/uplc/codegen_textual.ml`;
   `grep -c "OTHER taken" OUT.uplc`;
   `pluc --timeout 60 OUT.uplc --arg '(con data ...)'`.
+
+## 2026-11-25 lane 86 r29 (ADDENDUM 17(1)): array-element MOVE keeps the raw store
+
+- **CLOSED lane 86 r33: `MOVE` into a subscripted array element now
+  aligns to the element picture.** `MOVE 949 TO WS-A (1)` with
+  `01 WS-A PIC 9PP OCCURS 2 TIMES` stores `900` (was raw `949`).
+  Evidence: `test/reg_CBL86_on_size_error.ml` cell
+  `f6-r11-n1-array-move-raw` re-pinned 949 -> 900; `DATA`,
+  alphanumeric and group destinations keep the historical store.
+  (Historical note: r29 kept the raw store pending scope; the scalar
+  `MOVE` path always aligned.)
+
+## 2026-11-28 lane 86 r33: TEST AFTER arm-counter write refused (interim containment)
+
+- **OPEN (lane-86 r8 B1 arm-counter class): a `WITH TEST AFTER
+  VARYING` body that writes its own counter through a checked
+  arithmetic arm mis-threads the counter in the arm exit pack.**
+  `PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 ADD 1
+  TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD` exits after the
+  first bodies with `(42, 1)` (10+ probes: the post-test wrapper
+  observes the pre-body counter, so an entry-true `UNTIL` exits
+  instead of diverging as COBOL does; entry-false `UNTIL`s behave
+  correctly, as do unchecked counter writes and checked writes
+  that do not read the counter). Lane 86 r33 refuses the shape
+  loudly with a located `[CBL-86]` diagnostic (never a silent
+  wrong value) and pins six `reg_CBL85_move_data_to_group`
+  refusal cells; zero tracked corpus sources use `TEST AFTER`.
+  The deep fix (thread the counter through the arm exit pack so
+  these loops diverge observably) stays on the lane-86 r8 B1
+  backlog. Probes preserved under
+  `T/l86-sizeerr/r33/probes/repin33/` (`handler_*.cabol`,
+  `compute_incr.cabol`, `count_once.cabol`, `arm_present.cabol`).
+
+## 2026-11-28 lane 86 r33: S2 provable take lapses on exact-intermediate division (lane-43 follow-up)
+
+- **OPEN (missed optimization, values unaffected): the lane-43 S2
+  provable sharing take no longer fires on the `SUM-OUTPUT-VALUE`
+  division probe.** ADDENDUM 18 routes division `COMPUTE`s through
+  the exact intermediate, changing the UPLC shape the take proves;
+  all rounds now refuse (`saving-below-margin`, `unbounded-path`)
+  and the probe keeps its unshared size (1265 flat bytes, was the
+  790-byte shrunk form). Evidence:
+  `test/reg_CBL43_uplc_sharing.ml` cell
+  `c43_exact_division_untaken`; the value is proved by the
+  `c43_accept` cells. Lane-43 follow-up: retune the take for
+  exact-intermediate shapes.
+
+## 2026-11-25 lane 86 r29: recursive ON SIZE ERROR PERFORM cycle refused (pre-existing)
+
+- **OPEN (pre-existing at r28, not 17(1)): `onsizeerror-recursive`
+  fails to compile.** `ADD 1 TO N ON SIZE ERROR PERFORM Q` inside the
+  self-recursive paragraph `P` refuses with the located
+  `PERFORM cycle (P -> P) through paragraph P cannot be pasted at this
+  PERFORM site` diagnostic: the cycle member's marker reaches the
+  pasted-splice fallback at the ON-body handler site (bare-`ADD` and
+  `MOVE`-handler variants of the same cycle compile). Bisected
+  2026-11-25: fails identically without the r29 integer-drift fix and on
+  the r28 baseline worktree (`/tmp/r28base`, same cell, same refusal),
+  so it predates ADDENDUM 17(1). The `test/reg_CBL86_recursive_perform`
+  assertion stays red as-is; no re-pin (the expected value 7 is
+  unchanged — the cell never compiles). Root-cause and fix belong to the
+  PERFORM/check-ADD interaction, out of r29 scope.
+
+## 2026-11-25 lane 86 r29: size_error_test golden sourcemap stale (pre-existing)
+
+- **OPEN (pre-existing, not 17(1)): `test-golden-sourcemaps` fails on
+  `size_error_test` (UPLC + map, single-line and pretty).** The source
+  is integer-only; r29 output is byte-identical to the r28 baseline
+  output (3035 bytes both, gate flags), while the checked-in golden
+  differs from both — the golden predates r28 and was never re-pinned.
+  Not re-pinned in r29 (no 17(1) value change; out of the required
+  CHECKS list, which covers golden-uplc and example-sourcemaps only).
+
+## 2026-11-26 lane 86 r31: ledger-impossible byte-length shapes accepted (DISCLOSED, not checked)
+
+- **DISCLOSED (by design, same class as ADDENDUM 13(7) /
+  DEBT-ABAS-SPENT-REF-SHAPE; no runtime check added).** CABOL's
+  preamble validators check the Data *kind* of fixed-layout byte
+  fields but not their exact length, so three ledger-impossible
+  shapes accept on every route (dev and release, default and -O1;
+  value-proven lane-86 r31 in
+  `T/l86-sizeerr/r31/audit/audit_preamble.tsv`): a 31-byte TxId in
+  the Spending TxOutRef (`spending-txid31` accepts), a 27-byte
+  minting currency symbol (`minting-27B` accepts), and by the same
+  kind-only check short credential hashes. The on-chain ledger can
+  never produce these shapes (TxId is always 32 bytes, currency
+  symbols and key/script hashes always 28), so no well-formed
+  transaction changes verdict; adding length checks would grow
+  every script's preamble for contexts that cannot occur. The
+  32-byte/28-byte authentic rows accept and the malformed-tag/arity
+  rows reject (exit 6), pinned by `make
+  test-cabol-purpose-evidence`.
+
+## 2026-11-26 lane 86 r32: reg_D9 f9 call-site source mappings fail (pre-existing r25-r31)
+
+- **OPEN (pre-existing, not r32): `reg_D9_perform_calls:22` (f9
+  call-site source mappings) fails at r31 eaf9da78a and HEAD
+  identically, passes at main 53da77f9c.** A forced-shared paragraph
+  with two PERFORM call sites maps every `__cabol_perf_*` span to the
+  enclosing paragraph header line (MAIN., line 25) instead of the two
+  call-site lines (26/27) and the callee line (34); main maps all
+  three. Value behavior is unaffected (26/27 pass; only the
+  sourcemap-fidelity cell fails). Cause sits in the r25-r31
+  shared-PERFORM join/span propagation, not in r32 (walk untouched
+  by r32; verified by CLI map comparison main-vs-HEAD on the
+  reconstructed f9 probe). Span-propagation redesign is out of scope
+  for r32; do not weaken the cell.

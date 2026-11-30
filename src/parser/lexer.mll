@@ -6,6 +6,17 @@ open Parser
 (** Exception for lexical errors *)
 exception LexError of string * position
 
+(** Render a decimal literal for diagnostics ([(15, 1)] is ["1.5"]).
+    A lexer-local copy of the [Ast_pp] pretty-printer (the parser
+    library does not depend on the pretty-printer). *)
+let decimal_literal_text_fallback v s =
+  let neg = v < 0 in
+  let mag = abs v in
+  let rec pow i acc = if i <= 0 then acc else pow (i - 1) (acc * 10) in
+  let p = pow s 1 in
+  Printf.sprintf "%s%d.%0*d" (if neg then "-" else "") (mag / p) s
+    (mag mod p)
+
 (** True once a real token has been emitted on the current source line.
     Consulted ONLY by the ['*'] rule: a ['*'] that is the first
     non-whitespace character on its line starts a full-line comment;
@@ -59,6 +70,7 @@ let prev_emitted_token : Parser.token option ref = ref None
 
 let is_value_producing_token = function
   | Some (Parser.IDENTIFIER _ | Parser.INTEGER_LITERAL _
+         | Parser.DECIMAL_LITERAL _
          | Parser.STRING_LITERAL _ | Parser.RPAREN
          | Parser.ZERO | Parser.ZEROS | Parser.ZEROES
          | Parser.SPACES | Parser.TRUE | Parser.FALSE
@@ -255,7 +267,8 @@ let note_token (tok : Parser.token) =
    (* Operands satisfy a pending requirement. A stale COMPUTE arm is
       cleared (only identifiers can be dests; anything else there is
       invalid code that refuses downstream either way). *)
-   | Parser.INTEGER_LITERAL _ | Parser.STRING_LITERAL _
+   | Parser.INTEGER_LITERAL _ | Parser.DECIMAL_LITERAL _
+   | Parser.STRING_LITERAL _
    | Parser.TRUE | Parser.FALSE | Parser.ZERO | Parser.ZEROS
    | Parser.ZEROES | Parser.SPACES | Parser.LOW_VALUES
    | Parser.LEVEL01 | Parser.LEVEL05 | Parser.LEVEL10 | Parser.LEVEL15
@@ -272,7 +285,8 @@ let note_token (tok : Parser.token) =
 (** True for tokens that end an operand: identifiers, literals, level
     numbers, figurative constants, picture strings, [_]. *)
 let ld_ends_operand = function
-  | Parser.IDENTIFIER _ | Parser.INTEGER_LITERAL _ | Parser.STRING_LITERAL _
+  | Parser.IDENTIFIER _ | Parser.INTEGER_LITERAL _
+  | Parser.DECIMAL_LITERAL _ | Parser.STRING_LITERAL _
   | Parser.TRUE | Parser.FALSE | Parser.ZERO | Parser.ZEROS
   | Parser.ZEROES | Parser.SPACES | Parser.LOW_VALUES
   | Parser.LEVEL01 | Parser.LEVEL05 | Parser.LEVEL10 | Parser.LEVEL15
@@ -383,6 +397,47 @@ let integer_literal_of_digits ?(negative = false) s pos =
         let v = int_of_string mag in
         if negative then -v else v
       end
+
+(** Lane 86 r29 (ADDENDUM 17(1)): decode a decimal literal [intpart.frac]
+    to its (scaled value, scale) pair: the value is
+    [intpart * 10^flen + frac] with [flen] the fraction digit count, so
+    [1.5] is [(15, 1)] and literals align on the decimal point. Only
+    the scaled magnitude is bounded (the same +/- (2^62-1) interim
+    range as integer literals); the scale itself is the written
+    fraction width. [_] separators are stripped from both runs. A
+    scaled magnitude beyond the bound is a located [LexError], never
+    an [int_of_string] [Failure]. *)
+let decimal_literal_of_digits ?(negative = false) intpart fracpart pos =
+  let frac_digits =
+    String.concat "" (String.split_on_char '_' fracpart)
+  in
+  let scale = String.length frac_digits in
+  let mag =
+    match normalize_int_digits (intpart ^ frac_digits) with
+    | "" -> "0"
+    | m -> m
+  in
+  let beyond =
+    String.length mag > String.length int_literal_bound
+    || (String.length mag = String.length int_literal_bound
+        && String.compare mag int_literal_bound > 0)
+  in
+  if beyond then
+    raise (LexError
+      (Printf.sprintf
+         "Decimal literal %s%s.%s is out of range: CABOL decimal \
+          literals must have a scaled value between \
+          -4611686018427387903 and 4611686018427387903 (+/- (2^62-1), \
+          the 63-bit integer path's bound); keep the literal inside \
+          this range, or carry the value as data (read it from a \
+          datum/redeemer operand)"
+         (if negative then "-" else "")
+         intpart fracpart,
+       pos))
+  else begin
+    let v = int_of_string mag in
+    (if negative then -v else v), scale
+  end
 
 }
 
@@ -499,6 +554,30 @@ rule raw_token = parse
      positional drift of subsequent token positions by len(digits)
      is accepted here, while [pic_clause]'s period push-back
      (DEF-C-07) rewinds both lex_curr_pos and pos_cnum. *)
+  (* Lane 86 r29 (ADDENDUM 17(1)): a signed decimal literal ([-1.5]).
+     The longest match wins over the integer rule below, so [-1.5]
+     lexes whole here while [-1] still falls to that rule. In
+     binary-subtraction context the digit run is pushed back exactly
+     like the integer rule does, so [X-1.5] stays [X MINUS 1.5]. *)
+  | '-' (integer '.' integer as d) {
+      match String.index_opt d '.' with
+      | Some i ->
+          let ip = String.sub d 0 i
+          and fp = String.sub d (i + 1) (String.length d - i - 1) in
+          if is_value_producing_token !prev_emitted_token then begin
+            let len = String.length d in
+            lexbuf.lex_curr_pos <- lexbuf.lex_curr_pos - len;
+            lexbuf.lex_curr_p <- {
+              lexbuf.lex_curr_p with
+              pos_cnum = lexbuf.lex_curr_p.pos_cnum - len
+            };
+            MINUS
+          end else
+            DECIMAL_LITERAL
+              (decimal_literal_of_digits ~negative:true ip fp
+                 lexbuf.lex_start_p)
+      | None -> MINUS
+    }
   | '-' (integer as i)? {
       match i with
       | None -> MINUS
@@ -549,6 +628,14 @@ rule raw_token = parse
   | '"'           { reset_string_buffer(); string_double lexbuf }
   | '\''          { reset_string_buffer(); string_single lexbuf }
   
+  (* Lane 86 r29 (ADDENDUM 17(1)): decimal literals ([1.5] is the
+     scaled value 15 at scale 1). Listed before the integer rule;
+     the longest match already prefers it, and a trailing statement
+     DOT never joins (it needs digits after the point). Picture
+     strings ([PIC 99.99]) lex in [pic_clause] mode, never here. *)
+  | (integer as ip) '.' (integer as fp) {
+      DECIMAL_LITERAL (decimal_literal_of_digits ip fp lexbuf.lex_start_p)
+    }
   (* Integer literals *)
   | integer as i  {
       (* CU-130: range-checked decode — a magnitude beyond
@@ -1197,6 +1284,8 @@ let string_of_token = function
   | Parser.IDENTIFIER s -> Printf.sprintf "IDENTIFIER(%s)" s
   | Parser.STRING_LITERAL s -> Printf.sprintf "STRING(%S)" s
   | Parser.INTEGER_LITERAL i -> Printf.sprintf "INTEGER(%d)" i
+  | Parser.DECIMAL_LITERAL (v, s) ->
+      Printf.sprintf "DECIMAL(%s)" (decimal_literal_text_fallback v s)
   | Parser.PICTURE_STRING s -> Printf.sprintf "PICTURE(%s)" s
   | Parser.EOF -> "EOF"
 }

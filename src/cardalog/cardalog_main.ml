@@ -353,8 +353,8 @@ let public_profile_preflight (profile : public_compile_profile) =
 
 let public_profile_install_rename () =
   match
-    Cabol_common.Debug_env.get_opt "CABOL_CARDALOG_PUBLIC_PROFILE_TESTING",
-    Cabol_common.Debug_env.get_opt "CABOL_CARDALOG_TEST_FAIL_RENAME_AT"
+    Cabol_common.Debug_env.getenv_opt "CABOL_CARDALOG_PUBLIC_PROFILE_TESTING",
+    Cabol_common.Debug_env.getenv_opt "CABOL_CARDALOG_TEST_FAIL_RENAME_AT"
   with
   | Some "1", Some raw -> (
       match int_of_string_opt raw with
@@ -435,8 +435,8 @@ let public_blueprint ~title ~source_map ~artifact compiled_code =
 
 let public_profile_validation_candidate artifact =
   match
-    Cabol_common.Debug_env.get_opt "CABOL_CARDALOG_PUBLIC_PROFILE_TESTING",
-    Cabol_common.Debug_env.get_opt "CABOL_CARDALOG_TEST_FAIL_VALIDATION"
+    Cabol_common.Debug_env.getenv_opt "CABOL_CARDALOG_PUBLIC_PROFILE_TESTING",
+    Cabol_common.Debug_env.getenv_opt "CABOL_CARDALOG_TEST_FAIL_VALIDATION"
   with
   | Some "1", Some "source-map" ->
       { artifact with Cardalog_tooling.source_map = "{}" }

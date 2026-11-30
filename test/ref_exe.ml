@@ -34,6 +34,7 @@ type pin =
   | Cbl41b_base3
   | Cbl41b_r4
   | Cbl42_l41
+  | Cbl44_main
   | Cbl59_main
   | Cbl62_matrix
   | Cbl62_table
@@ -98,6 +99,14 @@ let info_of_pin = function
      with MAINX (l41-a92a71e7d) as the L41 oracle". Commit a92a71e7d:
      "lane41: add B7/B8/B9 value cells in CBL41/CBL41b (r10 K5)". *)
   | Cbl42_l41 -> ("cbl42-l41", "CABOL_CBL42_L41", "3b46a4858")
+  (* reg_CBL44_perform_control.ml header (MAIN (CABOL_CBL44_MAIN,
+     lane-41 exe)): the pinned lane-41 compiler the suite MAIN legs
+     were recorded against, verified lane-86 r31 (all 106 non-red
+     MAIN legs pass with it; the sibling Cbl42_l41 pin is
+     src-identical to MAINX l41-a92a71e7d, the L41 oracle). Same
+     commit as Cbl42_l41, so it shares the reference-exes cache
+     directory. *)
+  | Cbl44_main -> ("cbl44-main", "CABOL_CBL44_MAIN", "3b46a4858")
   (* Lane-59 merge-base (test-hygiene/REVIEW.md:19);
      reg_ws_databind_flows.ml:653 ("verified by direct execution
      against main-859baa83d"). Commit: "merge AdaBasic wdrl:

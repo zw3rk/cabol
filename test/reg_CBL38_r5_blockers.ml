@@ -43,7 +43,8 @@ let head_exe =
 
 (** Base exe: the lane-36 final compiler at the pinned commit, via
     test/ref_exe.ml ($CABOL_L38_BASE override, else the `make
-    reference-exes` cache); a missing BASE FAILS. *)
+    reference-exes` cache); a missing BASE FAILS (never silently
+    passes). *)
 let base_exe = Ref_exe.resolve Ref_exe.L38_base
 
 type outcome =
@@ -60,25 +61,33 @@ let shell_quote s =
   Buffer.add_char buf '\'';
   Buffer.contents buf
 
-(** Byte-identity switch set: the lane-95 datum-none opt-out plus the
-    lane-60 round-3 set already used by reg_CBL38_r7_read_site (the
-    CBL62 totprec switch, the lane-57 D2 kind-probe drop, the lane-57
-    P4 roundtrip keep, and [--unchecked=payload-shape] for the lane-48
-    payload-shape gate). Only the HEAD side of the byte-identity leg
-    below compiles with the set; the BASE side, every refusal pin and
-    every hook leg stay unswitched, so the byte-exact BASE comparison
-    keeps its strength. *)
-let byte_identity_env =
-  "CABOL_DEBUG_DATUMNONE_DISABLE=1 CABOL_DEBUG_UPLC_DISABLE=totprec \
-   CABOL_DEBUG_D2_DISABLE=1 CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1 "
+(** Byte-identity switch set (controller decision, lane 60 round 3,
+    as in reg_CBL38_r7_read_site and reg_CBL62_operand_matrix): the
+    totprec switch ([CABOL_DEBUG_UPLC_DISABLE=totprec]),
+    [CABOL_DEBUG_D2_DISABLE=1] (lane 57 D2 kind-probe drops),
+    [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4 roundtrip
+    removals), the datum-none leg ([CABOL_DEBUG_DATUMNONE_DISABLE=1],
+    lane 95 r2 CBL62/CBL66-68 precedent: the TLet-unit dispatch for
+    spending ignorers), plus [--unchecked=payload-shape] (lane 48
+    payload-shape gate, passed as an argument). Every leg post-dates
+    the lane-36 BASE; the byte-identity leg pins blocker behavior,
+    not the preamble, so only the HEAD side of [assert_same_outcome]
+    compiles with the set. Refusal/hook legs always run on the
+    gate-on dispatch. Lane 86 r31: with the full set every
+    byte-identity cell below is byte-identical to BASE (verified per
+    cell); the HEAD rc is additionally pinned with all checks on
+    (no switches can mask a HEAD-only refusal). *)
+let head_sw_env =
+  [
+    "CABOL_DEBUG_UPLC_DISABLE=totprec";
+    "CABOL_DEBUG_D2_DISABLE=1";
+    "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
+    "CABOL_DEBUG_DATUMNONE_DISABLE=1";
+  ]
 
-(** Lane 95 r3 B1: the datum-none dispatch for spending ignorers
-    (TLet-unit shape) changes HEAD bytes vs BASE. The byte-identity leg
-    below pins blocker behavior, not the preamble, so the HEAD side
-    compiles with the byte-identity switch set above (pre-95 bytes;
-    lane 95 r2 CBL62/CBL66-68 precedent). Refusal/hook legs always run
-    on the gate-on dispatch. *)
-let compile ?(no_datumnone = false) exe src opt =
+let head_sw_args = [ "--unchecked=payload-shape" ]
+
+let compile ?(extra_env = []) ?(extra_args = []) exe src opt =
   let dir = Filename.get_temp_dir_name () in
   let cabol = Filename.temp_file ~temp_dir:dir "r5cell" ".cabol" in
   let uplc = Filename.temp_file ~temp_dir:dir "r5cell" ".uplc" in
@@ -86,13 +95,24 @@ let compile ?(no_datumnone = false) exe src opt =
   output_string oc src;
   close_out oc;
   let hook = Sys.getenv_opt "CABOL_DEBUG_OPERAND_KIND" in
+  let env_prefix =
+    match extra_env with
+    | [] -> ""
+    | assigns ->
+        "env " ^ String.concat " " (List.map shell_quote assigns) ^ " "
+  in
+  let arg_suffix =
+    match extra_args with
+    | [] -> ""
+    | args -> " " ^ String.concat " " (List.map shell_quote args)
+  in
   let cmd =
     Printf.sprintf "%sCABOL_DEBUG_OPERAND_KIND=%s %s compile %s -o %s%s%s"
-      (if no_datumnone then byte_identity_env else "")
+      env_prefix
       (match hook with None -> "" | Some h -> shell_quote h)
       (shell_quote exe) (shell_quote cabol) (shell_quote uplc)
       (if opt = "1" then " -O 1" else "")
-      (if no_datumnone then " --unchecked=payload-shape" else "")
+      arg_suffix
   in
   let ic = Unix.open_process_in (cmd ^ " 2>&1") in
   let buf = Buffer.create 256 in
@@ -135,8 +155,23 @@ let assert_head_refuses ~rule ~src ~opt ~code ~message =
         (starts_with code first
         && List.for_all (fun part -> starts_with part err) parts)
 
+(** HEAD and BASE agree: same UPLC bytes on success, same refusal
+    otherwise. Lane 86 r31: the HEAD rc is pinned with all checks on
+    (plain compile), while the byte leg runs on the switch set above
+    (the decided preamble/optimization changes post-date BASE, so a
+    switch-free byte comparison cannot hold). *)
 let assert_same_outcome ~rule ~src ~opt =
-  match (compile ~no_datumnone:true head_exe src opt, compile base_exe src opt) with
+  (match compile head_exe src opt with
+  | Compiled _ -> ()
+  | Failed (rc, err) ->
+      assert_failure
+        (rule ^ ": HEAD rc (all checks on) must be 0, got "
+       ^ string_of_int rc ^ ": " ^ err));
+  match
+    ( compile head_exe src opt ~extra_env:head_sw_env
+        ~extra_args:head_sw_args,
+      compile base_exe src opt )
+  with
   | Compiled head_uplc, Compiled base_uplc ->
       let read_all path =
         let ic = open_in_bin path in

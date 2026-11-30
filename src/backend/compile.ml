@@ -42,7 +42,7 @@ let reset_per_call_state () =
     [cont-stats stage ...] line with the term size. Normal builds
     (flag unset) only pay one environment lookup per call. *)
 let cont_stats_enabled () =
-  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CONT_STATS"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 let note_cps_stage name level (prog : Cps_ast.program) =
   if cont_stats_enabled () then
@@ -390,7 +390,7 @@ let outcome_ok ~(artifacts : Backend_artifacts.t)
     (bisection against [CABOL_DEBUG_NO_SWEEP=1], which yields the
     unswept pipeline). Normal builds are unaffected. *)
 let gate_disabled_by_env () =
-  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_NO_GATE"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1"
 
 (** Lane-42 R8 forced swept-pipeline failure (S3 test hook): with
     [CABOL_DEBUG_SWEEP_FAIL=1] the unsuppressed (swept) pipeline
@@ -398,11 +398,11 @@ let gate_disabled_by_env () =
     Suppressed (plain) runs are unaffected, so cells can force the
     swept path to fail and check the gate still emits the plain
     pipeline's result. Default-off; normal builds are unaffected. *)
-let sweep_fail_mode () = Cabol_common.Debug_env.get_opt "CABOL_DEBUG_SWEEP_FAIL"
+let sweep_fail_mode () = Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SWEEP_FAIL"
 
 let sweep_suppressed_here () =
   !Transform_perform.sweep_suppressed_by_flag
-  || Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_NO_SWEEP"
+  || Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
 
 let forced_sweep_refusal language_id : compile_outcome =
   outcome_error

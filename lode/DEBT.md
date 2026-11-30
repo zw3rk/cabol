@@ -420,15 +420,14 @@ successive FOLD-SPARSE levels with `CONTINUE`):
 Each restored level multiplies time/size ~5–12x. Parse is 0.16 s;
 the backend (UPLC opt/emit) is never reached.
 
-Not fixed: avoiding the blowup means compiling PERFORM to calls
-instead of inline expansion, but paragraph bodies mutate WS state
-threaded via TLet shadowing — the code notes UPLC lambdas would
-have to return every mutated variable, which is not threaded
-today. That is a paragraph-compilation redesign (with CPS
-cont-binding-invariant impact), not a local fix. Mitigation: the
-`compile-examples` target carries a per-file timeout
-(`COMPILE_EXAMPLES_TIMEOUT_SECONDS`, default 300) so the hang
-reports as a named failure instead of blocking `make test`.
+Superseded for cycles (lane 86 r23): paragraphs in a PERFORM cycle
+now compile to shared call/return through one fixpoint per cycle
+(WORKING-STORAGE threaded as state, depth bounded by the on-chain
+budget), so cyclic expansion no longer hangs or refuses unlocated.
+Mitigation history: the `compile-examples` target carries a
+per-file timeout (`COMPILE_EXAMPLES_TIMEOUT_SECONDS`, default 300)
+so a hang reports as a named failure instead of blocking `make
+test`.
 
 Fixed 2026-10-18: hybrid PERFORM (user decision 2026-10-18; branch
 `family/perform-calls`, commits `5aee02115`, `3d8257d0f`,
@@ -462,7 +461,9 @@ Functions are defined once, callees before callers, keeping the CPS
 continuation-binding invariant. Test-only override
 `CABOL_DEBUG_PERFORM_CALL_BUDGET=<n>` replaces S (`n=0`: every
 paragraph reached from >= 2 sites becomes a function); default-off,
-default output unchanged.
+default output unchanged. The budget S governs non-cyclic sharing
+only: paragraphs in a PERFORM cycle always take the shared
+call/return path regardless of S (lane 86 r23).
 
 CU-229 now compiles: `-O 1` transform 0.9 s, ~7.5 s CPU, 5.2 MB;
 `-O 3` transform 0.7 s, uplc-opt 13.7 s, 3.4 MB; both pass
@@ -475,7 +476,7 @@ Still pasted, by design: single-site paragraphs (a call would add
 overhead with no sharing); multi-site paragraphs at or under S
 (output must stay byte-identical); bodies that cannot be functions —
 non-terminal-VUnit exits (DEF-B-01 loop-application/THalt forms),
-transitive cycles, mixed-case parameter collisions, and single
+mixed-case parameter collisions, and single
 statements whose pasted expansion exceeds one body chunk for a
 paragraph that cannot become a function — each reported with a
 `cabol-perform-punt` stderr line only behind
@@ -2118,6 +2119,298 @@ The compiler prints nothing. Fix direction: a compiler warning at the
 dropped handler, located at the clause, or an enforced PIC range when the
 handler is present (that would be a language change; ask first). Related:
 GAP-M5 in `lode/GAPS.md`.
+
+Closed 2026-11-13 by lane family/cabol-size-error-20261113 (commits
+1848a107a lowering, 174fd8334 per-field stores + paragraph writes,
+431962085 r1 cells): ON SIZE ERROR follows COBOL (user decision
+2026-11-13) — CBL-86 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`
+and USAGE.md. A checked ADD/SUBTRACT/COMPUTE evaluates once, checks
+the result against each receiving field's PIC (integer digits; an
+unsigned PIC rejects a negative result), stores iff it fits and runs
+NOT ON SIZE ERROR, else leaves the receiver unchanged and runs ON
+SIZE ERROR; DIVIDE by zero with the clause is a size error
+(STMT002 skipped), without it today's fault/refusal. Statements
+without the clause are byte-identical to main (36/36 probe outputs
+across default/-O1/-O0). Regression:
+test/reg_CBL86_on_size_error.ml (45 value cells with real pluc at
+O3/O1/O0, default and zero call budgets, incl. an over-budget shared
+paragraph, plus malformed twins).
+
+Note 2026-11-13 (lane 86 r3, review r2 F2): the checked semantics
+apply per statement — only when THAT statement carries ON SIZE ERROR
+or NOT ON SIZE ERROR. A NOT-only statement on overflow skips the NOT
+body and stores the truncated value (low-order digits; unsigned
+wraps modulo 10^digits). A statement with no phrase keeps the
+historical unbounded behaviour (no truncation), also inside a
+handler body and in a program that carries the clause elsewhere;
+bare statements do not truncate.
+
+Note 2026-11-15 (lane 86 r6, review r5 B1/B2): two corrections to the
+note above. (a) A NOT-only overflow of a NEGATIVE result into an
+unsigned picture stores the low-order digits of its ABSOLUTE value
+per the COBOL MOVE rules (`SUBTRACT 1 FROM N`, `N = 0`, into `PIC
+9` stores `1`, not `9`); the signed branch was already right. (b)
+Handler-body writes inside loops are loop-carried values like any
+other write (review r2 F3), not iteration-local. (c) A with-clause
+division nested inside inline loops lowers whenever every arm
+representation stays native (constant, literal, zero and runtime
+divisors; live zero divisors run the ON body as at depth 0/1) and is
+refused with a located `[CBL-86]` diagnostic only when its arms
+disagree on a name that held `Data` (or a bytestring) just before
+the loop. Regression: test/reg_CBL86_on_size_error.ml (52 tests).
+
+Note 2026-11-17 (lane 86 r8, review r6 B2/N1/N3): the note above
+is superseded. (a) Trailing-`P` pictures now store scaled values
+(`0 - 7` into `PIC 9PP` stores `0`; capacity `(10^d - 1) * 10^tp`;
+regression cell f6-n3-trailing-p-neg). (c) The gate is removed:
+takes whose arms disagreed through a pre-loop `Data` fact lower
+via entry-resolved arm ends (regression cells
+f6-loop-nested-div0, f6-loop-nested-div-nonzero-data,
+f6-b2-takeless-data-recv); the `[CBL-86]` backstop stays only for
+live-arm disagreements no sweep shape reaches. Regression:
+test/reg_CBL86_on_size_error.ml (60 tests).
+
+Note 2026-11-17 (lane 86 r9, lane-69 review r15 NEW-ITEM, closed):
+the default (pasted) route lost writes made in a PERFORMed paragraph
+that precede a post-test (TEST AFTER) loop or an EXIT PERFORM CYCLE
+— the caller rest fell back outside the loop's accumulator scope
+(`m1-postuntil-dead` gave 0 for 2, `m1-postvary-dead` 0 for 2,
+`n2-in-post-until` 0 for 1, `m2-times-cycle` 2 for 1; pre-existing
+on main, no lane involvement). Three splice walls in
+`src/cps/transform_perform.ml` are now descended under the loop's
+own push decision (two-self body joins over the post-test checks;
+kernel tails that are nested loop applications, with enclosing-self
+awareness so outer recursions are never force-wrapped;
+transfer-tailed branches absorbed instead of wrapped past the jump,
+which ran on unwind with stale binders); gate-false paths are
+byte-identical. The shared route crashed unlocated (`[BE-CPS-WF]
+Free variable: I`) for an undeclared VARYING counter no caller
+writes: a call site that binds no parameter now keeps the pasted
+expansion instead of building a call around a free variable.
+Default == shared == COBOL on all four shapes and a 41-probe
+matrix (writes before/inside/after TEST AFTER UNTIL, TEST AFTER
+VARYING, n TIMES, inline/out-of-line PERFORM, EXIT PERFORM, EXIT
+PERFORM CYCLE, nested; dead and live IF arms; 1 and many
+iterations; default/b0/-O1/-O0). Regression:
+test/reg_CBL86b_pasted_loop_writes.ml (45 cells).
+
+Reopened 2026-11-17 (lane 86 r11, review r9 B1): the 41-probe
+matrix did not cover a loop body ending in `ADD` then an
+unconditional `EXIT PERFORM CYCLE` — the default route still lost
+the loop writes and the write after the loop there (72 wrong
+cells per route; `ends_in_jump` did not see a jump after an
+`ADD`). Fixed in `src/cps/transform_perform.ml` (`ends_in_jump`
+now recognises a jump after any statements); re-closed with the
+B1 regression cells (lane-69 m2 program plus `ADD 1 TO K` gives
+COBOL 1 on default/`-O1`/`-O0`).
+
+Note 2026-11-17 (lane 86 r9, review r8 B1/B2/B3, closed): B1 — a
+statement after a checked take inside an inner TEST AFTER body,
+under an outer UNTIL/TIMES/VARYING/counter-TEST-AFTER loop, spun
+(the inner until-exit fell back to the bare arm flag when both
+export packs declined, dropping the arm values while the outer
+recursed with stale accumulators). Fixed in
+`src/cps/transform_perform.ml` (VARYING + UNTIL lowerings): with no
+capturing outer loop the bare flag has no consumer, so the exit
+keeps the default and the enclosing splice threads the outer
+continuation through it exactly like the take-last shape; the
+record still re-exports upward. All 20 review-r8 spinning cells
+now give the COBOL values (e.g. t_u1is_take_s 2001000); nothing
+else changed value. Regression: 44-cell B1 extension matrix
+(T/l86-sizeerr/r9/b1ext/, all COBOL, all routes) plus new
+f6-b1-* cells in test/reg_CBL86_on_size_error.ml. B2 (IF in a
+handler body yielding `unit ()`) was already fixed by the NEW-ITEM
+commit (same splice family); pinned by new f6-b2-* cells
+(300070). B3 — P-scaling: capacity is now 10^digits - 1
+(high-order loss only; the old (10^d - 1) * 10^tp band wrongly ran
+ON for 901..999 into PIC 9PP), and arithmetic stores
+(ADD/SUBTRACT/COMPUTE, checked and bare) scale via
+`lane86_fit_store` (7 into 9PP stores 0; 1234 bare into 9PP stores
+2000; leading-P truncates to 0). `MOVE` stores keep the historical raw store (e.g. bare `MOVE 1234`
+into `PIC 9PP` stores 12340 = BASE; COBOL decimal alignment stores
+200), and so does `MOVE` into an array element — open gap, no
+tracked source affected. Checked arithmetic into an array element
+scales like the scalar case instead (checked `ADD 949` into `PIC
+9PP` stores `900`; verified lane 86 r11). The r8
+`(10^d - 1) * 10^tp` capacity note above is superseded.
+Regression: new f6-b3-* cells; the reviewer's 100-cell p_* family
+gives the COBOL EXPECT.tsv values on all four routes.
+Boundary (pre-existing r3, not a regression): a take with a
+trailing statement nested two loops deep (triple nest) keeps the
+located `[CBL-86] cannot lower a SIZE ERROR take nested inside two
+loops` refusal (three-deep propagation is not implemented); BASE
+lowers the fit case to the COBOL value (verified lane 86 r11:
+tri_c4f23498/tri_6751c116 give 200010000 on all four routes), HEAD
+refuses located.
+
+Note 2026-11-18 (lane 86 r12, review r11 B1/B2): two corrections to
+the boundary above. (a) An ordinary double nest — a checked take
+with a trailing statement inside `PERFORM n TIMES` directly inside
+one other inline loop (`TEST AFTER`, `UNTIL`, or `VARYING`) — now
+lowers to the COBOL value on every route (verified r12: the 12
+review-r11 `dn2` programs plus neighbours give 200020000 fit /
+30020700 ovf; the `TIMES` exit drops its own top-level take-split
+records and threads the joined values outward). The old
+double-nest `CBL-86` refusal is gone. (b) The sentence "take-last
+triple nests lower fine" was untrue: `PERFORM 1 TIMES` over two
+`TEST AFTER` loops, take-only and take-plus-trailing alike
+(`t2_t1_ta_ta_fit/ovf_none/adds`, `tri_68d16dc5`, `tri_bfee06f4`),
+compiled to a silent wrong value (30000000, every effect lost) on
+every route, BASE identical — 24 both-wrong cells. Those shapes now
+refuse located `[CBL-86] ... under a single-nested-loop exit with
+an empty uncaptured rest ...` (the nested exit's take-split tuple
+is computed and dropped, so no consumer exists for it). No silent
+wrong value remains in the `tri`/`tri2`/`dn`/`dn2` matrices on any
+route. A take sitting directly in a `TIMES` body inside one other
+loop keeps lowering (the `TIMES` exit drops its own top-level
+take-split records and threads the joined values outward); three
+deep it lowers except under two enclosing `TEST AFTER` loops whose
+bodies are each a single nested loop (`TEST AFTER` over `TEST
+AFTER` over `TIMES`, and the `TEST AFTER` over counted-`TEST AFTER`
+over `TIMES` twin), which refuses located `[CBL-86] ... under a
+single-nested-loop exit ...` on every route (verified r12: 9
+programs, 36 cells, e.g. `ta_ta_t1_adds_rn_fit.cabol:22:12`; the
+base compiler computes 3000000000 there, losing every effect) —
+while the same take three deep under a counted-`TEST AFTER` outer
+(`tac_ta_t1_adds_rn_fit`) lowers to the COBOL value 20002000000.
+The r10 THRU item stays open.
+
+Note (review r12 N3, not a lane defect): the base compiler has its
+own effect-loss defects on these nests with no size-error
+involvement — under `TEST AFTER` over `TEST AFTER` nests with a
+single-loop body it loses every effect of the inner body
+(3000000000 on all take variants, fit and ovf alike), and an `IF`
+after a checked statement in an inner `TEST AFTER` loop faults or
+loses effects there too. HEAD gives the COBOL value on the double
+nests and refuses located on the triple nests.
+
+Note 2026-11-24 (lane 86 r24, review r22 B1/B2/B3, closed): the
+size bound now follows the full COBOL picture-editing rules —
+sign from `S`, `-`/`+` (including floating `---`/`+++`), and
+`CR`/`DB`; floating `$$$`/`---`/`+++` strings count their
+positions minus one as digit positions; `Z` and `*` are digit
+positions; `B`, `0`, `/` and `,` are insertion characters; the
+`.` editing character (or `V`) ends the integer part — so `-999`
+receiving `-5` stores `-5` and runs `NOT` (was: ran `ON`),
+`$$$9` holds three digits, `ZZ9.99` has three integer digits, and
+pictures with no `9` (`ZZZ`, `***`) get the check. The digit rule
+is shared with the numeric-storage classifier, so `ZZZ`/`***`
+fields bind integer zero instead of an empty bytestring. A
+checked statement whose receiver has no derivable bound (`USAGE
+DATA`, group, undeclared, non-numeric picture) is refused with a
+located `[CBL-86]` error naming the receiver and its declared
+shape; a zero divisor with no `PIC`-bounded receiver keeps the
+guards-only plan. A `SEARCH` in an `ON SIZE ERROR` handler inside
+an inline loop now threads its stepped index out of the loop
+(review r22 B3: `s62a`/`s62d` give COBOL 27). After this round no
+code path ignores the `ON SIZE ERROR` body: the historical
+lowering fails loudly if ever reached with an `ON` body. Review
+r22 B4/B5 closed lane 86 r28 on the probed shapes:
+performed-paragraph writes thread through loop-exit joins to the
+COBOL value, and a shared body with no threadable completion
+point is refused with a located `[CBL-86] unsupported shape`
+diagnostic naming the paragraph; the remaining boundary is the
+over-budget shared-paragraph-with-loop-in-arm `(con unit ())`
+shape. `ROUNDED` ships per ADDENDUM 14 (per-receiver phrase;
+negative divisors keep the sign; edited receivers round at digit
+positions only; refused under Midnight with located `TARGET019`).
+Regression:
+test/reg_CBL86_on_size_error.ml (136 tests).
+
+### DEBT-CABOL-SIZEERROR-DATA-ARITH-LOOPS: checked arithmetic over Data-holding scalars inside loops; preserved-Data universality
+
+Seen 2026-11-15 (lane 86 r6, review r5 N1/N2): a checked
+ADD/SUBTRACT whose scalar PIC receiver or operand currently holds
+`Data` unwraps only in straight-line code — inside any inline loop
+it faults at run time (`Type mismatch`) exactly as the base
+compiler does — and a receiver preserved on overflow keeps its
+`Data` representation, readable only where a `Data`-holding scalar
+was readable before (a later bare read faults on both). Disclosed
+in USAGE.md (CBL-86 boundaries). Fix direction: thread the F7
+scalar unwrap through the loop-body lowering and the takeless
+export pack (the pack refines `Unknown` with the pre-loop fact even
+on arms that stored a native over it — see the r6 B1 gate), or make
+the preserved representation universally readable. The assertions
+stay: no new accept may turn a `Type mismatch` into a silent wrong
+value.
+
+Seen 2026-11-17 (lane 86 r8, review r6 N5): a `REDEFINES` alias of
+a `Data`-holding scalar as a checked receiver faults `Type
+mismatch: Expected integer constant` identically on the base
+compiler and HEAD (straight-line, single loop, nested with and
+without division), except `d_redefines_recv_zero` where the base
+faults and HEAD returns `data (I 7)` — no base-success →
+HEAD-fault in the family. The r8 takeless entry-resolution does not
+cover it (alias spellings miss the entry fact). Fix direction:
+align the check with the splice-write key normalisation (the old
+residue (b) above), only with a probe that faults today and a
+base-compiler oracle.
+
+### DEBT-CABOL-ROUNDED-DIAGNOSTIC: silent second receiver for the ROUNDED word
+
+Seen 2026-11-15 (lane 86 r6, review r5 N5): `COMPUTE N ROUNDED =
+10 ...` compiles on base and head alike, silently treating the
+undeclared `ROUNDED` as a second receiver. Disclosed in USAGE.md
+(CBL-86) and the CBL-86 register entry. Fix direction: refuse the
+reserved word `ROUNDED` in receiver position with a located
+diagnostic naming the cause (a field actually named `ROUNDED`
+would need an escape hatch; ask first, since a refusal where the
+base compiler accepts is a public-contract change). Pre-existing,
+outside lane 86.
+
+Resolved 2026-11-24 (lane 86 r25, ADDENDUM 14(1)): `ROUNDED` is a
+per-receiver phrase on `COMPUTE`/`ADD`/`SUBTRACT` (round half away
+from zero at the receiver scale, exact intermediate, size check on
+the rounded value) and a reserved word everywhere else — a field
+named `ROUNDED`, a bare `COMPUTE ROUNDED = ...`, a doubled phrase, or
+`ADD 1 TO ROUNDED` is a located `[CBL-86]` refusal. Regression:
+test/reg_CBL86_rounded.ml (58 cells with real pluc at O3/O1/O0,
+default and zero call budgets) plus the rounded-word-is-phrase cell in
+test/reg_CBL86_on_size_error.ml (106 tests).
+
+### DEBT-CABOL-PARA-AFTER-ORACLE: no-clause oracle gap behind six CBL85 re-pins
+
+Seen 2026-11-15 (lane 86 r6, review r5 N7): the six re-pinned CBL85
+probes of the `*_para_after_*` / `*_extra_para1_after_*` shape
+cannot be confirmed by a no-clause oracle (the oracle program
+returns `bytestring #` on base and head, byte-identical — a
+pre-existing lost write: `MOVE MV TO RES` after nested TEST AFTER
+loops in a performed paragraph). Their pins (integer 42 / integer
+7 / `data (I 42)`) are hand-derived COBOL values under the existing
+MOVE conventions. Fix direction: a lane-76 follow-up for the lost
+no-clause write; then re-confirm these six pins against the fixed
+oracle.
+
+### DEBT-CABOL-NESTED-DIV-BOUNDARIES: residual edges of the nested divisor-take gate
+
+Seen 2026-11-15 (lane 86 r6, review r5 B1): the r6 gate refuses a
+nested divisor take only when its arms disagree on a name whose
+pre-loop representation (innermost enclosing `UNTIL`/`VARYING`
+loop) is `Data`/`Bytes`. Residue, each without a probe: (a) a
+`TIMES`/`MAP` loop pushes no arm sink, so a take inside one sees
+the outer sinked loop's entry — a stale-Data over-refusal is
+possible where the base compiler succeeds; (b) a name whose arm
+and entry keys use different spellings (REDEFINES bases) can miss
+the entry check and fault as before; (c) a provably-dead `Data`
+arm (e.g. a never-zero variable divisor over a `Data` holder) is
+refused although the base compiler succeeds. Fix direction: push
+entries for all loop forms, align the check with the splice-write
+key normalisation, or prove dead arms — each only with a probe
+that faults today and a base-compiler oracle.
+
+Resolved 2026-11-17 (lane 86 r8, review r6 B2/N1): the r6 gate is
+gone. The root fix resolves every takeless arm end through the
+entry-refined body end (an arm that stores a native no longer
+inherits the pre-loop `Data` fact; untouched names agree), and the
+zero/overflow pack serves the zero path exactly when the resolved
+ends agree. Residue (a) and (c) are moot — there is no gate left
+to over-refuse: a never-zero variable divisor over a `Data` holder
+lowers to the base value (`data (I 7)`, reg cell
+f6-loop-nested-div-nonzero-data), and multi-form nests lower across
+the 150-cell B1 matrix. The located `[CBL-86]` backstop stays for
+live-arm disagreements no sweep shape reaches. Residue (b)
+(REDEFINES aliases) stands as its own item below.
 
 ### DEBT-ADABASIC-INSTALLED-API-COLOR: installed-API tests fail when the OCaml compiler colors its messages
 
@@ -4325,22 +4618,100 @@ and `pv3_undecl_after_exact.*`. For reads the flow does not carry
 DEBT-NAMECASE-R20-EXACT-LOCATED-FREEVAR: exact spellings lower as on
 main, and main crashes are reported located. Do not change here.
 
-### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a MAIN write refuses on the shared route (open)
+### DEBT-NAMECASE-R15-SHARED-UNREACHED: exact counter read without a reaching write refuses on the shared route (open, narrowed lane 86 r15, execution-order lane 86 r19)
 
-An exact-spelled undeclared `VARYING` counter read in a performed
-paragraph refuses located at budget-0 when no `MAIN` write provides
-the name (lane 69 r20: `QQ is read where no declaration or loop
-counter reaches it`, the located form of the `BE-CPS-WF` free
-variable main dies with — same verdict class, better diagnostic),
-while the default route compiles it with value 1. An exact spelling
-is never refused by the name checker and never framed as a
-misspelling of itself — but the program should compile on both
-routes. Binding it needs codegen threading of the implicit counter
-into the shared function (parameters/results), which this round
-does not attempt. Probes:
-`T/namecase/review-r14/probes/b2x-plain-read.cbl`,
-`b2-search-all-exact.cbl` (MAIN variant compiles),
+Lane 86 r15 narrowed the shared-route keep (`keep_bound_unreached`,
+`src/cps/transform_perform.ml`) to fire only where the merged tree
+would otherwise give a wrong value, crash, or an unlocated error.
+Lane 86 r19 states the rule that ships (code comment above
+`keep_bound_unreached` is normative): rule (1) a loop-counter read
+outside its own loop statement that execution cannot carry the
+post-loop binding to — reached means reachable through the performs
+graph from the loop statement onwards (statements after the loop in
+its paragraph, later paragraphs of a called THRU range containing the
+loop paragraph, paragraphs PERFORMed from MAIN or any performer after
+the range call, and their callees), minus the loop paragraph's own
+callees. Source order is never consulted: a reader paragraph
+textually before the loop paragraph is reached when execution carries
+the exit binding to it (cells `r19-x20*`, `r19-x06c`, `r19-x06d` in
+`test/reg_CBL86b_pasted_loop_writes.ml`). A use preceding the loop in
+its own paragraph (lane-69 c17/c26/c62), or in a paragraph the loop
+paragraph performs (rk22/rv04, the R15 take r15b2/n3-*/rk05), still
+refuses. Rule (2) a paste-bound name a nested performed paragraph
+writes and reads itself — nested means performed by a single PERFORM
+from a performed paragraph (subroutine re-entry, cells `r19-x08c`,
+`r19-x08e` keep the decided refusal); range membership is fall-through,
+not nesting, so a loop paragraph performed only by a THRU range
+(`r19-x06c/x06d`) is not nested (outside uses match the candidate's
+exact spelling; the span is lane 69's recorded read span). The r19
+safety net (`res_tail` bare-marker splice in
+`resolve_function_markers`): a shared splice whose paste ends with no
+continuation for the caller rest (loop-ending paste, no terminal
+unit, no return continuation, no nested marker) refuses located
+`[CBL-84] <name> is read in the shared-route splice of paragraph
+<para> ...` at the read (cells `r19-x27*`, `r19-x27c/d/e/f/g/i`)
+instead of emitting the rest as a unit stub. Programs whose value
+reaches now compile on both routes:
+`b2-search-all-exact.cbl` compiles on default and budget-0 alike, and
+the 40 review-r14 N1 cells give their PRE/COBOL value at b0. What
+still refuses at budget-0 is the genuinely unreached plus the decided
+rule-2 class plus the netted splices: `b2x-plain-read.cbl` keeps the
+located refusal (`16:49 [BE-CPS-WF] QQ is read where no declaration
+or loop counter reaches it`, lane 69 r20 wording) while the default
+route compiles it. Binding that remainder needs codegen threading of
+the implicit counter into the shared function
+(parameters/results), which this round does not attempt.
+Probes: `T/namecase/review-r14/probes/b2x-plain-read.cbl` (b0 refuses,
+default compiles), `b2-search-all-exact.cbl` (both routes compile),
 `b2-search-var-r12-qq.cbl` (mixed case refuses as intended).
+
+Lane 86 r21 (review r19 B2) makes the safety net structural
+(`splice_covers`, `src/cps/transform_perform.ml`; the r19
+`has_transfer` existence test is deleted): a splice is exempt only if
+every completion path of the pasted body carries the caller-rest hole
+(a placed hole at every continuation-reachable terminal unit, a rebound
+shared return continuation, a nested marker on every path, or a path
+that provably never falls through); EXIT PERFORM / EXIT PERFORM CYCLE
+transfers fall through to the join and never exempt by themselves; a
+`TLetCont` needs every path through both sides. What ships: the nine
+B2 pastes refuse located on the shared route at b0 and b0O1 with the
+existing wording (`[CBL-84] K is read in the shared-route splice of
+paragraph S, whose body ends with no continuation for the rest of the
+program; the shared route cannot thread the caller rest past it.`,
+exact cells `r21-b2-*` in
+`test/reg_CBL86b_pasted_loop_writes.ml`): z02 21:52, z30 25:52, z31
+21:52, z32 21:52, n10 22:31 (b0/b0O1 were `(con unit ())`), z04 21:15,
+z13 22:17, z33 21:15, n14 21:15 (b0 was `(con unit ())`; b0O1 was lane
+69's located `[BE-CPS-WF]` J-read refusal at 22:48/23:48/24:48).
+def/O1/O0 keep the COBOL value on all nine (1313/11231123/12311231/
+1312313123/1313/123123/123123/123123/123123). Recorded, no code change
+(controller rulings on review r19 nonblocking items): N1 — the wider
+x27-like class refuses located `[CBL-84]` at b0/b0O1 where main gives
+the value, accepted under the r19 x27 ruling (a located refusal on the
+debug budget route, never a wrong value): z05, z06, z07, z10, z11, z17,
+z18, z20, n06 (def values 12371237/71237123/111111/123123/123123/
+123123123123/3333/12331233/12371237) and s15, s16, s18 (def values
+33/33/333). N2 — y02, y02b, y02c, y15, z19 stay in the decided rule-2
+class (located `[BE-CPS-WF]` refusal, unchanged since r17); the y02b
+(21:35) / z19 (19:52) span difference (read span instead of loop
+header) is recorded, not fixed.
+
+### DEBT-NAMECASE-R15-TAKE-TEXT-PREEMPTION: r11 take guard's [CBL-84] text pre-empts lane 69's [BE-CPS-WF] text on loop-take refusals (open, diagnostics tier, recorded lane 86 r19 for review r15 N4)
+
+On 8 decision cells (`q1_c7_i{TAU,TAV}{1,3}_{cyc,pcyc}`) and the
+review-r15 probes rk03/rk04/rk14/rk17/rv03, the shared route refuses
+with the unchanged r11 take guard (`13:12: [CBL-84] QQ does not reach
+this shared-route loop take; ...`, naming the loop-take accumulator
+QQ) where main refuses lane 69's `[BE-CPS-WF] K is read where no
+declaration or loop counter reaches it` at the read span. Both
+located, same accept/reject outcome; the guard fires first because the
+narrowed keep no longer pre-empts it. Diagnostics tier only: no value,
+verdict, or span-class change. Recorded here per the controller relay
+for review r15 N4 (lane 86 r19); the r19 safety net adds a second
+[CBL-84] refusal text for splice-no-continuation shapes (cells
+`r19-x27*`), which likewise pre-empts lane 69's text on those shapes
+by construction (the net fires during resolution, before the
+validator).
 
 ### DEBT-NAMECASE-R15-CALL-NOTHING: undeclared CALL target crashes unlocated (closed lane 69 r16)
 

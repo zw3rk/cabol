@@ -103,7 +103,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
     | OpFunctionCall (func, args) ->
         check_identifier func loc;
         List.iter (check_operand loc) args
-    | OpLiteral _ | OpInteger _ | OpBool _ -> ()
+    | OpLiteral _ | OpInteger _ | OpBool _ | OpDecimal _ -> ()
   in
   
   (* Check arithmetic expression - receives a node *)
@@ -237,7 +237,7 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
         check_operand stmt.loc dest;
         Option.iter (List.iter check_statement) on_size_error;
         Option.iter (List.iter check_statement) not_on_size_error
-    | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
+    | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
         check_identifier dest stmt.loc;
         List.iter (fun id -> check_identifier id stmt.loc) extra_dests;
         check_arith_expr_node expr;

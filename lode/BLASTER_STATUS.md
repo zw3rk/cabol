@@ -1,11 +1,11 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-11-29T07:23:29Z` — **do not hand-edit**.
+Generated: `2026-11-29T10:57:29Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 0**.
 
-Formal-verification corpus (historical evidence only; 0/24 product-closed current — see registry below). `bank_*` / `ctf_*` are proof-corpus fixture IDs.
+Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
 `productPath` (direct|refinement) replaced the overloaded `fidelity` field
 (exact→direct, lifted→refinement). `residualRejectCount` is the CEK residual

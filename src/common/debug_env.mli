@@ -36,3 +36,13 @@ val is_set : string -> bool
 
 (** [is_enabled name] is [get_opt name = Some "1"]. *)
 val is_enabled : string -> bool
+
+(** Release-profile flag under txid-width's name ([release_build]
+    is [is_release]). Baked at build time. *)
+val release_build : bool
+
+(** [getenv_opt name] reads the environment in dev/test builds and
+    returns [None] in release builds, for EVERY name (unlike [get_opt],
+    no fine-grained gate: toolchain/process names are also ignored in
+    release). Preserves txid-width's 58 call sites verbatim. *)
+val getenv_opt : string -> string option

@@ -91,6 +91,18 @@ let pp_string_literal s =
     Buffer.contents buf
   end
 
+(** Render a decimal literal back to source text: the scaled value with
+    the point [s] digits from the right ([(15, 1)] is ["1.5"]). *)
+let decimal_literal_text v s =
+  let neg = v < 0 in
+  let mag = abs v in
+  let p =
+    let rec go i acc = if i <= 0 then acc else go (i - 1) (acc * 10) in
+    go s 1
+  in
+  Printf.sprintf "%s%d.%0*d" (if neg then "-" else "") (mag / p) s
+    (mag mod p)
+
 (** Show operand *)
 let rec show_operand = function
   | OpIdentifier id -> id
@@ -99,6 +111,7 @@ let rec show_operand = function
       Printf.sprintf "%s OF %s" field (String.concat " OF " records)
   | OpLiteral lit -> pp_string_literal lit
   | OpInteger n -> string_of_int n
+  | OpDecimal (v, s) -> decimal_literal_text v s
   | OpBool b -> if b then "TRUE" else "FALSE"
   | OpArrayAccess (arr, indices) ->
       Printf.sprintf "%s(%s)" arr
@@ -320,19 +333,25 @@ let rec show_statement = function
   | MoveCorresponding (src, dest, disclosure) ->
       Printf.sprintf "MOVE CORRESPONDING %s TO %s%s" src dest
         (if disclosure then " WITH DISCLOSURE" else "")
-  | AddStmt { source; dest; disclosure; _ } ->
-      Printf.sprintf "ADD %s TO %s%s" (show_operand source.node)
+  | AddStmt { source; dest; disclosure; rounded; _ } ->
+      Printf.sprintf "ADD %s TO %s%s%s" (show_operand source.node)
         (show_operand dest)
+        (if rounded then " ROUNDED" else "")
         (if disclosure then " WITH DISCLOSURE" else "")
-  | SubtractStmt { source; dest; disclosure; _ } ->
-      Printf.sprintf "SUBTRACT %s FROM %s%s" (show_operand source.node)
+  | SubtractStmt { source; dest; disclosure; rounded; _ } ->
+      Printf.sprintf "SUBTRACT %s FROM %s%s%s" (show_operand source.node)
         (show_operand dest)
+        (if rounded then " ROUNDED" else "")
         (if disclosure then " WITH DISCLOSURE" else "")
-  | ComputeStmt { dest; extra_dests; expr; _ } ->
+  | ComputeStmt { dest; dest_rounded; extra_dests; extra_rounded; expr; _ } ->
+      let rec spell ds rs =
+        match ds, rs with
+        | [], _ -> []
+        | d :: ds', r :: rs' -> (if r then d ^ " ROUNDED" else d) :: spell ds' rs'
+        | d :: ds', [] -> d :: spell ds' []
+      in
       let dests =
-        match extra_dests with
-        | [] -> dest
-        | _  -> String.concat " " (dest :: extra_dests)
+        String.concat " " (spell (dest :: extra_dests) (dest_rounded :: extra_rounded))
       in
       Printf.sprintf "COMPUTE %s = %s" dests (show_arithmetic_expr expr.node)
   | InspectStmt { target; tallying; for_what } ->

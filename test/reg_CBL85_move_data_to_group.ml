@@ -214,7 +214,12 @@ let eval_uplc uplc_text arg =
     the list-case-first Maybe dispatch, and at lane 95 r3 B1 for the
     TLet-unit dispatch); the value checks below each pin still prove
     the verdicts. The actual md5 rides in the failure message so a
-    dispatch-shape change is re-pinnable from the test output. *)
+    dispatch-shape change is re-pinnable from the test output.
+    Lane 86 r32 B4: re-pinned for the single-use-continuation move
+    (continuations jumped to once are moved, not copied: same term,
+    new binder numbering, smaller artifacts). Values are proved by
+    the per-cell check_accept_value asserts, which run green on the
+    re-pinned bytes. *)
 let check_accept_hash ~label ~uplc ~md5 =
   assert_equal
     ~msg:(label ^ ": UPLC md5 (BASE byte identity), actual "
@@ -230,6 +235,26 @@ let count_sub needle haystack =
     else go (i + 1) acc
   in
   go 0 0
+
+(* A CBL-86 refusal cell: the compile must refuse with a located
+   [CBL-86] diagnostic containing [needle] (substring match keeps
+   the pin robust to line:col shifts; the exact text rides in the
+   failure message for re-pinning). Used for shapes the lowering
+   proves unsound (never a silent wrong value). *)
+let check_refusal86 ~label ~source ~needle ~budget =
+  require_pluc ();
+  match fork_compile ~label ~source ~budget with
+  | `Ok _ ->
+      assert_failure (label ^ ": expected CBL-86 refusal, but compiled clean")
+  | `Refused text ->
+      assert_bool
+        (label ^ ": refusal lacks " ^ needle ^ ": " ^ text)
+        (count_sub needle text > 0)
+  | `Child_failed msg -> assert_failure (label ^ ": child failed: " ^ msg)
+  | `Parse_fail msg -> assert_failure (label ^ ": parse failed: " ^ msg)
+  | `Diagnostics diags ->
+      assert_failure
+        (label ^ ": compiled without artifacts: " ^ String.concat "; " diags)
 
 (** 1-based line, 0-based column of the [needle] occurrence: the lexer
     reports a token where it starts. *)
@@ -997,7 +1022,7 @@ let test_call_data_to_group _ =
     | `Child_failed msg ->
         assert_failure ("d76-callp: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"d76-callp" ~uplc ~md5:"9c28ff0189c3c04d64682bcea33803d7";
+  check_accept_hash ~label:"d76-callp" ~uplc ~md5:"f94118087151cc2ee37718073706f236";
   check_accept_value ~label:"d76-callp" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 0))"
 
@@ -1047,7 +1072,7 @@ let test_call_data_to_group_shared_b0 _ =
     | `Child_failed msg ->
         assert_failure ("d76-calls-b0: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"d76-calls-b0" ~uplc ~md5:"b7cbf257c7e1c2595668d340fe35c0d4";
+  check_accept_hash ~label:"d76-calls-b0" ~uplc ~md5:"7edb6d602eb9f89e04fc80237849058d";
   check_accept_value ~label:"d76-calls-b0" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 0))"
 
@@ -1500,7 +1525,7 @@ let test_wint_elem_to_picx _ =
 
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte. BASE returns (program 1.1.0
-   (con integer 7)); HEAD same, byte-identical UPLC (md5 a7d8c05f7ecd5921fc2879bf2a42c9ef, asserted below). *)
+   (con integer 7)); HEAD same, byte-identical UPLC (md5 06f82f6e4863093c67d64b1e768467c1, asserted below). *)
 let test_r1_call_pasted _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -1541,14 +1566,14 @@ let test_r1_call_pasted _ =
     | `Child_failed msg ->
         assert_failure ("r1-call-pasted: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r1-call-pasted" ~uplc ~md5:"a7d8c05f7ecd5921fc2879bf2a42c9ef";
+  check_accept_hash ~label:"r1-call-pasted" ~uplc ~md5:"06f82f6e4863093c67d64b1e768467c1";
   check_accept_value ~label:"r1-call-pasted" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte (shared path, budget 0). BASE
    returns (program 1.1.0 (con integer 7)); HEAD same, byte-identical
-   UPLC (md5 7f21d6f499e8e6d00ee5f85d9300567c, asserted below). *)
+   UPLC (md5 35844a38a3c39d673b3cc01b12a2d3d5, asserted below). *)
 let test_r1_call_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -1592,7 +1617,7 @@ let test_r1_call_shared _ =
     | `Child_failed msg ->
         assert_failure ("r1-call-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r1-call-shared" ~uplc ~md5:"7f21d6f499e8e6d00ee5f85d9300567c";
+  check_accept_hash ~label:"r1-call-shared" ~uplc ~md5:"35844a38a3c39d673b3cc01b12a2d3d5";
   check_accept_value ~label:"r1-call-shared" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -3716,7 +3741,7 @@ let test_r2_q1_match_binary_shared_r2 _ =
 
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte. BASE returns (program 1.1.0
-   (con integer 7)); HEAD same, byte-identical UPLC (md5 a7d8c05f7ecd5921fc2879bf2a42c9ef, asserted below). *)
+   (con integer 7)); HEAD same, byte-identical UPLC (md5 06f82f6e4863093c67d64b1e768467c1, asserted below). *)
 let test_r2_q2_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -3757,7 +3782,7 @@ let test_r2_q2_call _ =
     | `Child_failed msg ->
         assert_failure ("r2-q2-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r2-q2-call" ~uplc ~md5:"a7d8c05f7ecd5921fc2879bf2a42c9ef";
+  check_accept_hash ~label:"r2-q2-call" ~uplc ~md5:"06f82f6e4863093c67d64b1e768467c1";
   check_accept_value ~label:"r2-q2-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -3807,7 +3832,7 @@ let test_r2_q2_call_into_data_ok _ =
 (* Lane 76 r4 (controller ruling, review r3 B3): CALL-written PIC name
    keeps BASE behaviour byte-for-byte (shared path, budget 0). BASE
    returns (program 1.1.0 (con integer 7)); HEAD same, byte-identical
-   UPLC (md5 d59b24a8c5a554d6060c3771d1ebb33e, asserted below). *)
+   UPLC (md5 7ab2cefb1786e2ac654c9fdb07f21d44, asserted below). *)
 let test_r2_q2_call_shared_r2 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -3851,7 +3876,7 @@ let test_r2_q2_call_shared_r2 _ =
     | `Child_failed msg ->
         assert_failure ("r2-q2-call-shared-r2: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r2-q2-call-shared-r2" ~uplc ~md5:"d59b24a8c5a554d6060c3771d1ebb33e";
+  check_accept_hash ~label:"r2-q2-call-shared-r2" ~uplc ~md5:"7ab2cefb1786e2ac654c9fdb07f21d44";
   check_accept_value ~label:"r2-q2-call-shared-r2" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
@@ -6592,7 +6617,7 @@ let test_r4_extra_nested_match _ =
   check_refusal ~label:"r4-extra-nested-match" ~source:src
     ~needle:"MOVE MBIND TO GD" ~group:"GD" ~budget:None
 
-(* Lane 76 r4 probe extra-q2-sel-rewrite: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2362b0169c8977cbbf456117f1fcb164, asserted below). *)
+(* Lane 76 r4 probe extra-q2-sel-rewrite: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 efc7600022ef0583c66b55f5bad7bfbe, asserted below). *)
 let test_r4_extra_q2_sel_rewrite _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6637,7 +6662,7 @@ let test_r4_extra_q2_sel_rewrite _ =
     | `Child_failed msg ->
         assert_failure ("r4-extra-q2-sel-rewrite: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-extra-q2-sel-rewrite" ~uplc ~md5:"4d6d265958d2f36c5c761118d5cfb039";
+  check_accept_hash ~label:"r4-extra-q2-sel-rewrite" ~uplc ~md5:"efc7600022ef0583c66b55f5bad7bfbe";
   check_accept_value ~label:"r4-extra-q2-sel-rewrite" ~uplc ~arg:(spending_arg d_constr)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -6688,7 +6713,7 @@ let test_r4_extra_q2_utxo_rewrite _ =
   in
   check_fault ~label:"r4-extra-q2-utxo-rewrite" ~uplc ~arg:(spending_arg d_constr) ~head:"Expected data constant"
 
-(* Lane 76 r4 probe new-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4360188f4c74d2bd86fd95a4715ab189, asserted below). *)
+(* Lane 76 r4 probe new-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8b401ec9aff80c946d1c59accf746827, asserted below). *)
 let test_r4_new_before_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6730,11 +6755,11 @@ let test_r4_new_before_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-before-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-before-call" ~uplc ~md5:"4360188f4c74d2bd86fd95a4715ab189";
+  check_accept_hash ~label:"r4-new-before-call" ~uplc ~md5:"8b401ec9aff80c946d1c59accf746827";
   check_accept_value ~label:"r4-new-before-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 53f0d04df1d64f0eb112b3ea84a600f4, asserted below). *)
+(* Lane 76 r4 probe new-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ce5157109d824e26f01fe7e7d2f709ce, asserted below). *)
 let test_r4_new_before_call_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6777,11 +6802,11 @@ let test_r4_new_before_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-before-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-before-call-element" ~uplc ~md5:"53f0d04df1d64f0eb112b3ea84a600f4";
+  check_accept_hash ~label:"r4-new-before-call-element" ~uplc ~md5:"ce5157109d824e26f01fe7e7d2f709ce";
   check_accept_value ~label:"r4-new-before-call-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-no-competing: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a2248e779826ace0f7c7a2672b53aed2, asserted below). *)
+(* Lane 76 r4 probe new-call-no-competing: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 eef6a52967d5c455232b25a3dd57c95b, asserted below). *)
 let test_r4_new_call_no_competing _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6823,11 +6848,11 @@ let test_r4_new_call_no_competing _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-no-competing: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-no-competing" ~uplc ~md5:"a2248e779826ace0f7c7a2672b53aed2";
+  check_accept_hash ~label:"r4-new-call-no-competing" ~uplc ~md5:"eef6a52967d5c455232b25a3dd57c95b";
   check_accept_value ~label:"r4-new-call-no-competing" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 50adbcfc27fcbc53f9a380390c26573d, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 671b497f575587011dd6f66c9fd226c5, asserted below). *)
 let test_r4_new_call_shadow_map _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6871,11 +6896,11 @@ let test_r4_new_call_shadow_map _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map" ~uplc ~md5:"50adbcfc27fcbc53f9a380390c26573d";
+  check_accept_hash ~label:"r4-new-call-shadow-map" ~uplc ~md5:"671b497f575587011dd6f66c9fd226c5";
   check_accept_value ~label:"r4-new-call-shadow-map" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-map-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 28b9697cdddd5c97cd23fb06edfe71f9, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-map-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8e0ad59e604dc4ae078a12c8f4b347c9, asserted below). *)
 let test_r4_new_call_shadow_map_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6920,11 +6945,11 @@ let test_r4_new_call_shadow_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map-element" ~uplc ~md5:"28b9697cdddd5c97cd23fb06edfe71f9";
+  check_accept_hash ~label:"r4-new-call-shadow-map-element" ~uplc ~md5:"8e0ad59e604dc4ae078a12c8f4b347c9";
   check_accept_value ~label:"r4-new-call-shadow-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 dd53595bcd16bee519c12723b0468f30, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e8180030a65985144e96a6e32dc98c53, asserted below). *)
 let test_r4_new_call_shadow_map_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6971,11 +6996,11 @@ let test_r4_new_call_shadow_map_shared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-map-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-map-shared" ~uplc ~md5:"dd53595bcd16bee519c12723b0468f30";
+  check_accept_hash ~label:"r4-new-call-shadow-map-shared" ~uplc ~md5:"e8180030a65985144e96a6e32dc98c53";
   check_accept_value ~label:"r4-new-call-shadow-map-shared" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-call-shadow-match: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 f3bc472b13e03004e52f5753cd8953c2, asserted below). *)
+(* Lane 76 r4 probe new-call-shadow-match: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 f8d05a374687b3acf851e63f4419ea72, asserted below). *)
 let test_r4_new_call_shadow_match _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7021,11 +7046,11 @@ let test_r4_new_call_shadow_match _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-call-shadow-match: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-call-shadow-match" ~uplc ~md5:"f3bc472b13e03004e52f5753cd8953c2";
+  check_accept_hash ~label:"r4-new-call-shadow-match" ~uplc ~md5:"f8d05a374687b3acf851e63f4419ea72";
   check_accept_value ~label:"r4-new-call-shadow-match" ~uplc ~arg:(spending_arg d_mapd_mm)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-constr-data: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e27de5d43dc97f361c9d39541fda5aa4, asserted below). *)
+(* Lane 76 r4 probe new-callee-constr-data: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e4738fb21b9b618a28bdf45fa77fd66c, asserted below). *)
 let test_r4_new_callee_constr_data _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7067,11 +7092,11 @@ let test_r4_new_callee_constr_data _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-constr-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-constr-data" ~uplc ~md5:"e27de5d43dc97f361c9d39541fda5aa4";
+  check_accept_hash ~label:"r4-new-callee-constr-data" ~uplc ~md5:"e4738fb21b9b618a28bdf45fa77fd66c";
   check_accept_value ~label:"r4-new-callee-constr-data" ~uplc ~arg:(spending_arg d_mm)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-map-bytes: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ac738f16745bb791f67500d24762c349, asserted below). *)
+(* Lane 76 r4 probe new-callee-map-bytes: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 bf59496dac3a8ab587550a2f7d6934da, asserted below). *)
 let test_r4_new_callee_map_bytes _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7112,11 +7137,11 @@ let test_r4_new_callee_map_bytes _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-bytes: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-bytes" ~uplc ~md5:"ac738f16745bb791f67500d24762c349";
+  check_accept_hash ~label:"r4-new-callee-map-bytes" ~uplc ~md5:"bf59496dac3a8ab587550a2f7d6934da";
   check_accept_value ~label:"r4-new-callee-map-bytes" ~uplc ~arg:(spending_arg d_map_bytes)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-map-int: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5a553ee5e7c9259e47485c6968a46dc0, asserted below). *)
+(* Lane 76 r4 probe new-callee-map-int: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 504721029cbca89ebaf5f66fea938daa, asserted below). *)
 let test_r4_new_callee_map_int _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7157,11 +7182,11 @@ let test_r4_new_callee_map_int _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-int: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-int" ~uplc ~md5:"5a553ee5e7c9259e47485c6968a46dc0";
+  check_accept_hash ~label:"r4-new-callee-map-int" ~uplc ~md5:"504721029cbca89ebaf5f66fea938daa";
   check_accept_value ~label:"r4-new-callee-map-int" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-callee-map-undeclared: BASE (program 1.1.0 (con integer 7)); HEAD same, byte-identical UPLC (md5 a7d8c05f7ecd5921fc2879bf2a42c9ef, asserted below). *)
+(* Lane 76 r4 probe new-callee-map-undeclared: BASE (program 1.1.0 (con integer 7)); HEAD same, byte-identical UPLC (md5 06f82f6e4863093c67d64b1e768467c1, asserted below). *)
 let test_r4_new_callee_map_undeclared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7202,11 +7227,11 @@ let test_r4_new_callee_map_undeclared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-callee-map-undeclared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-callee-map-undeclared" ~uplc ~md5:"a7d8c05f7ecd5921fc2879bf2a42c9ef";
+  check_accept_hash ~label:"r4-new-callee-map-undeclared" ~uplc ~md5:"06f82f6e4863093c67d64b1e768467c1";
   check_accept_value ~label:"r4-new-callee-map-undeclared" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r4 probe new-conditional-perform: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 116cef447b80a894286ecad5b6873665, asserted below). *)
+(* Lane 76 r4 probe new-conditional-perform: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e7cf7351cf5f735f6e3192a064361be8, asserted below). *)
 let test_r4_new_conditional_perform _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7250,11 +7275,11 @@ let test_r4_new_conditional_perform _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-conditional-perform: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-conditional-perform" ~uplc ~md5:"116cef447b80a894286ecad5b6873665";
+  check_accept_hash ~label:"r4-new-conditional-perform" ~uplc ~md5:"e7cf7351cf5f735f6e3192a064361be8";
   check_accept_value ~label:"r4-new-conditional-perform" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-conditional-perform-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 0bb58036809384d82881d49938d3ed89, asserted below). *)
+(* Lane 76 r4 probe new-conditional-perform-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 7d7d0759717f3c486db3270f0d1f3d81, asserted below). *)
 let test_r4_new_conditional_perform_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7299,11 +7324,11 @@ let test_r4_new_conditional_perform_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-conditional-perform-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-conditional-perform-element" ~uplc ~md5:"0bb58036809384d82881d49938d3ed89";
+  check_accept_hash ~label:"r4-new-conditional-perform-element" ~uplc ~md5:"7d7d0759717f3c486db3270f0d1f3d81";
   check_accept_value ~label:"r4-new-conditional-perform-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-corresponding-self: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a2248e779826ace0f7c7a2672b53aed2, asserted below). *)
+(* Lane 76 r4 probe new-corresponding-self: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 eef6a52967d5c455232b25a3dd57c95b, asserted below). *)
 let test_r4_new_corresponding_self _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7346,7 +7371,7 @@ let test_r4_new_corresponding_self _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-corresponding-self: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-corresponding-self" ~uplc ~md5:"a2248e779826ace0f7c7a2672b53aed2";
+  check_accept_hash ~label:"r4-new-corresponding-self" ~uplc ~md5:"eef6a52967d5c455232b25a3dd57c95b";
   check_accept_value ~label:"r4-new-corresponding-self" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7398,7 +7423,7 @@ let test_r4_new_loop_before_call _ =
   in
   check_fault ~label:"r4-new-loop-before-call" ~uplc ~arg:(spending_arg d_mapd) ~head:"Expected integer constant"
 
-(* Lane 76 r4 probe new-loop-skipped-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 adf3d767c33f956938fa745fc407a419, asserted below). *)
+(* Lane 76 r4 probe new-loop-skipped-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 d993eb94fa1da8f172fc6022fef8826a, asserted below). *)
 let test_r4_new_loop_skipped_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7447,11 +7472,11 @@ let test_r4_new_loop_skipped_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-loop-skipped-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-loop-skipped-call" ~uplc ~md5:"adf3d767c33f956938fa745fc407a419";
+  check_accept_hash ~label:"r4-new-loop-skipped-call" ~uplc ~md5:"d993eb94fa1da8f172fc6022fef8826a";
   check_accept_value ~label:"r4-new-loop-skipped-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-nested-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4958691679be89531febead8c88144a8, asserted below). *)
+(* Lane 76 r4 probe new-nested-map: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e98e385a295d0fdca1535a3eb6ed3535, asserted below). *)
 let test_r4_new_nested_map _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7495,11 +7520,11 @@ let test_r4_new_nested_map _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-nested-map: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-nested-map" ~uplc ~md5:"4958691679be89531febead8c88144a8";
+  check_accept_hash ~label:"r4-new-nested-map" ~uplc ~md5:"e98e385a295d0fdca1535a3eb6ed3535";
   check_accept_value ~label:"r4-new-nested-map" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-nested-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 cdf3ed41480b3f6633c6d873a6306221, asserted below). *)
+(* Lane 76 r4 probe new-nested-map-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 9e090cabce2a82b475bc2be9cc7c86a7, asserted below). *)
 let test_r4_new_nested_map_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7546,11 +7571,11 @@ let test_r4_new_nested_map_shared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-nested-map-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-nested-map-shared" ~uplc ~md5:"cdf3ed41480b3f6633c6d873a6306221";
+  check_accept_hash ~label:"r4-new-nested-map-shared" ~uplc ~md5:"9e090cabce2a82b475bc2be9cc7c86a7";
   check_accept_value ~label:"r4-new-nested-map-shared" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-never-called: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 dab98ccfe7a1adb1c4a116fc35f50550, asserted below). *)
+(* Lane 76 r4 probe new-never-called: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 78885448215dae44d1736459a93f030e, asserted below). *)
 let test_r4_new_never_called _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7593,11 +7618,11 @@ let test_r4_new_never_called _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-never-called: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-never-called" ~uplc ~md5:"3c3ad5e446dc64df736b6d9d756f9941";
+  check_accept_hash ~label:"r4-new-never-called" ~uplc ~md5:"78885448215dae44d1736459a93f030e";
   check_accept_value ~label:"r4-new-never-called" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-never-called-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a6cbe15b99460b126be626af608015e1, asserted below). *)
+(* Lane 76 r4 probe new-never-called-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 748e5f02decf52a2874d480df63515a3, asserted below). *)
 let test_r4_new_never_called_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7641,11 +7666,11 @@ let test_r4_new_never_called_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-never-called-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"e86dcfe718574797930cce8001809df5";
+  check_accept_hash ~label:"r4-new-never-called-element" ~uplc ~md5:"748e5f02decf52a2874d480df63515a3";
   check_accept_value ~label:"r4-new-never-called-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-q2-sel-rebound: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 c04770bc3960f072535ed846cd4a47c0, asserted below). *)
+(* Lane 76 r4 probe new-q2-sel-rebound: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 c65dbb04c68f1a9ac26acea64754a0e8, asserted below). *)
 let test_r4_new_q2_sel_rebound _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7689,11 +7714,11 @@ let test_r4_new_q2_sel_rebound _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-q2-sel-rebound: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-q2-sel-rebound" ~uplc ~md5:"c04770bc3960f072535ed846cd4a47c0";
+  check_accept_hash ~label:"r4-new-q2-sel-rebound" ~uplc ~md5:"c65dbb04c68f1a9ac26acea64754a0e8";
   check_accept_value ~label:"r4-new-q2-sel-rebound" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-q2-sel-rebound-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2a8a921e00f35363865da51272f7acfe, asserted below). *)
+(* Lane 76 r4 probe new-q2-sel-rebound-shared: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4a718d232417015e00b002f1c291680c, asserted below). *)
 let test_r4_new_q2_sel_rebound_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7741,7 +7766,7 @@ let test_r4_new_q2_sel_rebound_shared _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-q2-sel-rebound-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-q2-sel-rebound-shared" ~uplc ~md5:"2a8a921e00f35363865da51272f7acfe";
+  check_accept_hash ~label:"r4-new-q2-sel-rebound-shared" ~uplc ~md5:"4a718d232417015e00b002f1c291680c";
   check_accept_value ~label:"r4-new-q2-sel-rebound-shared" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -7841,7 +7866,7 @@ let test_r4_new_q2_utxo_rebound_shared _ =
   in
   check_fault ~label:"r4-new-q2-utxo-rebound-shared" ~uplc ~arg:(spending_arg d_map_int) ~head:"Expected data constant"
 
-(* Lane 76 r4 probe new-set88: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8f23d20cc00a067cc59335c1fa51759d, asserted below). *)
+(* Lane 76 r4 probe new-set88: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 b9dd74f84b0d6250c9ff4c7bbc09aa6b, asserted below). *)
 let test_r4_new_set88 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7884,11 +7909,11 @@ let test_r4_new_set88 _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-set88: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-set88" ~uplc ~md5:"8f23d20cc00a067cc59335c1fa51759d";
+  check_accept_hash ~label:"r4-new-set88" ~uplc ~md5:"b9dd74f84b0d6250c9ff4c7bbc09aa6b";
   check_accept_value ~label:"r4-new-set88" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-shared-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8b0f6572a7594aed80c125f15e33fa34, asserted below). *)
+(* Lane 76 r4 probe new-shared-before-call: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 485ffa05792e325b002c446a3b102fc8, asserted below). *)
 let test_r4_new_shared_before_call _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7933,11 +7958,11 @@ let test_r4_new_shared_before_call _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-shared-before-call: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-shared-before-call" ~uplc ~md5:"8b0f6572a7594aed80c125f15e33fa34";
+  check_accept_hash ~label:"r4-new-shared-before-call" ~uplc ~md5:"485ffa05792e325b002c446a3b102fc8";
   check_accept_value ~label:"r4-new-shared-before-call" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r4 probe new-shared-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 e512b9a915cc94f92dd58fe86695a2e6, asserted below). *)
+(* Lane 76 r4 probe new-shared-before-call-element: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5cf5f4f2808e2bc338268cfd0edf082a, asserted below). *)
 let test_r4_new_shared_before_call_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -7983,7 +8008,7 @@ let test_r4_new_shared_before_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r4-new-shared-before-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r4-new-shared-before-call-element" ~uplc ~md5:"e512b9a915cc94f92dd58fe86695a2e6";
+  check_accept_hash ~label:"r4-new-shared-before-call-element" ~uplc ~md5:"5cf5f4f2808e2bc338268cfd0edf082a";
   check_accept_value ~label:"r4-new-shared-before-call-element" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8156,7 +8181,7 @@ let test_r4_new_subscript_write _ =
 (* ---------- Lane 76 r5: review-r4 extra probes (B1/B2 + pic9 controls) ---------- *)
 
 (* Lane 76 r5 probe minimal-call-int-picx: review r4 B1: CALL data-equals RETURNING a PIC X name holds a native integer at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 be52f44c68fa2a41064854c1bc654cc1, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4073691fd60c1906eba020b1a631f3d5, asserted below). *)
 let test_r5_minimal_call_int_picx _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8194,12 +8219,12 @@ let test_r5_minimal_call_int_picx _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx" ~uplc ~md5:"be52f44c68fa2a41064854c1bc654cc1";
+  check_accept_hash ~label:"r5-minimal-call-int-picx" ~uplc ~md5:"4073691fd60c1906eba020b1a631f3d5";
   check_accept_value ~label:"r5-minimal-call-int-picx" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-call-int-picx-shared: review r4 B1: as above, through a twice-performed paragraph. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 1b2b0a98f8f20826555d3fe355ccb3d8, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 da5921704816d23e35657468f7595284, asserted below). *)
 let test_r5_minimal_call_int_picx_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8240,12 +8265,12 @@ let test_r5_minimal_call_int_picx_shared _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx-shared" ~uplc ~md5:"1b2b0a98f8f20826555d3fe355ccb3d8";
+  check_accept_hash ~label:"r5-minimal-call-int-picx-shared" ~uplc ~md5:"da5921704816d23e35657468f7595284";
   check_accept_value ~label:"r5-minimal-call-int-picx-shared" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-call-int-picx-pic9: review r4 B1 control: PIC 9 spelling of the CALL-written name. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 be52f44c68fa2a41064854c1bc654cc1, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 4073691fd60c1906eba020b1a631f3d5, asserted below). *)
 let test_r5_minimal_call_int_picx_pic9 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8283,12 +8308,12 @@ let test_r5_minimal_call_int_picx_pic9 _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-call-int-picx-pic9: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~md5:"be52f44c68fa2a41064854c1bc654cc1";
+  check_accept_hash ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~md5:"4073691fd60c1906eba020b1a631f3d5";
   check_accept_value ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe picx-int-call-element: review r4 B1: CALL-written PIC X name (map-value-of-key then data-equals) at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2e18d2706195ee91aae8d567bb02f6b3, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 51c4fc3ec60e576037419b04a8060c68, asserted below). *)
 let test_r5_picx_int_call_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8332,12 +8357,12 @@ let test_r5_picx_int_call_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-call-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-call-element" ~uplc ~md5:"2e18d2706195ee91aae8d567bb02f6b3";
+  check_accept_hash ~label:"r5-picx-int-call-element" ~uplc ~md5:"51c4fc3ec60e576037419b04a8060c68";
   check_accept_value ~label:"r5-picx-int-call-element" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe picx-int-call-only-element: review r4 B1: CALL-written PIC X name at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 355307d737e5ab8d6db5e2b8062e2d13, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 a1942634fc0ae87f5fe210221909c31d, asserted below). *)
 let test_r5_picx_int_call_only_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8380,12 +8405,12 @@ let test_r5_picx_int_call_only_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-call-only-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-call-only-element" ~uplc ~md5:"355307d737e5ab8d6db5e2b8062e2d13";
+  check_accept_hash ~label:"r5-picx-int-call-only-element" ~uplc ~md5:"a1942634fc0ae87f5fe210221909c31d";
   check_accept_value ~label:"r5-picx-int-call-only-element" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe picx-int-map-element: review r4 B1: INTEGER MAP binder shadowing a PIC X name at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 28b9697cdddd5c97cd23fb06edfe71f9, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 8e0ad59e604dc4ae078a12c8f4b347c9, asserted below). *)
 let test_r5_picx_int_map_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8430,12 +8455,12 @@ let test_r5_picx_int_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-picx-int-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-picx-int-map-element" ~uplc ~md5:"28b9697cdddd5c97cd23fb06edfe71f9";
+  check_accept_hash ~label:"r5-picx-int-map-element" ~uplc ~md5:"8e0ad59e604dc4ae078a12c8f4b347c9";
   check_accept_value ~label:"r5-picx-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe wsdata-int-map-element: review r4 B2: INTEGER MAP binder shadowing a WS USAGE DATA declaration at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 15849e4f548a8cd7ecccb60a1cddf8d7, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 49417dec8eeb9f77e767ad63db228dda, asserted below). *)
 let test_r5_wsdata_int_map_element _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8479,12 +8504,12 @@ let test_r5_wsdata_int_map_element _ =
     | `Child_failed msg ->
         assert_failure ("r5-wsdata-int-map-element: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-wsdata-int-map-element" ~uplc ~md5:"15849e4f548a8cd7ecccb60a1cddf8d7";
+  check_accept_hash ~label:"r5-wsdata-int-map-element" ~uplc ~md5:"49417dec8eeb9f77e767ad63db228dda";
   check_accept_value ~label:"r5-wsdata-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-map-int-data: review r4 B2: INTEGER MAP binder shadowing a WS USAGE DATA declaration at the DATA-table MOVE. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ccda78c39ca2fedca0ab8beb5f96e3f5, asserted below). *)
 let test_r5_minimal_map_int_data _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8523,12 +8548,12 @@ let test_r5_minimal_map_int_data _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_hash ~label:"r5-minimal-map-int-data" ~uplc ~md5:"ccda78c39ca2fedca0ab8beb5f96e3f5";
   check_accept_value ~label:"r5-minimal-map-int-data" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-map-int-data-shared: review r4 B2: as above, through a twice-performed paragraph. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 7ddc595d34fff7e6f23e128fd06f3d63, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 9de1a69d3223cb6c3a29c75b8ed7e434, asserted below). *)
 let test_r5_minimal_map_int_data_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8570,12 +8595,12 @@ let test_r5_minimal_map_int_data_shared _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data-shared: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data-shared" ~uplc ~md5:"7ddc595d34fff7e6f23e128fd06f3d63";
+  check_accept_hash ~label:"r5-minimal-map-int-data-shared" ~uplc ~md5:"9de1a69d3223cb6c3a29c75b8ed7e434";
   check_accept_value ~label:"r5-minimal-map-int-data-shared" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r5 probe minimal-map-int-data-pic9: review r4 B2 control: PIC 9 spelling of the shadowed declaration. BASE returns
-   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, asserted below). *)
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 ccda78c39ca2fedca0ab8beb5f96e3f5, asserted below). *)
 let test_r5_minimal_map_int_data_pic9 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -8614,7 +8639,7 @@ let test_r5_minimal_map_int_data_pic9 _ =
     | `Child_failed msg ->
         assert_failure ("r5-minimal-map-int-data-pic9: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"ccda78c39ca2fedca0ab8beb5f96e3f5";
   check_accept_value ~label:"r5-minimal-map-int-data-pic9" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -8689,7 +8714,7 @@ let test_r6_counter_data _ =
     | `Child_failed msg ->
         assert_failure ("r6-counter-data: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"21f00aa2db1976558ffc36f0e3a1f3e7";
+  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"f3e104d03ec01d6a418dc6809ba6a4df";
   check_accept_value ~label:"r6-counter-data" ~uplc ~arg:(spending_arg d_empty)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9358,7 +9383,7 @@ let test_r8_b6_process_isolation _ =
    whose resolution drops the qualifier reads the INTEGER MAP binder, a
    native integer, so the DATA-table store takes BASE's wrapper. BASE
    returns (program 1.1.0 (con integer 1)); HEAD same, byte-identical
-   UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, BASE-provenanced pin
+   UPLC (md5 ccda78c39ca2fedca0ab8beb5f96e3f5, BASE-provenanced pin
    asserted below). *)
 let test_r6_qualified_fallback _ =
   require_pluc ();
@@ -9398,7 +9423,7 @@ let test_r6_qualified_fallback _ =
     | `Child_failed msg ->
         assert_failure ("r6-qualified-fallback: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-qualified-fallback" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_hash ~label:"r6-qualified-fallback" ~uplc ~md5:"ccda78c39ca2fedca0ab8beb5f96e3f5";
   check_accept_value ~label:"r6-qualified-fallback" ~uplc ~arg:(spending_arg d_map_int_i0)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9444,7 +9469,7 @@ let test_r6_occurs_element_bytes _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-element-bytes: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"cea21c13e190d52797019647cc43507a";
+  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"bf8e1b2f7c9efeb0dccb226b9718dbd0";
   check_accept_value ~label:"r6-occurs-element-bytes" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -9489,7 +9514,7 @@ let test_r6_occurs_picx_numeric_init _ =
     | `Child_failed msg ->
         assert_failure ("r6-occurs-picx-numeric-init: child failed: " ^ msg)
   in
-  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"edea97508cdd6a39802b771d8cd064e2";
+  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"af809b3a3b2f28e1af750c61bd2dc9e9";
   check_accept_value ~label:"r6-occurs-picx-numeric-init" ~uplc ~arg:(spending_arg d_mapd)
     ~want:"(program 1.1.0 (con integer 1))"
 
@@ -11598,7 +11623,7 @@ let test_r10_comphandler_after_table _ =
   check_accept_value ~label:"r10-comphandler-after-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-comphandler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r10 probe r10-comphandler-before-direct: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_comphandler_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11631,9 +11656,9 @@ let test_r10_comphandler_before_direct _ =
         assert_failure ("r10-comphandler-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-comphandler-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r10-comphandler-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r10-comphandler-before-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_comphandler_before_group _ =
@@ -11673,7 +11698,7 @@ let test_r10_comphandler_before_group _ =
   check_accept_value ~label:"r10-comphandler-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r10-comphandler-before-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
+(* Lane 76 r11 probe r10-comphandler-before-table: review r10 B1 revert (r11 full-descent union exit): lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)) (BASE faulted; with-clause, COBOL: NOT body runs, write persists); see lane76_loop_exit_writes *)
 let test_r10_comphandler_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11706,12 +11731,12 @@ let test_r10_comphandler_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-comphandler-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r10-comphandler-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r10-comphandler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-comphandler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-comphandler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r10 probe r10-comphandler-exit-direct: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_comphandler_exit_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11744,9 +11769,9 @@ let test_r10_comphandler_exit_direct _ =
         assert_failure ("r10-comphandler-exit-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-comphandler-exit-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r10-comphandler-exit-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r10-comphandler-exit-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_comphandler_exit_group _ =
@@ -11786,7 +11811,7 @@ let test_r10_comphandler_exit_group _ =
   check_accept_value ~label:"r10-comphandler-exit-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r10-comphandler-exit-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
+(* Lane 76 r11 probe r10-comphandler-exit-table: review r10 B1 revert (r11 full-descent union exit): lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)) (BASE faulted; with-clause, COBOL: NOT body runs, write persists); see lane76_loop_exit_writes *)
 let test_r10_comphandler_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11819,12 +11844,12 @@ let test_r10_comphandler_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-exit-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-comphandler-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r10-comphandler-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r10-comphandler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-comphandler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-comphandler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r10 probe r10-comphandler-times-direct: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_comphandler_times_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11857,9 +11882,9 @@ let test_r10_comphandler_times_direct _ =
         assert_failure ("r10-comphandler-times-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-comphandler-times-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r10-comphandler-times-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r10-comphandler-times-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_comphandler_times_group _ =
@@ -11899,7 +11924,7 @@ let test_r10_comphandler_times_group _ =
   check_accept_value ~label:"r10-comphandler-times-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r10-comphandler-times-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
+(* Lane 76 r11 probe r10-comphandler-times-table: review r10 B1 revert (r11 full-descent union exit): lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)) (BASE faulted; with-clause, COBOL: NOT body runs, write persists); see lane76_loop_exit_writes *)
 let test_r10_comphandler_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11932,12 +11957,12 @@ let test_r10_comphandler_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-times-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-comphandler-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r10-comphandler-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r10-comphandler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-comphandler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-comphandler-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_comphandler_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11969,12 +11994,12 @@ let test_r10_comphandler_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-vary-after-direct: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-comphandler-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
-  check_accept_value ~label:"r10-comphandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+  check_fault ~label:"r10-comphandler-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-comphandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-comphandler-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_comphandler_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12007,12 +12032,12 @@ let test_r10_comphandler_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-vary-after-group: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-comphandler-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
-  check_accept_value ~label:"r10-comphandler-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+  check_fault ~label:"r10-comphandler-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-comphandler-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-comphandler-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_comphandler_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12045,10 +12070,10 @@ let test_r10_comphandler_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-vary-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-comphandler-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
-  check_accept_value ~label:"r10-comphandler-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+  check_fault ~label:"r10-comphandler-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-comphandler-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
 (* Lane 76 r10 probe r10-handler-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r10_handler_after_direct _ =
@@ -12163,7 +12188,7 @@ let test_r10_handler_after_table _ =
   check_accept_value ~label:"r10-handler-after-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-handler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r10 probe r10-handler-before-direct: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_handler_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12196,9 +12221,9 @@ let test_r10_handler_before_direct _ =
         assert_failure ("r10-handler-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-handler-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r10-handler-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r10-handler-before-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_handler_before_group _ =
@@ -12238,7 +12263,7 @@ let test_r10_handler_before_group _ =
   check_accept_value ~label:"r10-handler-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r10-handler-before-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
+(* Lane 76 r11 probe r10-handler-before-table: review r10 B1 revert (r11 full-descent union exit): lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)) (BASE faulted; with-clause, COBOL: NOT body runs, write persists); see lane76_loop_exit_writes *)
 let test_r10_handler_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12271,12 +12296,12 @@ let test_r10_handler_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-handler-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-handler-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r10-handler-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r10-handler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-handler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-handler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r10 probe r10-handler-exit-direct: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_handler_exit_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12309,9 +12334,9 @@ let test_r10_handler_exit_direct _ =
         assert_failure ("r10-handler-exit-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-handler-exit-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r10-handler-exit-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r10-handler-exit-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_handler_exit_group _ =
@@ -12351,7 +12376,7 @@ let test_r10_handler_exit_group _ =
   check_accept_value ~label:"r10-handler-exit-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r10-handler-exit-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
+(* Lane 76 r11 probe r10-handler-exit-table: review r10 B1 revert (r11 full-descent union exit): lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)) (BASE faulted; with-clause, COBOL: NOT body runs, write persists); see lane76_loop_exit_writes *)
 let test_r10_handler_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12384,12 +12409,12 @@ let test_r10_handler_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-handler-exit-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-handler-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r10-handler-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r10-handler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-handler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-handler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r10 probe r10-handler-times-direct: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_handler_times_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12422,9 +12447,9 @@ let test_r10_handler_times_direct _ =
         assert_failure ("r10-handler-times-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-handler-times-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r10-handler-times-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r10-handler-times-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_handler_times_group _ =
@@ -12464,7 +12489,7 @@ let test_r10_handler_times_group _ =
   check_accept_value ~label:"r10-handler-times-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r10-handler-times-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
+(* Lane 76 r11 probe r10-handler-times-table: review r10 B1 revert (r11 full-descent union exit): lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)) (BASE faulted; with-clause, COBOL: NOT body runs, write persists); see lane76_loop_exit_writes *)
 let test_r10_handler_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12497,12 +12522,12 @@ let test_r10_handler_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-handler-times-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-handler-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r10-handler-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r10-handler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-handler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r10 probe r10-handler-vary-after-direct: shared fault on both sides: Memory limit exceeded *)
+(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
 let test_r10_handler_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12526,20 +12551,14 @@ let test_r10_handler_vary_after_direct _ =
            GOBACK RETURNING MV.
        END CONTRACT PROBE.
 |} in
-  let compile budget =
-    match fork_compile ~label:"r10-handler-vary-after-direct" ~source:src ~budget with
-    | `Ok uplc -> uplc
-    | `Refused text ->
-        assert_failure ("r10-handler-vary-after-direct: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r10-handler-vary-after-direct: child failed: " ^ msg)
-  in
-  check_fault ~label:"r10-handler-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-handler-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_refusal86 ~label:"r10-handler-vary-after-direct" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:None;
+  check_refusal86 ~label:"r10-handler-vary-after-direct-b0" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:(Some 0)
 
-(* Lane 76 r10 probe r10-handler-vary-after-group: shared fault on both sides: Memory limit exceeded *)
+(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
 let test_r10_handler_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12564,20 +12583,14 @@ let test_r10_handler_vary_after_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  let compile budget =
-    match fork_compile ~label:"r10-handler-vary-after-group" ~source:src ~budget with
-    | `Ok uplc -> uplc
-    | `Refused text ->
-        assert_failure ("r10-handler-vary-after-group: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r10-handler-vary-after-group: child failed: " ^ msg)
-  in
-  check_fault ~label:"r10-handler-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-handler-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_refusal86 ~label:"r10-handler-vary-after-group" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:None;
+  check_refusal86 ~label:"r10-handler-vary-after-group-b0" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:(Some 0)
 
-(* Lane 76 r10 probe r10-handler-vary-after-table: shared fault on both sides: Memory limit exceeded *)
+(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
 let test_r10_handler_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12602,18 +12615,12 @@ let test_r10_handler_vary_after_table _ =
            GOBACK RETURNING WT(1).
        END CONTRACT PROBE.
 |} in
-  let compile budget =
-    match fork_compile ~label:"r10-handler-vary-after-table" ~source:src ~budget with
-    | `Ok uplc -> uplc
-    | `Refused text ->
-        assert_failure ("r10-handler-vary-after-table: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r10-handler-vary-after-table: child failed: " ^ msg)
-  in
-  check_fault ~label:"r10-handler-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-handler-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_refusal86 ~label:"r10-handler-vary-after-table" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:None;
+  check_refusal86 ~label:"r10-handler-vary-after-table-b0" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:(Some 0)
 
 (* Lane 76 r10 probe r10-matching-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r10_matching_after_direct _ =
@@ -13175,7 +13182,7 @@ let test_r10_matching_times_table _ =
   check_fault ~label:"r10-matching-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
-(* Lane 76 r10 probe r10-matching-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_matching_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13216,12 +13223,12 @@ let test_r10_matching_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-vary-after-direct: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-matching-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
-  check_accept_value ~label:"r10-matching-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+  check_fault ~label:"r10-matching-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-matching-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-matching-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_matching_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13263,12 +13270,12 @@ let test_r10_matching_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-vary-after-group: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-matching-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
-  check_accept_value ~label:"r10-matching-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+  check_fault ~label:"r10-matching-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-matching-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-matching-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_matching_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13310,10 +13317,10 @@ let test_r10_matching_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-vary-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-matching-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
-  check_accept_value ~label:"r10-matching-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+  check_fault ~label:"r10-matching-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-matching-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
 (* Lane 76 r10 probe r10-nested-search-after-1-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
 let test_r10_nested_search_after_1_direct _ =
@@ -14297,7 +14304,7 @@ let test_r10_search_times_table _ =
   check_accept_value ~label:"r10-search-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 76 r10 probe r10-search-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_search_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14330,12 +14337,12 @@ let test_r10_search_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-search-vary-after-direct: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-search-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
-  check_accept_value ~label:"r10-search-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+  check_fault ~label:"r10-search-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-search-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-search-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_search_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14369,12 +14376,12 @@ let test_r10_search_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-search-vary-after-group: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-search-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
-  check_accept_value ~label:"r10-search-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+  check_fault ~label:"r10-search-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-search-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-search-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_search_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14408,10 +14415,10 @@ let test_r10_search_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-search-vary-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-search-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
-  check_accept_value ~label:"r10-search-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+  check_fault ~label:"r10-search-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-search-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
 (* Lane 76 r10 probe r10-strptr-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
 let test_r10_strptr_after_direct _ =
@@ -14865,7 +14872,7 @@ let test_r10_strptr_times_table _ =
   check_accept_value ~label:"r10-strptr-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 76 r10 probe r10-strptr-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_strptr_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14897,12 +14904,12 @@ let test_r10_strptr_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-strptr-vary-after-direct: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-strptr-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
-  check_accept_value ~label:"r10-strptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+  check_fault ~label:"r10-strptr-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-strptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-strptr-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_strptr_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14935,12 +14942,12 @@ let test_r10_strptr_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-strptr-vary-after-group: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-strptr-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
-  check_accept_value ~label:"r10-strptr-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+  check_fault ~label:"r10-strptr-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-strptr-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-strptr-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_strptr_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -14973,12 +14980,15 @@ let test_r10_strptr_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-strptr-vary-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-strptr-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
-  check_accept_value ~label:"r10-strptr-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+  check_fault ~label:"r10-strptr-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-strptr-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-subhandler-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+(* Lane 76 r10 probe r10-subhandler-after-direct: BASE (program 1.1.0 (con integer 42)).
+   Lane 86: SUBTRACT 1 FROM J with J PIC 9 VALUE 0 is a size error
+   (unsigned receiver rejects the negative result), so the NOT ON SIZE
+   ERROR body is skipped and MV keeps 7: (program 1.1.0 (con data (I 7))). *)
 let test_r10_subhandler_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15011,9 +15021,9 @@ let test_r10_subhandler_after_direct _ =
         assert_failure ("r10-subhandler-after-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-subhandler-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
   check_accept_value ~label:"r10-subhandler-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
 (* Lane 76 r10 probe r10-subhandler-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r10_subhandler_after_group _ =
@@ -15053,7 +15063,20 @@ let test_r10_subhandler_after_group _ =
   check_accept_value ~label:"r10-subhandler-after-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-subhandler-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+(* Lane 76 r10 probe r10-subhandler-after-table: BASE (program 1.1.0 (con data (I 42))).
+   Lane 86: SUBTRACT 1 FROM J with J PIC 9 VALUE 0 is a size error
+   (unsigned receiver rejects the negative result), so the NOT ON SIZE
+   ERROR body is skipped and MV keeps 7 — but the post-loop
+   MOVE MV TO WT(1) faults (pluc status 6, "Type mismatch: Expected
+   integer constant"). The fault is a pre-existing lane-76
+   representation hole, not lane-86 semantics: the equivalent user-IF
+   program (IF C = 0 MOVE 42 TO MV with C = 1, same Data-valued MV
+   into the same table move) faults identically on BASE 669fbce92.
+   True COBOL value would be ACCEPT (con data (I 7)); pinned to the
+   fault until the owning lane fixes Unknown-repr table stores.
+   Lane 86 r2 (review r1 B2) fixes it: the loop selects the per-arm
+   rest via the arm flag with pre-loop refinement, so the preserved
+   Data I7 stores. Updated to the true value. *)
 let test_r10_subhandler_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15087,9 +15110,9 @@ let test_r10_subhandler_after_table _ =
         assert_failure ("r10-subhandler-after-table: child failed: " ^ msg)
   in
   check_accept_value ~label:"r10-subhandler-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
   check_accept_value ~label:"r10-subhandler-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
 (* Lane 76 r10 probe r10-subhandler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_subhandler_before_direct _ =
@@ -15430,7 +15453,7 @@ let test_r10_subhandler_times_table _ =
   check_fault ~label:"r10-subhandler-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
-(* Lane 76 r10 probe r10-subhandler-vary-after-direct: shared fault on both sides: Memory limit exceeded *)
+(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
 let test_r10_subhandler_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15454,20 +15477,14 @@ let test_r10_subhandler_vary_after_direct _ =
            GOBACK RETURNING MV.
        END CONTRACT PROBE.
 |} in
-  let compile budget =
-    match fork_compile ~label:"r10-subhandler-vary-after-direct" ~source:src ~budget with
-    | `Ok uplc -> uplc
-    | `Refused text ->
-        assert_failure ("r10-subhandler-vary-after-direct: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r10-subhandler-vary-after-direct: child failed: " ^ msg)
-  in
-  check_fault ~label:"r10-subhandler-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-subhandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_refusal86 ~label:"r10-subhandler-vary-after-direct" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:None;
+  check_refusal86 ~label:"r10-subhandler-vary-after-direct-b0" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:(Some 0)
 
-(* Lane 76 r10 probe r10-subhandler-vary-after-group: shared fault on both sides: Memory limit exceeded *)
+(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
 let test_r10_subhandler_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15492,20 +15509,14 @@ let test_r10_subhandler_vary_after_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  let compile budget =
-    match fork_compile ~label:"r10-subhandler-vary-after-group" ~source:src ~budget with
-    | `Ok uplc -> uplc
-    | `Refused text ->
-        assert_failure ("r10-subhandler-vary-after-group: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r10-subhandler-vary-after-group: child failed: " ^ msg)
-  in
-  check_fault ~label:"r10-subhandler-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-subhandler-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_refusal86 ~label:"r10-subhandler-vary-after-group" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:None;
+  check_refusal86 ~label:"r10-subhandler-vary-after-group-b0" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:(Some 0)
 
-(* Lane 76 r10 probe r10-subhandler-vary-after-table: shared fault on both sides: Memory limit exceeded *)
+(* Lane 86 r33: a TEST AFTER body that writes the loop counter through a checked arm mis-threads the counter in the arm exit pack (spurious early exit instead of the COBOL divergence), so the compiler refuses it loudly with [CBL-86] rather than silently miscompiling (open lane-86 r8 B1 arm-counter class; sibling diverge-correct cells keep check_fault pins). *)
 let test_r10_subhandler_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15530,18 +15541,12 @@ let test_r10_subhandler_vary_after_table _ =
            GOBACK RETURNING WT(1).
        END CONTRACT PROBE.
 |} in
-  let compile budget =
-    match fork_compile ~label:"r10-subhandler-vary-after-table" ~source:src ~budget with
-    | `Ok uplc -> uplc
-    | `Refused text ->
-        assert_failure ("r10-subhandler-vary-after-table: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r10-subhandler-vary-after-table: child failed: " ^ msg)
-  in
-  check_fault ~label:"r10-subhandler-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
-  check_fault ~label:"r10-subhandler-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+  check_refusal86 ~label:"r10-subhandler-vary-after-table" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:None;
+  check_refusal86 ~label:"r10-subhandler-vary-after-table-b0" ~source:src
+    ~needle:"[CBL-86] WITH TEST AFTER VARYING J writes its own counter"
+    ~budget:(Some 0)
 
 (* Lane 76 r10 probe r10-unsptr-after-direct: HEAD == BASE (program 1.1.0 (con integer 3)) *)
 let test_r10_unsptr_after_direct _ =
@@ -15995,7 +16000,7 @@ let test_r10_unsptr_times_table _ =
   check_accept_value ~label:"r10-unsptr-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 76 r10 probe r10-unsptr-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 3)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_unsptr_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16027,12 +16032,12 @@ let test_r10_unsptr_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-unsptr-vary-after-direct: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-unsptr-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))";
-  check_accept_value ~label:"r10-unsptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))"
+  check_fault ~label:"r10-unsptr-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-unsptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-unsptr-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_unsptr_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16065,12 +16070,12 @@ let test_r10_unsptr_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-unsptr-vary-after-group: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-unsptr-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
-  check_accept_value ~label:"r10-unsptr-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+  check_fault ~label:"r10-unsptr-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-unsptr-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-unsptr-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 3))) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_unsptr_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16103,10 +16108,10 @@ let test_r10_unsptr_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-unsptr-vary-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-unsptr-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))";
-  check_accept_value ~label:"r10-unsptr-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))"
+  check_fault ~label:"r10-unsptr-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-unsptr-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
 (* Lane 76 r10 probe r10-unstal-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
 let test_r10_unstal_after_direct _ =
@@ -16560,7 +16565,7 @@ let test_r10_unstal_times_table _ =
   check_accept_value ~label:"r10-unstal-times-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
 
-(* Lane 76 r10 probe r10-unstal-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_unstal_vary_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16592,12 +16597,12 @@ let test_r10_unstal_vary_after_direct _ =
     | `Child_failed msg ->
         assert_failure ("r10-unstal-vary-after-direct: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-unstal-vary-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
-  check_accept_value ~label:"r10-unstal-vary-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+  check_fault ~label:"r10-unstal-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-unstal-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-unstal-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_unstal_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16630,12 +16635,12 @@ let test_r10_unstal_vary_after_group _ =
     | `Child_failed msg ->
         assert_failure ("r10-unstal-vary-after-group: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-unstal-vary-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
-  check_accept_value ~label:"r10-unstal-vary-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+  check_fault ~label:"r10-unstal-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-unstal-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
-(* Lane 76 r10 probe r10-unstal-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+(* Lane 86 r33: WITH TEST AFTER steps the VARYING counter before testing (the ISO body-step-test order, review r30 y12 oracle 230). UNTIL J = 1 over a counter stepped 1 -> 2 before the test never passes, so the loop diverges and evaluation exhausts memory — the COBOL-faithful outcome (the old value pin tested the pre-step counter). *)
 let test_r10_unstal_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -16668,10 +16673,10 @@ let test_r10_unstal_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-unstal-vary-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-unstal-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
-  check_accept_value ~label:"r10-unstal-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+  check_fault ~label:"r10-unstal-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-unstal-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
 
 
 (* ==== Lane 76 r11 cells: review-r10 blocker/loop-agent/extra witnesses ====
@@ -17046,7 +17051,7 @@ let test_r11_extra_map_exit_table _ =
   check_fault ~label:"r11-extra-map-exit-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~head:"Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff"
 
-(* Lane 76 r11 probe r11-extra-para1-after-direct: review r10 extra/para1-after-direct witness: HEAD == BASE (program 1.1.0 (con bytestring #)) *)
+(* Lane 76 r11 probe r11-extra-para1-after-direct: review r10 extra/para1-after-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con bytestring #)) *)
 let test_r11_extra_para1_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17082,11 +17087,11 @@ let test_r11_extra_para1_after_direct _ =
         assert_failure ("r11-extra-para1-after-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-extra-para1-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-extra-para1-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
-(* Lane 76 r11 probe r11-extra-para1-after-group: review r10 extra/para1-after-group witness: HEAD == BASE (program 1.1.0 (con bytestring #)) *)
+(* Lane 76 r11 probe r11-extra-para1-after-group: review r10 extra/para1-after-group witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con bytestring #)) *)
 let test_r11_extra_para1_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17122,11 +17127,11 @@ let test_r11_extra_para1_after_group _ =
         assert_failure ("r11-extra-para1-after-group: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-extra-para1-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
   check_accept_value ~label:"r11-extra-para1-after-group-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-extra-para1-after-table: review r10 extra/para1-after-table witness: HEAD == BASE (program 1.1.0 (con bytestring #)) *)
+(* Lane 76 r11 probe r11-extra-para1-after-table: review r10 extra/para1-after-table witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con bytestring #)) *)
 let test_r11_extra_para1_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17162,11 +17167,11 @@ let test_r11_extra_para1_after_table _ =
         assert_failure ("r11-extra-para1-after-table: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-extra-para1-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
   check_accept_value ~label:"r11-extra-para1-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-extra-para1-before-direct: review r10 extra/para1-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-extra-para1-before-direct: review r10 extra/para1-before-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_extra_para1_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17202,9 +17207,9 @@ let test_r11_extra_para1_before_direct _ =
         assert_failure ("r11-extra-para1-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-extra-para1-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-extra-para1-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-extra-para1-before-group: review r10 extra/para1-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_extra_para1_before_group _ =
@@ -17246,7 +17251,7 @@ let test_r11_extra_para1_before_group _ =
   check_accept_value ~label:"r11-extra-para1-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-extra-para1-before-table: review r10 extra/para1-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-extra-para1-before-table: review r10 extra/para1-before-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_extra_para1_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17281,12 +17286,12 @@ let test_r11_extra_para1_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-extra-para1-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-extra-para1-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-extra-para1-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-extra-para1-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-extra-para1-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-after-cycle-direct: review r10 loop-agent/after-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-after-cycle-direct: review r10 loop-agent/after-cycle-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_after_cycle_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17319,9 +17324,9 @@ let test_r11_loop_agent_after_cycle_direct _ =
         assert_failure ("r11-loop-agent-after-cycle-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-after-cycle-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-after-cycle-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-after-cycle-group: review r10 loop-agent/after-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_after_cycle_group _ =
@@ -17360,7 +17365,7 @@ let test_r11_loop_agent_after_cycle_group _ =
   check_accept_value ~label:"r11-loop-agent-after-cycle-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-after-cycle-table: review r10 loop-agent/after-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-after-cycle-table: review r10 loop-agent/after-cycle-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_after_cycle_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17392,12 +17397,12 @@ let test_r11_loop_agent_after_cycle_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-after-cycle-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-after-cycle-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-after-cycle-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-after-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-after-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-after-exit-direct: review r10 loop-agent/after-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-after-exit-direct: review r10 loop-agent/after-exit-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_after_exit_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17430,9 +17435,9 @@ let test_r11_loop_agent_after_exit_direct _ =
         assert_failure ("r11-loop-agent-after-exit-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-after-exit-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-after-exit-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-after-exit-group: review r10 loop-agent/after-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_after_exit_group _ =
@@ -17471,7 +17476,7 @@ let test_r11_loop_agent_after_exit_group _ =
   check_accept_value ~label:"r11-loop-agent-after-exit-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-after-exit-table: review r10 loop-agent/after-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-after-exit-table: review r10 loop-agent/after-exit-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_after_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17503,10 +17508,10 @@ let test_r11_loop_agent_after_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-after-exit-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-after-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-after-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-after-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-after-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-after-goback-direct: review r10 loop-agent/after-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_loop_agent_after_goback_direct _ =
@@ -17619,7 +17624,7 @@ let test_r11_loop_agent_after_goback_table _ =
   check_accept_value ~label:"r11-loop-agent-after-goback-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
-(* Lane 76 r11 probe r11-loop-agent-before-cycle-direct: review r10 loop-agent/before-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-before-cycle-direct: review r10 loop-agent/before-cycle-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_before_cycle_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17652,9 +17657,9 @@ let test_r11_loop_agent_before_cycle_direct _ =
         assert_failure ("r11-loop-agent-before-cycle-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-before-cycle-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-before-cycle-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-before-cycle-group: review r10 loop-agent/before-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_before_cycle_group _ =
@@ -17693,7 +17698,7 @@ let test_r11_loop_agent_before_cycle_group _ =
   check_accept_value ~label:"r11-loop-agent-before-cycle-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-before-cycle-table: review r10 loop-agent/before-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-before-cycle-table: review r10 loop-agent/before-cycle-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_before_cycle_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17725,12 +17730,12 @@ let test_r11_loop_agent_before_cycle_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-before-cycle-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-before-cycle-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-before-cycle-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-before-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-before-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-before-exit-direct: review r10 loop-agent/before-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-before-exit-direct: review r10 loop-agent/before-exit-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_before_exit_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17763,9 +17768,9 @@ let test_r11_loop_agent_before_exit_direct _ =
         assert_failure ("r11-loop-agent-before-exit-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-before-exit-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-before-exit-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-before-exit-group: review r10 loop-agent/before-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_before_exit_group _ =
@@ -17804,7 +17809,7 @@ let test_r11_loop_agent_before_exit_group _ =
   check_accept_value ~label:"r11-loop-agent-before-exit-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-before-exit-table: review r10 loop-agent/before-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-before-exit-table: review r10 loop-agent/before-exit-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_before_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -17836,10 +17841,10 @@ let test_r11_loop_agent_before_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-before-exit-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-before-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-before-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-before-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-before-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-before-goback-direct: review r10 loop-agent/before-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_loop_agent_before_goback_direct _ =
@@ -18063,7 +18068,7 @@ let test_r11_loop_agent_nested_after_after_table _ =
   check_accept_value ~label:"r11-loop-agent-nested-after-after-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-after-before-direct: review r10 loop-agent/nested-after-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-after-before-direct: review r10 loop-agent/nested-after-before-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_after_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18096,9 +18101,9 @@ let test_r11_loop_agent_nested_after_before_direct _ =
         assert_failure ("r11-loop-agent-nested-after-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-after-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-after-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-after-before-group: review r10 loop-agent/nested-after-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_after_before_group _ =
@@ -18137,7 +18142,7 @@ let test_r11_loop_agent_nested_after_before_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-after-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-after-before-table: review r10 loop-agent/nested-after-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-after-before-table: review r10 loop-agent/nested-after-before-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_after_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18169,12 +18174,12 @@ let test_r11_loop_agent_nested_after_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-after-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-after-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-after-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-after-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-after-times-direct: review r10 loop-agent/nested-after-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-after-times-direct: review r10 loop-agent/nested-after-times-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_after_times_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18207,9 +18212,9 @@ let test_r11_loop_agent_nested_after_times_direct _ =
         assert_failure ("r11-loop-agent-nested-after-times-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-after-times-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-after-times-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-after-times-group: review r10 loop-agent/nested-after-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_after_times_group _ =
@@ -18248,7 +18253,7 @@ let test_r11_loop_agent_nested_after_times_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-after-times-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-after-times-table: review r10 loop-agent/nested-after-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-after-times-table: review r10 loop-agent/nested-after-times-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_after_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18280,12 +18285,12 @@ let test_r11_loop_agent_nested_after_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-after-times-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-after-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-after-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-after-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-before-after-direct: review r10 loop-agent/nested-before-after-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-before-after-direct: review r10 loop-agent/nested-before-after-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_before_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18318,9 +18323,9 @@ let test_r11_loop_agent_nested_before_after_direct _ =
         assert_failure ("r11-loop-agent-nested-before-after-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-before-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-before-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-before-after-group: review r10 loop-agent/nested-before-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_before_after_group _ =
@@ -18359,7 +18364,7 @@ let test_r11_loop_agent_nested_before_after_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-before-after-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-before-after-table: review r10 loop-agent/nested-before-after-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-before-after-table: review r10 loop-agent/nested-before-after-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_before_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18391,12 +18396,12 @@ let test_r11_loop_agent_nested_before_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-before-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-before-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-before-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-before-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-before-before-direct: review r10 loop-agent/nested-before-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-before-before-direct: review r10 loop-agent/nested-before-before-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_before_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18429,9 +18434,9 @@ let test_r11_loop_agent_nested_before_before_direct _ =
         assert_failure ("r11-loop-agent-nested-before-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-before-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-before-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-before-before-group: review r10 loop-agent/nested-before-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_before_before_group _ =
@@ -18470,7 +18475,7 @@ let test_r11_loop_agent_nested_before_before_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-before-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-before-before-table: review r10 loop-agent/nested-before-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-before-before-table: review r10 loop-agent/nested-before-before-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_before_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18502,12 +18507,12 @@ let test_r11_loop_agent_nested_before_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-before-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-before-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-before-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-before-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-before-times-direct: review r10 loop-agent/nested-before-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-before-times-direct: review r10 loop-agent/nested-before-times-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_before_times_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18540,9 +18545,9 @@ let test_r11_loop_agent_nested_before_times_direct _ =
         assert_failure ("r11-loop-agent-nested-before-times-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-before-times-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-before-times-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-before-times-group: review r10 loop-agent/nested-before-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_before_times_group _ =
@@ -18581,7 +18586,7 @@ let test_r11_loop_agent_nested_before_times_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-before-times-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-before-times-table: review r10 loop-agent/nested-before-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-before-times-table: review r10 loop-agent/nested-before-times-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_before_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18613,10 +18618,10 @@ let test_r11_loop_agent_nested_before_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-before-times-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-before-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-before-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-before-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-table: review r10 loop-agent/nested-table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
 let test_r11_loop_agent_nested_table _ =
@@ -18659,7 +18664,7 @@ let test_r11_loop_agent_nested_table _ =
   check_accept_value ~label:"r11-loop-agent-nested-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-times-after-direct: review r10 loop-agent/nested-times-after-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-times-after-direct: review r10 loop-agent/nested-times-after-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_times_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18692,9 +18697,9 @@ let test_r11_loop_agent_nested_times_after_direct _ =
         assert_failure ("r11-loop-agent-nested-times-after-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-times-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-times-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-times-after-group: review r10 loop-agent/nested-times-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_times_after_group _ =
@@ -18733,7 +18738,7 @@ let test_r11_loop_agent_nested_times_after_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-times-after-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-times-after-table: review r10 loop-agent/nested-times-after-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-times-after-table: review r10 loop-agent/nested-times-after-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_times_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18765,12 +18770,12 @@ let test_r11_loop_agent_nested_times_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-times-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-times-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-times-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-times-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-times-before-direct: review r10 loop-agent/nested-times-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-times-before-direct: review r10 loop-agent/nested-times-before-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_times_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18803,9 +18808,9 @@ let test_r11_loop_agent_nested_times_before_direct _ =
         assert_failure ("r11-loop-agent-nested-times-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-times-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-times-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-times-before-group: review r10 loop-agent/nested-times-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_times_before_group _ =
@@ -18844,7 +18849,7 @@ let test_r11_loop_agent_nested_times_before_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-times-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-times-before-table: review r10 loop-agent/nested-times-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-times-before-table: review r10 loop-agent/nested-times-before-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_times_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18876,12 +18881,12 @@ let test_r11_loop_agent_nested_times_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-times-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-times-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-times-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-times-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-times-times-direct: review r10 loop-agent/nested-times-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-times-times-direct: review r10 loop-agent/nested-times-times-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_times_times_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18914,9 +18919,9 @@ let test_r11_loop_agent_nested_times_times_direct _ =
         assert_failure ("r11-loop-agent-nested-times-times-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-times-times-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-times-times-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-times-times-group: review r10 loop-agent/nested-times-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_times_times_group _ =
@@ -18955,7 +18960,7 @@ let test_r11_loop_agent_nested_times_times_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-times-times-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-times-times-table: review r10 loop-agent/nested-times-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-times-times-table: review r10 loop-agent/nested-times-times-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_times_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -18987,10 +18992,10 @@ let test_r11_loop_agent_nested_times_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-times-times-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-times-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-times-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-times-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-vary-after-after-direct: review r10 loop-agent/nested-vary-after-after-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_loop_agent_nested_vary_after_after_direct _ =
@@ -19103,7 +19108,7 @@ let test_r11_loop_agent_nested_vary_after_after_table _ =
   check_accept_value ~label:"r11-loop-agent-nested-vary-after-after-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-direct: review r10 loop-agent/nested-vary-after-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-direct: review r10 loop-agent/nested-vary-after-before-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_vary_after_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19136,9 +19141,9 @@ let test_r11_loop_agent_nested_vary_after_before_direct _ =
         assert_failure ("r11-loop-agent-nested-vary-after-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-group: review r10 loop-agent/nested-vary-after-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_vary_after_before_group _ =
@@ -19177,7 +19182,7 @@ let test_r11_loop_agent_nested_vary_after_before_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-table: review r10 loop-agent/nested-vary-after-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-table: review r10 loop-agent/nested-vary-after-before-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_vary_after_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19209,12 +19214,12 @@ let test_r11_loop_agent_nested_vary_after_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-vary-after-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-vary-after-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-vary-after-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-direct: review r10 loop-agent/nested-vary-after-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-direct: review r10 loop-agent/nested-vary-after-times-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_vary_after_times_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19247,9 +19252,9 @@ let test_r11_loop_agent_nested_vary_after_times_direct _ =
         assert_failure ("r11-loop-agent-nested-vary-after-times-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-group: review r10 loop-agent/nested-vary-after-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_vary_after_times_group _ =
@@ -19288,7 +19293,7 @@ let test_r11_loop_agent_nested_vary_after_times_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-table: review r10 loop-agent/nested-vary-after-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-table: review r10 loop-agent/nested-vary-after-times-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_vary_after_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19320,12 +19325,12 @@ let test_r11_loop_agent_nested_vary_after_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-vary-after-times-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-vary-after-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-vary-after-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-direct: review r10 loop-agent/nested-vary-before-after-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-direct: review r10 loop-agent/nested-vary-before-after-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_vary_before_after_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19358,9 +19363,9 @@ let test_r11_loop_agent_nested_vary_before_after_direct _ =
         assert_failure ("r11-loop-agent-nested-vary-before-after-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-group: review r10 loop-agent/nested-vary-before-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_vary_before_after_group _ =
@@ -19399,7 +19404,7 @@ let test_r11_loop_agent_nested_vary_before_after_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-table: review r10 loop-agent/nested-vary-before-after-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-table: review r10 loop-agent/nested-vary-before-after-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_vary_before_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19431,12 +19436,12 @@ let test_r11_loop_agent_nested_vary_before_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-vary-before-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-vary-before-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-vary-before-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-direct: review r10 loop-agent/nested-vary-before-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-direct: review r10 loop-agent/nested-vary-before-before-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_vary_before_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19469,9 +19474,9 @@ let test_r11_loop_agent_nested_vary_before_before_direct _ =
         assert_failure ("r11-loop-agent-nested-vary-before-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-group: review r10 loop-agent/nested-vary-before-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_vary_before_before_group _ =
@@ -19510,7 +19515,7 @@ let test_r11_loop_agent_nested_vary_before_before_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-table: review r10 loop-agent/nested-vary-before-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-table: review r10 loop-agent/nested-vary-before-before-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_vary_before_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19542,12 +19547,12 @@ let test_r11_loop_agent_nested_vary_before_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-vary-before-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-vary-before-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-vary-before-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-direct: review r10 loop-agent/nested-vary-before-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-direct: review r10 loop-agent/nested-vary-before-times-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_nested_vary_before_times_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19580,9 +19585,9 @@ let test_r11_loop_agent_nested_vary_before_times_direct _ =
         assert_failure ("r11-loop-agent-nested-vary-before-times-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-group: review r10 loop-agent/nested-vary-before-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_nested_vary_before_times_group _ =
@@ -19621,7 +19626,7 @@ let test_r11_loop_agent_nested_vary_before_times_group _ =
   check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-table: review r10 loop-agent/nested-vary-before-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-table: review r10 loop-agent/nested-vary-before-times-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_nested_vary_before_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -19653,10 +19658,10 @@ let test_r11_loop_agent_nested_vary_before_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-nested-vary-before-times-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-nested-vary-before-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-nested-vary-before-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-ordinary-after-after-direct: review r10 loop-agent/ordinary-after-after-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_loop_agent_ordinary_after_after_direct _ =
@@ -19992,7 +19997,8 @@ let test_r11_loop_agent_ordinary_after_times_table _ =
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-para-after-direct: review r10 loop-agent/para-after-direct witness.
-   def/O0 paste P: existing result-binding quirk, HEAD == BASE empty bytes. b0 shares the 2-site P:
+   def/O0 paste P (lane 86 r3 F3: nested handler write loop-carried): HEAD (con integer 42);
+   BASE empty bytes (old result-binding quirk). b0 shares the 2-site P:
    the nested handler write reaches, HEAD == BASE native 42. *)
 let test_r11_loop_agent_para_after_direct _ =
   require_pluc ();
@@ -20029,12 +20035,13 @@ let test_r11_loop_agent_para_after_direct _ =
         assert_failure ("r11-loop-agent-para-after-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-para-after-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-para-after-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-para-after-group: review r10 loop-agent/para-after-group witness.
-   def/O0 paste P: existing result-binding quirk, HEAD == BASE empty bytes. b0 shares the 2-site P:
+   def/O0 paste P (lane 86 r3 F3): HEAD (con integer 7), GA untouched;
+   BASE empty bytes (old result-binding quirk). b0 shares the 2-site P:
    HEAD == BASE silent no-op 7. *)
 let test_r11_loop_agent_para_after_group _ =
   require_pluc ();
@@ -20071,12 +20078,13 @@ let test_r11_loop_agent_para_after_group _ =
         assert_failure ("r11-loop-agent-para-after-group: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-para-after-group" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
   check_accept_value ~label:"r11-loop-agent-para-after-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
 (* Lane 76 r11 probe r11-loop-agent-para-after-table: review r10 loop-agent/para-after-table witness.
-   def/O0 paste P: existing result-binding quirk, HEAD == BASE empty bytes. b0 shares the 2-site P:
+   def/O0 paste P (lane 86 r3 F3: nested handler write loop-carried): HEAD (con data (I 42));
+   BASE empty bytes (old result-binding quirk). b0 shares the 2-site P:
    the nested handler write reaches, HEAD == BASE Data I42. *)
 let test_r11_loop_agent_para_after_table _ =
   require_pluc ();
@@ -20113,11 +20121,11 @@ let test_r11_loop_agent_para_after_table _ =
         assert_failure ("r11-loop-agent-para-after-table: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-para-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
   check_accept_value ~label:"r11-loop-agent-para-after-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-para-before-direct: review r10 loop-agent/para-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-para-before-direct: review r10 loop-agent/para-before-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_para_before_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20153,9 +20161,9 @@ let test_r11_loop_agent_para_before_direct _ =
         assert_failure ("r11-loop-agent-para-before-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-para-before-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-para-before-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-para-before-group: review r10 loop-agent/para-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_para_before_group _ =
@@ -20197,7 +20205,7 @@ let test_r11_loop_agent_para_before_group _ =
   check_accept_value ~label:"r11-loop-agent-para-before-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-para-before-table: review r10 loop-agent/para-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-para-before-table: review r10 loop-agent/para-before-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_para_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20232,12 +20240,12 @@ let test_r11_loop_agent_para_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-para-before-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-para-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-para-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-para-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-para-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-times-cycle-direct: review r10 loop-agent/times-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-times-cycle-direct: review r10 loop-agent/times-cycle-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_times_cycle_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20270,9 +20278,9 @@ let test_r11_loop_agent_times_cycle_direct _ =
         assert_failure ("r11-loop-agent-times-cycle-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-times-cycle-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-times-cycle-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-times-cycle-group: review r10 loop-agent/times-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_times_cycle_group _ =
@@ -20311,7 +20319,7 @@ let test_r11_loop_agent_times_cycle_group _ =
   check_accept_value ~label:"r11-loop-agent-times-cycle-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-times-cycle-table: review r10 loop-agent/times-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-times-cycle-table: review r10 loop-agent/times-cycle-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_times_cycle_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20343,12 +20351,12 @@ let test_r11_loop_agent_times_cycle_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-times-cycle-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-times-cycle-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-times-cycle-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-times-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-times-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-times-exit-direct: review r10 loop-agent/times-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-times-exit-direct: review r10 loop-agent/times-exit-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_times_exit_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20381,9 +20389,9 @@ let test_r11_loop_agent_times_exit_direct _ =
         assert_failure ("r11-loop-agent-times-exit-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-times-exit-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-times-exit-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-times-exit-group: review r10 loop-agent/times-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_times_exit_group _ =
@@ -20422,7 +20430,7 @@ let test_r11_loop_agent_times_exit_group _ =
   check_accept_value ~label:"r11-loop-agent-times-exit-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-times-exit-table: review r10 loop-agent/times-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-times-exit-table: review r10 loop-agent/times-exit-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_times_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20454,10 +20462,10 @@ let test_r11_loop_agent_times_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-times-exit-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-times-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-times-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-times-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-times-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-times-goback-direct: review r10 loop-agent/times-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_loop_agent_times_goback_direct _ =
@@ -20570,7 +20578,7 @@ let test_r11_loop_agent_times_goback_table _ =
   check_accept_value ~label:"r11-loop-agent-times-goback-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-direct: review r10 loop-agent/vary-after-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-direct: review r10 loop-agent/vary-after-cycle-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_vary_after_cycle_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20603,9 +20611,9 @@ let test_r11_loop_agent_vary_after_cycle_direct _ =
         assert_failure ("r11-loop-agent-vary-after-cycle-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-vary-after-cycle-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-vary-after-cycle-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-group: review r10 loop-agent/vary-after-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_vary_after_cycle_group _ =
@@ -20644,7 +20652,7 @@ let test_r11_loop_agent_vary_after_cycle_group _ =
   check_accept_value ~label:"r11-loop-agent-vary-after-cycle-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-table: review r10 loop-agent/vary-after-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-table: review r10 loop-agent/vary-after-cycle-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_vary_after_cycle_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20676,12 +20684,12 @@ let test_r11_loop_agent_vary_after_cycle_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-vary-after-cycle-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-vary-after-cycle-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-vary-after-cycle-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-vary-after-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-after-exit-direct: review r10 loop-agent/vary-after-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-vary-after-exit-direct: review r10 loop-agent/vary-after-exit-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_vary_after_exit_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20714,9 +20722,9 @@ let test_r11_loop_agent_vary_after_exit_direct _ =
         assert_failure ("r11-loop-agent-vary-after-exit-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-vary-after-exit-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-vary-after-exit-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-vary-after-exit-group: review r10 loop-agent/vary-after-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_vary_after_exit_group _ =
@@ -20755,7 +20763,7 @@ let test_r11_loop_agent_vary_after_exit_group _ =
   check_accept_value ~label:"r11-loop-agent-vary-after-exit-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-after-exit-table: review r10 loop-agent/vary-after-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-vary-after-exit-table: review r10 loop-agent/vary-after-exit-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_vary_after_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20787,10 +20795,10 @@ let test_r11_loop_agent_vary_after_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-vary-after-exit-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-vary-after-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-vary-after-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-vary-after-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-vary-after-goback-direct: review r10 loop-agent/vary-after-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_loop_agent_vary_after_goback_direct _ =
@@ -20903,7 +20911,7 @@ let test_r11_loop_agent_vary_after_goback_table _ =
   check_accept_value ~label:"r11-loop-agent-vary-after-goback-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-direct: review r10 loop-agent/vary-before-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-direct: review r10 loop-agent/vary-before-cycle-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_vary_before_cycle_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -20936,9 +20944,9 @@ let test_r11_loop_agent_vary_before_cycle_direct _ =
         assert_failure ("r11-loop-agent-vary-before-cycle-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-vary-before-cycle-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-vary-before-cycle-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-group: review r10 loop-agent/vary-before-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_vary_before_cycle_group _ =
@@ -20977,7 +20985,7 @@ let test_r11_loop_agent_vary_before_cycle_group _ =
   check_accept_value ~label:"r11-loop-agent-vary-before-cycle-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-table: review r10 loop-agent/vary-before-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-table: review r10 loop-agent/vary-before-cycle-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_vary_before_cycle_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -21009,12 +21017,12 @@ let test_r11_loop_agent_vary_before_cycle_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-vary-before-cycle-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-vary-before-cycle-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-vary-before-cycle-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-vary-before-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-before-exit-direct: review r10 loop-agent/vary-before-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r11-loop-agent-vary-before-exit-direct: review r10 loop-agent/vary-before-exit-direct witness: lane 86 r3 F3 HEAD (loop-carried handler write) over BASE (program 1.1.0 (con data (I 7))) *)
 let test_r11_loop_agent_vary_before_exit_direct _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -21047,9 +21055,9 @@ let test_r11_loop_agent_vary_before_exit_direct _ =
         assert_failure ("r11-loop-agent-vary-before-exit-direct: child failed: " ^ msg)
   in
   check_accept_value ~label:"r11-loop-agent-vary-before-exit-direct" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
   check_accept_value ~label:"r11-loop-agent-vary-before-exit-direct-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
 
 (* Lane 76 r11 probe r11-loop-agent-vary-before-exit-group: review r10 loop-agent/vary-before-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
 let test_r11_loop_agent_vary_before_exit_group _ =
@@ -21088,7 +21096,7 @@ let test_r11_loop_agent_vary_before_exit_group _ =
   check_accept_value ~label:"r11-loop-agent-vary-before-exit-group-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r11 probe r11-loop-agent-vary-before-exit-table: review r10 loop-agent/vary-before-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+(* Lane 76 r11 probe r11-loop-agent-vary-before-exit-table: review r10 loop-agent/vary-before-exit-table witness: lane 86 r3 F3 (loop-carried handler write): HEAD accepts (con data (I 42)); BASE faulted Type mismatch: Expected integer constant *)
 let test_r11_loop_agent_vary_before_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -21120,10 +21128,10 @@ let test_r11_loop_agent_vary_before_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r11-loop-agent-vary-before-exit-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r11-loop-agent-vary-before-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r11-loop-agent-vary-before-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r11-loop-agent-vary-before-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
 
 (* Lane 76 r11 probe r11-loop-agent-vary-before-goback-direct: review r10 loop-agent/vary-before-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_loop_agent_vary_before_goback_direct _ =

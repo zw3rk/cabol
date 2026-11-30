@@ -51,7 +51,7 @@ let cps_command filename copy_dirs =
             (Cabol_cps.Transform_error.to_string err);
           exit 1
       in
-      (* CPS command always uses O1 optimization *)
+      (* CPS command always uses O1 optimization. *)
       let optimized_prog =
         Cabol_common.Phase_timings.with_phase
           Cabol_common.Phase_timings.Cps_optimize (fun () ->
@@ -284,13 +284,13 @@ let reset_direct_uplc_counters () =
    known (same code, same messages). Only programs where the sweep
    fires pay the second pipeline. *)
 let direct_cont_stats_enabled () =
-  Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_CONT_STATS"
+  Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
 exception Direct_error of int
 
 let direct_sweep_suppressed_here () =
   !Cabol_cps.Transform_perform.sweep_suppressed_by_flag
-  || Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_NO_SWEEP"
+  || Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
 
 (** Exact flat size in bytes of a complete final program (same bytes
     the CLI writes via pluc); [None] when unencodable or on any
@@ -377,7 +377,7 @@ let direct_optimized_uplc ~optimization program cps_prog =
             raise exn)
   in
   let run_swept () =
-    match Cabol_common.Debug_env.get_opt "CABOL_DEBUG_SWEEP_FAIL" with
+    match Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_SWEEP_FAIL" with
     | Some mode when not (direct_sweep_suppressed_here ()) ->
         if mode = "raise" then
           raise
@@ -429,7 +429,7 @@ let direct_optimized_uplc ~optimization program cps_prog =
         | `Ok pair -> pair
         | `Fail code -> exit code)
     | `Ok pair ->
-        if Cabol_common.Debug_env.is_enabled "CABOL_DEBUG_NO_GATE" then pair
+        if Cabol_common.Debug_env.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1" then pair
         else if !Cabol_cps.Transform_perform.sweep_last_shared <= 0 then pair
         else
           (match run_plain () with
@@ -617,6 +617,10 @@ let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
   match outcome.artifacts with
   | None -> exit 1
   | Some artifacts ->
+      (* ADDENDUM 13(6): the R1 always-accept warning fires on the real
+         artifact, on every compiling path, without touching it. *)
+      R1_warning.warn_if_always_accept ~file:opts.input_file program
+        artifacts.Cabol_backend.Backend_artifacts.uplc_program;
       (* The audit-honesty law surfaces unconditionally: an artifact
          that is not deployable must never look like a plain success.
          (Other backend warnings stay --verbose-gated.) *)
@@ -888,6 +892,8 @@ let run_command (opts : Cli_args.run_options) =
         direct_optimized_uplc ~optimization:opts.optimization_level program
           cps_prog
       in
+      (* ADDENDUM 13(6): the R1 always-accept warning, same as compile. *)
+      R1_warning.warn_if_always_accept ~file:opts.input_file program uplc_prog;
 
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
 
@@ -971,6 +977,10 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
         direct_optimized_uplc ~optimization:opts.optimization_level program
           cps_prog
       in
+      (* ADDENDUM 13(6): the R1 always-accept warning fires on blueprint
+         too (it is a compiling path), unconditionally: CI consumers see
+         the same located line as compile users. *)
+      R1_warning.warn_if_always_accept ~file:opts.input_file program uplc_prog;
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
       (* Round-trip through pluc to get flat bytes, then CBOR-wrap. *)
       let flat = pluc_flat_encode uplc_text in

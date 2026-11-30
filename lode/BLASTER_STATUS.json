@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-29T07:23:29Z",
+  "generatedAt": "2026-11-29T10:57:29Z",
   "corpusSize": 24,
   "productClosedCount": 0,
   "fixtures": [
@@ -482,7 +482,7 @@
     {
       "id": "bank-09-twin-bank",
       "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
-      "cabolHash": "3f51b9832163484243e33da4eeb371936c5a8cc50995beeb154ffda52dea4972",
+      "cabolHash": "0285239df4d24ee3732345ad13a5e9a2d1bc4e07c1470229e5754f9173a2c099",
       "productPath": "refinement",
       "result": "stale",
       "productClosed": false,

@@ -96,6 +96,12 @@ and operand =
       identifier * identifier list (* field OF group OF record *)
   | OpLiteral of literal
   | OpInteger of integer
+  | OpDecimal of integer * integer
+    (** Decimal literal with an explicit decimal point ([1.5] is
+        [OpDecimal (15, 1)]): the scaled integer value and its fraction
+        scale. Lane 86 r29 (ADDENDUM 17(1)): literals align on the
+        decimal point, so the scale travels with the literal. The
+        scaled value always lies within +/- (2^62-1). *)
   | OpBool of bool
     (** TRUE / FALSE literal in operand position — used by CALL arg
         slots for builtins that take a Bool flag at the UPLC layer. *)
@@ -247,6 +253,7 @@ type statement =
       source : operand node;
       dest : operand;
       disclosure : bool;
+      rounded : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
@@ -254,12 +261,15 @@ type statement =
       source : operand node;
       dest : operand;
       disclosure : bool;
+      rounded : bool;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;
     }
   | ComputeStmt of {
       dest : identifier;
+      dest_rounded : bool;
       extra_dests : identifier list;
+      extra_rounded : bool list;
       expr : arithmetic_expr node;
       on_size_error : statement node list option;
       not_on_size_error : statement node list option;

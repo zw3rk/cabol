@@ -193,6 +193,18 @@ let parse_args ?(raise_errors=false) () =
      "FILE Write source map to FILE");
     ("-O", Arg.String (fun s -> optimization_level := Some (Cabol_common.Optimization_level.of_string s)),
      "LEVEL Set optimization level (0, 1, 2, 3; default 3)");
+    (* Attached spellings -O0..-O3, accepted exactly like "-O 0".."-O 3"
+       (CardaLog lane 94 r26 parity; USAGE spells -O1 throughout). Each sets
+       the level and the last -O wins, as with the split form; anything else
+       starting with -O (e.g. -O4) still fails closed as an unknown option. *)
+    ("-O0", Arg.Unit (fun () -> optimization_level := Some Cabol_common.Optimization_level.O0),
+     " Same as -O 0");
+    ("-O1", Arg.Unit (fun () -> optimization_level := Some Cabol_common.Optimization_level.O1),
+     " Same as -O 1");
+    ("-O2", Arg.Unit (fun () -> optimization_level := Some Cabol_common.Optimization_level.O2),
+     " Same as -O 2");
+    ("-O3", Arg.Unit (fun () -> optimization_level := Some Cabol_common.Optimization_level.O3),
+     " Same as -O 3");
     ("--no-optimize", Arg.Set no_optimize,
      " Disable optimizations (same as -O0)");
     ("--compact", Arg.Set compact,

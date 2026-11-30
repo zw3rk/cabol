@@ -24,3 +24,11 @@ let get_opt name =
 let is_set name = get_opt name <> None
 
 let is_enabled name = get_opt name = Some "1"
+
+(** Release-profile flag under txid-width's name. *)
+let release_build = is_release
+
+(** txid-width's reader: blanket release-ignore for every name (NOT the
+    fine-grained gate above). Preserves all 58 txid call sites verbatim,
+    including non-debug names (PATH, *_CLI, *_ROOT) read in dev builds. *)
+let getenv_opt name = if is_release then None else Sys.getenv_opt name
