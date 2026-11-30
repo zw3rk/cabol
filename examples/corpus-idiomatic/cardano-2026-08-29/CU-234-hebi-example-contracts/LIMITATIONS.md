@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- check_paid inexpressible (TxInfo outputs opaque; no value-map/lovelace introspection, whole-address equality; CBL-25) - Buy fails closed (CBL-28 rung b): every Buy rejects here where the source accepts a correctly paying transaction
+- check_paid inexpressible (TxInfo outputs opaque; no value-map/lovelace introspection, whole-address equality; CBL-25) - Buy fails closed (CBL-28 rung b): every Buy rejects here where the source accepts a correctly paying transaction. — R5 narrowing: CALL "value-paid-to-pubkey" EXISTS and compiles, so the gap is honestly the generic address sibling CALL "value-paid-to-address" (Unknown function; probe CAP-08).
 - check_single_utxo_spent inexpressible (no runtime list count, own-address projection, input enumeration) - guard lost on both legs; Unlist accepts multi-own-UTxO owner-signed spends the source rejects
 - Net acceptance relation: neither weaker nor stronger overall - Buy strictly stronger; Unlist exact modulo the lost count==1 guard; decode pins (28-byte owner, Address TAG 0 shape, nullary redeemer binds) reject-only
 - Source context authored against hebi.ledger.api_v2 (V2: ScriptContext Constr 0 [tx_info, purpose], 12-field TxInfo, Spending Constr 1 [TxOutRef]); locked LINKAGE encodes the campaign's V3 boundary (no V2 spelling exists) - disclosed boundary adaptation, positions the policy reads coincide

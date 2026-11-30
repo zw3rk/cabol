@@ -2,11 +2,18 @@
       * unit: CU-234-hebi-example-contracts
       * battery: buy-shaped
       * capability: check_paid
-      * expect: refuse (locked route has no paid-check over outputs)
-      * Negative probe: check_paid over the outputs is
-      * inexpressible on the locked surface, so this program must
-      * be refused. A compiling probe falsifies the CU-234
-      * buy-shaped gap claim.
+      * missing-builtin: value-paid-to-address
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: generic address-credential check_paid is
+      * missing on the locked surface, so this program must be
+      * refused. A compiling probe falsifies the CU-234
+      * buy-shaped gap claim. Honest narrowing (r5): the pubkey
+      * fold CALL "value-paid-to-pubkey" EXISTS and compiles, so
+      * the broad "no paid-check over outputs" claim is false;
+      * what is actually missing is the generic address sibling
+      * (payment plus staking), the natural completion of the
+      * family (src/cps/transform.ml dispatch table). Valid CALL
+      * syntax reaches builtin resolution.
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CAP-08-CHECK-PAID.
        AUTHOR. "CABOL-CORPUS".
@@ -18,14 +25,21 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-ADDR PIC X(28).
+       01 WS-POLICY PIC X(28).
+       01 WS-NAME PIC X(32).
+       01 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
        LINKAGE SECTION.
        01 SCRIPT-CONTEXT.
           05 FILLER PIC X(1).
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        MAIN-PROBE.
-      * Capability-targeted construct: the check_paid aggregation
-      * has no spelling on the locked surface.
-           CHECK_PAID SELLER-PRICE TO SELLER OVER OUTPUTS
+      * Capability-targeted construct: the generic address
+      * check_paid has no builtin spelling; resolution must fail
+      * with Unknown function (would pass if shipped).
+           CALL "value-paid-to-address"
+              USING WS-ADDR WS-POLICY WS-NAME
+                 RETURNING WS-AMT
            IF WS-PROBE-FLAG = 1
                ACCEPT
            ELSE

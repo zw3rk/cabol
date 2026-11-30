@@ -2,11 +2,20 @@
       * unit: CU-094-mesh-marketplace
       * battery: buy-dropped
       * capability: inputs_at proceeds fee check
-      * expect: refuse (locked route has no proceeds aggregation)
-      * Negative probe: the payment verification inputs_at proceeds
-      * fee check is inexpressible on the locked surface, so this
-      * program must be refused. A compiling probe falsifies the
-      * CU-094 buy-dropped gap claim.
+      * missing-builtin: address-equals
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: whole-address equality is missing on the
+      * locked surface, so this program must be refused. A
+      * compiling probe falsifies the CU-094 buy-dropped gap
+      * claim. Honest narrowing (r5): the sum and count probes at
+      * script exist and compile (CALL "sum-input-value-at-script",
+      * CALL "count-tx-inputs-at-script"), so the broad proceeds
+      * claim is false as a value-probe gap; what is actually
+      * missing for the fee leg is whole-address equality — only
+      * CALL "script-credential-equals" exists, with no Address
+      * (payment plus staking) equality sibling
+      * (src/cps/transform.ml dispatch table). Valid CALL syntax
+      * reaches builtin resolution.
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CAP-06-PROCEEDS-FEE-CHECK.
        AUTHOR. "CABOL-CORPUS".
@@ -18,14 +27,20 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-ADDR-A PIC X(28).
+       01 WS-ADDR-B PIC X(28).
+       01 WS-CMP PIC S9(18) USAGE COMP-5 VALUE 0.
        LINKAGE SECTION.
        01 SCRIPT-CONTEXT.
           05 FILLER PIC X(1).
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        MAIN-PROBE.
-      * Capability-targeted construct: the inputs_at proceeds fee
-      * check has no spelling on the locked surface.
-           AGGREGATE INPUTS_AT PROCEEDS LESS FEE INTO NET-PROCEEDS
+      * Capability-targeted construct: the whole-address equality
+      * has no builtin spelling; resolution must fail with
+      * Unknown function (would pass if shipped).
+           CALL "address-equals"
+              USING WS-ADDR-A WS-ADDR-B
+                 RETURNING WS-CMP
            IF WS-PROBE-FLAG = 1
                ACCEPT
            ELSE

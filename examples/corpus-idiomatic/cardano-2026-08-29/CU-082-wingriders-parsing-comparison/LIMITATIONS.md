@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Request walk (pool.ak:60-93) rejects at dispatch — artifact is total (reject) on every invocation; net relation stronger than the source (CBL-28(b), CU-128 ApplyPool-arm posture)
+- Request walk (pool.ak:60-93) rejects at dispatch — artifact is total (reject) on every invocation; net relation stronger than the source (CBL-28(b), CU-128 ApplyPool-arm posture). — R5 waiver CAP-02: list traversal over the redeemer-embedded request list is control-flow (CBL-25), not a value probe; no CALL spelling can express a walk, so the gap carries an explicit structured waiver in B.CAP_WAIVERS (checker CR-013 + DEBT.md) instead of a probe program.
 - Request-input selection by runtime redeemer indices (pool.ak:62-69) inexpressible: index probes take compile-time literals (transform.ml:2683-2716), no list traversal (CBL-25)
 - tail_list output pairing and zip fail-on-short (pool.ak:70-71, utils.ak:80-91) inexpressible
 - Request-datum decode inline-or-witness-dict (pool.ak:222-238) inexpressible: probes read the FIRST input at a hash, INLINE only, no dict access

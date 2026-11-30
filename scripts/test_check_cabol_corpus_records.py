@@ -716,6 +716,39 @@ class TestBites(unittest.TestCase):
         finally:
             B.CAP_PROBES = saved
 
+    def test_cr013_cap_probe_missing_builtin_empty(self):
+        # A probe entry without its missing-builtin name fails: the
+        # checker must pin the exact CALL spelling under test.
+        saved = B.CAP_PROBES
+        forged = dict(saved)
+        forged["CAP-01"] = dict(saved["CAP-01"], missing_builtin="")
+        B.CAP_PROBES = forged
+        try:
+            expect_fail(C.check_capability_probes, "CABOL-CR-013")
+        finally:
+            B.CAP_PROBES = saved
+
+    def test_cr013_cap_waiver_missing(self):
+        # Dropping a waiver while the gap claim stands must fail.
+        saved = getattr(B, "CAP_WAIVERS", {})
+        B.CAP_WAIVERS = {k: v for k, v in saved.items()
+                         if k != "CAP-02"}
+        try:
+            expect_fail(C.check_capability_probes, "CABOL-CR-013")
+        finally:
+            B.CAP_WAIVERS = saved
+
+    def test_cr013_cap_waiver_orphan(self):
+        # A waiver pointed at a non-gap row binds nothing.
+        saved = getattr(B, "CAP_WAIVERS", {})
+        forged = dict(saved)
+        forged["CAP-02"] = dict(saved["CAP-02"], battery="payout-shaped")
+        B.CAP_WAIVERS = forged
+        try:
+            expect_fail(C.check_capability_probes, "CABOL-CR-013")
+        finally:
+            B.CAP_WAIVERS = saved
+
     def test_cr014_own_input_clean(self):
         rec = real_record("CU-012-cardano-foundation-template-crowdfund-sc")
         C.check_own_input_presence(rec)
@@ -781,12 +814,17 @@ class TestBites(unittest.TestCase):
                 rb[0]["verdict_o1"]) == ("REJECT", "REJECT")
 
     def test_cap_probes_genuine_form(self):
-        # r4: every capability probe is a minimal well-formed CABOL
-        # program whose refusal must fire at the capability
-        # construct, never at a generic PROCEDURE DIVISION header.
-        # The r3 probes were vacuous (bare PROCEDURE DIVISION with
-        # no USING clause, refused before any construct parsed).
+        # r5: every capability probe is a minimal well-formed CABOL
+        # program whose refusal must fire at a valid CALL
+        # "<missing-builtin>" construct at builtin resolution with
+        # "Unknown function", never at a generic header or at a
+        # made-up verb's Syntax error. The r4 probes were vacuous
+        # (invented COBOL verbs refused at Syntax error regardless
+        # of capability). Waived syntax-level gaps live in
+        # B.CAP_WAIVERS instead of probe files.
         for pid, p in sorted(B.CAP_PROBES.items()):
+            assert p.get("missing_builtin"), \
+                pid + ": probe needs its missing-builtin spelling"
             path = os.path.join(REPO, "scripts", "cabol_cap_probes",
                                 p["probe"])
             with open(path) as f:
@@ -806,12 +844,46 @@ class TestBites(unittest.TestCase):
             norm = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
             assert norm(p["capability"]) in norm(body), \
                 pid + ": capability construct not in procedure body"
+            call_lines = [l for l in code[proc[0] + 1:]
+                          if re.search(r'(?i)^\s*CALL\s+"',
+                                       l)]
+            assert call_lines, pid + ": no CALL construct in body"
+            want = '"%s"' % p["missing_builtin"]
+            assert any(want in l for l in call_lines), \
+                pid + ": body does not CALL " + want
+
+    def test_cap_waivers_genuine_form(self):
+        # r5: syntax-level gaps with no CALL spelling carry an
+        # explicit structured waiver, not a made-up-verb probe.
+        waivers = getattr(B, "CAP_WAIVERS", {})
+        assert sorted(waivers) == ["CAP-02", "CAP-10"], \
+            "want waivers exactly CAP-02 and CAP-10, got " + \
+            ",".join(sorted(waivers))
+        for pid, w in sorted(waivers.items()):
+            for field in ("unit", "battery", "capability", "reason"):
+                assert w.get(field), pid + ": waiver empty " + field
+            rows = dict((r["battery"], r) for r in
+                        B.BATTERIES.get(w["unit"], []))
+            row = rows.get(w["battery"])
+            assert row is not None and row.get("kind") == "gap", \
+                pid + ": waiver binds no gap row"
+            assert w["capability"].lower() in \
+                (row.get("note") or "").lower(), \
+                pid + ": waiver capability not quoted in gap note"
+            assert pid not in B.CAP_PROBES, \
+                pid + ": waived gap must not also carry a probe"
+            probe_path = os.path.join(REPO, "scripts", "cabol_cap_probes")
+            orphans = [f for f in os.listdir(probe_path)
+                       if f.startswith(pid + "-")]
+            assert not orphans, \
+                pid + ": waived gap must not ship a probe file"
 
     def test_cap_probes_refuse_at_construct(self):
-        # r4: compile every probe and prove each refusal diagnostic
-        # points strictly inside the procedure body (past the
-        # PROCEDURE DIVISION ... USING header line), so no probe
-        # fails vacuously at a generic header error.
+        # r5: compile every probe and prove the refusal is an
+        # "Unknown function" diagnostic at the CALL line inside the
+        # procedure body (past the PROCEDURE DIVISION ... USING
+        # header). A Syntax-error refusal proves nothing about the
+        # capability and fails this test.
         import subprocess
         exe = os.path.join(REPO, "_build", "default", "src", "cabol.exe")
         if not os.path.isfile(exe):
@@ -833,23 +905,38 @@ class TestBites(unittest.TestCase):
                         l.strip().upper().startswith(
                             "PROCEDURE DIVISION")):
                     header_no = i + 1
+            call_no = None
+            for i, l in enumerate(lines):
+                if (not l.strip().startswith("*") and
+                        re.search(r'(?i)^\s*CALL\s+"%s"' %
+                                  re.escape(p["missing_builtin"]),
+                                  l.strip())):
+                    call_no = i + 1
+                    break
+            assert call_no is not None, \
+                pid + ": CALL line not found in probe file"
+            assert call_no > header_no, pid + ": CALL above header"
             pr = subprocess.run([exe, "compile", path],
                                 capture_output=True, text=True,
                                 timeout=120)
             assert pr.returncode != 0, \
                 pid + ": probe compiled (falsifies the gap claim)"
             diag = pr.stdout + pr.stderr
-            hits = []
-            m = re.search(r"CABOL-SYNTAX-ERROR\] [^:\n]+:(\d+):(\d+)",
-                          diag)
-            if m:
-                hits.append(int(m.group(1)))
-            hits += [int(n) for n in
-                     re.findall(r"(?m)^\s+(\d+) \|", diag)]
-            assert hits, pid + ": no diagnostic line numbers"
-            assert min(hits) > header_no, \
-                pid + ": refusal at/above the PROCEDURE DIVISION " \
-                "header (vacuous probe)"
+            assert "Unknown function" in diag, \
+                pid + ": refusal is not a builtin-resolution " \
+                "Unknown function (vacuous Syntax-error probe?)"
+            assert p["missing_builtin"] in diag, \
+                pid + ": diagnostic does not name " + \
+                p["missing_builtin"]
+            assert "Syntax error" not in diag and \
+                "CABOL-SYNTAX-ERROR" not in diag, \
+                pid + ": probe fails at Syntax error (vacuous verb)"
+            m = re.search(r":(\d+):\d+: Invalid CALL usage: "
+                          r"Unknown function", diag)
+            assert m, pid + ": no located Unknown-function diagnostic"
+            assert int(m.group(1)) == call_no, \
+                pid + ": Unknown function at line %s, want CALL " \
+                "line %s" % (m.group(1), call_no)
 
     def test_real_units_structural(self):
         for uid in ("CU-111-opshin-example-simple-script",

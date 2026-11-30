@@ -209,75 +209,98 @@ CAP_PROBE_KEYWORDS = (
 # missing-capability gap claim. Each entry binds a gap row to the
 # capability tag quoted from its note and to a negative probe program
 # under scripts/cabol_cap_probes/ that exercises only that capability
-# (the locked route must refuse it; a compiling probe falsifies the
-# claim). The checker (CABOL-CR-013) pins this table: every matching
-# gap row needs its probe, and every probe needs its matching row.
+# via a valid CABOL CALL "<missing-builtin>" spelling (the locked route
+# must refuse it at builtin resolution with "Unknown function"; a
+# compiling probe falsifies the claim). The checker (CABOL-CR-013) pins
+# this table plus CAP_WAIVERS: every matching gap row needs its probe
+# or its waiver, and every probe/waiver needs its matching row.
+# R5 honesty revision: the r4 probes used invented COBOL verbs that fail
+# at Syntax error regardless of capability (vacuous). R5 probes use valid
+# CALL syntax so compilation reaches builtin resolution and fails with
+# "Unknown function" (would pass if the builtin shipped). Two syntax-level
+# gaps with no CALL spelling live in CAP_WAIVERS instead.
 CAP_PROBES = {
     "CAP-01": {
         "unit": "CU-014-cardano-foundation-template-decentralize",
         "battery": "revoke-fail-closed",
         "capability": "reference-input token scan",
         "probe": "CAP-01-reference-input-token-scan.cabol",
-    },
-    "CAP-02": {
-        "unit": "CU-082-wingriders-parsing-comparison",
-        "battery": "wellformed-evolve",
-        "capability": "request walk",
-        "probe": "CAP-02-request-walk.cabol",
+        "missing_builtin": "value-of-nth-reference-input-asset",
     },
     "CAP-03": {
         "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
         "battery": "close-shaped",
         "capability": "continuation tag",
         "probe": "CAP-03-continuation-tag.cabol",
+        "missing_builtin": "read-output-datum",
     },
     "CAP-04": {
         "unit": "CU-212-pebble-two-party-escrow",
         "battery": "accept-shaped",
         "capability": "attested datum read",
         "probe": "CAP-04-attested-datum-read.cabol",
+        "missing_builtin": "read-attested-datum-field-int",
     },
     "CAP-05": {
         "unit": "CU-214-reward-governance-votes",
         "battery": "claim-shaped",
         "capability": "vote-presence lookup",
         "probe": "CAP-05-vote-presence-lookup.cabol",
+        "missing_builtin": "count-tx-votes",
     },
     "CAP-06": {
         "unit": "CU-094-mesh-marketplace",
         "battery": "buy-dropped",
         "capability": "inputs_at proceeds fee check",
         "probe": "CAP-06-proceeds-fee-check.cabol",
+        "missing_builtin": "address-equals",
     },
     "CAP-07": {
         "unit": "CU-139-plutus-apps-use-case-simple-escrow",
         "battery": "redeem-fail-closed",
         "capability": "valuePaidTo",
         "probe": "CAP-07-value-paid-to.cabol",
+        "missing_builtin": "value-paid-to-script",
     },
     "CAP-08": {
         "unit": "CU-234-hebi-example-contracts",
         "battery": "buy-shaped",
         "capability": "check_paid",
         "probe": "CAP-08-check-paid.cabol",
+        "missing_builtin": "value-paid-to-address",
     },
     "CAP-09": {
         "unit": "CU-028-cardano-foundation-template-price-bet-sc",
         "battery": "win-shaped",
         "capability": "no value probe",
         "probe": "CAP-09-beacon-value-probe.cabol",
-    },
-    "CAP-10": {
-        "unit": "CU-047-jpg-store-contracts-v3",
-        "battery": "buy-shaped",
-        "capability": "no list-of-records spelling",
-        "probe": "CAP-10-list-of-records.cabol",
+        "missing_builtin": "value-of-reference-input-asset",
     },
     "CAP-11": {
         "unit": "CU-153-plutus-apps-use-case-uniswap",
         "battery": "swap-shaped",
         "capability": "ordering uncomputable",
         "probe": "CAP-11-lpticker-ordering.cabol",
+        "missing_builtin": "token-name-of-nth-input-asset",
+    },
+}
+
+# Syntax-level capability gaps with no CALL spelling: no builtin name could
+# represent them (control-flow / record-type features, not value probes).
+# Each waiver binds the gap row and discloses why no probe program can
+# falsify it; the checker (CABOL-CR-013) and the bite tests pin this table.
+CAP_WAIVERS = {
+    "CAP-02": {
+        "unit": "CU-082-wingriders-parsing-comparison",
+        "battery": "wellformed-evolve",
+        "capability": "request walk",
+        "reason": "list traversal control-flow (CBL-25): iterating the redeemer-embedded request list with early exit needs loop/dispatch control, not a value probe; no CALL spelling can express a walk",
+    },
+    "CAP-10": {
+        "unit": "CU-047-jpg-store-contracts-v3",
+        "battery": "buy-shaped",
+        "capability": "no list-of-records spelling",
+        "reason": "record-type plus traversal (CBL-25): a datum-embedded list of payout records needs a record type and iteration with output-datum extraction and whole-address equality; no single CALL spelling can express list-of-records",
     },
 }
 
@@ -1235,7 +1258,10 @@ BATTERIES["CU-014-cardano-foundation-template-decentralize"] = [
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
         "revoke-delegate: authority via reference-input token scan "
-        "inexpressible; arm fail-closed"),
+        "inexpressible; arm fail-closed (r5 narrowing: "
+        "sum-reference-input-value-of-asset fold exists, but nth "
+        "positional scan CALL value-of-nth-reference-input-asset is "
+        "missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -1375,7 +1401,8 @@ BATTERIES["CU-082-wingriders-parsing-comparison"] = [
         spend(datum=_CU082_DATUM, redeemer=C.Constr(0, (C.i(0),))),
         "ACCEPT", "REJECT", "gap",
         "well-formed evolution: source accepts; request walk "
-        "inexpressible so dispatch fail-closes"),
+        "inexpressible so dispatch fail-closes (r5 waiver CAP-02: list "
+        "traversal control-flow, no CALL spelling; see B.CAP_WAIVERS)"),
     row("missing-datum",
         spend(datum=None, redeemer=C.Constr(0, (C.i(0),))),
         "REJECT", "REJECT", "wire",
@@ -1753,7 +1780,7 @@ BATTERIES["CU-183-marlowe-example-zero-coupon-bond-variant"] = [
     _marlowe_row("close-shaped",
                  _mstate(0, C.i(1000), C.i(2000)), C.Constr(1, ()),
                  "ACCEPT", "REJECT", "gap",
-                 "close-shaped: payout delivery to role-payout validator inexpressible; continuation tag unprobeable"),
+                 "close-shaped: payout delivery to role-payout validator inexpressible; continuation tag unprobeable (r5 narrowing: data-constr-tag plus read-output-datum-field-* exist, but whole output datum read CALL read-output-datum is missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -1893,7 +1920,7 @@ BATTERIES["CU-212-pebble-two-party-escrow"] = [
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
-        "accept leg 5 payment pinned by inline TxOutRef tag; attested datum read inexpressible; terminal fail-closed"),
+        "accept leg 5 payment pinned by inline TxOutRef tag; attested datum read inexpressible; terminal fail-closed (r5 narrowing: read-input/datum-field-* by script hash exist, but by-outref read CALL read-attested-datum-field-int is missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -1921,7 +1948,7 @@ BATTERIES["CU-214-reward-governance-votes"] = [
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
-        "claim-shaped: vote-presence lookup votes probe inexpressible; keyed fail-closed leg rejects every claim"),
+        "claim-shaped: vote-presence lookup votes probe inexpressible; keyed fail-closed leg rejects every claim (r5 narrowing: count-tx-withdrawals census exists, but votes census CALL count-tx-votes is missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -2010,7 +2037,7 @@ BATTERIES["CU-094-mesh-marketplace"] = [
         spend(datum=_CU094_DATUM, redeemer=C.Constr(0, ()),
               signatories=(K_BOB,)),
         "ACCEPT", "REJECT", "gap",
-        "Buy leg fails closed: payment verification inputs_at proceeds fee check inexpressible"),
+        "Buy leg fails closed: payment verification inputs_at proceeds fee check inexpressible (r5 narrowing: sum/count probes at script exist, but whole-address equality CALL address-equals is missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -2226,7 +2253,9 @@ BATTERIES["CU-139-plutus-apps-use-case-simple-escrow"] = [
               validity=C.interval_half_open(0, 999)),
         "ACCEPT", "REJECT", "gap",
         "in-window redeem: source accepts once paid; valuePaidTo "
-        "leg inexpressible so the arm fail-closes"),
+        "leg inexpressible so the arm fail-closes (r5 narrowing: "
+        "value-paid-to-pubkey exists for pubkey payees, but generic "
+        "script valuePaidTo CALL value-paid-to-script is missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -2347,7 +2376,7 @@ BATTERIES["CU-153-plutus-apps-use-case-uniswap"] = [
             1, (C.b(POLICY_P), C.i(1000))),
               redeemer=C.Constr(2, ())),
         "ACCEPT", "REJECT", "gap",
-        "swap-shaped: lpTicker ordering uncomputable; validateLiquidityMinting not rendered"),
+        "swap-shaped: lpTicker ordering uncomputable; validateLiquidityMinting not rendered (r5 narrowing: LT-BYTES/LE-BYTES ordering exists, but token-name enumeration CALL token-name-of-nth-input-asset is missing)"),
     row("create-factory-shaped",
         spend(datum=C.Constr(
             0, (C.b(POLICY_P),)),
@@ -2527,16 +2556,18 @@ BATTERIES["CU-167-plinth-plutarch-comparison-voting-hot-co"] = [
 # VoteDatum is Constr 0 [key, link, voteStatus] with integer key/link.
 _CU225_DATUM = C.Constr(0, (C.i(0), C.i(0), C.i(0)))
 # A source-accepting Resolve carries a real 28-byte headMp: the own
-# (vote) input holds exactly one non-ADA asset (Hydrozoa source
-# 553-554 onlyNonAdaAsset) and the spent treasury input holds the
-# CIP-67 head beacon (source 558-572 ResolveTreasurySpent) under an
-# Unresolved datum (source 575-579) whose headMp matches the vote's
-# (source 584). The shipped artifact keys both legs to the unresolved
-# WS-HEAD-POLICY / WS-TREASURY-SCRIPT empty placeholders (VALUE
-# SPACES), so it ACCEPTs only placeholder-keyed contexts — which the
-# source rejects — and REJECTs every source-accepting context here
-# with "TREASURY DATUM MUST MATCH VOTE HEAD POLICY".
-# Honest class: RECORDED GAP (r3/r4 review).
+# (vote) input holds exactly one non-ADA asset under _CU225_HEADMP
+# (Hydrozoa source 553-554 onlyNonAdaAsset; the source reads headMp
+# off the own input's token policy, so POLICY_P 70x28 would fail with
+# ResolveTreasurySpent) and the spent treasury input holds the CIP-67
+# head beacon (source 558-572 ResolveTreasurySpent) under an Unresolved
+# datum (source 575-579) whose headMp matches the vote's (source 584).
+# The shipped artifact keys both legs to the unresolved WS-HEAD-POLICY
+# / WS-TREASURY-SCRIPT empty placeholders (VALUE SPACES), so it
+# ACCEPTs only placeholder-keyed contexts — which the source rejects —
+# and REJECTs every source-accepting context here with "TREASURY DATUM
+# MUST MATCH VOTE HEAD POLICY". Honest class: RECORDED GAP (r4/r5
+# review; r5 puts the own input under _CU225_HEADMP).
 _CU225_HEADMP = bytes.fromhex("68" * 28)
 _CU225_BEACON = bytes.fromhex("01349900") + bytes(28)
 _CU225_TREASURY_DATUM = C.Constr(0, (C.b(_CU225_HEADMP), C.i(1000),
@@ -2551,7 +2582,7 @@ BATTERIES["CU-225-hydrozoa"] = [
         spend(datum=_CU225_DATUM, redeemer=C.Constr(2, ()),
               signatories=(K_ALICE,),
               inputs=(own_input(val(2000000,
-                                     ((POLICY_P, b"vote", 1),)),
+                                     ((_CU225_HEADMP, b"vote", 1),)),
                                  _CU225_DATUM),
                       _CU225_TREASURY_IN,)),
         "ACCEPT", "REJECT", "gap",
@@ -2676,7 +2707,9 @@ BATTERIES["CU-234-hebi-example-contracts"] = [
         "ACCEPT", "REJECT", "gap",
         "Buy: source accepts the correctly paying transaction; "
         "check_paid over the outputs is inexpressible, so the "
-        "arm fails closed as-shipped (CBL-28 rung b)"),
+        "arm fails closed as-shipped (CBL-28 rung b) (r5 narrowing: "
+        "value-paid-to-pubkey exists, but generic address check_paid "
+        "CALL value-paid-to-address is missing)"),
     row("unlist-shaped",
         spend(datum=_CU234_LISTING,
               redeemer=C.Constr(1, ()),
@@ -3262,7 +3295,9 @@ BATTERIES["CU-028-cardano-foundation-template-price-bet-sc"] = [
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
         "player-signed WIN: beacon quantityOf leg has no value "
-        "probe (forgery CU-028.mismatch-tag1)"),
+        "probe (forgery CU-028.mismatch-tag1) (r5 narrowing: spent/sum "
+        "folds exist, but positional single reference-input read CALL "
+        "value-of-reference-input-asset is missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -3554,7 +3589,8 @@ BATTERIES["CU-047-jpg-store-contracts-v3"] = [
               redeemer=C.Constr(0, (C.i(0),))),
         "ACCEPT", "REJECT", "gap",
         "Buy: payout/output-datum legs fail-closed (no "
-        "list-of-records spelling)"),
+        "list-of-records spelling) (r5 waiver CAP-10: record-type plus "
+        "traversal, no CALL spelling; see B.CAP_WAIVERS)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",

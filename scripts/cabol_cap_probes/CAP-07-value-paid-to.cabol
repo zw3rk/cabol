@@ -2,11 +2,19 @@
       * unit: CU-139-plutus-apps-use-case-simple-escrow
       * battery: redeem-fail-closed
       * capability: valuePaidTo
-      * expect: refuse (locked route has no paid-to aggregation)
-      * Negative probe: the valuePaidTo leg over the outputs is
-      * inexpressible on the locked surface, so this program must
-      * be refused. A compiling probe falsifies the CU-139
-      * redeem-fail-closed gap claim.
+      * missing-builtin: value-paid-to-script
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: generic script-credential valuePaidTo is
+      * missing on the locked surface, so this program must be
+      * refused. A compiling probe falsifies the CU-139
+      * redeem-fail-closed gap claim. Honest narrowing (r5): the
+      * pubkey payee fold CALL "value-paid-to-pubkey" EXISTS and
+      * compiles with exit 0, and CALL "value-paid-to-own-script"
+      * exists for the own script, so the broad "no paid-to
+      * aggregation" claim is false; what is actually missing is
+      * the generic script-credential sibling, the natural
+      * completion of the family (src/cps/transform.ml dispatch
+      * table). Valid CALL syntax reaches builtin resolution.
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CAP-07-VALUE-PAID-TO.
        AUTHOR. "CABOL-CORPUS".
@@ -18,14 +26,21 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-SCRIPT PIC X(28).
+       01 WS-POLICY PIC X(28).
+       01 WS-NAME PIC X(32).
+       01 WS-AMT PIC S9(18) USAGE COMP-5 VALUE 0.
        LINKAGE SECTION.
        01 SCRIPT-CONTEXT.
           05 FILLER PIC X(1).
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        MAIN-PROBE.
-      * Capability-targeted construct: the valuePaidTo aggregation
-      * has no spelling on the locked surface.
-           TOTAL PAID-AMOUNT AS VALUE-PAID-TO PAYEE OVER OUTPUTS
+      * Capability-targeted construct: the generic script
+      * valuePaidTo has no builtin spelling; resolution must fail
+      * with Unknown function (would pass if shipped).
+           CALL "value-paid-to-script"
+              USING WS-SCRIPT WS-POLICY WS-NAME
+                 RETURNING WS-AMT
            IF WS-PROBE-FLAG = 1
                ACCEPT
            ELSE

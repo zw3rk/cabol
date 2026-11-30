@@ -549,16 +549,22 @@ def _cap_claims():
 
 
 def check_capability_probes():
-    """Every missing-capability gap claim carries its probe (CABOL-CR-013)."""
+    """Every missing-capability gap claim carries its probe or waiver (CABOL-CR-013)."""
     want_ids = ["CAP-%02d" % n for n in range(1, 12)]
-    if sorted(B.CAP_PROBES) != want_ids:
+    have_ids = sorted(B.CAP_PROBES) + sorted(
+        getattr(B, "CAP_WAIVERS", {}))
+    if sorted(have_ids) != want_ids:
         raise Fail("CABOL-CR-013",
-                   "CAP_PROBES keys != CAP-01..CAP-11: " +
-                   ",".join(sorted(B.CAP_PROBES)))
+                   "CAP_PROBES+CAP_WAIVERS keys != CAP-01..CAP-11: " +
+                   ",".join(sorted(have_ids)))
+    if set(B.CAP_PROBES) & set(getattr(B, "CAP_WAIVERS", {})):
+        raise Fail("CABOL-CR-013",
+                   "probe and waiver share a CAP id")
     seen_rows = set()
-    for pid in want_ids:
+    for pid in sorted(B.CAP_PROBES):
         p = B.CAP_PROBES[pid]
-        for field in ("unit", "battery", "capability", "probe"):
+        for field in ("unit", "battery", "capability", "probe",
+                      "missing_builtin"):
             if not p.get(field):
                 raise Fail("CABOL-CR-013", pid + ": empty " + field)
         rows = dict((r["battery"], r) for r in
@@ -579,7 +585,34 @@ def check_capability_probes():
         if p["capability"] not in open(probe_path, errors="replace").read():
             raise Fail("CABOL-CR-013",
                        pid + ": probe file does not name the capability")
+        text = open(probe_path, errors="replace").read()
+        if p["missing_builtin"] not in text:
+            raise Fail("CABOL-CR-013",
+                       pid + ": probe file does not call " +
+                       p["missing_builtin"])
         key = (p["unit"], p["battery"])
+        if key in seen_rows:
+            raise Fail("CABOL-CR-013",
+                       pid + ": duplicate probe for " + key[0] + "/" +
+                       key[1])
+        seen_rows.add(key)
+    for pid in sorted(getattr(B, "CAP_WAIVERS", {})):
+        w = B.CAP_WAIVERS[pid]
+        for field in ("unit", "battery", "capability", "reason"):
+            if not w.get(field):
+                raise Fail("CABOL-CR-013", pid + ": empty " + field)
+        rows = dict((r["battery"], r) for r in
+                    B.BATTERIES.get(w["unit"], []))
+        row = rows.get(w["battery"])
+        if row is None or row.get("kind") != "gap":
+            raise Fail("CABOL-CR-013",
+                       pid + ": no such gap row " + w["unit"] + "/" +
+                       w["battery"])
+        if w["capability"].lower() not in \
+                (row.get("note") or "").lower():
+            raise Fail("CABOL-CR-013",
+                       pid + ": capability tag not quoted in gap note")
+        key = (w["unit"], w["battery"])
         if key in seen_rows:
             raise Fail("CABOL-CR-013",
                        pid + ": duplicate probe for " + key[0] + "/" +

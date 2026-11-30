@@ -4855,46 +4855,75 @@ escape on input-free contexts), pinned by checker rule CABOL-CR-014
 plus the module import self-check and bite tests. Closes when the
 batteries are re-executed at both levels with zero mismatches (Task 2).
 
-### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; r3 PARTIAL reversed by r4)
+### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; r3 PARTIAL reversed by r4; own-input policy fixed by r5)
 
-**RECORDED GAP (r4, 2026-12-01; supersedes the r3 Task-2 PARTIAL).**
+**RECORDED GAP (r5, 2026-12-01; supersedes the r3 Task-2 PARTIAL and the r4 context).**
 The r3 PARTIAL rested on a misdiagnosis and is reversed. The r3
 `resolve` context (own input at a pubkey address carrying ADA only,
 treasury holding ADA only) is rejected by the Hydrozoa source on two
 of r2's three legs: the own input must carry exactly one non-ADA
 asset (source 553-554 `onlyNonAdaAsset`) and the treasury must hold
 the CIP-67 head beacon (source 558-572 `ResolveTreasurySpent`) — so
-`expect_original = ACCEPT` was never supported. Worse, no
-source-accepting context can pass the shipped artifact: its Resolve
+`expect_original = ACCEPT` was never supported. The r4 battery fixed the
+shape (one-asset own input, beacon treasury) but kept the own input's token
+under POLICY_P 70x28 while the treasury beacon/datum headMp use _CU225_HEADMP
+68x28; the source reads headMp off the own input's token policy, so that r4
+context still fails `ResolveTreasurySpent` and `expect_original = ACCEPT` stayed
+unsupported (r4 review Blocker 1). R5 puts the own input under _CU225_HEADMP so the
+context is genuinely source-accepting (onlyNonAdaAsset + matching headMp). No
+source-accepting context can still pass the shipped artifact: its Resolve
 arm compares the treasury datum headMp to the unresolved
 WS-HEAD-POLICY empty placeholder, which a real 28-byte headMp never
 equals, so every source-accepting Resolve rejects as-shipped while
 only placeholder-keyed contexts (which the source rejects) ACCEPT.
 The r2 REJECT was a placeholder address collision (own input placed
 at `script_address(b"")`, colliding with the unresolved treasury
-placeholder count), not a semantic result. `resolve` is now an
-ACCEPT/REJECT gap row on a source-shaped context (real 28-byte
-headMp, one-asset own input, beacon-carrying treasury), class
+placeholder count), not a semantic result. `resolve` stays an
+ACCEPT/REJECT gap row on the corrected source-shaped context (real 28-byte
+headMp, one-asset own input under _CU225_HEADMP, beacon-carrying treasury), class
 RECORDED GAP via the generator, with the net-acceptance bullet in
 `LIMITATIONS.md` corrected. Lesson: an artifact ACCEPT proves source
 fidelity only on a source-accepting context — placeholder-keyed
-ACCEPTs prove nothing.
+ACCEPTs prove nothing. Non-blocking caveat (disclosed in LIMITATIONS.md): if
+WS-HEAD-POLICY were populated post-placeholder, the shipped Resolve arm does not
+re-check the own-input token policy vs the treasury headMp (source 584
+ResolveTreasuryVoteMatch), so it would ACCEPT headMp-mismatched contexts the source
+rejects; as shipped it fails closed.
 
-### DEBT-L86-R3-CAP-PROBES: capability probes are static-only (recorded 2026-11-30; made genuine in r4)
+### DEBT-L86-R3-CAP-PROBES: capability probes are static-only (recorded 2026-11-30; made genuine in r4; made honest in r5)
 
-**GENUINE (r4, 2026-12-01).** The 11 CAP-* negative probes
-(`scripts/cabol_cap_probes/`, pinned by checker rule CABOL-CR-013 per
-lang-lane-common rule 19) were vacuous in r3: every file was refused
-with the identical syntax error at bare `PROCEDURE DIVISION.` before
-any capability construct parsed, so none could falsify its gap claim.
-All 11 are rewritten as minimal well-formed CABOL programs (valid
-divisions, `PROCEDURE DIVISION USING SCRIPT-CONTEXT`, declared fields,
-valid tail, `END CONTRACT`) whose single refusal diagnostic points at
-the capability-targeted construct (verified: `_build/default/src/cabol.exe
-compile` exits 1 on each, error line = the construct line, never the
-`PROCEDURE DIVISION` header; per-probe diagnostics in
-`.controller/muse/cabol-corpus-r4/task1_commit.md`). A new bite test
-asserts the form durably (header well-formed, capability construct in
-the procedure body). Compile-negativity as a make-gated check is still
-open — no make target runs the probes through the release CLI. Closes
-when a probe-compile gate exists.
+**GENUINE (r5, 2026-12-01; supersedes the r4 form).** The 11 CAP-*
+negative probes (`scripts/cabol_cap_probes/`, pinned by checker rule
+CABOL-CR-013 per lang-lane-common rule 19) were vacuous in r3 (bare
+`PROCEDURE DIVISION`, refused before any construct parsed) and still
+vacuous in r4: all 11 used invented COBOL verbs (SCAN-REFERENCE-INPUTS,
+TOTAL AS VALUE-PAID-TO, PROBE VALUE QUANTITY-OF, etc.) refused at
+Syntax error regardless of capability, so none could falsify its gap
+claim — and three gap notes claiming "no spelling on the locked surface"
+were false (CALL "value-paid-to-pubkey",
+CALL "sum-reference-input-value-of-asset" and CALL "value-of-input-asset"
+compile with exit 0; CU-138 already uses value-paid-to-pubkey). R5 fixes
+this honestly against the `src/cps/transform.ml` builtin dispatch table:
+9 probes are rewritten as minimal well-formed programs whose single
+capability-targeted construct is a valid CABOL CALL "<missing-builtin>"
+spelling, so compilation reaches builtin resolution and fails with
+"Invalid CALL usage: Unknown function" at the CALL line (would pass if the
+builtin shipped): CAP-01 CALL "value-of-nth-reference-input-asset", CAP-03
+CALL "read-output-datum", CAP-04 CALL "read-attested-datum-field-int",
+CAP-05 CALL "count-tx-votes", CAP-06 CALL "address-equals", CAP-07
+CALL "value-paid-to-script", CAP-08 CALL "value-paid-to-address", CAP-09
+CALL "value-of-reference-input-asset", CAP-11
+CALL "token-name-of-nth-input-asset" (verified: `cabol.exe compile` exits 1
+on each with the Unknown-function diagnostic at the CALL line, never a
+Syntax error; per-probe diagnostics in
+`.controller/muse/cabol-corpus-r5/task1_commit.md`). Gap notes for all 11
+are narrowed honestly (existing builtins disclosed, actually-missing sibling
+named). Two syntax-level gaps with no CALL spelling carry explicit structured
+waivers in `B.CAP_WAIVERS` instead of probe programs: CAP-02 (request walk,
+list-traversal control-flow) and CAP-10 (list-of-records, record-type plus
+traversal); their LIMITATIONS.md bullets and battery notes cite the waivers.
+Bite tests enforce the form durably (well-formed header, CALL of the pinned
+missing builtin in the body, Unknown-function at the CALL line, no Syntax
+error; waivers exactly CAP-02/CAP-10 with no probe files). Compile-negativity
+as a make-gated check is still open — no make target runs the probes through
+the release CLI. Closes when a probe-compile gate exists.
