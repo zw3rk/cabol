@@ -98,20 +98,16 @@ exits 2 (`option '-O' needs an argument.`), both with the tool name in front.
 If pascard, adabasic or karda finish at a level other than the one requested,
 they say so on stderr ("was not applied"). `check`, `eval` and `cost` take
 no level. The flagship evidence routes take the same `-O LEVEL` /
-`--no-optimize` spelling: cardalog `plan --flagship ...` and karda `plan` /
-`audit-normalize --flagship ...` (other `plan` forms take no level).
-CardaLog ships only the locked surface through the `cardalog`
-executable (release surface; the OCaml library is internal and carries
-no guarantees): a bounded typed policy Horn subset of Prolog (LD-D1)
-spelled as a locked module (`:- module`, `:- use_module`,
 `--no-optimize` spelling: cardalog `plan --flagship ...` (other `plan`
 forms take no level). Karda's `plan --flagship ...` and
 `audit-normalize --flagship ...` variants are retired (lane 90 r30):
 they refuse located `KARD-SURFACE-RETIRED`, naming the locked forward
 surface, and write no artifact; the locked `plan` / `audit-normalize`
 forms (no `--flagship`) are the shipping route.
-CardaLog on the forward surface is a bounded typed policy Horn subset of
-Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
+CardaLog ships only the locked surface through the `cardalog`
+executable (release surface; the OCaml library is internal and carries
+no guarantees): a bounded typed policy Horn subset of Prolog (LD-D1)
+spelled as a locked module (`:- module`, `:- use_module`,
 `:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
 heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
 (`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`
@@ -255,7 +251,18 @@ CBL-87), e.g. `prog.cabol:12:8: warning: [CBL-W87] this script accepts
 every transaction (no purpose declared)` at the `PROCEDURE DIVISION`
 header, and likewise warns for any purpose-agnostic script whose
 artifact accepts every well-formed transaction (decided by artifact
-semantics, not syntax); purposeful scripts stay silent.
+semantics, not syntax); purposeful scripts stay silent. The decision
+evaluates the optimized artifact on representative well-formed
+transactions per purpose plus hostile members synthesized from the
+artifact's own integer and credential constants (input/output counts
+up to c+1 to a ledger-feasible 256 entries, validity bounds,
+signatories, mint policies around each harvested constant), so a
+threshold or blacklist guard over a fresh constant rejects its
+synthesized member and stays silent, while a context-independent
+guard still warns. Count thresholds at or above 256 exceed the
+largest synthesized list and still warn (documented residual).
+Guards relating two ledger values with no constant are only caught
+when a probed transaction happens to satisfy them.
 R1 always-accept warning (user decision 2026-11-23, ADDENDUM 13(6)):
 every R1 `compile` and `check`, at every `-O` level, carries one located
 compile warning `[PASC-W001]` (PasCard; each language owns its code)
@@ -288,6 +295,7 @@ Scripts that declare a purpose, read the context, guard/reject
 expression (`Divide`/`Mod` over a non-literal divisor) stay silent; an
 R2 (`ANY CONTEXT`) script whose body accepts unconditionally warns
 like R1.
+
 An R1 script keeps compiling (exit 0, artifact unchanged) and prints a
 located warning on stderr from `compile` (every `-O` level) and `check`.
 CardaLog's warning: `cardalog compile: warning: CLOG-W3105:
@@ -305,6 +313,11 @@ empty variants), because it accepts every well-formed transaction
 read the transaction and purposeful scripts never warn. The location is
 the first entry clause, the validator header position where a purpose
 would be declared.
+
+ADDENDUM 13(6): every R1 script keeps compiling, with a located compile
+warning naming the code and the sentence `this script accepts every
+transaction (no purpose declared)`. The warning goes to stderr as a
+warning (exit 0, artifact unchanged byte-for-byte) and is printed by
 `compile`, `check`, every `-O` level, and `compile --source` (the
 public profile carries every compile warning too). Karda reports
 `KARD-W001` at the `validator` header, e.g.
@@ -816,7 +829,7 @@ older route's `PASC-E2502`).
   script-argument, vector, canonical are retired (lane 90 r19): they
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
   and the locked rewrite direction; no artifact is written). The
-  locked module form is Karda's one forward surface. The txid slot
+  locked module form is Karda's one forward surface.
   (the spent inputs' txids and the script's own TxOutRef txid — read
   positionally, via `cast[M.T; ...]` over the outref in any module
   spelling, via `M.T $ ...` over the outref in any module spelling
@@ -2308,8 +2321,9 @@ for every cycle shape. A `GOBACK` inside a live cycle cannot abandon
 the `PERFORM` stack, so it is a located compile refusal naming the
 cycle (paragraph names and `PERFORM` spans), never an unlocated
 diagnostic. Pure-integer straight-line statements without division
-lower byte-identically to before; loop lowerings (`VARYING` hoist,
-`TEST AFTER` step-before-test order), `MOVE`-into-array alignment,
+lower byte-identically to before; loop lowerings (`VARYING` hoist
+with per-iteration `BY` re-read, `TEST AFTER` body-test-step order),
+`MOVE`-into-array alignment,
 88/`SET` scaling, and the exact intermediate for division change
 UPLC bytes where they apply (values per the COBOL oracles; every
 moved unit is listed in the lane report with its value check).

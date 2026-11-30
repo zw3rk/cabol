@@ -353,4 +353,18 @@ val resolve_function_markers :
   funcs:func_entry list ->
   top_hole:Cps_ast.term option ->
   ?seed:string list ->
-  ?scc_info:(string * string list) list -> Cps_ast.term -> Cps_ast.term
+  ?scc_info:(string * string list) list ->
+  ?repair_bound:string list ->
+  ?marker_reads:((string -> string list option) option) ->
+  ?marker_writes:((string -> string list option) option) ->
+  Cps_ast.term -> Cps_ast.term
+val repair_lane86_joins :
+  func_entry list ->
+  ?seed:string list ->
+  ?repair_bound:string list ->
+  ?marker_reads:((string -> string list option) option) ->
+  ?marker_writes:((string -> string list option) option) ->
+  Cps_ast.term -> Cps_ast.term
+val markers_in_term : string list -> Cps_ast.term -> string list
+val preamble_ws_bound_names : Transform_context.context -> string list
+val entry_has_loop : Cps_ast.term -> bool

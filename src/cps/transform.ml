@@ -4158,8 +4158,8 @@ and transform_stmt_body ctx stmt =
                    V-scaled dynamic subscript converts to the integer
                    domain; decimal-literal subscripts keep the located
                    refusal, integer stores keep the historical terms. *)
-                let t =
-                  with_aligned_value arr src_term (fun aligned_src ->
+                let store_aligned src_value =
+                  with_aligned_value arr src_value (fun aligned_src ->
                     Transform_expr.lane86_align_subscript ctx idx idx_term
                       (fun aligned_idx ->
                         (match idx with
@@ -4175,6 +4175,24 @@ and transform_stmt_body ctx stmt =
                                ~raw:raw_store
                                arr_term
                                aligned_idx aligned_src arr (mk_value VUnit))))
+                in
+                (* Lane 86 r34 (review r33 B3): a Data-wrapped source
+                   (table element, LINKAGE field) must unwrap to its
+                   native value before scale alignment — the conversion
+                   multiplies native integers, so raw Data faults
+                   (table-to-table MOVE across V scales). The scalar
+                   destination path already unwraps ([unwrap_with]);
+                   the table path did not. USAGE DATA destinations keep
+                   the historical raw store (no conversion runs there);
+                   every other source keeps its historical term. *)
+                let t =
+                  if src_needs_unwrap && not dest_is_data_table then
+                    let unwrapped = Utils.fresh_var "muw" in
+                    let k = Utils.fresh_cont "muw" in
+                    TLetCont (k, [unwrapped],
+                      store_aligned (TVar unwrapped),
+                      TPrimApp (src_unwrap_primop, [src_term], k))
+                  else store_aligned src_term
                 in
                 (* Lane 80: record the stored element's
                    representation for the typed-FUNCTION-argument
@@ -5573,14 +5591,51 @@ and transform_stmt_body ctx stmt =
          byte-for-byte. *)
       let expr_scale = Transform_expr.lane86_expr_max_scale ctx expr in
       let expr_has_divide = Transform_expr.lane86_expr_has_divide expr in
+      (* Lane 86 r36 (B6): a handler-less all-integer COMPUTE whose
+         expression is a single top-level division with division-free
+         operands keeps the classic lowering byte-for-byte. The exact
+         intermediate is value-identical here (both lower to on-chain
+         truncating quotient: [PDiv]/[PQuotient] both print
+         [quotientInteger]; the sign normalization is a no-op over a
+         truncating quotient), and both fault paths are the same
+         builtin division-by-zero error (the None size plan carries no
+         ON SIZE ERROR body, and [fault] below is a deliberate
+         [PDiv (1, 0)] error). Multi-operation division expressions
+         stay exact (per-operation truncation can differ across a
+         division — r33 ADDENDUM 18), as do scaled, rounded,
+         unsigned-receiver (B3' absolute-value store), or
+         handler-carrying statements. Plain-integer receivers report
+         [Some (0, 0)] rounding (see [pic_decimal_slots]), so the
+         receiver test accepts [None] and [(0, 0)] alike. *)
+      let expr_single_int_divide =
+        Option.is_none size_plan && expr_scale = 0 && not has_rounded
+        && (match expr.node with
+            | AEBinary (l, Divide, r) ->
+                (not (Transform_expr.lane86_expr_has_divide l))
+                && not (Transform_expr.lane86_expr_has_divide r)
+            | _ -> false)
+        && List.for_all
+             (fun d ->
+               match Transform_expr.lane86_receiver_rounding ctx d with
+               | None -> true
+               | Some (s, u) -> s = 0 && u = 0)
+             recv_dests
+        && List.for_all
+             (fun d ->
+               match size_bound_of_dest ctx d with
+               | None -> true
+               | Some b -> b.size_signed)
+             recv_dests
+      in
       let need_exact =
-        has_rounded || expr_scale > 0 || expr_has_divide
+        (has_rounded || expr_scale > 0 || expr_has_divide
         || List.exists
              (fun d ->
                match Transform_expr.lane86_receiver_rounding ctx d with
                | None -> false
                | Some (s, u) -> s <> 0 || u <> 0)
-             recv_dests
+             recv_dests)
+        && not expr_single_int_divide
       in
       (* Lane 86 r25 (ADDENDUM 14(1)): [Some (rval, slots, tens, mode)]
          per exact-needing receiver — the value at its own scale,
@@ -9048,9 +9103,8 @@ and value_of_output_asset ctx call =
             ~policy_data_term ~name_data_term
       in
       let t =
-        TLet (result,
-          lookup,
-          mk_value VUnit)
+        lane86_align_call_result ctx result
+          lookup
       in
       (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its own
          installation. *)
@@ -9088,9 +9142,8 @@ and value_of_input_asset ctx call =
             ~policy_data_term ~name_data_term
       in
       let t =
-        TLet (result,
-          lookup,
-          mk_value VUnit)
+        lane86_align_call_result ctx result
+          lookup
       in
       (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its own
          installation. *)
@@ -9113,25 +9166,53 @@ and value_of_mint_asset ctx call =
          lowering. *)
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
-      TLet (result,
-        Transform_v3_helpers.mint_asset_value_lookup ctx
-          ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.mint_asset_value_lookup ctx
+          ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "value-of-mint-asset requires (policy, name) and a \
          RETURNING variable")
 
+(** Lane 86 r34 (review r33 B3), r35 (review r34 B3'): store a
+    ledger integer lookup into its RETURNING variable at the
+    receiver's own decimal scale (truncate toward zero, absolute
+    value into unsigned receivers — COBOL MOVE rules); integer
+    receivers keep the historical bind byte-for-byte, so only
+    V-scaled receivers change shape. Mirrors the r33 [primop_call]
+    alignment for builtin integers. Every integer CALL RETURNING
+    bind in this catalogue routes through this helper; Data,
+    bytestring, boolean-dispatch and polymorphic builtins keep their
+    historical stores. *)
+and lane86_align_call_result ctx result raw_term =
+  let result_slots_tens =
+    match Transform_expr.lane86_receiver_rounding ctx result with
+    | None -> (0, 0)
+    | Some (s, u) -> (s, u)
+  in
+  let result_unsigned =
+    match size_bound_of_dest ctx result with
+    | Some b -> not b.size_signed
+    | None -> false
+  in
+  match result_slots_tens with
+  | (0, 0) -> TLet (result, raw_term, mk_value VUnit)
+  | (slots, tens) ->
+      let rv = fresh_var "cret" in
+      Transform_expr.lane86_convert_scale ~abs:result_unsigned raw_term
+        0 slots tens rv (fun v -> TLet (result, TVar v, mk_value VUnit))
+
 (** [tx-valid-from] / [tx-valid-to] — return the tx validity
     range's lower / upper Finite bound as an integer. Take no
-    USING params; bind the integer to RETURNING. Errors at
+    USING params; bind the integer to RETURNING (at the receiver's
+    scale — lane 86 r34). Errors at
     runtime if the bound is NegInf / PosInf (caller should
     enforce Finite bounds at the wallet layer). *)
 and tx_valid_from ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.valid_from_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.valid_from_lookup ctx)
   | _ ->
       Error.raise (InvalidCallUsage
         "tx-valid-from takes no USING params and requires a \
@@ -9140,8 +9221,8 @@ and tx_valid_from ctx call =
 and tx_valid_to ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.valid_to_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.valid_to_lookup ctx)
   | _ ->
       Error.raise (InvalidCallUsage
         "tx-valid-to takes no USING params and requires a \
@@ -9199,10 +9280,9 @@ and value_spent_of_asset ctx call =
   | [policy_op; name_op], Some result ->
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
-      TLet (result,
-        Transform_v3_helpers.value_spent_of_asset_lookup ctx
-          ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.value_spent_of_asset_lookup ctx
+          ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "value-spent-of-asset requires (policy, name) and a \
@@ -9221,10 +9301,9 @@ and value_paid_to_pubkey ctx call =
       let pkh_data_term    = Transform_expr.lift_operand_to_data ctx pkh_op in
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
-      TLet (result,
-        Transform_v3_helpers.value_paid_to_pubkey_lookup ctx
-          ~pkh_data_term ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.value_paid_to_pubkey_lookup ctx
+          ~pkh_data_term ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "value-paid-to-pubkey requires (pkh, policy, name) and \
@@ -9240,9 +9319,8 @@ and count_tx_inputs_at_script ctx call =
   match call.using_params, call.returning with
   | [hash_op], Some result ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
-      TLet (result,
-        Transform_v3_helpers.count_inputs_at_script_lookup ctx ~hash_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_inputs_at_script_lookup ctx ~hash_data_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "count-tx-inputs-at-script requires (script-hash) and a \
@@ -9262,9 +9340,8 @@ and count_tx_inputs_at_script ctx call =
 and count_tx_reference_inputs ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result,
-        Transform_v3_helpers.count_reference_inputs_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_reference_inputs_lookup ctx)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-reference-inputs takes no USING params and requires \
@@ -9281,10 +9358,9 @@ and count_tx_reference_inputs_at_script ctx call =
   match call.using_params, call.returning with
   | [hash_op], Some result ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
-      TLet (result,
-        Transform_v3_helpers.count_reference_inputs_at_script_lookup ctx
-          ~hash_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_reference_inputs_at_script_lookup ctx
+          ~hash_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-reference-inputs-at-script requires (script-hash) \
@@ -9310,10 +9386,9 @@ and read_input_datum_field_int ctx call =
                an integer literal")
       in
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
-      TLet (result,
-        Transform_v3_helpers.read_input_datum_field_lookup ctx
-          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnIData),
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.read_input_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnIData))
   | _ ->
       Error.raise (InvalidCallUsage
         "read-input-datum-field-int requires (script-hash, \
@@ -9380,15 +9455,18 @@ and data_constr_tag ctx call =
       let tag_var  = fresh_var "dct_tag"  in
       bind_primop PUnConstrData [data_term] pair_var (
         bind_primop PFstPair [TVar pair_var] tag_var (
-          TLet (result, TVar tag_var, mk_value VUnit)))
+          lane86_align_call_result ctx result (TVar tag_var)))
   | _ ->
       Error.raise (InvalidCallUsage
         "data-constr-tag requires (data-var) and a RETURNING \
          integer variable")
 
 (** Walk N TailLists into a Data list and project HEAD into a
-    raw unwrapped value via [unwrap_op] (PUnIData / PUnBData). *)
-and data_constr_field_walker ~unwrap_op ~kind_label ctx call =
+    raw unwrapped value via [unwrap_op] (PUnIData / PUnBData).
+    Lane 86 r35 (review r34 B3'): the int projection aligns at the
+    receiver's scale ([align_result]); the bytes projection keeps the
+    historical raw store. *)
+and data_constr_field_walker ~unwrap_op ~kind_label ~align_result ctx call =
   match call.using_params, call.returning with
   | [data_op; idx_op], Some result ->
       let field_idx = match idx_op with
@@ -9413,7 +9491,10 @@ and data_constr_field_walker ~unwrap_op ~kind_label ctx call =
           let unwrap_var = fresh_var "dcf_unwrap" in
           bind_primop PHeadList [TVar current_var] head_var (
             bind_primop unwrap_op [TVar head_var] unwrap_var (
-              TLet (result, TVar unwrap_var, mk_value VUnit)))
+              if align_result then
+                lane86_align_call_result ctx result (TVar unwrap_var)
+              else
+                TLet (result, TVar unwrap_var, mk_value VUnit)))
         else
           let tail_var = fresh_var "dcf_tail" in
           bind_primop PTailList [TVar current_var] tail_var (
@@ -9432,13 +9513,15 @@ and data_constr_field_walker ~unwrap_op ~kind_label ctx call =
     Nth field of a Data Constr value as a raw integer. Assumes the
     field is a Data Integer; runtime errors otherwise. *)
 and data_constr_field_int ctx call =
-  data_constr_field_walker ~unwrap_op:PUnIData ~kind_label:"int" ctx call
+  data_constr_field_walker ~unwrap_op:PUnIData ~kind_label:"int"
+    ~align_result:true ctx call
 
 (** [data-constr-field-bytes data-var field-index] — projects the
     Nth field of a Data Constr value as a raw bytestring. Assumes
     the field is a Data Bytestring; runtime errors otherwise. *)
 and data_constr_field_bytes ctx call =
-  data_constr_field_walker ~unwrap_op:PUnBData ~kind_label:"bytes" ctx call
+  data_constr_field_walker ~unwrap_op:PUnBData ~kind_label:"bytes"
+    ~align_result:false ctx call
 
 (** [data-constr-field-data data-var field-index] — projects the
     Nth field of a Data Constr value as a raw Data value (no
@@ -9501,11 +9584,10 @@ and data_equals ctx call =
       in
       let k = fresh_cont "deq" in
       let eq_var = fresh_var "deq_result" in
-      TLet (result,
-        TLetCont (k, [eq_var],
+      lane86_align_call_result ctx result
+        (TLetCont (k, [eq_var],
           TIf (TVar eq_var, mk_value (VInt 1), mk_value (VInt 0)),
-          TPrimApp (PEqualsData, [left_term; right_term], k)),
-        mk_value VUnit)
+          TPrimApp (PEqualsData, [left_term; right_term], k)))
   | _ ->
       Error.raise (InvalidCallUsage
         "data-equals requires (left, right) and a RETURNING variable")
@@ -9561,12 +9643,23 @@ and map_value_of_key ctx call =
             Utils.mark_data_bound result;
             TVar raw_value
       in
-      TLet (result,
-        bind_primop PUnMapData [map_term] entries
-          (Transform_v3_helpers.bind_pair_lookup
-            entries key_term raw_value found_body
-            (TError "map-value-of-key: key not found in map")),
-        mk_value VUnit)
+      (* Lane 86 r35 (review r34 B3'): INTEGER-typed map values
+         align at the receiver's scale; bytestring/data values keep
+         the historical raw store. *)
+      (match map_decl with
+      | Some { value_type = MapInteger; _ } ->
+          lane86_align_call_result ctx result
+            (bind_primop PUnMapData [map_term] entries
+              (Transform_v3_helpers.bind_pair_lookup
+                entries key_term raw_value found_body
+                (TError "map-value-of-key: key not found in map")))
+      | _ ->
+          TLet (result,
+            bind_primop PUnMapData [map_term] entries
+              (Transform_v3_helpers.bind_pair_lookup
+                entries key_term raw_value found_body
+                (TError "map-value-of-key: key not found in map")),
+            mk_value VUnit))
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "map-value-of-key requires (map, key) and a RETURNING variable"
@@ -9582,13 +9675,12 @@ and map_contains_key ctx call =
       let key_term = Transform_expr.lift_operand_to_data ctx key_op in
       let entries = fresh_var "mck_entries" in
       let raw_value = fresh_var "mck_value" in
-      TLet (result,
-        bind_primop PUnMapData [map_term] entries
+      lane86_align_call_result ctx result
+        (bind_primop PUnMapData [map_term] entries
           (Transform_v3_helpers.bind_pair_lookup
             entries key_term raw_value
             (mk_value (VInt 1))
-            (mk_value (VInt 0))),
-        mk_value VUnit)
+            (mk_value (VInt 0))))
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "map-contains-key requires (map, key) and a RETURNING variable"
@@ -9604,7 +9696,13 @@ and map_entry_count ctx call =
       let map_term = Transform_expr.lift_operand_to_data ctx map_op in
       let entries = fresh_var "mec_entries" in
       bind_primop PUnMapData [map_term] entries
-        (bind_primop PListLength [TVar entries] result (mk_value VUnit))
+        (match Transform_expr.lane86_receiver_rounding ctx result with
+        | Some (slots, tens) when slots <> 0 || tens <> 0 ->
+            let raw = fresh_var "mec_raw" in
+            bind_primop PListLength [TVar entries] raw
+              (lane86_align_call_result ctx result (TVar raw))
+        | _ ->
+            bind_primop PListLength [TVar entries] result (mk_value VUnit))
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "map-entry-count requires (map) and a RETURNING variable"
@@ -9618,7 +9716,15 @@ and data_as_integer ctx call =
   match call.using_params, call.returning with
   | [data_op], Some result ->
       let data_term = Transform_expr.lift_operand_to_data ctx data_op in
-      bind_primop PUnIData [data_term] result (mk_value VUnit)
+      (* Lane 86 r35 (review r34 B3'): V-scaled receivers align;
+         integer receivers keep the historical direct bind. *)
+      (match Transform_expr.lane86_receiver_rounding ctx result with
+      | Some (slots, tens) when slots <> 0 || tens <> 0 ->
+          let raw = fresh_var "dai_raw" in
+          bind_primop PUnIData [data_term] raw
+            (lane86_align_call_result ctx result (TVar raw))
+      | _ ->
+          bind_primop PUnIData [data_term] result (mk_value VUnit))
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "data-as-integer requires (data) and a RETURNING variable"
@@ -9677,9 +9783,8 @@ and count_signatures_in ctx call =
              (operand_as_int_term present_op,
               Transform_expr.lift_operand_to_data ctx signer_op))
       in
-      TLet (result,
-        Transform_v3_helpers.count_signatures_in_lookup ctx pairs,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_signatures_in_lookup ctx pairs)
   | _, Some _ ->
       Error.raise (InvalidCallUsage
         "count-signatures-in requires at least one present/signer pair")
@@ -9698,9 +9803,8 @@ and count_tx_outputs_at_script ctx call =
   match call.using_params, call.returning with
   | [hash_op], Some result ->
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
-      TLet (result,
-        Transform_v3_helpers.count_outputs_at_script_lookup ctx ~hash_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_outputs_at_script_lookup ctx ~hash_data_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "count-tx-outputs-at-script requires (script-hash) and a \
@@ -9782,10 +9886,9 @@ and script_credential_equals ctx call =
         Transform_expr.lift_operand_to_data ctx declared_op in
       let context_term =
         Transform_expr.lift_operand_to_data ctx context_op in
-      TLet (result,
-        Transform_v3_helpers.script_credentials_equal_lookup
-          ~cred_a_term:declared_term ~cred_b_term:context_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.script_credentials_equal_lookup
+          ~cred_a_term:declared_term ~cred_b_term:context_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "script-credential-equals requires (declared-credential, \
@@ -9800,12 +9903,11 @@ and count_tx_outputs_at_own_script ctx call =
   | [], Some result ->
       ic_require_own_identity_purpose
         "count-tx-outputs-at-own-script" ctx;
-      TLet (result,
-        Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_cto_"
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_cto_"
           (fun hash_data_term ->
              Transform_v3_helpers.count_outputs_at_script_lookup ctx
-               ~hash_data_term),
-        mk_value VUnit)
+               ~hash_data_term))
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-outputs-at-own-script takes no USING params and \
@@ -9823,12 +9925,11 @@ and value_paid_to_own_script ctx call =
         Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term =
         Transform_expr.lift_operand_to_data ctx name_op in
-      TLet (result,
-        Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_vpo_"
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.own_script_hash_data_lookup ctx ~prefix:"ic_vpo_"
           (fun hash_data_term ->
              Transform_v3_helpers.sum_output_value_at_script_lookup ctx
-               ~hash_data_term ~policy_data_term ~name_data_term),
-        mk_value VUnit)
+               ~hash_data_term ~policy_data_term ~name_data_term))
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "value-paid-to-own-script requires (policy, name) and a \
@@ -9884,8 +9985,8 @@ and reward_credential ctx call =
 and count_tx_withdrawals ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.count_withdrawals_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_withdrawals_lookup ctx)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-withdrawals takes no USING params and requires a \
@@ -9903,11 +10004,10 @@ and count_tx_withdrawals ctx call =
 and count_tx_inputs ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result,
-        Transform_v3_helpers.txinfo_list_count_lookup ctx
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.txinfo_list_count_lookup ctx
           ~prefix:"r4cl_cti_"
-          ~txinfo_field:Cabol_common.Plutus_v3.TxInfo.inputs,
-        mk_value VUnit)
+          ~txinfo_field:Cabol_common.Plutus_v3.TxInfo.inputs)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-inputs takes no USING params and requires a \
@@ -9920,11 +10020,10 @@ and count_tx_inputs ctx call =
 and count_tx_outputs ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result,
-        Transform_v3_helpers.txinfo_list_count_lookup ctx
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.txinfo_list_count_lookup ctx
           ~prefix:"r4cl_cto_"
-          ~txinfo_field:Cabol_common.Plutus_v3.TxInfo.outputs,
-        mk_value VUnit)
+          ~txinfo_field:Cabol_common.Plutus_v3.TxInfo.outputs)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-outputs takes no USING params and requires a \
@@ -9939,10 +10038,9 @@ and count_tx_withdrawals_at_credential ctx call =
   | [cred_op], Some result ->
       let cred_data_term =
         Transform_expr.lift_operand_to_data ctx cred_op in
-      TLet (result,
-        Transform_v3_helpers.count_withdrawals_at_credential_lookup ctx
-          ~cred_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_withdrawals_at_credential_lookup ctx
+          ~cred_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-withdrawals-at-credential requires (credential) and \
@@ -9954,8 +10052,8 @@ and count_tx_withdrawals_at_credential ctx call =
 and sum_withdrawal_lovelace ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.sum_withdrawal_lovelace_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.sum_withdrawal_lovelace_lookup ctx)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "sum-withdrawal-lovelace takes no USING params and requires a \
@@ -9971,10 +10069,9 @@ and withdrawal_lovelace_at_credential ctx call =
   | [cred_op], Some result ->
       let cred_data_term =
         Transform_expr.lift_operand_to_data ctx cred_op in
-      TLet (result,
-        Transform_v3_helpers.withdrawal_lovelace_at_credential_lookup ctx
-          ~cred_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.withdrawal_lovelace_at_credential_lookup ctx
+          ~cred_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "withdrawal-lovelace-at-credential requires (credential) and \
@@ -10009,10 +10106,9 @@ and count_tx_outputs_at_address_lovelace_at_least ctx call =
             minimum_raw_var
             (fun minimum_ref -> TVar minimum_ref))
       in
-      TLet (result,
-        Transform_v3_helpers.count_outputs_at_address_lovelace_at_least_lookup
-          ctx ~address_data_term ~minimum_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_outputs_at_address_lovelace_at_least_lookup
+          ctx ~address_data_term ~minimum_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "count-tx-outputs-at-address-with-lovelace-at-least requires \
@@ -10045,10 +10141,9 @@ and count_tx_inputs_at_address_lovelace_at_least ctx call =
             minimum_raw_var
             (fun minimum_ref -> TVar minimum_ref))
       in
-      TLet (result,
-        Transform_v3_helpers.count_inputs_at_address_lovelace_at_least_lookup
-          ctx ~address_data_term ~minimum_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_inputs_at_address_lovelace_at_least_lookup
+          ctx ~address_data_term ~minimum_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "count-tx-inputs-at-address-with-lovelace-at-least requires \
@@ -10085,9 +10180,8 @@ and sum_output_value_at_address ctx call =
             Transform_v3_helpers.sum_output_value_at_address_lookup ctx
               ~address_data_term ~policy_data_term ~name_data_term
       in
-      TLet (result,
-        lookup,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        lookup
   | _ ->
       Error.raise (InvalidCallUsage
         "sum-output-value-at-address requires (address, policy, name) \
@@ -10104,10 +10198,9 @@ and sum_input_value_at_address ctx call =
       in
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
-      TLet (result,
-        Transform_v3_helpers.sum_input_value_at_address_lookup ctx
-          ~address_data_term ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.sum_input_value_at_address_lookup ctx
+          ~address_data_term ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise (InvalidCallUsage
         "sum-input-value-at-address requires (address, policy, name) \
@@ -10145,9 +10238,8 @@ and sum_output_value_at_script ctx call =
             Transform_v3_helpers.sum_output_value_at_script_lookup ctx
               ~hash_data_term ~policy_data_term ~name_data_term
       in
-      TLet (result,
-        lookup,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        lookup
   | _ ->
       Error.raise (InvalidCallUsage
         "sum-output-value-at-script requires (script-hash, policy, \
@@ -10170,10 +10262,9 @@ and read_output_datum_field_int ctx call =
                an integer literal")
       in
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
-      TLet (result,
-        Transform_v3_helpers.read_output_datum_field_lookup ctx
-          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnIData),
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.read_output_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnIData))
   | _ ->
       Error.raise (InvalidCallUsage
         "read-output-datum-field-int requires (script-hash, \
@@ -10194,10 +10285,9 @@ and read_reference_input_datum_field_int ctx call =
                must be an integer literal")
       in
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
-      TLet (result,
-        Transform_v3_helpers.read_reference_input_datum_field_lookup ctx
-          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnIData),
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.read_reference_input_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnIData))
   | _ ->
       Error.raise (InvalidCallUsage
         "read-reference-input-datum-field-int requires \
@@ -10329,9 +10419,8 @@ and sum_input_value_at_script ctx call =
             Transform_v3_helpers.sum_input_value_at_script_lookup ctx
               ~hash_data_term ~policy_data_term ~name_data_term
       in
-      TLet (result,
-        lookup,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        lookup
   | _ ->
       Error.raise (InvalidCallUsage
         "sum-input-value-at-script requires (script-hash, policy, \
@@ -10350,7 +10439,7 @@ and get_current_time ctx call =
         | None ->
             Error.raise (FieldNotFound "CURRENT-TIME")
       in
-      TLet (result, time_term, mk_value VUnit)
+      lane86_align_call_result ctx result time_term
   | [], None ->
       mk_value VUnit
   | _ ->
@@ -10472,7 +10561,7 @@ and sum_output_value_of_asset ctx call =
           Transform_v3_helpers.sum_output_value_of_asset_lookup ctx
             ~policy_data_term ~name_data_term
       in
-      TLet (result, lookup, mk_value VUnit)
+      lane86_align_call_result ctx result lookup
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "sum-output-value-of-asset requires (policy, name) and a \
@@ -10499,7 +10588,7 @@ and sum_reference_input_value_of_asset ctx call =
           Transform_v3_helpers.sum_reference_input_value_of_asset_lookup
             ctx ~policy_data_term ~name_data_term
       in
-      TLet (result, lookup, mk_value VUnit)
+      lane86_align_call_result ctx result lookup
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "sum-reference-input-value-of-asset requires (policy, name) \
@@ -10510,8 +10599,8 @@ and sum_reference_input_value_of_asset ctx call =
 and sum_input_lovelace ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.sum_input_lovelace_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.sum_input_lovelace_lookup ctx)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "sum-input-lovelace takes no USING params and requires a \
@@ -10522,8 +10611,8 @@ and sum_input_lovelace ctx call =
 and sum_output_lovelace ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.sum_output_lovelace_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.sum_output_lovelace_lookup ctx)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "sum-output-lovelace takes no USING params and requires a \
@@ -10543,10 +10632,9 @@ and count_tx_outputs_at_script_with_asset ctx call =
       let name_data_term =
         Transform_expr.lift_operand_to_data ctx name_op
       in
-      TLet (result,
-        Transform_v3_helpers.count_outputs_at_script_with_asset_lookup ctx
-          ~hash_data_term ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_outputs_at_script_with_asset_lookup ctx
+          ~hash_data_term ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-outputs-at-script-with-asset requires (script-hash, \
@@ -10565,10 +10653,9 @@ and count_tx_inputs_at_script_with_asset ctx call =
       let name_data_term =
         Transform_expr.lift_operand_to_data ctx name_op
       in
-      TLet (result,
-        Transform_v3_helpers.count_inputs_at_script_with_asset_lookup ctx
-          ~hash_data_term ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_inputs_at_script_with_asset_lookup ctx
+          ~hash_data_term ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-tx-inputs-at-script-with-asset requires (script-hash, \
@@ -10588,8 +10675,8 @@ and count_output_assets ctx call =
             Error.raise_located !Utils.current_stmt_loc
               "count-output-assets N must be an integer literal"
       in
-      TLet (result, Transform_v3_helpers.count_output_assets_lookup ctx n,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_output_assets_lookup ctx n)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-output-assets requires (N : Integer) and a RETURNING \
@@ -10606,8 +10693,8 @@ and count_input_assets ctx call =
             Error.raise_located !Utils.current_stmt_loc
               "count-input-assets N must be an integer literal"
       in
-      TLet (result, Transform_v3_helpers.count_input_assets_lookup ctx n,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_input_assets_lookup ctx n)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-input-assets requires (N : Integer) and a RETURNING \
@@ -10618,8 +10705,8 @@ and count_input_assets ctx call =
 and count_mint_assets ctx call =
   match call.using_params, call.returning with
   | [], Some result ->
-      TLet (result, Transform_v3_helpers.count_mint_assets_lookup ctx,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_mint_assets_lookup ctx)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-mint-assets takes no USING params and requires a \
@@ -10635,10 +10722,9 @@ and count_mint_assets_under_policy ctx call =
       let policy_data_term =
         Transform_expr.lift_operand_to_data ctx policy_op
       in
-      TLet (result,
-        Transform_v3_helpers.count_mint_assets_under_policy_lookup ctx
-          ~policy_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.count_mint_assets_under_policy_lookup ctx
+          ~policy_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "count-mint-assets-under-policy requires (policy) and a \
@@ -10661,10 +10747,9 @@ and value_of_nth_input_asset ctx call =
       let name_data_term =
         Transform_expr.lift_operand_to_data ctx name_op
       in
-      TLet (result,
-        Transform_v3_helpers.nth_input_asset_lookup ctx
-          ~index_term ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.nth_input_asset_lookup ctx
+          ~index_term ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "value-of-nth-input-asset requires (index, policy, name) and \
@@ -10682,10 +10767,9 @@ and value_of_nth_output_asset ctx call =
       let name_data_term =
         Transform_expr.lift_operand_to_data ctx name_op
       in
-      TLet (result,
-        Transform_v3_helpers.nth_output_asset_lookup ctx
-          ~index_term ~policy_data_term ~name_data_term,
-        mk_value VUnit)
+      lane86_align_call_result ctx result
+        (Transform_v3_helpers.nth_output_asset_lookup ctx
+          ~index_term ~policy_data_term ~name_data_term)
   | _ ->
       Error.raise_located !Utils.current_stmt_loc
         "value-of-nth-output-asset requires (index, policy, name) and \
@@ -10983,7 +11067,8 @@ and transform_call_stmt ctx call =
                | [], Some result -> (
                    match Datum_schema.primary_tag r with
                    | Some tag ->
-                       TLet (result, mk_value (VInt tag), mk_value VUnit)
+                       lane86_align_call_result ctx result
+                         (mk_value (VInt tag))
                    | None ->
                        Error.raise_located !Utils.current_stmt_loc
                          (Datum_schema.unrecorded_shape_message r))
@@ -13022,6 +13107,63 @@ let transform_procedure ctx proc_div =
                 path name reason));
       (match selection.funcs with
       | [] ->
+          (* Lane 86 r38 (review r37 B7'): repair lane-86 joins over each
+             still-marked paragraph body before the fixpoint substitution
+             below pastes them into each other, and over the entry body
+             before it receives the resolved paragraphs (r37 B7). A
+             receiver stored by an exact-path COMPUTE (or an ON/NOT ON
+             SIZE ERROR arm) and read only inside a PERFORMed paragraph
+             is invisible to the join's parameter set (the marker is the
+             parameter, not the receiver) and post-substitution repair
+             cannot see it either (loop-gated since r36, and bound to
+             in-term binders). Expand body markers through the
+             transitive reads and arm markers through the transitive
+             writes, counting preamble-bound WORKING-STORAGE names as
+             bound above. Marker-free bodies skip the pass entirely, so
+             they keep today's term physically unchanged. *)
+          let tables =
+            lazy
+              (let reads_tbl =
+                 Transform_perform.transitive_reads ctx.paragraph_names
+                   para_stmts raw_bodies ctx
+               in
+               let writes_tbl =
+                 Transform_perform.transitive_writes ctx.paragraph_names
+                   para_stmts ctx.condition_values
+               in
+               (* Marker names are definition-site spellings up to case;
+                  the transitive tables are keyed by paragraph-table
+                  spellings — exact hit first, case-insensitive
+                  fallback (values keep their exact lowered spelling). *)
+               let lookup tbl name =
+                 match Hashtbl.find_opt tbl name with
+                 | Some _ as found -> found
+                 | None ->
+                     Hashtbl.fold
+                       (fun k v acc ->
+                         match acc with
+                         | Some _ -> acc
+                         | None ->
+                             if Transform_expr.same_ident k name then
+                               Some v
+                             else None)
+                       tbl None
+               in
+               ( Some (lookup reads_tbl),
+                 Some (lookup writes_tbl) ))
+          in
+          let repair_marked body =
+            if Transform_perform.contains_marker body then (
+              let marker_reads, marker_writes = Lazy.force tables in
+              Transform_perform.repair_lane86_joins []
+                ~repair_bound:
+                  (Transform_perform.preamble_ws_bound_names ctx)
+                ~marker_reads ~marker_writes body)
+            else body
+          in
+          let raw_bodies =
+            List.map (fun (n, b) -> (n, repair_marked b)) raw_bodies
+          in
           let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
           (* Lane 41 r10, K4: always-on H1 guard on each resolved paragraph
              (with its name for a located refusal) before entry splicing. *)
@@ -13041,7 +13183,27 @@ let transform_procedure ctx proc_div =
              are callable from anywhere, so Unknown stays their
              join-safe entry fallback. *)
           let entry_body = transform_stmts ctx entry_stmts in
+          (* Lane 86 r37 (B7) / r38 (B7'): the same still-marked repair
+             over the entry body before substitution pastes the
+             resolved paragraphs into it (see above). *)
+          let entry_body = repair_marked entry_body in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
+          (* Lane 86 r34 (review r33 B2): the main entry body never passes
+             through marker resolution, so repair its lane-86 joins here:
+             a join whose arm stores a loop-carried name the body reads
+             must carry that name as a parameter. No shared functions are
+             in scope (all markers are substituted above), so [find] is
+             empty.
+             Lane 86 r36 (review r35 B6): the repair also grows a
+             parameter on straight-line EVALUATE/IF joins with no loop
+             in scope (DeFi bloat: amm_demo 558 -> 800 flat bytes and
+             friends). It only fixes loop-carried stores, so skip
+             loop-free entry bodies entirely. *)
+          let final_body =
+            if Transform_perform.entry_has_loop final_body then
+              Transform_perform.repair_lane86_joins [] final_body
+            else final_body
+          in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
           (* Lane 69 r7: post-splice flow-scope CBL-84 (controller
@@ -13120,6 +13282,53 @@ let transform_procedure ctx proc_div =
                     Some (name, body)
                   else Some (name, List.assoc name raw_bodies))
               rest
+          in
+          (* Lane 86 r38 (review r37 B7'): same still-marked repair as
+             the pasted path over each pasted body before the fixpoint
+             substitution below inlines them into each other (a receiver
+             stored by an exact-path COMPUTE, read only inside a
+             PERFORMed pasted paragraph, is invisible to the join
+             otherwise), and over the hybrid entry body before pasted
+             paragraphs splice into it. Markers naming shared functions
+             fall back to the transitive tables here; the
+             shared-function resolution below re-repairs with the exact
+             signatures. Marker-free bodies skip the pass entirely. *)
+          let hybrid_tables =
+            lazy
+              (let reads_tbl =
+                 Transform_perform.transitive_reads ctx.paragraph_names
+                   para_stmts raw_bodies ctx
+               in
+               let lookup tbl name =
+                 match Hashtbl.find_opt tbl name with
+                 | Some _ as found -> found
+                 | None ->
+                     Hashtbl.fold
+                       (fun k v acc ->
+                         match acc with
+                         | Some _ -> acc
+                         | None ->
+                             if Transform_expr.same_ident k name then
+                               Some v
+                             else None)
+                       tbl None
+               in
+               ( Some (lookup reads_tbl),
+                 Some (lookup trans_tbl) ))
+          in
+          let hybrid_repair_marked body =
+            if Transform_perform.contains_marker body then (
+              let marker_reads, marker_writes = Lazy.force hybrid_tables in
+              Transform_perform.repair_lane86_joins []
+                ~repair_bound:
+                  (Transform_perform.preamble_ws_bound_names ctx_ext)
+                ~marker_reads ~marker_writes body)
+            else body
+          in
+          let pasted_bodies =
+            List.map
+              (fun (n, b) -> (n, hybrid_repair_marked b))
+              pasted_bodies
           in
           let resolved_pasted = resolve_fixpoint max_iters pasted_bodies in
           (* Function paragraphs (topological order: callees first):
@@ -13206,6 +13415,8 @@ let transform_procedure ctx proc_div =
                 Transform_perform.resolve_function_markers ~ctx:ctx_ext
                   ~funcs:(member_entries @ tab) ~top_hole:(Some kapp)
                   ~seed:(group.gtag :: spec.params @ [ spec.kname ])
+                  ~repair_bound:
+                    (Transform_perform.preamble_ws_bound_names ctx_ext)
                   ~scc_info:selection.scc_info body
               in
               let chunk_loc =
@@ -13509,6 +13720,8 @@ let transform_procedure ctx proc_div =
                     Transform_perform.resolve_function_markers ~ctx:ctx_ext
                       ~funcs:(entry :: tab) ~top_hole:(Some kapp)
                       ~seed:(spec.params @ [ spec.kname ])
+                      ~repair_bound:
+                        (Transform_perform.preamble_ws_bound_names ctx_ext)
                       ~scc_info:selection.scc_info body
                   in
                   let chunk_loc =
@@ -13642,6 +13855,10 @@ let transform_procedure ctx proc_div =
              lowers under the exact preamble state, not the
              paragraph guard (which stays for bodies and chunks). *)
           let entry_body = transform_stmts ctx_ext entry_stmts in
+          (* Lane 86 r38 (review r37 B7'): still-marked repair over the
+             hybrid entry body before pasted paragraphs splice into it
+             (see above); shared markers re-repair below. *)
+          let entry_body = hybrid_repair_marked entry_body in
           let entry_resolved, _ =
             Transform_perform.substitute_paragraph_markers
               resolved_pasted entry_body
@@ -13650,6 +13867,8 @@ let transform_procedure ctx proc_div =
             Transform_perform.resolve_function_markers ~ctx:ctx_ext
               ~funcs:func_tab
               ~top_hole:(Some (Utils.mk_value VUnit))
+              ~repair_bound:
+                (Transform_perform.preamble_ws_bound_names ctx_ext)
               ~scc_info:selection.scc_info entry_resolved
           in
           let program_body =

@@ -967,6 +967,27 @@ let loop_until_add _ =
          \           GOBACK RETURNING WS-L.")
     ~expected:(int_result "22")
 
+(* Oracle (lane 86 r34, review r33 B2, probe x5): ROUNDED division
+   accumulating into its own receiver inside a TIMES loop. The r33
+   rational-intermediate route lost the loop-carried store, so N
+   never advanced; the lane-86 join repair threads the stored name
+   through the arm exit pack: 0 + 2/3 -> 1, 1 + 2/3 -> 2,
+   2 + 2/3 -> 3 (exact intermediate rounded once at the store);
+   N = 3, C = 3, L = 33. *)
+let loop_times_rounded_accum _ =
+  check_value_budgets ~timeout_s:600
+    ~label:"loop-times-rounded-accum"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9 VALUE 0.\n\
+         \       01 WS-C PIC 9 VALUE 0.\n\
+         \       01 WS-L PIC 99 VALUE 0."
+         "       MAIN.\n\
+         \           PERFORM 3 TIMES COMPUTE WS-N ROUNDED = WS-N + 2 / 3 ADD 1 TO WS-C END-PERFORM.\n\
+         \           COMPUTE WS-L = WS-N * 10 + WS-C.\n\
+         \           GOBACK RETURNING WS-L.")
+    ~expected:(int_result "33")
+
 (* Oracle: ROUNDED in a TIMES loop: 3 times COMPUTE N ROUNDED = 5/2
    (2.5 -> 3); N = 3. *)
 let loop_times_rounded _ =
@@ -1234,6 +1255,7 @@ let suite =
          "loop-varying-rounded" >:: loop_varying_rounded;
          "loop-until-add" >:: loop_until_add;
          "loop-times-rounded" >:: loop_times_rounded;
+         "loop-times-rounded-accum" >:: loop_times_rounded_accum;
          "para-rounded" >:: para_rounded;
          "para-loop-size-rounded" >:: para_loop_size_rounded;
          "recursive-rounded" >:: recursive_rounded;

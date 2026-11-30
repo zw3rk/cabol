@@ -4839,6 +4839,15 @@ pinned pluc: 436/436 tracked Karda cells byte- and status-identical to
 r14 (no tracked program hits the B2 class); the 33-program battery
 shows 0 HEAD-wrong rows, the 72 R14-vs-HEAD flips exactly the B2-class
 rows where R14 was wrong. The row stays CLOSED.
+**Lane 90 r26 ADDENDUM 12(5)(6) ruling (2026-11-23, initial release).**
+The FAM-1 cost cap and twin-parity rows above are NO LONGER release or
+retirement gates: the fee cap against the older route is not a gate
+(ADDENDUM 12(5)) and no twin is required before release (ADDENDUM
+12(6)). Cost moves to its own measure-first optimisation track; the
+rows stay as optimisation-track evidence (not deleted). The r26
+battery re-proves the verdict layer (218 tracked .karda x
+default/`-O 1`, 0 mismatches vs BASE f000687ab); the twin rows
+themselves are untouched.
 **Lane 99 r15 AdaBasic paid -O1 (2026-11-22, tolerance-only).**
 Measured with the pinned pluc (review r14 Q3,
 `T/l99-adabasic/r14/review-20261122-195952/cost/`): AdaBasic paid -O1
@@ -4856,15 +4865,6 @@ optimisation track (verdicts all match, no allowance covers them):
 deadline twin -O1 +15.3%, redeemer-msg twin +35.9% default / +52.2%
 -O1, plus the paid -O1 +1.74996% above. GAPS row: `lode/GAPS.md`
 2026-11-23 AdaBasic lane 99 r19.
-**Lane 90 r26 ADDENDUM 12(5)(6) ruling (2026-11-23, initial release).**
-The FAM-1 cost cap and twin-parity rows above are NO LONGER release or
-retirement gates: the fee cap against the older route is not a gate
-(ADDENDUM 12(5)) and no twin is required before release (ADDENDUM
-12(6)). Cost moves to its own measure-first optimisation track; the
-rows stay as optimisation-track evidence (not deleted). The r26
-battery re-proves the verdict layer (218 tracked .karda x
-default/`-O 1`, 0 mismatches vs BASE f000687ab); the twin rows
-themselves are untouched.
 ### DEBT-L91-MINT-WIDTH: locked mint walk kind-checks but does not width-check currency-symbol keys (open)
 
 **OPEN (recorded lane 91 r7, review r1 N5).** `lower_mints_exactly_one`
@@ -4940,27 +4940,35 @@ in `lode/GAPS.md` (2026-11-23 lane 88 r22 section); ADDENDUM 12(5)(6)
 ruling referenced there, not duplicated. Closes the DEBT-L88-FINAL-OPT
 retirement half: retirement is shipped, so the fee-classification item
 above stands as a pure measure-first optimisation track.
-lane 88 r11 section). Retirement stays disarmed until this closes.
+
 ## CardaLog lane 94 r25 (2026-11-24, branch family/cardalog-count-20261114)
+
 ### DEBT-L94-R25-PLAN: no locked `plan` route (open)
+
 **OPEN (recorded lane 94 r25; GAPS row GEN-9:2).** `cardalog plan` is not
 a locked command: locked modules refuse it with `CLOG-LOCKED-ROUTE`.
 General planning from a `.clog` policy is unavailable until a locked
 plan route lands. Close by adding the locked plan entry (or an explicit
 decision that planning stays off the locked surface) and re-pointing the
 GEN-9:2 cell.
+
 ### DEBT-L94-R25-BARE-REDEEMER: no locked bare-bytes redeemer relation (removed false)
+
 **REMOVED (recorded lane 94 r25; removed lane 94 r27 B4).** The WO-K:8
 premise was false: `redeemer_as_bytes/2` is the locked bare-bytes
 redeemer spelling. No relation needs landing; the K-04 leg-order cell
 runs on the locked FC02 port in both orders.
+
 ### DEBT-L94-R25-SMAP-ORIGIN: narrowing source-map attribution has no locked twin (open)
+
 **OPEN (recorded lane 94 r25; GAPS row B05:8+11).** Shared-`Ctx`-decode
 origin attribution survives only through the kept `Surface.compile` test
 helper, which the CLI must not reach. Close by re-establishing the B05:8
 and B05:11 pins against a locked module on `cardalog compile --map` if a
 locked validator ever needs shared-decode attribution in its `.uplc.map`.
+
 ### DEBT-L94-R25-O1-SPELL: `-O1` single-dash spelling retired with the older CLI (fixed lane 94 r26)
+
 **FIXED (lane 94 r26, commit `909b6c9aa`).** The r25 finding stood for
 one round: none of the four hand-rolled CLIs accepted bare `-O1`
 (only CABOL's `Arg` did). `extract_optimization_flags`
