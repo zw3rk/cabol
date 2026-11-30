@@ -2,6 +2,12 @@
 
 CABOL is a COBOL-inspired domain-specific language designed for writing smart contracts on the Cardano blockchain. It compiles to UPLC (Untyped Plutus Core) and provides a familiar, business-oriented syntax for blockchain development.
 
+> Release scope (v0.1.0 draft): five UPLC compilers — CABOL, PasCard,
+> AdaBasic, Karda, CardaLog — plus the Midnight target, shipped as one
+> unified `cabol` flake package. See [RELEASE-NOTES.md](RELEASE-NOTES.md)
+> for the locked forward surface and [USAGE.md](USAGE.md) for compiler
+> and Midnight product commands.
+
 ## Features
 
 - **COBOL-like Syntax**: Familiar structure with divisions (IDENTIFICATION, ENVIRONMENT, DATA, PROCEDURE)
@@ -12,7 +18,7 @@ CABOL is a COBOL-inspired domain-specific language designed for writing smart co
 - **Table Operations**: SEARCH and SEARCH ALL for efficient table lookups
 - **SET Statement**: Standard COBOL SET for index variables and condition names
 - **STRING/UNSTRING**: String manipulation for concatenation and parsing
-- **Optimization**: Multiple optimization levels (O0, O1, O2) for contract size reduction
+- **Optimization**: Multiple optimization levels (O0–O3, O3 default) for contract size reduction
 - **Language Server Protocol (LSP)**: Full IDE support with diagnostics, completion, and more
 - **VSCode Extension**: First-class editor support with syntax highlighting
 
@@ -61,7 +67,7 @@ CABOL includes a full-featured Language Server that provides IDE support.
 The LSP server can be started with:
 
 ```bash
-dune exec bin/cabol-lsp
+dune exec cabol-lsp
 ```
 
 The server communicates via stdin/stdout using the Language Server Protocol.
@@ -198,7 +204,7 @@ COPY templates/datum
 Use the `-I` flag to specify copybook directories:
 
 ```bash
-dune exec bin/cabol -- compile -I copybooks contract.cabol -o contract.uplc
+dune exec cabol -- compile -I copybooks contract.cabol -o contract.uplc
 ```
 
 ### Compilation
@@ -206,19 +212,19 @@ dune exec bin/cabol -- compile -I copybooks contract.cabol -o contract.uplc
 Compile CABOL to UPLC:
 
 ```bash
-dune exec bin/cabol -- compile contract.cabol -o contract.uplc
+dune exec cabol -- compile contract.cabol -o contract.uplc
 ```
 
 With optimization:
 
 ```bash
-dune exec bin/cabol -- compile contract.cabol -o contract.uplc -O2
+dune exec cabol -- compile contract.cabol -o contract.uplc -O2
 ```
 
 With copybook paths:
 
 ```bash
-dune exec bin/cabol -- compile -I copybooks -I lib contract.cabol -o contract.uplc
+dune exec cabol -- compile -I copybooks -I lib contract.cabol -o contract.uplc
 ```
 
 ### Testing
@@ -232,22 +238,20 @@ dune test
 Run LSP tests:
 
 ```bash
-dune exec test/lsp/test_lsp_basic.exe
+make test-lsp
 ```
 
 ## Project Structure
 
 ```
 cabol/
-├── bin/                 # Executable entry points
-│   ├── cabol.ml        # Main compiler CLI
-│   └── cabol-lsp/      # LSP server executable
 ├── src/
+│   ├── cabol.ml        # Main compiler CLI (`dune exec cabol`)
+│   ├── lsp/            # LSP server (`dune exec cabol-lsp`)
 │   ├── parser/         # CABOL parser and lexer
 │   ├── common/         # AST and common types
 │   ├── cps/            # CPS transformation
-│   ├── uplc/           # UPLC code generation
-│   └── lsp/            # Language Server implementation
+│   └── uplc/           # UPLC code generation
 ├── editors/
 │   └── vscode/         # VSCode extension
 ├── examples/           # Example CABOL contracts

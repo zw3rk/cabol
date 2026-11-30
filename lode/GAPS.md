@@ -1,3 +1,37 @@
+## 2026-11-29 docs-prep r5: verified-but-unlanded milestones (NOT landed, NOT release scope until Phase 3/3.5 landing)
+
+Each item below is verified on its lane branch/worktree and recorded in
+`RELEASE-NOTES.md` + `lode/STATE.md`; every tally stays
+`[PENDING PHASE 3/3.5 LANDING]`. None is an ancestor of the integration
+head.
+
+- **VERIFIED UNLANDED — `main-red` 253/253** (branch
+  `fix/main-red-cbl38-examples`, HEAD `76eb415ff`): 251 direct
+  `cabol compile -O 1` PASS + CU-044/CU-132 recompiles (76 s / 821 s),
+  `pluc --parse-only` clean on both; per
+  `.controller/muse/main-red-cbl38-examples/examples_253_complete.md`.
+- **VERIFIED UNLANDED — xlang `-O1` depth sweep 465/465** (155 corpus
+  units × pascard/abas/karda): 373 OK / 92 named refusals / 0 flat FAIL
+  / 0 timeouts, 155/155/155 per-language; per
+  `.controller/muse/xlang-depth-audit-r2/report.md`.
+- **VERIFIED UNLANDED — PasCard lane 88 r36 senior ACCEPT** (HEAD
+  `931fb1307`, both r35 blockers closed); non-blocking pre-landing
+  items (stale bite-evidence file, 9 ambiguous bare-basename cites, a01
+  wrong-reason bite, hard-coded lane base) recorded in
+  `.controller/l88-pascard/review-r36/REVIEW.md`.
+- **VERIFIED UNLANDED — AdaBasic lane 99 r35 senior ACCEPT** (Claude
+  Fable 5.1, HEAD `62b9d43c6`; release gate exit 0,
+  `PASS: 155 units, 15 batteries`; 925 non-AdaBasic sections
+  byte-identical); 19-line residual-denial sweep follow-up recorded in
+  `.controller/l99-adabasic/review-r35/REVIEW.md`.
+- **AUDITED, FIX PENDING — Option B 5-compiler Midnight wrapper
+  alignment** (flake-release R2: release `65af709de` vs Midnight
+  `bccf368fc`): `nix build .#cabol` green with all five binaries
+  running, but the Midnight wrapper env lands on `cabol` only; the
+  `nix/cabol.nix` wrap-loop restoration (+ `flake.nix` comment
+  correction) lands with the release lane, per
+  `.controller/muse/flake-release-r2/report.md`.
+
 ## 2026-11-29 v0.1.0 release audit: final landed revisions (lanes 88/91/94/99) + pending-landing pointer
 
 Audited against HEAD `001b455dc` (verified base `53da77f9c` plus the
