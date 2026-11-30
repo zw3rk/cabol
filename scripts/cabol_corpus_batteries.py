@@ -2542,10 +2542,9 @@ BATTERIES["CU-225-hydrozoa"] = [
               signatories=(K_ALICE,),
               inputs=(own_input(val(2000000), _CU225_DATUM),
                       _CU225_TREASURY_IN,)),
-        "ACCEPT", "REJECT", "gap",
-        "Resolve: source accepts with its own input present; the "
-        "artifact rejects once the own input joins the context, so "
-        "the arm fails closed (recorded gap, r2 review)"),
+        "ACCEPT", "ACCEPT", "wire",
+        "Resolve ~exact with own input present (executed ACCEPT "
+        "both levels, r3; r2 review)"),
     row("vote-shaped",
         spend(datum=_CU225_DATUM,
               redeemer=C.Constr(0, (C.b(K_ALICE),)),

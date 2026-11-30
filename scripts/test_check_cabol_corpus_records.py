@@ -755,6 +755,25 @@ class TestBites(unittest.TestCase):
         assert rec["unit_id"] not in B.OWN_INPUT_UNITS
         C.check_own_input_presence(rec)
 
+    def test_cu225_resolve_executed_wire(self):
+        # Task 2 correction: the r3 battery guessed resolve REJECTs
+        # once the own input joins the context; live re-execution
+        # ACCEPTs at both levels, so the row is an ACCEPT/ACCEPT
+        # wire row carrying TXID_A#0 and the record agrees.
+        rows = [r for r in B.BATTERIES["CU-225-hydrozoa"]
+                if r["battery"] == "resolve"]
+        assert len(rows) == 1
+        assert (rows[0]["expect_original"], rows[0]["expect_cabol"],
+                rows[0]["kind"]) == ("ACCEPT", "ACCEPT", "wire")
+        assert B.row_has_own_input(rows[0]["ctx"])
+        rec = real_record("CU-225-hydrozoa")
+        rb = [b for b in rec["batteries"] if b["battery"] == "resolve"]
+        assert len(rb) == 1
+        assert (rb[0]["expect_original"], rb[0]["expect_cabol"],
+                rb[0]["kind"]) == ("ACCEPT", "ACCEPT", "wire")
+        assert (rb[0]["verdict_default"],
+                rb[0]["verdict_o1"]) == ("ACCEPT", "ACCEPT")
+
     def test_real_units_structural(self):
         for uid in ("CU-111-opshin-example-simple-script",
                     "CU-016-cardano-foundation-template-editable-nft"):

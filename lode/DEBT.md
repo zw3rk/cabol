@@ -4855,17 +4855,19 @@ escape on input-free contexts), pinned by checker rule CABOL-CR-014
 plus the module import self-check and bite tests. Closes when the
 batteries are re-executed at both levels with zero mismatches (Task 2).
 
-### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; fixed in batteries, execution pending)
+### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; CORRECTED by execution in Task 2)
 
-**RECORDED (r2 review, 2026-11-29).** CU-225-hydrozoa shipped PARTIAL on
-a `resolve` row whose input-free context the source rejects; with the
-own input present the artifact rejects at both levels, so no real
-transaction is accepted. Fixed: `resolve` is now an ACCEPT/REJECT gap
-row carrying the own input, class RECORDED GAP via the generator, with
-the net-acceptance bullet in `LIMITATIONS.md` updated. Closes when the
-re-executed `resolve` row confirms REJECT/REJECT at both levels
-(Task 2); until then the full verdict gate reports the expected CR-006
-mismatch on the stale recorded ACCEPTs.
+**CORRECTED (Task 2, 2026-11-30).** CU-225-hydrozoa shipped PARTIAL on
+a `resolve` row whose input-free context the source rejects. The r3
+battery guessed that with the own input present the artifact rejects
+(ACCEPT/REJECT gap, class RECORDED GAP) — live re-execution falsified
+it: the artifact ACCEPTs the own-input context at both levels
+(`rows: 118 failures: 2`, both the CU-225 `resolve` rows reading `want
+REJECT got ACCEPT`). `resolve` is therefore restored to an
+ACCEPT/ACCEPT wire row carrying the own input, class PARTIAL via the
+generator, with the net-acceptance bullet in `LIMITATIONS.md`
+corrected. Lesson: gap expectations must be executed before they are
+recorded — the runner is the backstop, and it caught this one.
 
 ### DEBT-L86-R3-CAP-PROBES: capability probes are static-only (recorded 2026-11-30)
 
