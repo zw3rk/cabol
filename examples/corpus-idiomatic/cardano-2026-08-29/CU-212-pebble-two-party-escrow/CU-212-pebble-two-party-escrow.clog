@@ -138,6 +138,15 @@
 :- argument(payout_pinned/3, 2, tx_out_id, in).
 :- argument(payout_pinned/3, 3, integer, in).
 :- determinism(payout_pinned/3, semidet).
+% G7 nominal cast (lane 94 r34 fix): datum_field_bytes/3 yields string
+% while ref_parts binds tx_out_id, and E3010 refuses `=` across the two
+% nominals, so the pin wires bytes_identity (the policy_as_script_hash
+% precedent) instead of unifying the datum bytes with the ref txid.
+:- predicate(tx_id_bytes/2).
+:- argument(tx_id_bytes/2, 1, tx_out_id, in).
+:- argument(tx_id_bytes/2, 2, string, out).
+:- determinism(tx_id_bytes/2, det).
+:- primitive(tx_id_bytes/2, bytes_identity).
 :- predicate(escrow_buyer/1).
 :- argument(escrow_buyer/1, 1, payment_key_hash, in).
 :- determinism(escrow_buyer/1, semidet).
@@ -176,7 +185,7 @@ payout_pinned(D, TxId, Idx) :-
     datum_constr_tag(D, 0),
     datum_field_bytes(D, 0, TxBytes),
     datum_field_integer(D, 1, Idx),
-    TxBytes = TxId.
+    tx_id_bytes(TxId, TxBytes).
 
 % Accept (Constr 0, source lines 41-70): the deployed seller signs,
 % the raw upper boundary is at or before the datum deadline (r34: the
