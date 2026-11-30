@@ -54,12 +54,11 @@
 % into it -- the LD-D4 allow/2 shape, the CU-148 rendering. The same
 % relation call is the anyList (equalsPKH pkh) signatories predicate,
 % with the equalsByteString payload equality (purs:40) subsumed by
-% typed key unification. The head exposes the complete outer V3 path
-% used by this validator (CLG-04); the datum, redeemer, and spent
-% output reference are named ignores exactly as the source ignores
-% datum and redeemer (`_ _`, purs:43); the schema still checks every
-% ignored position completely (LD-D1, CLG-05). No datum module is
-% imported: the source defines no datum schema (the CU-148 precedent).
+% typed key unification. Lane 94 r34 DEMOTE: the membership clause
+% carrying that rendering is removed (CLG-17(b) fail-closed, above) —
+% the paragraph stands as the recorded shape of the dropped leg. No
+% datum module is imported: the source defines no datum schema (the
+% CU-148 precedent).
 %
 % Recorded capability gaps (never silenced, CLG-15): named helper
 % functions and where-bindings (equalsPKH / validateIfSignedBy /
@@ -74,15 +73,17 @@
 % counterpart -- untranslated. None of these is disqualifying; the
 % translation is complete.
 %
-% Net acceptance relation against the source (CLG-17): neither weaker
-% nor stronger modulo the disclosed placeholder key -- both accept
-% exactly the transactions whose signatory set contains the pinned
-% key; the artifact's pinned key is the all-zero instantiation
-% placeholder where the source's is the "woop"-bytes stand-in
-% (776f6f70), a recorded instantiation deviation, not a policy-shape
-% change. Every accepting path is guarded by the tx_signer/2
-% membership (fail-closed on a missing signature); no source leg is
-% dropped.
+% Net acceptance relation against the source (CLG-17): STRICTLY STRONGER
+% than the source — a narrowing, never a widening; nothing is accepted
+% that the source rejects. Lane 94 r34 DEMOTE to CLG-17(b) fail-closed:
+% the placeholder-key leg accepted zero-key-signed spends the source
+% rejects (zero key present, "woop" absent), and no locked spelling
+% distinguishes the 56-zero instantiation placeholder from the source's
+% 4-byte stand-in (776f6f70); the bytes-datum row is likewise closed
+% only by failing everything, since the source ignores its datum. The
+% entry predicate signed_spend/1 has no clause: every context rejects
+% (no solution rejects, LD-D1). The source's "woop"-signed accepts
+% (battery row 1) are disclosed under-accepts.
 %
 % Skeleton notes (CLG-02, CLG-12): local helper declarations use the
 % LD-D3 Prolog-shaped directive forms (authority-sanctioned
@@ -97,11 +98,15 @@
 
 :- plutus(v3).
 :- export_validator(signed_spend/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
 
 % The module-pinned key pkh = PubKeyHash (Builtin.encodeUtf8 "woop")
 % (purs:53). Instantiation placeholder, not a source literal -- see
-% header note; the source's own stand-in bytes are 776f6f70.
+% header note; the source's own stand-in bytes are 776f6f70. The fact
+% is kept for its wire position with no selecting clause (the CU-012
+% posture): the entry predicate signed_spend/1 has no clause, so every
+% spending context rejects (no solution rejects, LD-D1; CLG-17(b)).
+% No traversal_bound: no clause enumerates signatories (unused bounds
+% are located errors, LD-D2, CLG-13).
 :- predicate(pub_key/1).
 :- argument(pub_key/1, 1, payment_key_hash, out).
 :- determinism(pub_key/1, semidet).
@@ -109,13 +114,3 @@
 pub_key(
     pkh('00000000000000000000000000000000000000000000000000000000')
 ).
-
-% The whole on-chain policy: the pinned key signs the spending
-% transaction (purs:42-53).
-signed_spend(
-    script_context(TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))
-) :-
-    pub_key(Key),
-    tx_signer(TxInfo, Key).

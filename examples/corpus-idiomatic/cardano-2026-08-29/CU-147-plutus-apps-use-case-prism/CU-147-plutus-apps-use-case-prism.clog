@@ -40,14 +40,20 @@
 % symbol). Any other script purpose is ordinary clause failure of the
 % spending_script head (LD-D1, CLG-03).
 %
-% PresentCredential leg (66-70), expressible subset, rung (a) (CLG-17):
-% the transition's only constraint is mustBeSignedBy ucAddress (68) -
-% spelled tx_signer/2 over the deployment-fixed holder (CLG-06). The
-% successor state stays Active with the value unchanged (69); the
-% framework enforces that write-back itself (OnChain.hs:136-144 - the S5
-% continuation output mustPayToTheScriptWithInlineDatum newData
-% valueWithToken), so the clause carries no additional goal for it, the
-% same framework-mechanics treatment as CU-135's state-movement prose.
+% PresentCredential leg (66-70), DROPPED (lane 94 r34 demote, CLG-17
+% whole-policy rung (b)): the holder-signature conjunct (68) is
+% expressible - tx_signer/2 over the deployment-fixed holder (CLG-06) -
+% but the leg's Active-state gate is not. The head's datum_constr_tag(D,
+% 0) reads only the OUTER IDState envelope tag (Constr 0 [stateData,
+% stateValue]); the inner stateData constructor - Active (Constr 0) vs
+% Revoked (Constr 1) - has no locked-surface reader (no nested-constr
+% field relation, CLG-15), so any present clause accepts a holder-signed
+% Revoked-state spend the source's transition function rejects
+% (Nothing at 77; isFinal Revoked, 84-85). The r31 clause accepted
+% exactly that class (battery row 5). No guard closes the gap, so the
+% leg is dropped: the entry predicate has no present clause (the
+% CU-012 posture), and the honest holder-presents-Active spend is a
+% disclosed under-accept.
 %
 % RevokeCredential leg (71-76), rung (b) fail-closed carrier (CLG-17 b;
 % the CU-016 paired-burn posture): the authority signature (73) is
@@ -69,11 +75,13 @@
 % Final state (77, 84-85): the transition function returns Nothing for
 % every input not listed (77) and Revoked is final (isFinal Revoked =
 % True, 84-85; the framework fails the spend at OnChain.hs:140 "S6"), so
-% a Revoked state UTXO can never be spent. Spelled by the head matching
-% the active constructor only: a Revoked-state spend fails the head
-% match, ordinary clause failure (LD-D1; the CU-135 Finished treatment).
-% The credential_state_revoked constructor is declared for type
-% faithfulness, never matched by a head.
+% a Revoked state UTXO can never be spent. The r31 header claimed the
+% head matches the active constructor only; that is corrected here:
+% datum_constr_tag(D, 0) matches the OUTER IDState envelope, and a
+% Revoked-state spend (inner Constr 1) passes the head match - the
+% Active/Revoked distinction is exactly the recorded gap above (the
+% CU-135 Finished treatment is not available: Finished there is an
+% outer constructor, Active here is nested).
 %
 % Validator parameters (CLG-19.3): the locked surface has no
 % validator-parameter syntax (typedValidator applies credentialData at
@@ -90,28 +98,26 @@
 % call site here (the CU-019 no-call-site convention, as applied at
 % CU-135's apOwner/apAsset).
 %
-% Net acceptance relation against the source (CLG-17): stronger than the
-% source - today both policy clauses consume relations that carry no
-% facts (credential_holder/1 and credential_authority/1 are clauseless
-% deployment relations; credential_token_burned/1 has no defining
-% clauses), so no clause yields a solution and every admissible context
-% is rejected, including every context the source accepts. Per leg, once
-% deployment values are filled: PresentCredential is weaker (the holder
-% signature is the transition's only expressible constraint; the
-% framework's S5 continuation re-lock — OnChain.hs:137-139 — is the
-% recorded framework-mechanics gap, so a holder-signed present-tagged
-% spend that does not re-lock Active passes here and fails in the
-% source); RevokeCredential stays fail-closed — it rejects even the
-% source's valid revocations — until the surface grows a mint relation
-% for the carrier.
+% Net acceptance relation against the source (CLG-17, whole-policy rung
+% (b) r34): reject-all - the entry predicate credential_transition/1 is
+% given no clause, so no admissible context matches and every context
+% rejects (no solution rejects, LD-D1; the CU-012 posture). Per leg:
+% PresentCredential is dropped (see above): the expressible
+% holder-signature conjunct cannot be fenced to Active-state spends,
+% and an unfenced clause accepts the holder-signed Revoked spends the
+% source rejects. RevokeCredential stays fail-closed - it rejects even
+% the source's valid revocations - until the surface grows a mint
+% relation for the carrier. Fail-closed is the faithful posture: the
+% honest holder-presents-Active spend (battery row 1) is a disclosed
+% under-accept, and nothing is accepted where the source rejects.
 %
 % The source's remaining bodies - the client wiring machineClient
 % (96-102) and mkMachineClient (104-113) - are off-chain PAB logic with
-% no on-chain locked-surface counterpart (the CU-148 convention); the
-% two clauses below are the complete on-chain translation. The source
-% states no validity-interval constraint (a grep of the file for
-% mustValidateIn/Interval/validity returned nothing this session); none
-% is added.
+% no on-chain locked-surface counterpart (the CU-148 convention); with
+% both policy legs dropped there is no on-chain clause to translate.
+% The source states no validity-interval constraint (a grep of the file
+% for mustValidateIn/Interval/validity returned nothing this session);
+% none is added.
 %
 % Datum module: credential_state_v1 mirrors the source state type -
 % credential_state_active = Constr 0 and credential_state_revoked =
@@ -137,7 +143,8 @@
 
 :- plutus(v3).
 :- export_validator(credential_transition/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+% No traversal_bound: no clause enumerates signatories (unused bounds
+% are located errors, LD-D2, CLG-13).
 
 % Redeemer tags in source declaration order (unstableMakeIsData
 % ''IDAction, source line 119). Tag predicates are tests over a tag
@@ -178,42 +185,12 @@ selected_revoke(Action) :-
     tx_redeemer_constr(Action),
     revoke_tag(Action).
 
-% PresentCredential (source lines 66-70), expressible subset: the holder
-% (deployment-fixed ucAddress) signs (68); the head matches the active
-% constructor only, so a Revoked-state present fails the head match
-% (77, 84-85) and the Active value write-back (69) is the framework's
-% own continuation check (see header). The clause yields no solution
-% while credential_holder/1 carries no deployment fact (CLG-19.3).
-credential_transition(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(D)))
-) :-
-    datum_constr_tag(D, 0),
-    selected_present(Action),
-    credential_holder(Holder),
-    tx_signer(TxInfo, Holder).
-
-% RevokeCredential (source lines 71-76), fail-closed: the authority
-% (deployment-fixed credAuthority) signs (73) and the paired token burn
-% (74) is carried by credential_token_burned/1, which has no defining
-% clauses (CLG-17 b), so this clause matches no admissible context and
-% the validator rejects every Revoke transaction (LD-D1; net relation
-% in the header).
-credential_transition(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(D)))
-) :-
-    datum_constr_tag(D, 0),
-    selected_revoke(Action),
-    credential_authority(Authority),
-    tx_signer(TxInfo, Authority),
-    credential_token_burned(TxInfo).
-
-% SHARD-2 REWRITE: fail-closed stub (CLG-17 rung b), CU-125 precedent.
-credential_token_burned(_) :- 1 = 0.
+% No entry clause (CLG-17(b) fail-closed, the CU-012 posture): the
+% PresentCredential leg is dropped (see header - the inner Active tag
+% has no locked spelling, and an unfenced clause accepts the
+% holder-signed Revoked spends the source rejects), and the
+% RevokeCredential leg stays fail-closed (the paired token burn reads
+% the mint field, CLG-15). The entry predicate credential_transition/1
+% therefore has no clause and every context rejects (no solution
+% rejects, LD-D1). A clause here would be a policy change: even the
+% holder-signature subset alone accepts what the source rejects.

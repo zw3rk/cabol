@@ -33,7 +33,8 @@
 #     artifact minting head absent -> REJECT)
 #   row 6: linked-list.ak:1193-1198 (rewarding purpose: spend-side gate only, no rewarding entry -> REJECT; artifact REJECT)
 #!/usr/bin/env python3
-"""Battery CU-088-linked-list (PARTIAL: spend gates dropped, reject-all).
+"""Battery CU-088-linked-list (RECORDED-GAP REJECT-ALL gapdemo: spend
+gates dropped; entry predicate has no clause, every row rejects).
 
 Oracle: pinned original lib/aiken-design-patterns/linked-list.ak @ dab05940
 (fetched 987a6817... bytes, blob 8178453f...). The source is a design-pattern

@@ -36,7 +36,12 @@
 %
 % HarvestRewards leg (136-154), CLG-17(a) expressible subset: the
 % signedByOwner conjunct (149-152) is exactly the tx_signer/2 relation
-% (CLG-06). The correctOutput conjunct (144-145, 153) is inexpressible:
+% (CLG-06). The correctOutput conjunct (144-145, 153) is approximated:
+% the continuation output sits at the input's address carrying the same
+% datum, so the clause demands some pubkey output to the owner key
+% carrying an inline datum with the datum tag 0 (tx_output_datum/2);
+% the ownIndex selection and the byte-equality of the datum are
+% inexpressible (no inputs walk, no output-datum equality):
 % the continuation output is txInfo.outputs at the redeemer-carried
 % ownIndex (145) and must sit at the input's address carrying a
 % byte-identical raw datum - no attested relation reads tx inputs or
@@ -85,8 +90,10 @@
 %
 % Net acceptance relation against the source (CLG-17), mixed
 % directions: Terminate is equal on the surface's datum domain;
-% HarvestRewards is weaker than the source exactly by the dropped
-% continuing-output equality, bounded by the Terminate class above;
+% HarvestRewards is weaker than the source exactly by the approximated
+% continuing-output equality (tag-0 inline-datum output to the owner;
+% ownIndex selection and datum byte-equality dropped), bounded by the
+% Terminate class above;
 % AddRewards is strictly stronger - it rejects every transaction while
 % the source admits batcher-authorized, value-growing top-ups, a
 % disclosed liveness loss for depositors. A redeemer outside the three
@@ -178,10 +185,12 @@ yield_farm(
     tx_signer(TxInfo, Owner).
 
 % HarvestRewards (source lines 136-154), expressible subset: the owner
-% signature conjunct (149-152) is the tx_signer/2 relation (CLG-06).
-% The continuing-output equality (144-145, 153) and its ownIndex
-% output selection are the recorded gaps - this clause is weaker than
-% the source exactly by them, bounded by the Terminate class (header).
+% signature conjunct (149-152) is the tx_signer/2 relation (CLG-06),
+% plus a continuing-output coupling - some pubkey output to the owner
+% key carrying an inline datum with tag 0 (the continuation datum's
+% tag). The ownIndex selection and datum byte-equality (144-145, 153)
+% stay recorded gaps - this clause is weaker than the source exactly
+% by them, bounded by the Terminate class (header).
 yield_farm(
     script_context(
         TxInfo,
@@ -190,7 +199,8 @@ yield_farm(
                         just(yield_farming_datum(Owner, _LpCs, _LpTn))))
 ) :-
     selected_harvest(Action),
-    tx_signer(TxInfo, Owner).
+    tx_signer(TxInfo, Owner),
+    tx_output_datum(Owner, 0).
 
 % AddRewards (source lines 156-175): NO entry clause (r29 rewrite). The
 % repo form guarded this leg with clauseless carriers (fail-closed,

@@ -19,14 +19,15 @@
 #   accept rule: anyList (equalsPKH pkh) signatories (Validator.purs:43)
 # WIRE-DATUM: unit (ignored) | bytes @ Validator.purs:43-53
 # WIRE-REDEEMER: unit (ignored) @ Validator.purs:50-53
-#   row 1: Validator.purs:43,53 ("woop"-bytes signs: source ACCEPT; artifact REJECT: disclosed instantiation)
-#   row 2: Validator.purs:43,53 (zero-key signs: source REJECT woop absent; artifact ACCEPT: disclosed)
+#   row 1: Validator.purs:43,53 ("woop"-bytes signs: source ACCEPT; artifact REJECT: disclosed under-accept)
+#   row 2: Validator.purs:43,53 (zero-key signs: both REJECT after r34 demote)
 #   row 3: Validator.purs:43 (nobody signs: both REJECT)
 #   row 4: Validator.purs:43 (non-member signs: both REJECT)
-#   row 5: Validator.purs:43 (bytes datum ignored by source; zero-key signs: disclosed as row 2)
+#   row 5: Validator.purs:43 (bytes datum, zero-key signs: both REJECT after r34 demote)
 #   row 6: Validator.purs:43 (minting purpose: not this spending script; both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-232-purus-example-contracts (PARTIAL: instantiation key disclosed).
+"""Gapdemo CU-232-purus-example-contracts (RECORDED-GAP reject-all:
+instantiation key unspellable).
 
 Oracle: pinned tests/purus/passing/CoreFn/Validator/Validator.purs @
 f4d50126 (fetched c11d9354... bytes). The whole on-chain policy is one
@@ -34,12 +35,14 @@ signer leg: validate = validateIfSignedBy pkh ignoring datum and redeemer
 (Validator.purs:50-53), admitting iff anyList (equalsPKH pkh) signatories
 (:43) with pkh = PubKeyHash (Builtin.encodeUtf8 "woop") (:53).
 
-The artifact renders that exact shape with the 56-zero instantiation
-placeholder for the malformed 4-byte source key (see header). Rows 1-2 and
-5 are DISCLOSED instantiation differences: the source accepts exactly the
-transactions whose signatory set contains the "woop" bytes (row 1 feeds a
-ledger-uninhabited 4-byte signatory to exhibit the pure-script verdict)
-and the artifact accepts exactly those containing the zero key.
+Lane 94 r34 DEMOTE to REJECT-ALL (CLG-17(b) fail-closed): the artifact
+kept the 56-zero instantiation placeholder for the malformed 4-byte
+source key, and the placeholder leg accepted zero-key-signed spends the
+source rejects; no locked spelling distinguishes the two keys, so the
+entry predicate has no clause and every row rejects. Row 1 is the
+DISCLOSED source ACCEPT ("woop"-bytes signatory, a ledger-uninhabited
+4-byte signatory exhibiting the pure-script verdict); rows 2-6 are
+matched rejects. Zero over-accepts.
 Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -75,10 +78,10 @@ MINT = C.minting_script_info(bytes([5]) * 28)
 
 cases = [
     ("woop-bytes sign (source ACCEPT pure-script; artifact REJECT: disclosed)", ctx([WOOP]), UNIT_DATA, UNIT_DATA, "accept", "reject"),  # Validator.purs:43,53
-    ("zero-key signs (source REJECT; artifact ACCEPT: disclosed)", ctx([ZERO]), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # Validator.purs:43,53
+    ("zero-key signs (source REJECT; artifact REJECT)", ctx([ZERO]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # Validator.purs:43,53
     ("nobody signs (both REJECT)", ctx([]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # Validator.purs:43
     ("non-member signs (both REJECT)", ctx([RANDOM]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # Validator.purs:43
-    ("bytes datum ignored (source REJECT; artifact ACCEPT: disclosed)", ctx([ZERO], datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "accept"),  # Validator.purs:43
+    ("bytes datum, zero-key signs (source REJECT; artifact REJECT)", ctx([ZERO], datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "reject"),  # Validator.purs:43
     ("minting purpose (both REJECT)", ctx([ZERO], purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # Validator.purs:43
 ]
 

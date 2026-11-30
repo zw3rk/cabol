@@ -18,24 +18,29 @@
 #   Present accept rule: state Active AND mustBeSignedBy ucAddress (StateMachine.hs:66-70)
 #   Revoke accept rule: state Active AND mustBeSignedBy authority AND mustMintValue burn
 #     (StateMachine.hs:71-78).
+#   r34 demote: the present leg is dropped (inner Active/Revoked tag has no
+#     locked spelling; the outer-Constr-tag clause accepted Revoked spends).
+#     Row 1 is a disclosed under-accept; rows 2-6 match (both REJECT).
 # WIRE-DATUM: Constr(tags=0;arity=2) @ StateMachine.hs:63-64
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=0) @ StateMachine.hs:42-44
-#   row 1: StateMachine.hs:66-70 (holder presents Active: ACCEPT)
-#   row 2: StateMachine.hs:66-70 (non-holder presents: REJECT)
-#   row 3: StateMachine.hs:71-78 (holder revokes: authority check fails -> REJECT)
-#   row 4: StateMachine.hs:71-78 (authority revokes without burn: REJECT)
-#   row 5: disclosed (Revoked state with holder signature: source REJECT, artifact ACCEPT)
+#   row 1: StateMachine.hs:66-70 (holder presents Active: source ACCEPT; artifact REJECT: disclosed under-accept, leg dropped r34)
+#   row 2: StateMachine.hs:66-70 (non-holder presents: both REJECT)
+#   row 3: StateMachine.hs:71-78 (holder revokes: authority check fails -> both REJECT)
+#   row 4: StateMachine.hs:71-78 (authority revokes without burn: both REJECT)
+#   row 5: StateMachine.hs:77 (Revoked state with holder signature: both REJECT after r34 demote)
 #   row 6: StateMachine.hs:77 (minting purpose: not the state machine -> both reject)
 #!/usr/bin/env python3
-"""Battery CU-147-plutus-apps-use-case-prism (PARTIAL: revoke/burn gap disclosed).
+"""Gapdemo CU-147-plutus-apps-use-case-prism (RECORDED-GAP REJECT-ALL r34 demote).
 
 Oracle: pinned original StateMachine.hs @ dbafa0ff (fetched 56a0a897... bytes). Present on
 Active with the holder signature accepts (:66-70); revoke needs the authority signature plus
-the credential-token burn (:71-78). The rewrite (phantom credential_state_v1 replaced by the
-outer Constr tag; credential_token_burned fail-closed per CU-125) keeps the present leg live
-with deployed holder/authority (see header) and fail-closes revoke. Row 5 is a DISCLOSED
-difference (inner stateData unchecked: Revoked + holder signature accepts). Rows 1-4 and 6
-match exactly. Battery SRC is the batch-dir rewrite; sidecar bound via extra (reported).
+the credential-token burn (:71-78). Lane 94 r34 DEMOTE to REJECT-ALL (CLG-17(b)
+fail-closed): the present clause matched only the outer IDState envelope tag and
+accepted holder-signed Revoked-state spends the source rejects (inner stateData
+has no locked spelling), so the entry predicate has no clause and every row
+rejects. Row 1 is a disclosed under-accept (honest present the source accepts);
+rows 2-6 are matched rejects; zero over-accepts.
+Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
 import os as _os
@@ -71,11 +76,11 @@ def ctx(signers, datum, redeemer, purpose=None):
 
 MINT = C.minting_script_info(bytes([5]) * 28)
 cases = [
-    ("holder presents Active (source ACCEPT)", ctx([HOLDER], STATE(0), PRESENT), STATE(0), PRESENT, "accept", "accept"),  # StateMachine.hs:66-70
-    ("non-holder presents (source REJECT)", ctx([X], STATE(0), PRESENT), STATE(0), PRESENT, "reject", "reject"),  # StateMachine.hs:66-70
-    ("holder revokes (source REJECT authority)", ctx([HOLDER], STATE(0), REVOKE), STATE(0), REVOKE, "reject", "reject"),  # StateMachine.hs:71-78
-    ("authority revokes no burn (source REJECT)", ctx([AUTH], STATE(0), REVOKE), STATE(0), REVOKE, "reject", "reject"),  # StateMachine.hs:71-78
-    ("holder presents Revoked (source REJECT; artifact ACCEPT: disclosed)", ctx([HOLDER], STATE(1), PRESENT), STATE(1), PRESENT, "reject", "accept"),  # StateMachine.hs:77
+    ("holder presents Active (source ACCEPT; artifact REJECT: disclosed under-accept, leg dropped r34)", ctx([HOLDER], STATE(0), PRESENT), STATE(0), PRESENT, "accept", "reject"),  # StateMachine.hs:66-70
+    ("non-holder presents (source REJECT; artifact REJECT)", ctx([X], STATE(0), PRESENT), STATE(0), PRESENT, "reject", "reject"),  # StateMachine.hs:66-70
+    ("holder revokes (source REJECT authority; artifact REJECT)", ctx([HOLDER], STATE(0), REVOKE), STATE(0), REVOKE, "reject", "reject"),  # StateMachine.hs:71-78
+    ("authority revokes no burn (source REJECT; artifact REJECT)", ctx([AUTH], STATE(0), REVOKE), STATE(0), REVOKE, "reject", "reject"),  # StateMachine.hs:71-78
+    ("holder presents Revoked (source REJECT; artifact REJECT)", ctx([HOLDER], STATE(1), PRESENT), STATE(1), PRESENT, "reject", "reject"),  # StateMachine.hs:77
     ("minting purpose (source REJECT; artifact REJECT)", ctx([HOLDER], STATE(0), PRESENT, purpose=MINT), STATE(0), PRESENT, "reject", "reject"),  # StateMachine.hs:77
 
 ]

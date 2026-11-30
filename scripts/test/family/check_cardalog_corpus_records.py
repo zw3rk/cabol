@@ -88,19 +88,40 @@ COMMENT_PREFIX = {
 COMMENT_EXACT = ("*/", "-}", "{/*}")
 
 # K8: checker-owned per-language encoder table.
-# Helios struct lowering by compiler era (verified pins, 2026-11-29):
+# Helios struct lowering by pinned compiler version (N3, lane 94 r34;
+# verified pins, 2026-11-29):
 # - multi-field structs lower to a plain Data List for 0.10-0.13
 #   (changelog 2022/11/25 "use []Data instead of ConstrData for structs
 #   with more than one field"; vendored v0.11.2 StructStatement
 #   getConstrIndex returns -1; wowica/helios-time-lock package-lock pins
-#   0.10.6; lley154 repos pin ^0.11.2 / 0.12.12).
+#   0.10.6; lley154 repos pin ^0.11.2 / 0.12.12; see also the CU-131 and
+#   CU-204 gapdemo headers, which record the littercoin 0.12.12 and
+#   helios-examples 0.11.2 pins against the fetched sources).
 # - 0.16+ repos are out of scope (encoding uncertain, no in-corpus battery
 #   asserts a struct shape there).
-HELIOS_LIST_STRUCT_REPOS = frozenset([
-    "lley154/helios-examples",
-    "lley154/littercoin",
-    "wowica/helios-time-lock",
-])
+# The rule keys on the version, not on the repo name: a repo pinned at
+# 0.16+ (or with no pinned version on record, e.g. the 2024-era
+# gimbalabs/ppbl-2024-helios-examples) does NOT get the List treatment
+# and falls through to the generic constructor inventory (lenient skip,
+# as for every other out-of-scope language shape).
+HELIOS_COMPILER_VERSIONS = {
+    "lley154/helios-examples": "0.11.2",
+    "lley154/littercoin": "0.12.12",
+    "wowica/helios-time-lock": "0.10.6",
+}
+
+
+def helios_list_struct_repo(repo):
+    """N3: True when the repo's pinned Helios compiler lowers multi-field
+    structs to a plain Data List (0.10-0.13 era)."""
+    v = HELIOS_COMPILER_VERSIONS.get(repo or "")
+    if v is None:
+        return False
+    try:
+        major, minor = (int(x) for x in v.split(".")[:2])
+    except ValueError:
+        return False
+    return major == 0 and 10 <= minor <= 13
 # Prelude Data shapes shared by the account-model languages (unit/False as
 # Constr 0 [], True/Nothing as Constr 1 [], Some/single-payload as
 # Constr 0 [x]). A declared Constr alternative with one of these shapes is
@@ -437,7 +458,7 @@ def check_k8_static(errors, u, o, battery_path):
         return
     base = os.path.basename(o.get("path", ""))
     defs = helios_definitions(blob_text) \
-        if repo in HELIOS_LIST_STRUCT_REPOS else []
+        if helios_list_struct_repo(repo) else []
     for line in lines:
         if not WIRE_RE.match(line):
             continue
@@ -580,7 +601,7 @@ def check_k8_live(errors, u, r, cases, rows, bdir, rel, cache_dir):
                     fail(errors, "%s row %d: K8 encoder violated: fed %s "
                          "%s ungrounded in %s (%s)" %
                          (u, i, kind.lower(), fed_shape, sf, reason))
-            elif lang == ".hl" and repo in HELIOS_LIST_STRUCT_REPOS:
+            elif lang == ".hl" and helios_list_struct_repo(repo):
                 n = int(lm.group(1))
                 for dkind, _name, payload, ds, de in \
                         helios_definitions(blob_text):
@@ -599,7 +620,7 @@ def k8_ground_shape(lang_ext, tag, arity, site, blob_text, repo):
         return True, ""
     _f, s, e = site
     lang = lang_ext.lower()
-    if lang == ".hl" and repo in HELIOS_LIST_STRUCT_REPOS:
+    if lang == ".hl" and helios_list_struct_repo(repo):
         for kind, _name, payload, ds, de in \
                 helios_definitions(blob_text):
             if not (s <= de and ds <= e):
@@ -1395,6 +1416,15 @@ def check_battery_output(errors, unit, dw, rw, text, rc, ledger_row):
              % (unit, result["b"], result["d"],
                 ledger_row["accepts_matched"],
                 ledger_row["rejects_matched"]))
+    # N2 (lane 94 r34): denominators are pinned to the original-side
+    # counts, recomputed live from the battery rows' orig verdicts (the
+    # CU-031 mixed convention is closed: every unit, CU-031 included,
+    # records original accepts/rejects as denominators).
+    orig_a = sum(1 for row in rows if row["orig"] == "accept")
+    orig_r = sum(1 for row in rows if row["orig"] == "reject")
+    if (int(aa[1]), int(dd[1])) != (orig_a, orig_r):
+        fail(errors, "%s: denominators accepts %s rejects %s != "
+             "original-side %d/%d" % (unit, aa[1], dd[1], orig_a, orig_r))
     if result["disclosed"] != rt - result["b"] - result["d"]:
         fail(errors, "%s: disclosed arithmetic" % unit)
     if result["agree"] != "True":

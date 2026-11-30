@@ -25,7 +25,9 @@
 #   row 4: tx-level-minter.ak:35 (purpose mismatch -> REJECT; artifact REJECT, leg dropped)
 #   row 5: tx-level-minter.ak:31-35 (mint purpose consumed by the paired-mint leg, not a standalone gate -> both reject)
 #!/usr/bin/env python3
-"""Battery CU-084-transaction-level-minting (PARTIAL: spend leg dropped, reject-all).
+"""Battery CU-084-transaction-level-minting (RECORDED-GAP REJECT-ALL
+gapdemo: spend leg dropped; entry predicate has no clause, every row
+rejects).
 
 Oracle: pinned original lib/aiken-design-patterns/tx-level-minter.ak @ dab05940 (fetched
 b586a84b... bytes). The spend-side gate validate_mint/5 (:24-40) requires the paired mint

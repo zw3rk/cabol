@@ -25,8 +25,9 @@
 #   row 7: Crowdfunding.scala:363-364 (Create fails on spending purpose: both REJECT)
 #   row 8: Crowdfunding.scala:674-684 (minting Create: no minting_script clause: both REJECT on spending-shaped mint attempt)
 #!/usr/bin/env python3
-"""Battery CU-012-cardano-foundation-template-crowdfund-sc (PARTIAL:
-Withdraw leg dropped r32, all legs fail-closed).
+"""Battery CU-012-cardano-foundation-template-crowdfund-sc (RECORDED-GAP
+REJECT-ALL gapdemo: Withdraw leg dropped r32, all legs fail-closed;
+entry predicate has no clause, every row rejects).
 
 Oracle: pinned original crowdfund/fullstack/scalus/Crowdfunding.scala @ cbc86fc5
 (fetched b5e1b0d1... bytes). The Withdraw leg (Crowdfunding.scala:294-316)

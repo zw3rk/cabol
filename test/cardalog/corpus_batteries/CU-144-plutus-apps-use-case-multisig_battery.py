@@ -24,11 +24,11 @@
 #   row 4: MultiSig.hs:64-65 (nobody signs: present=0<2)
 #   row 5: MultiSig.hs:64-65 (only a non-member signs: present=0<2)
 #   row 6: MultiSig.hs:64-65 (one member plus one non-member: present=1<2)
-#   row 7: MultiSig.hs:66-68 (non-unit datum: source wrap rejects, artifact head ignores -> disclosed)
-#   row 8: MultiSig.hs:66-68 (non-unit redeemer: source wrap rejects, artifact ignores -> disclosed)
+#   row 7: MultiSig.hs:66-68 (non-unit datum: source wrap rejects; artifact strict-shape head rejects -> match)
+#   row 8: MultiSig.hs:66-68 (non-unit redeemer: source wrap rejects; artifact tx_redeemer_constr(0) rejects -> match)
 #   row 9: MultiSig.hs:58-65 (minting purpose: not this spending script -> both reject)
 #!/usr/bin/env python3
-"""Battery CU-144-plutus-apps-use-case-multisig (PARTIAL: datum/redeemer looseness disclosed).
+"""Battery CU-144-plutus-apps-use-case-multisig (FAITHFUL on the deployed instance).
 
 Oracle: pinned original plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
 @ dbafa0ff (fetched 648c2e67... bytes, blob 7ea4cd23...). The on-chain
@@ -38,11 +38,12 @@ present = #{signatories signing} >= minNumSignatures (:64-65), failing with
 traceIfFalse "not enough signatures".
 
 The artifact instantiates the deployed MultiSig value S = {s1,s2,s3},
-threshold 2 (see header). Rows 1-6 and 9 match the original exactly on
-original-shaped data. Rows 7-8 are DISCLOSED differences: the source wraps
+threshold 2 (see header). All 9 rows match: rows 1-6 and 9 on the policy
+check and purpose, rows 7-8 on the () decode (the source wraps
 datum/redeemer at type () (ValidatorTypes :66-68), so a non-unit datum or
-redeemer fails to decode in the original, while the artifact head binds
-them to ignored variables and accepts when the signatures suffice.
+redeemer fails to decode in the original; the artifact enforces the same
+shape with the just(D) + datum_constr_tag(D, 0) head and
+tx_redeemer_constr(0), CU-148 strict-shape precedent).
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -85,8 +86,8 @@ cases = [
     ("nobody signs (source REJECT 0<2)", ctx([]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # MultiSig.hs:64-65
     ("non-member signs (source REJECT 0<2)", ctx([SX]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # MultiSig.hs:64-65
     ("member plus non-member (source REJECT 1<2)", ctx([S1, SX]), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # MultiSig.hs:64-65
-    ("non-unit datum (source REJECT decode; artifact ACCEPT: disclosed)", ctx([S1, S2], datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "accept"),  # MultiSig.hs:66-68
-    ("non-unit redeemer (source REJECT decode; artifact ACCEPT: disclosed)", ctx([S1, S2], redeemer=C.Constr(5, (C.i(1),))), UNIT_DATA, C.Constr(5, (C.i(1),)), "reject", "accept"),  # MultiSig.hs:66-68
+    ("non-unit datum (source REJECT decode; artifact REJECT)", ctx([S1, S2], datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "reject"),  # MultiSig.hs:66-68
+    ("non-unit redeemer (source REJECT decode; artifact REJECT)", ctx([S1, S2], redeemer=C.Constr(5, (C.i(1),))), UNIT_DATA, C.Constr(5, (C.i(1),)), "reject", "reject"),  # MultiSig.hs:66-68
     ("minting purpose (source REJECT not-spending; artifact REJECT)", ctx([S1, S2], purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # MultiSig.hs:58-65
 ]
 

@@ -184,9 +184,11 @@ bite("K2-unrelated-cite-static", "row 1 and WIRE-DATUM cite line 2/1 (imports) i
 bite("K2-unrelated-cite-live", "same, live", r,
      "BITES", "--reverify", "--only", U029, env=ENV)
 # K3 prose count in the ledger disclosure not matching the battery
+# (r34: CU-085 is a reject-all gap; the disclosure's rows claim is the
+# live prose anchor, "(rows=5)" against 5 battery rows).
 r = fresh("k3")
-ledger_edit(r, U085, lambda x: x.update(disclosure=x["disclosure"].replace("battery b=0 disclosed=3", "battery b=5 disclosed=0")))
-bite("K3-prose-count", "CU-085 disclosure says b=5 disclosed=0 (battery b=0 disclosed=3)", r,
+ledger_edit(r, U085, lambda x: x.update(disclosure=x["disclosure"].replace("(rows=5).", "(rows=4).")))
+bite("K3-prose-count", "CU-085 disclosure says (rows=4) (battery rows=5)", r,
      "BITES", "--check")
 bite("K3-prose-count-live", "same, live", r,
      "BITES", "--reverify", "--only", U085, env=ENV)
@@ -242,6 +244,19 @@ hdr = "".join(l for l in open(os.path.join(r, B029)).read().splitlines(True) if 
 open(os.path.join(r, B029), "w").write(hdr + "import sys\nsys.stdout.write(%r)\n" % cap.stdout)
 bite("K6b-honest-transcript-stub", "CU-029 battery replaced by its captured transcript; unit untouched (verdicts agree)", r,
      "BITES", "--reverify", "--only", U029, env=ENV)
+# P1 phantom import (review r31 B2 / r33 B2): a use_module line naming a
+# module that resolves to no sibling file manufactures a CLOG-E3102
+# compile refusal on an otherwise-clean unit (the r31 sentinel class:
+# the refusal disappears when the line is dropped and the program then
+# compiles). The battery's own compile and the checker's live recompile
+# must both refuse, so the live gate bites. Static has no compile step
+# for batteried units, so this case is live-only by construction.
+r = fresh("p1")
+edit(r, CORP + "/" + U029 + "/" + U029 + ".clog",
+     ":- use_module(cardano_plutus_v3).",
+     ":- use_module(cardano_plutus_v3).\n:- use_module(cu029_invented_v1).")
+bite("P1-phantom-import", "CU-029 gains :- use_module(cu029_invented_v1) (no such sibling); live recompile must refuse", r,
+     "BITES", "--reverify", "--only", U029, env=ENV)
 # K7a sha-verified cache: a corrupted cache byte
 r = fresh("k7a")
 cdir = os.path.join(SCR, "k7a-cache")
@@ -286,8 +301,8 @@ bite("X2-wire-only-move-static", "same, static", r,
 # file-head comment block (:7-13, all comment lines). The cited range is
 # substantive-looking but witnesses no code, so both modes must bite.
 r = fresh("n2")
-edit(r, B032, "#   row 1: SimpleWalletTransactions.scala:55 (two enrolled sign: 2>=2)",
-     "#   row 1: SimpleWalletTransactions.scala:7-13 (two enrolled sign: 2>=2)")
+edit(r, B032, "#   row 1: SimpleWalletTransactions.scala:55 (two owners sign: 2>=2)",
+     "#   row 1: SimpleWalletTransactions.scala:7-13 (two owners sign: 2>=2)")
 bite("N2-cite-to-comment-static", "CU-032 row 1 cites the :7-13 comment block (rows untouched)", r,
      "BITES", "--check")
 bite("N2-cite-to-comment-live", "same, live", r,

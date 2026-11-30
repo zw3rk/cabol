@@ -43,20 +43,31 @@
 %   PRESENT datum still matches no head and rejects (row A12,
 %   disclosed narrower recover: the surface has no negation for
 %   "present but malformed").
-% - kept as recorded gaps (re-verified refusing this session): the
-%   spent-ref inline-datum payment pin (CAP-DATUM-EQ refuses; no
-%   datum-equality or ref-field relation attests; rows A8/A9/A13-A15)
-%   and first-match seller-output selection (CAP-OUTPUT-INDEX refuses;
-%   no positional output read attests; row A11).
+% - r34 repair: the accept/refund fences read the RAW boundary via the
+%   structural raw_upper/raw_lower helpers (interval/bound/finite
+%   head patterns through tx_info_range/2), ignoring closure exactly
+%   as the source does - the 1-tick open-bound slacks (rows A3/R3)
+%   are closed, not gapped. The accept leg pins the payout to the
+%   spending ref: ref_parts splits spending_script's TxOutRef and
+%   payout_pinned matches the same output's inline datum field by
+%   field (tag 0, bytes field 0 = txid, int field 1 = index; the tag-2
+%   wrapper is stripped by output_inline_datum/2) joined with the
+%   per-output lovelace check (output_value_at/5) - rows A8/A9/A13-A15
+%   closed.
+%   Positional first-match find stays inexpressible (CAP-OUTPUT-INDEX
+%   refuses; no positional output read attests): the accept leg
+%   requires at most one seller output (count(tx_output/2) <= 1), so
+%   the A11 split shape rejects, and multi-seller-output spends the
+%   source would accept reject fail-closed (disclosed narrowing, no
+%   battery row covers that class).
 %
-% Net acceptance relation (CLG-17, rung (a)), r31: refund exact for
-% closed bounds (disclosed 1-tick open-bound slack both sides, rows
-% A3/R3); settle exact; recover accepts absent-datum spends and is
-% strictly narrower on malformed present datums (row A12, fail-closed);
-% accept matches except the disclosed spent-ref datum pin (rows
-% A8/A9/A13-A15), first-match selection (row A11), and 1-tick open-bound
-% slack (row A3). Battery
-% CU-212-pebble-two-party-escrow_battery.py: 17/26 match + 9 disclosed,
+% Net acceptance relation (CLG-17, rung (a)), r34: refund exact for
+% closed and open bounds; settle exact; recover accepts absent-datum
+% spends and is strictly narrower on malformed present datums (row
+% A12, fail-closed); accept matches except the disclosed
+% multi-seller-output narrowing (no battery row; the A11 split shape
+% rejects). Battery
+% CU-212-pebble-two-party-escrow_battery.py: 25/26 match + 1 disclosed,
 % default and -O1.
 
 :- module(cu212_pebble_two_party_escrow, [escrow_spend/1]).
@@ -99,6 +110,34 @@
 :- predicate(selected_settle/1).
 :- argument(selected_settle/1, 1, integer, out).
 :- determinism(selected_settle/1, semidet).
+% r34 repair guards: the raw validity bound readers (source reads the raw
+% boundary ignoring isInclusive, index.pebble:49-50,80-81) and the
+% spent-ref payout pin (source lines 61-69: first seller output pays at
+% least price with an inline TxOutRef datum equal to the spending ref).
+% raw_upper/raw_lower match the interval structurally and ignore the
+% closure flag, so closed and open bounds read their exact source value
+% (no B-1/B+1 normalization). ref_parts splits the spending ref;
+% payout_pinned matches the payout datum field by field (tag 0, bytes
+% field 0 = txid, int field 1 = index). All helpers bind from the
+% context (CLOG-E3009).
+:- predicate(raw_upper/2).
+:- argument(raw_upper/2, 1, validity_range, in).
+:- argument(raw_upper/2, 2, integer, out).
+:- determinism(raw_upper/2, semidet).
+:- predicate(raw_lower/2).
+:- argument(raw_lower/2, 1, validity_range, in).
+:- argument(raw_lower/2, 2, integer, out).
+:- determinism(raw_lower/2, semidet).
+:- predicate(ref_parts/3).
+:- argument(ref_parts/3, 1, tx_out_ref, in).
+:- argument(ref_parts/3, 2, tx_out_id, out).
+:- argument(ref_parts/3, 3, integer, out).
+:- determinism(ref_parts/3, semidet).
+:- predicate(payout_pinned/3).
+:- argument(payout_pinned/3, 1, datum, in).
+:- argument(payout_pinned/3, 2, tx_out_id, in).
+:- argument(payout_pinned/3, 3, integer, in).
+:- determinism(payout_pinned/3, semidet).
 :- predicate(escrow_buyer/1).
 :- argument(escrow_buyer/1, 1, payment_key_hash, in).
 :- determinism(escrow_buyer/1, semidet).
@@ -127,41 +166,64 @@ selected_settle(Action) :-
     tx_redeemer_constr(Action),
     settle_tag(Action).
 
+raw_upper(interval(_, bound(finite(B), _)), B).
+raw_lower(interval(bound(finite(B), _), _), B).
+ref_parts(tx_out_ref(TxId, Idx), TxId, Idx).
+% The payout inline datum is raw Data (tag 2 wraps the tag value, whose
+% Constr 0 [txid bytes, index] mirrors the spending ref): tag + field
+% readers (CU-125 precedent), not a tx_out_ref surface-term match.
+payout_pinned(D, TxId, Idx) :-
+    datum_constr_tag(D, 0),
+    datum_field_bytes(D, 0, TxBytes),
+    datum_field_integer(D, 1, Idx),
+    TxBytes = TxId.
+
 % Accept (Constr 0, source lines 41-70): the deployed seller signs,
-% the transaction cannot land after the datum deadline (upperEndpoint
-% To <= Deadline, batch-8 rewrite of the pilot's recorded gap), and
-% SOME output pays the seller at least the deployed price (the CU-117
-% per-output existential idiom - first-match selection stays a
-% recorded gap, see header). The exactly-one-own-credential input
-% count and the spent-ref inline-datum payment tag stay recorded gaps
-% (see header). _Deadline would be the only consumer of a gapped
-% check; here the deadline binds the honored fence, so no ignore.
+% the raw upper boundary is at or before the datum deadline (r34: the
+% source reads the raw boundary ignoring isInclusive, so the fence is
+% the structural raw_upper read, exact for closed and open bounds),
+% exactly one own-credential input is spent, and the SAME seller
+% output both pays at least the deployed price and carries the inline
+% TxOutRef tag equal to the spending ref (source lines 61-69; r34
+% same-output join). At most one seller output may exist (r34:
+% positional first-match find is inexpressible - CAP-OUTPUT-INDEX
+% refuses - so multi-seller-output spends reject fail-closed;
+% disclosed below, no battery row covers that class).
 escrow_spend(
     script_context(
         TxInfo,
         _Redeemer,
-        spending_script(_TxOutRef,
+        spending_script(TxOutRef,
                         just(escrow(Deadline))))
 ) :-
     selected_accept(Action),
     tx_signer(TxInfo, Seller),
     escrow_seller(Seller),
     escrow_price(Price),
-    tx_validity_end(TxInfo, To),
-    To <= Deadline,
+    tx_info_range(TxInfo, Range),
+    raw_upper(Range, RawTo),
+    RawTo <= Deadline,
     own_script_hash(Own),
     count(tx_input_value_at_script(Own, "", "", _), Inputs),
     Inputs <= 1,
-    tx_output(Seller, Paid),
-    Paid >= Price.
+    count(tx_output(Seller, _), SellerOuts),
+    SellerOuts <= 1,
+    ref_parts(TxOutRef, TxId, Idx),
+    tx_info_outputs(TxInfo, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Seller),
+    output_value_at(Out, Seller, "", "", Paid),
+    Paid >= Price,
+    output_inline_datum(Out, D),
+    payout_pinned(D, TxId, Idx).
 
-% Refund (Constr 1, source lines 73-82), exact for closed bounds: the
-% deployed buyer signs and the finite lower validity bound is strictly
-% after the datum deadline - the source's own strict > on the raw
-% boundary (source lines 80-81; CLG-16 by-helper rule).
-% tx_validity_start/2 fails a non-finite lower bound exactly as the
-% source's Finite{} destructure does; the 1 ms open-bound slack is
-% disclosed in the header.
+% Refund (Constr 1, source lines 73-82), exact for closed and open
+% bounds (r34): the deployed buyer signs and the RAW finite lower
+% boundary is strictly after the datum deadline - the source's own
+% strict > on the raw boundary (source lines 80-81; the structural
+% raw_lower read replaces tx_validity_start/2 and its B+1
+% normalization). raw_lower/2 fails a non-finite lower bound exactly
+% as the source's Finite{} destructure does.
 escrow_spend(
     script_context(
         TxInfo,
@@ -172,8 +234,9 @@ escrow_spend(
     selected_refund(Action),
     tx_signer(TxInfo, Buyer),
     escrow_buyer(Buyer),
-    tx_validity_start(TxInfo, From),
-    From > Deadline.
+    tx_info_range(TxInfo, Range),
+    raw_lower(Range, RawFrom),
+    RawFrom > Deadline.
 
 % Settle (Constr 2, source lines 85-89), exact: both deployed parties
 % sign, buyer then seller in source order; the source reads only tx

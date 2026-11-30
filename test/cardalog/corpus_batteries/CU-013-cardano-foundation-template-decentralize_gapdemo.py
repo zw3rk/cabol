@@ -19,19 +19,21 @@
 # WIRE-DATUM: Constr(tags=0;arity=2) @ identity.ak:20-28 | Constr(tags=7;arity=1) @ identity.ak:54-55 | none @ identity.ak:54-55
 #   (rows 5/6 negative controls: malformed tag-7 datum and absent datum: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0..2;arity=0..2) @ identity.ak:30-34
-#   row 1: identity.ak:57-63 (TransferOwner, no continuing cell: disclosed over-accept)
-#   row 2: identity.ak:57-63 (AddDelegate, no continuing cell: disclosed over-accept)
-#   row 3: identity.ak:57-63 (RemoveDelegate, no continuing cell: disclosed over-accept)
+#   row 1: identity.ak:57-63 (TransferOwner, no continuing cell: both REJECT after r34 demote)
+#   row 2: identity.ak:57-63 (AddDelegate, no continuing cell: both REJECT after r34 demote)
+#   row 3: identity.ak:57-63 (RemoveDelegate, no continuing cell: both REJECT after r34 demote)
 #   row 4: identity.ak:70 (stranger signs: both REJECT)
 #   row 5: identity.ak:54-55 (malformed datum tag: both REJECT)
 #   row 6: identity.ak:54-55 (no datum: both REJECT)
-#   row 7: identity.ak:75-82 (full valid TransferOwner: both ACCEPT)
-#   row 8: Action decode payload (payload-less redeemer: disclosed over-accept)
-"""Gapdemo CU-013-cardano-foundation-template-decentralize (RECORDED-GAP:
-delegate-list + value-preservation unspellable; 4 disclosed over-accepts).
+#   row 7: identity.ak:75-82 (full valid TransferOwner: source ACCEPT, artifact REJECT: disclosed under-accept)
+#   row 8: Action decode payload (payload-less redeemer: both REJECT after r34 demote)
+"""Gapdemo CU-013-cardano-foundation-template-decentralize (RECORDED-GAP
+reject-all: delegate-list + value-preservation + redeemer-arity unspellable).
 
-Oracle: pinned original identity.ak @ cbc86fc5.
-8 rows, dflt/-O1 agree.
+Oracle: pinned original identity.ak @ cbc86fc5. Lane 94 r34 DEMOTE
+(CLG-17(b) fail-closed): no entry clauses, every row rejects. Row 7 is
+the disclosed source ACCEPT; all other rows are matched rejects.
+8 rows, dflt/-O1 agree, zero over-accepts.
 """
 import os
 import sys
@@ -105,13 +107,13 @@ cases = [
     # (name, data, datum, redeemer, orig, art, cite)
     ("owner TransferOwner, no continuing cell",
      ctx([OWNER], T0_PAYLOAD, datum(), [PUBOUT]), datum(), T0_PAYLOAD,
-     "reject", "accept", "identity.ak:57-63"),
+     "reject", "reject", "identity.ak:57-63"),
     ("owner AddDelegate, no continuing cell",
      ctx([OWNER], T1, datum(), [PUBOUT]), datum(), T1,
-     "reject", "accept", "identity.ak:57-63"),
+     "reject", "reject", "identity.ak:57-63"),
     ("owner RemoveDelegate, nonempty delegates, no continuing cell",
      ctx([OWNER], T2, datum(delegates=[delegate()]), [PUBOUT]), datum(delegates=[delegate()]), T2,
-     "reject", "accept", "identity.ak:57-63"),
+     "reject", "reject", "identity.ak:57-63"),
     ("stranger signs",
      ctx([K2], T0_PAYLOAD, datum(), [PUBOUT]), datum(), T0_PAYLOAD,
      "reject", "reject", "identity.ak:70"),
@@ -123,10 +125,10 @@ cases = [
      "reject", "reject", "identity.ak:54-55 expect Some"),
     ("full valid TransferOwner (continuing cell)",
      ctx([OWNER], T0_PAYLOAD, datum(), [CONT]), datum(), T0_PAYLOAD,
-     "accept", "accept", "identity.ak:75-82 + test"),
+     "accept", "reject", "identity.ak:75-82 + test"),
     ("payload-less Constr0 redeemer, full cell",
      ctx([OWNER], T0, datum(), [CONT]), datum(), T0,
-     "reject", "accept", "identity.ak:Action decode payload"),
+     "reject", "reject", "identity.ak:Action decode payload"),
 ]
 
 if __name__ == "__main__":

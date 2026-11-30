@@ -11,21 +11,30 @@
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: DatumType TokenAccount = (), redeemer: RedeemerType TokenAccount = ()
 #   (TokenAccount.hs:76-78); check: valueSpent >= accountToken (TokenAccount.hs:128).
-#   row 4 feeds bytes (non-unit datum, source wrap rejects): disclosed.
+#   row 4 feeds bytes (non-unit datum, source wrap rejects).
 # WIRE-DATUM: Constr(tags=0;arity=0) | bytes @ TokenAccount.hs:76-78
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ TokenAccount.hs:76
-#   row 1: TokenAccount.hs:128 (5M lovelace spent >= 1: source ACCEPT)
-#   row 2: TokenAccount.hs:128 (1 lovelace spent >= 1: source ACCEPT)
-#   row 3: TokenAccount.hs:128 (0 lovelace spent: source REJECT -> disclosed, artifact accepts)
-#   row 4: TokenAccount.hs:76-78 (non-unit datum: source wrap rejects -> disclosed, artifact accepts)
-#   row 5: TokenAccount.hs:128 (extra signers do not matter: source ACCEPT)
-#   row 6: TokenAccount.hs:131-133 (minting purpose: not this spending script -> both reject)
+#   row 1: TokenAccount.hs:128 (5M lovelace spent >= 1: source ACCEPT; artifact REJECT: disclosed)
+#   row 2: TokenAccount.hs:128 (1 lovelace spent >= 1: source ACCEPT; artifact REJECT: disclosed)
+#   row 3: TokenAccount.hs:128 (0 lovelace spent: both REJECT)
+#   row 4: TokenAccount.hs:76-78 (non-unit datum: both REJECT)
+#   row 5: TokenAccount.hs:128 (extra signers do not matter: source ACCEPT; artifact REJECT: disclosed)
+#   row 6: TokenAccount.hs:131-133 (minting purpose: not this spending script -> both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-152-plutus-apps-use-case-token-account (PARTIAL: datum/zero-value looseness, disclosed).
+"""Battery CU-152-plutus-apps-use-case-token-account (RECORDED GAP, REJECT-ALL).
 
 Oracle: pinned plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
 @ dbafa0ff. validate account _ _ ptx with accountToken = 1 ADA under the
-deployed ADA instance. The artifact accepts any spending context.
+deployed ADA instance.
+
+The repo artifact is whole-policy reject-all (CLG-17 rung b): every
+context rejects. The one source condition (valueSpent >= accountToken,
+TokenAccount.hs:128) has no faithful surface relation — no input-value
+relation exists on this surface, and tx_input_value_at_script counts
+script inputs, not the spent value, so it is NOT substituted. Rows 1, 2
+and 5 (honest token-carrying spends the source accepts) are DISCLOSED
+under-accepts; rows 3, 4 and 6 match (both reject).
+Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
@@ -54,12 +63,12 @@ def ctx(signers=(), lovelace=5_000_000, datum=UNIT_DATA, purpose=None):
 
 
 cases = [
-    ("5M lovelace spent (source ACCEPT)", ctx(), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # TokenAccount.hs:128
-    ("1 lovelace spent (source ACCEPT)", ctx(lovelace=1), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # TokenAccount.hs:128
-    ("0 lovelace spent (source REJECT)", ctx(lovelace=0), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # TokenAccount.hs:128
-    ("non-unit datum (source REJECT decode)", ctx(datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "accept"),  # TokenAccount.hs:76-78
-    ("extra signers ignored (source ACCEPT)", ctx(signers=[A]), UNIT_DATA, UNIT_DATA, "accept", "accept"),  # TokenAccount.hs:128
-    ("minting purpose (source REJECT)", ctx(purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # TokenAccount.hs:131-133
+    ("5M lovelace spent (source ACCEPT; artifact REJECT: disclosed)", ctx(), UNIT_DATA, UNIT_DATA, "accept", "reject"),  # TokenAccount.hs:128
+    ("1 lovelace spent (source ACCEPT; artifact REJECT: disclosed)", ctx(lovelace=1), UNIT_DATA, UNIT_DATA, "accept", "reject"),  # TokenAccount.hs:128
+    ("0 lovelace spent (both REJECT)", ctx(lovelace=0), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # TokenAccount.hs:128
+    ("non-unit datum (both REJECT)", ctx(datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "reject"),  # TokenAccount.hs:76-78
+    ("extra signers ignored (source ACCEPT; artifact REJECT: disclosed)", ctx(signers=[A]), UNIT_DATA, UNIT_DATA, "accept", "reject"),  # TokenAccount.hs:128
+    ("minting purpose (both REJECT)", ctx(purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # TokenAccount.hs:131-133
 ]
 
 if __name__ == "__main__":

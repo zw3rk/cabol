@@ -17,13 +17,13 @@
 #   ValidationRedeemer payload whose input_arg equals the caller input.
 # WIRE-DATUM: Constr(tags=0;arity=1) | Constr(tags=0;arity=2) @ merkelized-validator.ak:37-47
 # WIRE-REDEEMER: Constr(tags=0;arity=1) | Constr(tags=0;arity=2) @ merkelized-validator.ak:37-47
-#   row 1: merkelized-validator.ak:81-92 (paired Withdraw entry absent: expect fails -> REJECT)
-#   row 2: merkelized-validator.ak:61-67 (redeemers map holds a Mint purpose only: no Withdraw entry -> REJECT)
-#   row 3: merkelized-validator.ak:61-73 (paired ComputationRedeemer entry absent: expect fails -> REJECT)
+#   row 1: merkelized-validator.ak:81-92 (paired Withdraw entry absent: expect fails -> REJECT; both REJECT)
+#   row 2: merkelized-validator.ak:61-67 (redeemers map holds a Mint purpose only: no Withdraw entry -> REJECT; both REJECT)
+#   row 3: merkelized-validator.ak:61-73 (paired ComputationRedeemer entry absent: expect fails -> REJECT; both REJECT)
 #   row 4: merkelized-validator.ak:104-111 (minting purpose reaches neither the delegating gate nor a withdrawal wrapper: REJECT)
 #   row 5: merkelized-validator.ak:116-121 (certifying purpose reaches neither the delegating gate nor a withdrawal wrapper: REJECT)
 #!/usr/bin/env python3
-"""Gap-demonstration battery CU-085-merkleized-validator (RECORDED GAP).
+"""Gap-demonstration battery CU-085-merkleized-validator (RECORDED-GAP: reject-all).
 
 Oracle: pinned original lib/aiken-design-patterns/merkelized-validator.ak
 @ dab05940 (fetched 249ba161... bytes, blob d6c7fc10...). The pattern is a
@@ -31,13 +31,12 @@ library with no acceptance relation of its own: delegated_compute (:53-77)
 and delegated_validation (:81-99) each require a Withdraw-purpose redeemer
 entry at redeemer_index for the staking validator whose payload input_arg
 coerces to the caller input (:73, :98), and the staking-side wrappers
-(:104-121) carry the paired checks. The artifact accepts every
-spending-purpose context, so rows 1-3 are DISCLOSED widenings (the source
-rejects on the absent or mis-purposed paired entry while the artifact
-accepts). Rows 4-5 are matched rejects (minting and certifying purposes
-reach no endpoint of the pattern). No rewrite with existing locked features
-exists: the transaction-redeemers lookup, the Withdraw-purpose equality,
-and the higher-order callbacks have no locked-surface spelling. Dual-verdict
+(:104-121) carry the paired checks. The r34 rewrite demotes the
+delegating-half shell to fail-closed (CLG-17(b)): the entry carries no
+clause, so every context rejects and rows 1-5 are all matched rejects.
+No rewrite with existing locked features exists that accepts anything:
+the transaction-redeemers lookup, the Withdraw-purpose equality, and
+the higher-order callbacks have no locked-surface spelling. Dual-verdict
 rows (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -77,9 +76,9 @@ def ctx(datum, redeemer, purpose=None, redeemers=None):
 
 
 cases = [
-    ("empty tx redeemers, ValidationRedeemer payload (source REJECT; artifact ACCEPT: disclosed)", ctx(V(), V()), V(), V(), "reject", "accept"),  # merkelized-validator.ak:81-92
-    ("Mint-purpose redeemer entry only (source REJECT; artifact ACCEPT: disclosed)", ctx(W(), V(), redeemers=C.Map(pairs=((MINTPURPOSE, V()),))), W(), V(), "reject", "accept"),  # merkelized-validator.ak:49-52
-    ("empty tx redeemers, ComputationRedeemer payload (source REJECT; artifact ACCEPT: disclosed)", ctx(W(), W()), W(), W(), "reject", "accept"),  # merkelized-validator.ak:61-73
+    ("empty tx redeemers, ValidationRedeemer payload (source REJECT; artifact REJECT)", ctx(V(), V()), V(), V(), "reject", "reject"),  # merkelized-validator.ak:81-92
+    ("Mint-purpose redeemer entry only (source REJECT; artifact REJECT)", ctx(W(), V(), redeemers=C.Map(pairs=((MINTPURPOSE, V()),))), W(), V(), "reject", "reject"),  # merkelized-validator.ak:49-52
+    ("empty tx redeemers, ComputationRedeemer payload (source REJECT; artifact REJECT)", ctx(W(), W()), W(), W(), "reject", "reject"),  # merkelized-validator.ak:61-73
     ("minting purpose (source REJECT; artifact REJECT)", ctx(V(), V(), purpose=MINTING), V(), V(), "reject", "reject"),  # merkelized-validator.ak:104-111
     ("certifying purpose (source REJECT; artifact REJECT)", ctx(V(), V(), purpose=CERTIFYING), V(), V(), "reject", "reject"),  # merkelized-validator.ak:116-121
 ]

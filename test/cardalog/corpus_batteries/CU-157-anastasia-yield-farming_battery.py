@@ -21,25 +21,26 @@
 # WIRE-REDEEMER: Constr(tags=0;arity=0) | Constr(tags=1;arity=1) | Constr(tags=2;arity=2) @ YieldFarming.hs:81-97
 #   row 1: YieldFarming.hs:129-134 (Terminate, owner signs: both ACCEPT)
 #   row 2: YieldFarming.hs:129-134 (Terminate, stranger signs: both REJECT)
-#   row 3: YieldFarming.hs:136-154 (Harvest, owner signs, no continuation output: source REJECTS, artifact ACCEPTS: disclosed)
+#   row 3: YieldFarming.hs:136-154 (Harvest, owner signs, no continuation output: both REJECT)
 #   row 4: YieldFarming.hs:136-154 (Harvest, stranger signs: both REJECT)
 #   row 5: YieldFarming.hs:156-175 (AddRewards, degenerate: both REJECT; source-accepting topups need batcher token + strict growth: disclosed in docstring)
 #   row 6: YieldFarming.hs:179 (spend-only validator, minting purpose: both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-157-anastasia-yield-farming (PARTIAL).
+"""Battery CU-157-anastasia-yield-farming (FAITHFUL: 6/6 match; the AddRewards topup gap is documented, not row-proven).
 
 Oracle: pinned original src/YieldFarming.hs @ ec10ce6 (fetched e088f24e...
 bytes). Terminate accepts on the owner's signature alone (:129-134).
 HarvestRewards adds the continuing-output equality and ownIndex selection
-(:136-154), dropped by the artifact. AddRewards (batcher authorization,
+(:136-154); the artifact couples the leg to a tag-0 inline-datum output
+to the owner (tx_output_datum/2), so harvest with no continuation output
+rejects exactly as the source. AddRewards (batcher authorization,
 datum/address equality, strict value growth, five-token bound, :156-175)
 has no entry clause (r29 restructure of the repo's clauseless-carrier
 clause; identical verdicts).
 
-Row 3 is the DISCLOSED weakening (missing continuation). The AddRewards
-acceptance gap is documented, not row-proven. The datum owner is the
-lane-coarsened payment_key_hash (CU-017 convention), not the source
-Address; disclosed here and in LIMITATIONS.md.
+The AddRewards acceptance gap is documented, not row-proven. The datum
+owner is the lane-coarsened payment_key_hash (CU-017 convention), not
+the source Address; disclosed here and in LIMITATIONS.md.
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -78,7 +79,7 @@ def ctx(signers, redeemer, datum_obj=DAT, purpose=None):
 cases = [
     ("terminate owner signs (source ACCEPT)", ctx([OWNER], TERMINATE), DAT, TERMINATE, "accept", "accept"),  # YieldFarming.hs:129-134
     ("terminate stranger (source REJECT)", ctx([STRANGER], TERMINATE), DAT, TERMINATE, "reject", "reject"),  # YieldFarming.hs:129-134
-    ("harvest no continuation (source REJECT; artifact ACCEPTS: disclosed)", ctx([OWNER], HARVEST), DAT, HARVEST, "reject", "accept"),  # YieldFarming.hs:136-154
+    ("harvest no continuation (source REJECT; artifact REJECT)", ctx([OWNER], HARVEST), DAT, HARVEST, "reject", "reject"),  # YieldFarming.hs:136-154
     ("harvest stranger (source REJECT)", ctx([STRANGER], HARVEST), DAT, HARVEST, "reject", "reject"),  # YieldFarming.hs:136-154
     ("add-rewards degenerate (source REJECT)", ctx([OWNER], ADD), DAT, ADD, "reject", "reject"),  # YieldFarming.hs:156-175
     ("minting purpose (source REJECT)", ctx([OWNER], TERMINATE, purpose=MINT), DAT, TERMINATE, "reject", "reject"),  # YieldFarming.hs:179

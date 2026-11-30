@@ -16,9 +16,9 @@
 #   (anonymous-data.ak:56-59); every other purpose fails (anonymous-data.ak:62-64)
 # WIRE-DATUM: none @ anonymous-data.ak:44
 # WIRE-REDEEMER: bytes @ anonymous-data.ak:45
-#   row 1: anonymous-data.ak:53-54 (ADA-only own input: no commitment token, source REJECTS, artifact ACCEPTS: the recorded gap)
-#   row 2: anonymous-data.ak:51 (oref matches no input: source REJECTS, artifact ACCEPTS: the recorded gap)
-#   row 3: anonymous-data.ak:56-59 (no signer reconstructs the blake2b preimage: source REJECTS, artifact ACCEPTS: the recorded gap)
+#   row 1: anonymous-data.ak:53-54 (ADA-only own input: both REJECT after r34 demote)
+#   row 2: anonymous-data.ak:51 (oref matches no input: both REJECT after r34 demote)
+#   row 3: anonymous-data.ak:56-59 (no signer reconstructs the blake2b preimage: both REJECT after r34 demote)
 #   row 4: anonymous-data.ak:56-59 (no signatories at all: both REJECT)
 #   row 5: anonymous-data.ak:62-64 (non-spending purpose: both REJECT)
 #!/usr/bin/env python3
@@ -31,11 +31,13 @@ name of the only non-ADA token in the spent UTxO (anonymous-data.ak:51-54)
 and accepts iff SOME extra signatory pkh satisfies
 blake2b_256(concat(pkh, nonce)) == committed_id (anonymous-data.ak:56-59).
 The artifact keeps only the expressible conjunct (some extra signatory
-exists) and drops the blake2b preimage leg plus the own-input value legs,
-so rows 1-3 are DISCLOSED widenings (the source rejects while the artifact
-accepts). Rows 4-5 are matched rejects. No rewrite with existing locked
-features exists (no blake2b/hash relation, no tx-input/value relations).
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+exists) and drops the blake2b preimage leg plus the own-input value legs.
+Lane 94 r34 DEMOTE to REJECT-ALL (CLG-17(b) fail-closed): the signer-only
+subset accepted spends the source rejects on the own-input and nonce
+couplings, and neither coupling has a locked spelling (no blake2b/hash
+relation, no tx-input/value relations), so the entry predicate has no
+clause and every row rejects. Rows 1-5 are matched rejects; zero
+over-accepts. Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
@@ -66,9 +68,9 @@ def ctx(nonce, signers, txid=TXID, index=0, datum=None, purpose=None):
 
 
 cases = [
-    ("signer present, ADA-only own input (source REJECT; artifact ACCEPT: disclosed)", ctx(NONCE, [SIGNER]), None, C.b(NONCE), "reject", "accept"),  # anonymous-data.ak:53-54
-    ("signer present, oref matches no input (source REJECT; artifact ACCEPT: disclosed)", C.script_context(C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)], signatories=[SIGNER]), C.b(NONCE), C.spending_script_info(TXID, 7, None)), None, C.b(NONCE), "reject", "accept"),  # anonymous-data.ak:51
-    ("signer present, wrong nonce preimage (source REJECT; artifact ACCEPT: disclosed)", ctx(OTHER_NONCE, [SIGNER]), None, C.b(OTHER_NONCE), "reject", "accept"),  # anonymous-data.ak:56-59
+    ("signer present, ADA-only own input (source REJECT; artifact REJECT)", ctx(NONCE, [SIGNER]), None, C.b(NONCE), "reject", "reject"),  # anonymous-data.ak:53-54
+    ("signer present, oref matches no input (source REJECT; artifact REJECT)", C.script_context(C.tx_info(inputs=[C.tx_in(TXID, 0, H, 5_000_000)], signatories=[SIGNER]), C.b(NONCE), C.spending_script_info(TXID, 7, None)), None, C.b(NONCE), "reject", "reject"),  # anonymous-data.ak:51
+    ("signer present, wrong nonce preimage (source REJECT; artifact REJECT)", ctx(OTHER_NONCE, [SIGNER]), None, C.b(OTHER_NONCE), "reject", "reject"),  # anonymous-data.ak:56-59
     ("no signatories (source REJECT; artifact REJECT)", ctx(NONCE, []), None, C.b(NONCE), "reject", "reject"),  # anonymous-data.ak:56-59
     ("minting purpose (source REJECT; artifact REJECT)", ctx(NONCE, [SIGNER], purpose=MINTING), None, C.b(NONCE), "reject", "reject"),  # anonymous-data.ak:62-64
 ]

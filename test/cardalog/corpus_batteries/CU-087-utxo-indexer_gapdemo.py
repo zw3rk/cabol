@@ -11,24 +11,23 @@
 #   The artifact shell accepts every well-formed spending-purpose context with any datum.
 # WIRE-DATUM: unit | bytes (shell ignores; no source ABI) @ multi-utxo-indexer.ak:18-24
 # WIRE-REDEEMER: unit (shell ignores; no source ABI) @ multi-utxo-indexer.ak:18-24
-#   row 1: header (spending, unit datum: library decides nothing on-chain, orig=reject; shell ACCEPTS: disclosed weaker)
-#   row 2: header (spending, bytes datum: disclosed as row 1)
-#   row 3: header (spending, no datum: disclosed as row 1)
+#   row 1: header (spending, unit datum: library decides nothing on-chain, orig=reject; both REJECT)
+#   row 2: header (spending, bytes datum: both REJECT as row 1)
+#   row 3: header (spending, no datum: both REJECT as row 1)
 #   row 4: header (minting purpose: shell rejects with the purpose head; both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-087-utxo-indexer (RECORDED GAP: no validator subject).
+"""Battery CU-087-utxo-indexer (RECORDED-GAP: reject-all, no validator subject).
 
 Oracle: pinned lib/aiken-design-patterns/multi-utxo-indexer.ak @ dab05940
 (fetched 1ff97c8c... bytes). The file is a LIBRARY of two index-pairing
 helpers (one_to_one_no_redeemer, multi-utxo-indexer.ak:18-56;
 one_to_one_with_redeemer, :68-132), not a validator: uninstantiated (no
 indices, callbacks or credentials supplied) it decides nothing on-chain,
-so every row carries orig=reject as the no-validator baseline
-(disclosed in full).
+so every row carries orig=reject as the no-validator baseline.
 
-The repo artifact is the accepted one-entry shell (same posture as its
-pascard/abas siblings and CU-084/086/089): it accepts every well-formed
-spending-purpose context. A bare-accept leg for the helpers' pairing
+The r34 rewrite demotes the one-entry shell to fail-closed (CLG-17(b)):
+the entry carries no clause, so every context rejects and rows 1-4 are
+all matched rejects. A bare-accept leg for the helpers' pairing
 discipline is unrenderable (positional input/output walks, credential
 reads, callbacks: CLG-15), so no rewrite can narrow the shell without
 fabricating the caller's parameters.
@@ -61,9 +60,9 @@ def ctx(datum=UNIT_DATA, purpose=None):
 MINT = C.minting_script_info(bytes([5]) * 28)
 
 cases = [
-    ("spending unit datum (library baseline REJECT; shell ACCEPT: disclosed)", ctx(), UNIT_DATA, UNIT_DATA, "reject", "accept"),  # multi-utxo-indexer.ak:7-12
-    ("spending bytes datum (disclosed as row 1)", ctx(datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "accept"),  # multi-utxo-indexer.ak:7-12
-    ("spending absent datum (disclosed as row 1)", ctx(datum=None), None, UNIT_DATA, "reject", "accept"),  # multi-utxo-indexer.ak:7-12
+    ("spending unit datum (library baseline REJECT; artifact REJECT)", ctx(), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # multi-utxo-indexer.ak:7-12
+    ("spending bytes datum (both REJECT as row 1)", ctx(datum=C.b(b"x" * 28)), C.b(b"x" * 28), UNIT_DATA, "reject", "reject"),  # multi-utxo-indexer.ak:7-12
+    ("spending absent datum (both REJECT as row 1)", ctx(datum=None), None, UNIT_DATA, "reject", "reject"),  # multi-utxo-indexer.ak:7-12
     ("minting purpose (both REJECT)", ctx(purpose=MINT), UNIT_DATA, UNIT_DATA, "reject", "reject"),  # header: spending shell
 ]
 

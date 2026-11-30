@@ -1,16 +1,25 @@
-# PROVENANCE (lane 94 r29, mechanically checked):
+# PROVENANCE (lane 94 r34, mechanically checked):
 #   unit: CU-115-teddyswap-uada
 #   original: teddy-swap/uada-contracts @ b961f5e9b2516d8aff3956af0bdb610c6e33a5a8 : uada/onchain/uada.py
 #   fetched blob sha: 1e45bde1e254db5c31fc34785308f51efe9fce0b (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a (== SOURCE.md cardalog pin and fetch manifest row)
 #   sibling grounding: uada/onchain/util.py @ same commit (UAdaStakingPosition CONSTR_ID 1, policy_id + token_name)
 # DEPLOYMENT: none (no parameters; auth NFT policy has no call site, CLG-19.3).
-# SOURCE COPY: batch copy rewrite-CU-115-teddyswap-uada/CU-115-....clog
-# (byte-identical to the repo artifact) plus authored uada_datum_v1.clog
-# carrying uada_staking_position/1 (currency_symbol, token_name) per
-# UAdaStakingPosition (util.py:36-45, CONSTR_ID 1, field order). The repo copy
-# refuses compile (CLOG-E3102); the batch copy compiles default and -O1.
-# No policy line altered.
+# GAP (RECORDED-GAP REJECT-ALL, r34 demote): the spending leg's only
+# acceptance condition beyond the tag+datum gate is the
+# withdrawal-invocation coupling (uada.py:155, :70-80) plus the
+# unique-NFT-in-spent-input check (:159-162). The withdrawals map has no
+# attested locked-surface relation and positional inputs reads are
+# unexposed, so the missing check is inexpressible: the r29
+# tag+datum-guarded clause (which accepted the no-withdrawal spends the
+# source rejects) is replaced by clause absence. The module has no entry
+# clause; the compiler's CLG-17(b) "no entry clauses" warning fires at
+# both compile levels and every context rejects (LD-D1). Source-accepting
+# contexts (withdrawal-invoked mint; supply-invariant and fee-conformant
+# withdrawal; correctly coupled spending withdrawal) are disclosed
+# under-accepts, not row-proven: full source acceptance couples
+# withdrawals-map credential presence with NFT custody in indexed
+# inputs, beyond certain construction with the ADA-only harness.
 # WIRE SHAPE (verified row-by-row against the fetched original uada.py + util.py):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: UAdaStakingPosition(policy_id, token_name), CONSTR_ID 1 (util.py:36-45) | Nothing
@@ -18,13 +27,13 @@
 #   validator core (uada.py:138-160): spending + UAdaStakingPosition datum + Withdraw redeemer -> withdrawal invoked AND datum NFT present in indexed spent input; minting -> withdrawal invoked; rewarding + ContractInteraction -> supply invariant + reference-input auth + fees
 # WIRE-DATUM: Constr(tags=1;arity=2) (UAdaStakingPosition) @ util.py:36-45 | Constr:0:0 (row 3 malformed datum) @ uada.py:149
 # WIRE-REDEEMER: Constr(tags=1;arity=1) | Constr(tags=2;arity=2) @ uada.py:162-213
-#   row 1: uada.py:138-160 (spending Withdraw, plain ADA context: withdrawal NOT invoked -> source REJECTS, artifact ACCEPTS: disclosed)
+#   row 1: uada.py:138-160 (spending Withdraw, plain ADA context: both REJECT - source for lack of withdrawal, artifact fail-closed)
 #   row 2: uada.py:213 (spending ContractInteraction combo invalid: both REJECT)
 #   row 3: uada.py:149 (spending Withdraw, malformed datum Constr 0: both REJECT)
 #   row 4: uada.py:162-213 (rewarding ContractInteraction, no ref inputs/fees: both REJECT)
 #   row 5: uada.py:136-144 (minting Withdraw, withdrawal not invoked: both REJECT)
 #!/usr/bin/env python3
-"""Battery CU-115-teddyswap-uada (PARTIAL).
+"""Gap-demonstration battery CU-115-teddyswap-uada (RECORDED GAP).
 
 Oracle: pinned original uada/onchain/uada.py @ b961f5e (fetched 2045e5ea...
 bytes) with UAdaStakingPosition from sibling uada/onchain/util.py (same
@@ -33,12 +42,10 @@ the datum NFT in the indexed spent input (uada.py:146-160); minting
 demands the withdrawal (uada.py:136-144); rewarding demands the supply
 invariant, reference-input auth and treasury fees (uada.py:162-213).
 
-The artifact carries only the spending tag+datum gate. Row 1 is the
-DISCLOSED accept-more. No honored accept row is exercised: full source
-acceptance couples withdrawals-map credential presence with NFT custody
-in indexed inputs, beyond certain construction with the ADA-only
-harness builders; this is stated here, not hidden.
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+The artifact has no entry clause (r34 demote of the r29 tag+datum gate,
+which over-accepted no-withdrawal spends): every row rejects on both
+sides. Source-accepting contexts are disclosed under-accepts, not
+row-proven. Dual-verdict rows: (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys
@@ -72,7 +79,7 @@ def ctx(redeemer, datum_obj=DAT, purpose=None, signers=()):
 
 
 cases = [
-    ("spend withdraw plain context (source REJECT no-withdrawal; artifact ACCEPTS: disclosed)", ctx(WITHDRAW), DAT, WITHDRAW, "reject", "accept"),  # uada.py:138-160
+    ("spend withdraw plain context (source REJECT no-withdrawal; artifact REJECT fail-closed)", ctx(WITHDRAW), DAT, WITHDRAW, "reject", "reject"),  # uada.py:138-160
     ("spend interaction combo (source REJECT invalid)", ctx(INTERACT), DAT, INTERACT, "reject", "reject"),  # uada.py:213
     ("spend withdraw bad datum (source REJECT)", ctx(WITHDRAW, datum_obj=C.Constr(0, ())), C.Constr(0, ()), WITHDRAW, "reject", "reject"),  # uada.py:149
     ("rewarding interaction no ref inputs (source REJECT)", ctx(INTERACT, purpose=REWARD), DAT, INTERACT, "reject", "reject"),  # uada.py:162-213

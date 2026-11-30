@@ -52,16 +52,18 @@
 % Buy (source lines 62-63) requires check_paid (source lines 29-36):
 % some single output carries at least price lovelace (the
 % value.get(b"", {b"": 0}).get(b"", 0) lovelace component, line 33) to
-% the vendor address (whole-address equality, line 33). r31: rendered
-% by whole address in two clauses - the pubkey-credential clause
-% extracts the vendor payment key and requires some output to it with
-% at least price (tx_output/2 per-output existential, the CU-117
-% idiom); the script-credential clause requires some output at the
-% vendor script hash with at least price. The pubkey clause reads only
-% the payment credential, so a vendor key with a foreign staking part
-% accepts here while the source's whole-address == rejects (row B5,
-% disclosed payment-credential approximation). Split payments whose no
-% single output reaches price reject on both sides (row B6).
+% the vendor address (whole-address equality, line 33). r34: rendered
+% by the script-credential clause alone - it requires some output at
+% the vendor script hash with at least price. The r31 pubkey-credential
+% clause is DROPPED: it read only the payment credential
+% (tx_output/2 is keyed by payment key hash; output staking parts are
+% invisible on the locked surface), so a vendor key paid at an address
+% with a foreign staking part accepted here while the source's
+% whole-address == rejects (battery row B5). No guard closes the gap:
+% the output side cannot be fenced, so the whole pubkey-buy class is
+% dropped fail-closed (the CU-012 posture) - honest pubkey-vendor buys
+% (battery row B1) are a disclosed under-accept. Split payments whose
+% no single output reaches price reject on both sides (row B6).
 % Price and Vendor now feed honored checks; the datum module types
 % vendor as an address and owner as a payment key hash (the
 % CU-041/CU-017/CU-112 precedent).
@@ -74,18 +76,21 @@
 % owner in signatories) is the imported tx_signer/2 relation (CLG-06),
 % plus the own-credential input count above. The final else branches
 % reject: "Wrong redeemer" (source lines 66-67) - only the 0 and 1 tag
-% facts exist, so any other redeemer selects no clause and all three
-% clauses fail - ordinary clause failure is the rejection path
+% facts exist, so any other redeemer selects no clause and both
+% remaining clauses fail - ordinary clause failure is the rejection path
 % (LD-D1); the "Wrong script purpose" arm is the head mismatch above.
 %
-% Net acceptance relation (CLG-17), r31: buy matches except the
-% disclosed payment-credential approximation (row B5); unlist exact;
-% single-UTxO precondition exact on the battery. Battery
-% CU-234-hebi-example-contracts_battery.py: 14/15 match + 1 disclosed,
-% default and -O1. Row M3 (vendor field not an Address on the unlist
-% path, which reads only datum.owner) accepts on both sides under the
-% lazy-decode reading; the strict-decode alternative is UNVERIFIED
-% (hebi not executable here) and recorded in the battery cite.
+% Net acceptance relation (CLG-17), r34: buy matches on the
+% script-vendor class and is strictly narrower on the pubkey-vendor
+% class (dropped leg: row B1 disclosed under-accept, row B5 now
+% rejects exactly as the source); unlist exact; single-UTxO
+% precondition exact on the battery. Battery
+% CU-234-hebi-example-contracts_battery.py: 14/15 match + 1 disclosed
+% under-accept, default and -O1, zero over-accepts. Row M3 (vendor
+% field not an Address on the unlist path, which reads only
+% datum.owner) accepts on both sides under the lazy-decode reading;
+% the strict-decode alternative is UNVERIFIED (hebi not executable
+% here) and recorded in the battery cite.
 %
 % Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09):
 % tag facts in source CONSTR_ID order over tx_redeemer_constr. The head
@@ -101,15 +106,10 @@
 :- export_validator(marketplace/1).
 :- traversal_bound(tx_signer/2, signatories_of(1)).
 
-% Vendor address projections: pubkey-credential clause reads the
-% payment key; script-credential clause reads the script hash. The
-% staking part rides as the named ignore (CLG-05) - the disclosed B5
-% approximation.
-:- predicate(vendor_pkh/2).
-:- argument(vendor_pkh/2, 1, address, in).
-:- argument(vendor_pkh/2, 2, payment_key_hash, out).
-:- determinism(vendor_pkh/2, semidet).
-vendor_pkh(address(pubkey_credential(P), _S), P).
+% Vendor address projection: the script-credential clause reads the
+% script hash. (The r31 pubkey-credential projection vendor_pkh/2 is
+% removed with its clause: payment-key-only reads cannot fence the
+% staking part, see header.)
 :- predicate(vendor_script/2).
 :- argument(vendor_script/2, 1, address, in).
 :- argument(vendor_script/2, 2, script_hash, out).
@@ -134,20 +134,12 @@ own_inputs(N) :-
 buy_tag(0).
 unlist_tag(1).
 
-% Buy to a pubkey vendor address (source lines 62-63, 29-36).
-marketplace(
-    script_context(_TxInfo, _Redeemer,
-        spending_script(_TxOutRef, just(listing_datum(Price, Vendor, _Owner))))
-) :-
-    tx_redeemer_constr(T),
-    buy_tag(T),
-    own_inputs(N),
-    N <= 1,
-    vendor_pkh(Vendor, P),
-    tx_output(P, Amt),
-    Amt >= Price.
+% Buy to a pubkey vendor address: DROPPED r34 (see header). The
+% payment-key-only read cannot fence the staking part, so the whole
+% class is fail-closed: pubkey-vendor buys reject, including the
+% honest ones (row B1, disclosed under-accept).
 
-% Buy to a script vendor address (same source lines).
+% Buy to a script vendor address (source lines 62-63, 29-36).
 marketplace(
     script_context(_TxInfo, _Redeemer,
         spending_script(_TxOutRef, just(listing_datum(Price, Vendor, _Owner))))

@@ -20,7 +20,9 @@
 #   row 5: spending with no signatories (no verdict -> both reject)
 #   row 6: minting purpose (no spending script -> both reject)
 #!/usr/bin/env python3
-"""Battery CU-086-parameter-validation (PARTIAL: reject-all shell over a library).
+"""Battery CU-086-parameter-validation (RECORDED-GAP REJECT-ALL gapdemo:
+reject-all shell over a library; entry predicate has no clause, every
+row rejects).
 
 Oracle: pinned parameter-validation.ak @ dab05940. The file defines no
 on-chain validator, so the original accepts nothing on any purpose; the

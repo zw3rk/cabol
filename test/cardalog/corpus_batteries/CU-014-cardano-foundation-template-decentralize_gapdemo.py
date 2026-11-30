@@ -32,8 +32,9 @@
 #   row 8: DecentralizedIdentityValidator.scala:309-326 (RevokeDelegate no burn: both REJECT)
 #   row 9: DecentralizedIdentityValidator.scala:273 (no datum: both REJECT)
 #   row 10: no-export posture (minting purpose: both REJECT)
-"""Battery CU-014-cardano-foundation-template-decentralize (PARTIAL:
-TransferOwnership leg dropped r32, all legs fail-closed).
+"""Battery CU-014-cardano-foundation-template-decentralize (RECORDED-GAP
+REJECT-ALL gapdemo: TransferOwnership leg dropped r32, all legs
+fail-closed; entry predicate has no clause, every row rejects).
 
 Oracle: pinned original DecentralizedIdentityValidator.scala @ cbc86fc5.
 The r31 TransferOwnership clause accepted spends the source rejects

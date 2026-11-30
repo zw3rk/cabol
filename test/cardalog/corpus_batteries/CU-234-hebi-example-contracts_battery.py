@@ -30,11 +30,11 @@
 #   (row 7 negative control: absent datum; row 8 negative control: int datum I 5: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0..1;arity=0) @ marketplace.py:14-26 | Constr(tags=2;arity=0) @ marketplace.py:66-67
 #   (row 12 negative control: redeemer tag 2: both REJECT)
-#   row 1: marketplace.py:29-36,55-63 (buy, vendor paid = price: both ACCEPT)
+#   row 1: marketplace.py:29-36,55-63 (buy, pubkey vendor paid = price: source ACCEPT; artifact REJECT: disclosed under-accept, pubkey-buy leg dropped r34)
 #   row 2: marketplace.py:33 (buy, vendor paid price-1: both REJECT)
 #   row 3: marketplace.py:31-36 (buy, nothing paid to vendor: both REJECT)
 #   row 4: marketplace.py:39-48,61 (buy, two own-script inputs: both REJECT)
-#   row 5: marketplace.py:33 (buy, vendor key w/ foreign staking: disclosed payment-credential approximation)
+#   row 5: marketplace.py:33 (buy, vendor key w/ foreign staking: both REJECT after r34 pubkey-leg drop)
 #   row 6: marketplace.py:31-35 (buy, price split over two outputs: both REJECT)
 #   row 7: marketplace.py:55 (buy, absent datum: both REJECT)
 #   row 8: marketplace.py:63 (buy, datum I 5, non-Constr: both REJECT)
@@ -45,11 +45,14 @@
 #   row 13: marketplace.py:68-69 (minting purpose: both REJECT)
 #   row 14: marketplace.py:65 (unlist, vendor I 0, owner-only read: both ACCEPT under lazy decode, UNVERIFIED strict alternative)
 #   row 15: marketplace.py:33 (buy, script vendor paid whole address: both ACCEPT)
-"""Battery CU-234-hebi-example-contracts (PARTIAL: 14/15 match, B5 disclosed).
+"""Battery CU-234-hebi-example-contracts (PARTIAL: 14/15 match, B1 disclosed under-accept).
 
 Oracle: pinned original marketplace.py @ c598196f (reviewer 15-row table,
 review-r30 q3/B/cu234/probe.log: rewrite closes 5 of 6 over-accepts).
-15 rows, dflt/-O1 agree.
+Lane 94 r34 drops the pubkey-vendor buy leg (output staking parts are
+invisible to tx_output/2, so the payment-key-only read cannot fence the
+whole-address ==): B1 is a disclosed under-accept and B5 now rejects
+exactly as the source. 15 rows, dflt/-O1 agree, zero over-accepts.
 """
 import os
 import sys
@@ -87,11 +90,11 @@ def c(red, outputs=None, inputs=None, sigs=(), datum=DAT, purpose=None):
 
 
 rows = [
-  ("B1 buy: 1 own input, vendor paid = price", "Accept", "Accept", c(BUY), ORIG + ":29-36,55-63"),
+  ("B1 buy: 1 own input, pubkey vendor paid = price (source ACCEPT; artifact REJECT: disclosed under-accept, leg dropped r34)", "Accept", "Reject", c(BUY), ORIG + ":29-36,55-63"),
   ("B2 buy: vendor paid price-1", "Reject", "Reject", c(BUY, outputs=[txout(VEND, PRICE - 1)]), ORIG + ":33"),
   ("B3 buy: nothing paid to vendor", "Reject", "Reject", c(BUY, outputs=[txout(SX, PRICE)]), ORIG + ":31-36"),
   ("B4 buy: two own-script inputs", "Reject", "Reject", c(BUY, inputs=[OWNIN, SIBIN, FEEIN]), ORIG + ":39-48,61"),
-  ("B5 buy: paid to vendor key w/ other staking cred", "Reject", "Accept", c(BUY, outputs=[staked_out(VEND, PRICE)]), ORIG + ":33 whole address =="),
+  ("B5 buy: paid to vendor key w/ other staking cred (source REJECT; artifact REJECT: leg dropped r34)", "Reject", "Reject", c(BUY, outputs=[staked_out(VEND, PRICE)]), ORIG + ":33 whole address =="),
   ("B6 buy: price split over two vendor outputs", "Reject", "Reject", c(BUY, outputs=[txout(VEND, PRICE // 2), txout(VEND, PRICE // 2)]), ORIG + ":31-35 any single output"),
   ("B7 buy: absent datum", "Reject", "Reject", c(BUY, datum=None), ORIG + ":55 datum: Listing"),
   ("B8 buy: datum I 5", "Reject", "Reject", c(BUY, datum="I 5"), ORIG + ":63 datum.vendor on non-Constr"),

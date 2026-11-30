@@ -21,7 +21,9 @@
 #   row 5: token-transfer.ak:42-62 (asset present, receiver signs, foreign departure -> source REJECT; both reject, leg dropped r32)
 #   row 6: token-transfer.ak:77-79 (minting purpose else fail -> both reject)
 #!/usr/bin/env python3
-"""Battery CU-035-cardano-foundation-template-token-transf (PARTIAL: legs dropped fail-closed, disclosed).
+"""Battery CU-035-cardano-foundation-template-token-transf (RECORDED-GAP
+REJECT-ALL gapdemo: legs dropped fail-closed; entry predicate has no
+clause, every row rejects).
 
 Oracle: pinned token-transfer.ak @ cbc86fc5. The r31 receiver-gated
 clause is dropped (CU-214 precedent): its anti-batching and target-token

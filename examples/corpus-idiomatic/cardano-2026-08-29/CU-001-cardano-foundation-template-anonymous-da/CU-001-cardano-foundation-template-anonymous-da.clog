@@ -73,9 +73,16 @@
 % branch governs, so against the source validator as a whole the entry is
 % neither weaker nor stronger: it rejects all minting contexts (which the
 % source may accept) and accepts spending contexts the source would reject
-% (signer present, commitment structure absent). Posture (a)
-% expressible-subset faithful translation for the reveal leg; the mint leg
-% is unrenderable as recorded above — no fail-closed clause is added because
+% (signer present, commitment structure absent). Lane 94 r34 DEMOTE
+% to CLG-17(b) fail-closed (was CLG-17(a) expressible subset): the one
+% expressible conjunct (some extra signatory exists) accepted spends the
+% source rejects on the own-input token decomposition (source lines 51-54)
+% and the blake2b nonce preimage (source lines 56-59), and neither
+% coupling has a locked spelling, so no guard closes the gap. The entry
+% predicate reveal/1 has no clause: every context rejects (no solution
+% rejects, LD-D1); live Rule 10 rests on the compiler CLG-17(b) "no entry
+% clauses" warning at both compile levels (battery carries zero
+% original-accept rows). The mint leg is unrenderable as recorded above — no fail-closed clause is added because
 % the unrepresented leg governs a different script purpose than the one
 % this entry exports.
 %
@@ -99,18 +106,12 @@
 
 :- plutus(v3).
 :- export_validator(reveal/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
 
-% The head exposes the complete outer V3 path of the source's reveal (spend)
-% branch. The spent output reference (used by the source only to locate the
-% own input, a gapped check), the payload-bearing nonce redeemer
-% (redeemer-pattern heads unattested), and the opaque spent datum (the
-% source ignores it, _datum_opt) are named ignores, each checked completely
-% by its enclosing schema (LD-D1, CLG-04, CLG-05). The body keeps the
-% reveal's one expressible conjunct: some extra signatory exists (CLG-06).
-reveal(
-    script_context(TxInfo,
-                   _Redeemer,
-                   spending_script(_TxOutRef, _Datum))
-) :-
-    tx_signer(TxInfo, _Signer).
+% No entry clause (CLG-17(b) fail-closed, the CU-012 posture): every
+% conjunct the reveal leg carries beyond bare signer presence — the
+% own-input single-token decomposition (source lines 51-54) and the
+% blake2b_256(concat(pkh, nonce)) preimage (source lines 56-59) — is a
+% recorded gap with no locked spelling, so the entry predicate reveal/1
+% has no clause and every spending context rejects (no solution rejects,
+% LD-D1). No traversal_bound: no clause enumerates signatories (unused
+% bounds are located errors, LD-D2, CLG-13).

@@ -47,12 +47,16 @@
 % CLG-11). txSignedBy membership is tx_signer/2 (CLG-06). The source
 % states no validity-interval constraint; none is added.
 %
-% The source's datum and redeemer are both () and both ignored
-% (validate ... _ _ p, source lines 62-63), so the datum and redeemer
-% slots are named ignored variables that match a present or absent datum
-% alike; the schema still checks those positions, the same mechanism as
-% the fixture's _TxOutRef (LD-D1, CLG-05). No datum module is imported:
-% the source defines no datum schema.
+% The source's datum and redeemer types are both () (ValidatorTypes
+% instance, RedeemerType MultiSig = () source line 66, DatumType
+% MultiSig = () source line 67) decoded by the typed-validator wrapper:
+% a non-unit datum or redeemer fails the () decode before validate runs
+% (validate ... _ _ p, source lines 62-63), and a missing datum fails
+% the spend decode. The head therefore requires a present datum
+% (just(D)) with constr tag 0, and tx_redeemer_constr(0) requires the
+% unit redeemer (CU-148 strict-shape precedent); the spent output
+% reference rides as the named ignore (CLG-05). No datum module is
+% imported: the source defines no datum schema, only the () envelope.
 %
 % The remainder of the source is off-chain PAB logic with no on-chain
 % locked-surface counterpart: the contract endpoint loop (source lines
@@ -118,12 +122,16 @@ enough_signatures(TxInfo) :-
     count(multisig_present(TxInfo, _), Count),
     Count >= Min.
 
-% The head exposes the complete outer V3 path used by this validator.
+% The head exposes the complete outer V3 path used by this validator:
+% strict () datum/redeemer shape (CU-148 precedent, source lines 66-68)
+% plus the signature count (source lines 64-65).
 multisig_spend(
     script_context(
         TxInfo,
         _Redeemer,
-        spending_script(_TxOutRef, _Datum)
+        spending_script(_TxOutRef, just(D))
     )
 ) :-
+    datum_constr_tag(D, 0),
+    tx_redeemer_constr(0),
     enough_signatures(TxInfo).
