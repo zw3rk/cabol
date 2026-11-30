@@ -1483,7 +1483,8 @@ def disclosure_blocks(root, row, u):
 
 
 def row_tied_to_disclosure(blocks, shape, expect, artifact,
-                           wire_tag=None, require_kinds=False):
+                           wire_tag=None, require_kinds=False,
+                           derived=None):
     """A non_wire row ties to a disclosed datum class.
 
     Lane 90 r41 (review r40 B3): every non-wire datum shape must be an
@@ -1502,12 +1503,23 @@ def row_tied_to_disclosure(blocks, shape, expect, artifact,
     bare tag or arity) tie loosely — enough for the tie rule itself,
     but not a ground for skipping the kind-prefix reason check: only
     a disclosed exact-kinds class exempts a row from it.
+    Lane 90 r44 (review r43 B1): an arity-only mention (bare digit or
+    word-form arity with no tag and no kinds) never ties a novel tag
+    or a same-arity kinds change. It still ties a same-tag shape whose
+    arity differs from the derived wire (extra/fewer-field). Novelty
+    and kinds change are grounded in `derived` (the derived original
+    wire shapes); when `derived` is absent, `wire_tag` grounds the
+    novel-tag half only.
     """
     tag = shape.get("tag") if isinstance(shape, dict) else None
     kinds = tuple(shape.get("fields", [])) if isinstance(shape, dict) \
         else ()
     arity = len(kinds)
     is_match = (expect == artifact)
+    dtags = None
+    if derived is not None:
+        dtags = [d.get("tag") for d in derived
+                 if isinstance(d, dict)]
     for block in blocks:
         mentions = tie_shape_mentions(block)
         if wire_tag is not None and re.search(
@@ -1526,6 +1538,32 @@ def row_tied_to_disclosure(blocks, shape, expect, artifact,
             if require_kinds and (mkinds is None or
                                   tuple(mkinds) != kinds):
                 continue
+            if mtag is None and mkinds is None and marity is not None:
+                blocked = False
+                if dtags is not None:
+                    if tag not in dtags:
+                        blocked = True
+                    else:
+                        sametag = [
+                            d for d in derived
+                            if isinstance(d, dict) and
+                            d.get("tag") == tag]
+                        for d in sametag:
+                            df = list(d.get("fields", []))
+                            if len(df) == arity and not _kinds_match(
+                                    list(kinds), df):
+                                if not any(
+                                        len(list(d2.get("fields", []))) ==
+                                        arity and _kinds_match(
+                                            list(kinds),
+                                            list(d2.get("fields", [])))
+                                        for d2 in sametag):
+                                    blocked = True
+                                break
+                elif wire_tag is not None and tag != wire_tag:
+                    blocked = True
+                if blocked:
+                    continue
             if is_match and not match_w:
                 continue
             if not is_match and artifact == "reject" and not reject_w:
@@ -1974,13 +2012,18 @@ def check_faithful_partial(root, row, u, srepo, scommit, ssha, spath,
                     isinstance(dtags[0], int) else None
                 tied = exempt or row_tied_to_disclosure(
                     tie_blocks, norm, brow.get("expect"),
-                    brow.get("artifact"), wire_tag)
+                    brow.get("artifact"), wire_tag,
+                    derived=derived)
                 # Lane 90 r42 (review r42): a loose kind-less tie does
                 # not exempt the row from the kind-prefix reason check
                 # — only a disclosed exact-kinds class does.
+                # Lane 90 r44 (review r43 B1): arity-only mentions never
+                # tie a novel tag or a same-arity kinds change (grounded
+                # in the derived wire via derived=).
                 strict = exempt or (tied and row_tied_to_disclosure(
                     tie_blocks, norm, brow.get("expect"),
-                    brow.get("artifact"), wire_tag, require_kinds=True))
+                    brow.get("artifact"), wire_tag, require_kinds=True,
+                    derived=derived))
                 if tied and reason != "unwired-probe":
                     tied_names.add(name)
                 if not tied and not exempt:

@@ -26,7 +26,8 @@
 / fields lazily with no tag/arity/kind check, so source-accepted spends
 / with a tag-1, 4-field, 2-field, Int-beneficiary, or bytes-lock_until
 / datum reject at the 3-field decode (allowed datum-shape strictness,
-/ listed in the r37 battery). Battery
+/ listed in the r37 battery). Disclosed fail-closed classes Constr 0
+/ [int, bytes, int] and Constr 0 [bytes, bytes, bytes] reject here. Battery
 / r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log pins
 / 19 original-shaped rows at default and -O1 (pinned pluc): 11 original
 / accepts, 8 original rejects, 8 disclosed DIFFs, 0 wrong-accepts.

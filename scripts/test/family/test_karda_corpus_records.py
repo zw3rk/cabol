@@ -112,15 +112,45 @@ class StrictTieTest(unittest.TestCase):
             blocks, shape, "reject", "reject", require_kinds=True))
 
     def test_novel_tag_ties_neither(self):
-        # "three-field" ties the novel tag-3 shape loosely (arity
-        # only), but states no kinds, so the strict tie refuses it.
+        # Lane 90 r44 (review r43 B1): "three-field" no longer ties the
+        # novel tag-3 shape at all (arity-only never ties a novel tag),
+        # so both the loose and the strict tie refuse it.
         blocks = ["8 disclosed DIFFs (tag-1/4-field/three-field datums, "
                   "all fail-closed); the row verdict matches."]
         shape = {"tag": 3, "fields": ["I", "B", "B"]}
-        self.assertTrue(rec.row_tied_to_disclosure(
-            blocks, shape, "reject", "reject"))
+        derived = [{"tag": 0, "fields": ["I", "B", "B"]}]
         self.assertFalse(rec.row_tied_to_disclosure(
-            blocks, shape, "reject", "reject", require_kinds=True))
+            blocks, shape, "reject", "reject", 0, derived=derived))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", 0, require_kinds=True,
+            derived=derived))
+
+    def test_r43_f1_same_arity_kinds_change_ties_neither(self):
+        # Lane 90 r44 (review r43 B1 F1): arity-only "three-field"
+        # never ties the same-arity kinds change Constr 0 [B,B,B]
+        # against derived Constr 0 [I,B,B].
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/three-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 0, "fields": ["B", "B", "B"]}
+        derived = [{"tag": 0, "fields": ["I", "B", "B"]}]
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", 0, derived=derived))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", 0, require_kinds=True,
+            derived=derived))
+
+    def test_r43_f2_novel_tag_ties_neither(self):
+        # Lane 90 r44 (review r43 B1 F2): arity-only "three-field"
+        # never ties the novel tag-3 shape with wire kinds.
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/three-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 3, "fields": ["I", "B", "B"]}
+        derived = [{"tag": 0, "fields": ["I", "B", "B"]}]
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "accept", "accept", 0, derived=derived))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "accept", "accept", 0, require_kinds=True,
+            derived=derived))
 
     def test_verdict_mismatch_ties_neither(self):
         blocks = ["Constr 0 [B, I] is the disclosed datum class; "

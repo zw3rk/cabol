@@ -50,6 +50,7 @@ Lane uncertainties for the reviewer: The strict boundary is grounded in sidan-la
 - Correction to the prior record: the 2-field Constr 0 [beneficiary, deadline] shape is NOT refused because the
   source rejects on arity — the source accepts 2-field datums on the owner arm and rejects that row only because
   field 1 holds I T and the owner arm's unBData fails (executed row 30). The verdict matches; the cause is corrected here.
+  The both-reject Int-owner row is Constr 0 [int, int, bytes]; verdict matches.
 - Net acceptance relation: PARTIAL. Battery r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
   pins 19 original-shaped rows at default and -O1 (pinned pluc): 11 original accepts, 8 original rejects,
   8 disclosed DIFFs (the narrowings above), 0 wrong-accepts.

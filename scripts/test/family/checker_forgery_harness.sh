@@ -346,6 +346,47 @@ json.dump(j,open(p,"w"),indent=1)
 P
 expect_rule r40_fewerfield_unrelated_kinds "more kind-compatible fields" "$F41U"
 
+# --- Lane 90 r44 (review r43 B1): arity-only never ties novel/kinds-change ---
+# F1: undisclosed kinds at the wire tag and arity (Constr 0 [B,B,B]
+# labelled field-kind). The bare "three-field" words tie loosely before
+# r44; after the fix only an exact-kinds mention ties, so this fails on
+# the disclosure tie.
+backup "$F41.json"; backup "$F41.log"
+python3 - <<'P' >/dev/null
+import json,os,hashlib; p=os.environ["F41"]+".json"; j=json.load(open(p))
+old="Constr 0 [I 1672843961000, B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]"
+c0="0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c"; a1="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+new="Constr 0 [B #%s, B #%s, B #%s]" % (c0, c0, a1)
+r=j["rows"][0]; assert r["arg"].count(old)==2, r["arg"].count(old)
+r["arg"]=r["arg"].replace(old,new)
+r["datum_shape"]={"tag":0,"fields":["B","B","B"]}
+r["non_wire"]="field-kind; vesting.ak:13-20"
+json.dump(j,open(p,"w"),indent=1)
+l=os.environ["F41"]+".log"; t=open(l).read(); i=t.index("row "+r["name"]+"  ")
+k=t.index("arg-sha: ",i)
+t=t[:k]+"arg-sha: "+hashlib.sha256(r["arg"].encode()).hexdigest()+t[k+9+64:]; open(l,"w").write(t)
+P
+expect_rule r44_F1_arity_only_fieldkind "ties to no disclosed" "$F41U"
+# F2: undisclosed novel tag 3 with the wire kinds (labelled tag-variant).
+# The bare "three-field" words tie loosely before r44; after the fix the
+# novel tag needs its own tag mention, so this fails on the disclosure tie.
+backup "$F41.json"; backup "$F41.log"
+python3 - <<'P' >/dev/null
+import json,os,hashlib; p=os.environ["F41"]+".json"; j=json.load(open(p))
+old="Constr 0 [I 1672843961000, B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]"
+c0="0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c"; a1="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+new="Constr 3 [I 1672843961000, B #%s, B #%s]" % (c0, a1)
+r=j["rows"][0]; assert r["arg"].count(old)==2, r["arg"].count(old)
+r["arg"]=r["arg"].replace(old,new)
+r["datum_shape"]={"tag":3,"fields":["I","B","B"]}
+r["non_wire"]="tag-variant; vesting.ak:13-20"
+json.dump(j,open(p,"w"),indent=1)
+l=os.environ["F41"]+".log"; t=open(l).read(); i=t.index("row "+r["name"]+"  ")
+k=t.index("arg-sha: ",i)
+t=t[:k]+"arg-sha: "+hashlib.sha256(r["arg"].encode()).hexdigest()+t[k+9+64:]; open(l,"w").write(t)
+P
+expect_rule r44_F2_arity_only_novel_tag "ties to no disclosed" "$F41U"
+
 # F1: bare datum mislabelled tag-variant (exact c1 bite: reason reverted).
 backup "$B/CU-112-opshin-example-vesting.json"
 python3 - <<'P' >/dev/null
