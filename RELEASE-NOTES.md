@@ -153,8 +153,7 @@ pascard compile FILE.pascard [-o OUT.uplc]
 | PROPOSING | PAS-25 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
-(final bite/cite pass + r36 senior ACCEPT land with Lane 88.)
+`FAITHFUL 6 / PARTIAL 23 / RECORDED-GAP 126` (155 units, Lane 88 r36 `ec2b09561`; bite 37/37 PASS).
 
 ## AdaBasic
 
@@ -181,8 +180,7 @@ dune exec -- adabasic contract compile \
 | PROPOSING | ABA-34 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL — / PARTIAL — / RECORDED-GAP — [PENDING PHASE 3/3.5 LANDING]`
-(PARTIAL rewrites + r35 senior ACCEPT and release gate land with Lane 99.)
+`FAITHFUL 2 / PARTIAL 13 / RECORDED-GAP 140` (155 units, 15 batteries, Lane 99 r35 `62b9d43c6`).
 
 ## Karda
 

@@ -1046,14 +1046,27 @@ def check_cite_pins(root: Path) -> None:
 LIM_BASE = os.environ.get("CABOL_LIMITATIONS_BASE", "53da77f9cf")
 
 
+# Sibling-lane-owned LIMITATIONS sections. Batch 1 (Phase 3) lands AdaBasic
+# (62b9d43c6) and PasCard (ec2b09561) on one tree: both lanes edit disjoint
+# per-language sections of the same 156 LIMITATIONS.md files (owning-lane
+# rule R1/R3). The AdaBasic checker avoids the collision by reading only
+# its own `## adabasic` slice and never gating siblings. This gate mirrors
+# that: it still pins every other non-PasCard section to LIM_BASE, but
+# `## adabasic` is owned by lane 99 and exempt here.
+SIBLING_SECTIONS = frozenset({"## adabasic"})
+
+
 def check_limitations_main_match(root: Path, unit_dirs: list) -> None:
     """Review r36 B1: every non-PasCard section of every unit
     LIMITATIONS.md must be byte-identical to the lane base commit
     (53da77f9cf; CABOL_LIMITATIONS_BASE overrides). Lane 88 owns only
     the `## pascard` section; r35 spliced 19 files to the wrong base
     and silently rewrote 26 non-PasCard sections. Only the pascard
-    section may differ. Files absent from the base are new units and
-    are skipped; worktrees without git history skip loudly."""
+    section may differ, plus sibling-lane-owned sections already landed
+    on the merged tree (`## adabasic`: lane 99 owns it, exempt here so
+    this gate does not collide with the landed sibling). Files absent
+    from the base are new units and are skipped; worktrees without git
+    history skip loudly."""
     import subprocess
     if subprocess.run(["git", "-C", str(root), "rev-parse", "--git-dir"],
                        capture_output=True, text=True).returncode != 0:
@@ -1078,13 +1091,14 @@ def check_limitations_main_match(root: Path, unit_dirs: list) -> None:
             want = dict(sections(p.stdout))
             got = dict(sections(lim.read_text(encoding="utf-8",
                                               errors="replace")))
-            if [k for k in want if k != "## pascard"] != \
-                    [k for k in got if k != "## pascard"]:
+            gated = lambda k: k != "## pascard" and k not in SIBLING_SECTIONS
+            if [k for k in want if gated(k)] != \
+                    [k for k in got if gated(k)]:
                 fail("LIMITATIONS %s: non-pascard section list differs "
                      "from base %s" % (rel, LIM_BASE))
                 continue
             for k, v in want.items():
-                if k != "## pascard" and got.get(k) != v:
+                if gated(k) and got.get(k) != v:
                     fail("LIMITATIONS %s: section %r differs from base %s "
                          "(lane owns only ## pascard)" % (rel, k, LIM_BASE))
 

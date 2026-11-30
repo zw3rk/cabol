@@ -295,8 +295,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 49070,
-      "sha256": "7bf93c86817a3f0b56a834355493b8542cff3b028e3a3e686e01a8363629e289"
+      "length": 48168,
+      "sha256": "70bad476c80a034f412a8ab82e72037c76c06e7e9cd00bbb14c07647b96a9b9e"
      },
      "version_command": {
       "argv": [
@@ -357,8 +357,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 142012,
-      "sha256": "d4fa5df2e21b364d620e13fe87c3dc0e4683e24ebadd2ea183e3f07baea48c4f"
+      "length": 140500,
+      "sha256": "6eec065b9121aa03a06a9b75f11d03d44cf58c52c6c68aadbf7fd73037d37f2f"
      },
      "version_command": {
       "argv": [
