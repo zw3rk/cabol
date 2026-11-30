@@ -1,0 +1,102 @@
+(**
+    unit-id: CU-083-withdraw-zero-stake-validator
+    corpus-row: CC-0083
+    source-repo: Anastasia-Labs/aiken-design-patterns
+    source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+    source-path: lib/aiken-design-patterns/stake-validator.ak
+    source-sha256: 964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0083-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-083 withdraw-zero stake validator: Anastasia-Labs Aiken design
+    pattern for the so-called "withdraw zero trick" (source doc :1-10) -
+    delegating computation to a given staking script so a validator that must
+    go over multiple inputs carries a minimal spending logic (executed for
+    each UTxO) while the arbitrary logic lives in the withdrawal endpoint
+    (executed only once per transaction). The source is a parameterized Aiken
+    library, not a validator: its three exports are spending-validator
+    helpers by the source's own docstrings ("Helper function for
+    implementing validation for spending UTxOs", :19-26) and the withdrawal
+    endpoint's actual logic is the caller-supplied callback parameter
+    (withdraw_redeemer_validator), whose body is not in this file. Purpose
+    therefore stays spending and is not swapped to rewarding - the
+    withdrawal is this module's delegation target, not its subject; the
+    CU-084 same-repo precedent preserves the spending purpose exactly where
+    all exports serve spending validators (CU-088 records the split case).
+
+    The three exports, whose policy decisions are preserved here in
+    narrative because no leg is expressible (below): validate_withdraw
+    (:27-39) fetches the redeemer pair at position withdraw_redeemer_index
+    (through the utils helper get_withdraw_scripts_redeemer_at,
+    utils.ak:18-26, which also requires the pair's purpose to be
+    Withdraw(Script(withdraw_script_hash))) and hands the redeemer to the
+    one-argument callback; validate_withdraw_with_amount (:44-64) in
+    addition builds the Script credential from withdraw_script_hash (:52),
+    requires the redeemer pair's purpose to be Withdraw of that credential
+    (:57), requires the withdrawals pair at withdrawal_index to carry that
+    same credential (:59-61), and calls the two-argument callback with the
+    redeemer and the lovelace amount (:63); validate_withdraw_minimal
+    (:69-77) requires only that the withdrawals entry at withdrawal_index
+    carries the Script credential (:74-76) - presence regardless of amount
+    or redeemer.
+
+    Every leg is below the locked surface's expressive subset: the
+    positional lookups redeemers |> list.at(withdraw_redeemer_index) and
+    withdrawals |> list.at(withdrawal_index) behind expect Some (PAS-15(8)
+    Option/Some partial lookups; (6) collection access); the ScriptPurpose
+    construction and equality Withdraw(Script(withdraw_script_hash)) ==
+    rdmr_pair.1st (no purpose-inspection, constructor, or equality form on
+    this surface; only >= is evidenced, PAS-15(11)); the typed credential
+    let withdrawal_credential: Credential = Script(withdraw_script_hash)
+    and the credential equality withdrawal_pair.1st == withdrawal_credential
+    (address/credential internals no evidenced form reaches - the CU-088
+    same-repo precedent; Credential is a nominal ledger type outside the
+    evidenced field types, PAS-15(10)); the generic
+    Pairs<ScriptPurpose, Redeemer> and Pairs<Credential, Lovelace>
+    parameter types (no generic or pair type is declarable, PAS-15(9)
+    covers bounded lists only); and the higher-order callbacks
+    fn(Redeemer) -> Bool and fn(Redeemer, Lovelace) -> Bool (PAS-15(7)
+    functions). No evidenced accessor exposes the transaction's redeemer
+    map or withdrawals list, and invented accessors are barred (PAS-11).
+    The expressible subset is the spending program shell alone.
+    withdraw_script_hash is a parameter of every export, not a source
+    literal - none is fabricated (A7) - and PAS-21(3) datum relocation has
+    no landing place: the source declares no datum and no redeemer enum
+    (its "redeemers" are the callback parameters), so PAS-18 has no
+    constructor order to preserve.
+
+    Posture: bare accept, documented fail-open (PAS-19(c), the CU-084 and
+    CU-085 same-repo precedents) - a recorded deviation, not a silence; no
+    fail-closed spelling exists (no reject channel, PAS-15(4)) and no leg
+    has an expressible guard. Net acceptance relation: the source module
+    defines no acceptance relation of its own, so the artifact is neither
+    stronger nor weaker against the module itself, and strictly weaker
+    (accepts a strict superset) against any consumer spending validator
+    built on these helpers - transactions pass here with no
+    withdrawal-delegation, redeemer-endpoint, or withdrawal-amount check
+    at all. The source has no concrete signers, deadlines, amounts, or
+    hash literals; none is added (A7).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator
+    (pinned pluc, default and -O1).
+*)
+program WithdrawZeroStakeValidator;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

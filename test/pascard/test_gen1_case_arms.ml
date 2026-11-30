@@ -1,12 +1,12 @@
 (* GEN-1 — case-arm legality is the supported-require conjunction, not
-   Claim/Cancel/Refund English labels. Two SignedBy+accept arms dispatch on
-   the user's constructor tags. Retirement disarmed (lane 88 r10):
-   both sources below are older-route (canonical v2) programs, so both
-   admit on the live older route. The dispatch behavior lives on the
-   locked route:
+   Claim/Cancel/Refund English labels (Lane 88 r22).
+
+   The dispatch behavior lives on the locked route:
    test_ep_dispatch_case.ml (same batch) keeps the whole battery against
-   its expected table; the older-route twin admits (retirement
-   disarmed). *)
+   its expected table. The older-route Go/Stop spellings below are
+   retired: they fail at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] and no artifact (pinned by the
+   [test_go_stop_*_retired] cells). *)
 
 open OUnit2
 
@@ -59,62 +59,65 @@ end.|}
 
 let compile src = Cabol_pascard.Pascard.compile_source src
 
-let diagnostics_text (ds : Diag.t list) =
-  String.concat "\n" (List.map Diag.to_string ds)
+(* Lane 88 r22: [src] is an older-route program. It must refuse at the
+   product route with exactly the single located retirement diagnostic
+   and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
 
-let contains_ci haystack needle =
-  let h = String.lowercase_ascii haystack in
-  let n = String.lowercase_ascii needle in
-  let rec loop i =
-    if i + String.length n > String.length h then false
-    else if String.sub h i (String.length n) = n then true
-    else loop (i + 1)
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_retired ~label src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
   in
-  String.length n = 0 || loop 0
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
+  (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
 
-(* Retirement disarmed: the canonical-v2 Go/Stop case-arm program
-   admits on the live older route (no catalog refusal: the arms are
-   the user's own constructor tags, not Claim/Cancel/Refund labels). *)
+(* Lane 88 r22: the canonical-v2 Go/Stop case-arm program is retired
+   (located 1:1 PASC-SURFACE-RETIRED, no artifact) — the arms are the
+   user's own constructor tags, not Claim/Cancel/Refund labels, but the
+   older route no longer admits. *)
 let test_go_stop_is_not_claim_cancel_e019 _ =
-  let out = compile go_stop_source in
-  assert_bool "older Go/Stop admits"
-    (not (Diag.has_error out.Cabol_backend.Compile.diagnostics));
-  assert_bool "older Go/Stop produces an artifact"
-    (out.Cabol_backend.Compile.artifacts <> None)
+  assert_retired ~label:"older Go/Stop" go_stop_source
 
 (* + the Go/Stop dispatch behavior lives on the locked route
    (test_ep_dispatch_case.ml keeps the whole battery against its
-   expected table); the older-route program admits too (pinned above). *)
+   expected table); the older-route program retires (pinned above). *)
 let test_go_stop_compiles_and_dispatches_on_tags _ =
-  let out = compile go_stop_source in
-  assert_bool "older Go/Stop SignedBy+accept admits"
-    (not (Diag.has_error out.Cabol_backend.Compile.diagnostics));
-  assert_bool "older Go/Stop SignedBy+accept produces an artifact"
-    (out.Cabol_backend.Compile.artifacts <> None)
+  assert_retired ~label:"older Go/Stop SignedBy+accept" go_stop_source
 
-(* − unsupported statement in an arm fail-closes; no vault residual. *)
+(* − the older-route unsupported arm retires with the route (no vault
+   residual). *)
 let test_unsupported_arm_statement_fail_closes _ =
-  let out = compile unsupported_arm_source in
-  assert_equal ~msg:"unsupported arm must not emit artifacts" None
-    out.Cabol_backend.Compile.artifacts;
-  assert_bool
-    ("unsupported arm must error: "
-    ^ diagnostics_text out.Cabol_backend.Compile.diagnostics)
-    (Diag.has_error out.Cabol_backend.Compile.diagnostics);
-  let text = diagnostics_text out.Cabol_backend.Compile.diagnostics in
-  assert_bool "unsupported arm is not a vault residual"
-    (not
-       (contains_ci text "unknown vault action"
-       || contains_ci text "unknown recovery action"
-       || contains_ci text "family-fc05"))
+  assert_retired ~label:"older unsupported arm" unsupported_arm_source
 
 let suite =
   "gen1-case-arms"
-  >::: [ "Go/Stop admits (FAM-1 disarmed), no claim/cancel catalog"
+  >::: [ "Go/Stop retired, no claim/cancel catalog"
          >:: test_go_stop_is_not_claim_cancel_e019;
-         "Go/Stop dispatch admits; behavior lives on the locked route"
+         "Go/Stop retired; dispatch lives on the locked route"
          >:: test_go_stop_compiles_and_dispatches_on_tags;
-         "unsupported arm statement fail-closes, no vault residual"
+         "older unsupported arm retires, no vault residual"
          >:: test_unsupported_arm_statement_fail_closes ]
 
 let () = run_test_tt_main suite

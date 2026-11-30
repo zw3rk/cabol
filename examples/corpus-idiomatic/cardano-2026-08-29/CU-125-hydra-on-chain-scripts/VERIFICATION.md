@@ -34,6 +34,7 @@ Round-2 binaries, used for every command in the round-2 section:
 - diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard:44:12: error: [PASC-P5-E010] expected a type name
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE at 44:12, self-documented in the artifact header), so the verdict rule is vacuous; the rewrite is the first compiling version. HEAD artifact evaluates the documented accept-all-under-spending on all 9 contexts at default and -O1 (pinned pluc): spending rows accept, other purposes reject.
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-125.prefail value-proves the pre-r27 form fail-open (bare accept admits late/boundless/unclaimed deposits and multi-recoveries the source rejects); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (56:11), no artifact. R27 battery CU-125.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

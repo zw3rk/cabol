@@ -37,8 +37,8 @@
     spelling (CU-005 convention). Redeemer ABI: type ProxyAction =
     (Invoke, Upgrade) preserves source constructor order, so wire
     positions 0/1 keep their own policies (PAS-18); the source
-    constructor Call (UpgradeableProxyValidator.scala:29) is unspellable
-    on this surface — call is a reserved word of the PasCard lexer
+    constructor (UpgradeableProxyValidator.scala:29) is unspellable on
+    this surface. Call is a reserved word of the PasCard lexer
     (src/pascard/lexer.mll:38) — rendered Invoke at declaration
     position 0; the wire ABI (Call=0, Upgrade=1) is unchanged.
 
@@ -88,7 +88,7 @@ begin
     constr 0:
       require(SignedBy(ctx.TxInfo, nobody));
       accept;
-    constr 1:
+    constr 1 (newLogicHash: ValidatorHash):
       require(SignedBy(ctx.TxInfo, D.owner));
       accept;
   end;

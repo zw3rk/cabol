@@ -17,8 +17,12 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: Parser acceptance NOT run (L-4; controller verifies). Flagged for review in the banner: (1) CONS-BYTES and REPLICATE-BYTE are compiler-registered (transform_expr.ml 1172-1173, 1203-1204, read this session) but absent from the GRAMMAR section 6 catalogue and corpus-unattested; (2) SLICE-BYTES(0,0,str) as empty-bytestring seed; (3) variable-index INDEX-BYTES / variable-start SLICE-BYTES; (4) the OCCURS 256 TIMES work table; (5) the five-target EVALUATE MATCHING bind (attested max two, CU-111); (6) the including-via-combined equivalence claim. Static checks I ran on the artifact: IF/END-IF 43/43, EVALUATE/END-EVALUATE 2/2, PERFORM VARYING/END-PERFORM 4/4 balanced; all 16 PERFORM paragraph targets defined; all 10 CALL RETURNING targets plain fields; every referenced WS field declared; no tabs, no C-family operators, no code line over 72 columns; header 12 A1 keys single-line in order. Evidence for every attestation cited in the banner was read this session (CU-228/CU-060/CU-087/CU-085/CU-111 artifacts, FC03/FC06, grammar, transform_expr.ml/transform.ml).
 
 ## pascard
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- Honest guard ForestryProofVerifiesAgainstRoot: the root/length/proof gates (MerklePatriciaForestry.scala:56-59, :66, :77, :89, :100-103, :112); no nibble-walk or hash-comparison spelling exists on the surface. [CAP:HASH-BLAKE] [CAP:LOOPS]
+- Battery refs: CU-229.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-229.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- Source declares no validator/datum/redeemer -> artifact is the program skeleton alone, no purpose clause (PAS-20 subject choice, dropped alternative disclosed in header)
+- Source declares validator/datum/redeemer never -> artifact is the program skeleton alone, without a purpose clause (PAS-20 subject choice, dropped alternative disclosed in header).
 - PAS-15(10): no ByteString type or byte-builtins (appendByteString/sliceByteString/consByteString/indexByteString/lengthOfByteString) -> all trie byte surgery untranslatable
 - PAS-13: blake2b_256 outside the one evidenced hash family (only Context.Redeemer.Sha256)
 - PAS-15(7)/(3)/(6): functions/recursion, constructor-payload data variants, list iteration -> doIncluding/doCombined proof traversals untranslatable
@@ -30,7 +34,6 @@ Lane uncertainties for the reviewer: Parser acceptance NOT run (L-4; controller 
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids parsers/builds; the controller verifies at the wave gate. Shell 1 is the route-register shape expected to parse (PAS-17(1) parse-gate note; same shell as accepted CU-228). Merkling.scala was read only for header-prose accuracy; it is not the pinned source of this row and its bytes were not hash-verified. No per-lane work order was provided in the ask: base-commit (2c2700dc…) was taken from the campaign coverage baseline rows, and the lane id wave-cu-0229-pascard from PAS-21(2) plus the same-wave sibling CU-228 header — both consistent, but controller should confirm at reconciliation.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 130 ("initialized DIM has no checked lowering for this shape").

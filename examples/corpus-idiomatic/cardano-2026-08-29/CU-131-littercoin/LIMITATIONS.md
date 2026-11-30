@@ -21,15 +21,23 @@ Lane uncertainties for the reviewer: resolved in W3 round 1 - the round-1 uncert
 
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (addAda/mint/burn arms accept on signature alone); located refusal, no artifact ships
+- AddAda honest guard AddAdaLocksThreadTokenAndMintsRewards: single continuing output txOutputs locking the thread token plus ada, donation-rewards rewardsMintVal mint (lcValidator.hl:62-87); no continuing-output/thread-token spelling. [CAP:OUTPUT-SCAN] [CAP:MINT] [CAP:VALUE-SUM]
+- Mint honest guard MintPreservesLockedAdaValue: LCV7 locked-value gate with the minted lcMintVal leg LCV8 (lcValidator.hl:106-107); no locked-value spelling. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:MINT]
+- Burn honest guard BurnPaysMerchantAndPreservesValue: merchant merchOutTxs payment legs (lcValidator.hl:125-151); no merchant-payment spelling. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
+- Battery refs: CU-131.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-131.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - AddAda branch is documented fail-open: bare accept where the source demands the continuing-output gate, locked thread-token+ada value, 2-ada delta floor, and donation-rewards mint (LCV1-3, lcValidator.hl:79-81) — strictly weaker.
-- Continuing-output scan (tx.outputs_locked_by length==1 + inline-datum decode, :62-87/:90-115/:118-156) inexpressible (PAS-15(6)/(8)) — dropped on all three branches.
-- Value equalities at the validator address LCV1/LCV7/LCV20 (:79/:106/:152) dropped — no Value operations (PAS-15(12)) and no arithmetic (PAS-15(11)).
-- Minted-value equalities LCV3/LCV8/LCV16 (:81/:107/:148, with lcBurnVal = Value x lcDatumAmt * (-1) at :125) dropped — no minted-value comparison exists on this surface (PAS-11 DON'T).
-- Datum-delta arithmetic and floors LCV2/LCV6/LCV10/LCV13/LCV14/LCV15 (:80/:105/:109/:145/:146/:147) and the ada/lc ratio get_ratio (:7-9, consumed :126-127) dropped — no arithmetic operators (PAS-15(11)).
-- Burn redeemer payload {pkhBA, tnBA} (:15-18) has no carrier (PAS-15(3); PAS-13 forbids constructor payload binding) — merchant key hash and merchant token name dropped.
-- Merchant legs LCV17/LCV18/LCV19 (:130,149/:150/:151) dropped — no output scan by recipient and no value equality.
-- Constants without a surface carrier dropped: minAda 2,000,000 lovelace (:21-22) and the four 28-byte policy hashes TT_MPH/LC_MPH/REWARDS_MPH/MERCHANT_MPH (:25/:34/:42/:50) with the token-name byte strings — no PolicyId/AssetClass/ByteArray const forms (CU-035 precedent).
+- Continuing-output scan (tx.outputs_locked_by length==1 + inline-datum decode, :62-87/:90-115/:118-156) inexpressible (PAS-15(6)/(8)) — dropped on all three branches. [CAP:OUTPUT-SCAN]
+- Value equalities at the validator address LCV1/LCV7/LCV20 (:79/:106/:152) dropped — no Value operations (PAS-15(12)) and no arithmetic (PAS-15(11)). [CAP:VALUE-SUM] [CAP:ARITH]
+- Minted-value equalities LCV3/LCV8/LCV16 (:81/:107/:148, with lcBurnVal = Value x lcDatumAmt * (-1) at :125) dropped — no minted-value comparison exists on this surface (PAS-11 DON'T). [CAP:MINT] [CAP:VALUE-SUM]
+- Datum-delta arithmetic and floors LCV2/LCV6/LCV10/LCV13/LCV14/LCV15 (:80/:105/:109/:145/:146/:147) and the ada/lc ratio get_ratio (:7-9, consumed :126-127) dropped — no arithmetic operators (PAS-15(11)). [CAP:ARITH]
+- Burn redeemer payload {pkhBA, tnBA} (:15-18) binds on the surface (PAS-15(3)/PAS-13) — merchant key hash and merchant token name stay unconsumed.
+- Merchant legs LCV17/LCV18/LCV19 (:130,149/:150/:151) dropped — no output scan by recipient and no value equality. [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
+- Constants stay outside the evidenced const-form register (CU-035 precedent): minAda 2,000,000 lovelace (:21-22) and the four 28-byte policy hashes TT_MPH/LC_MPH/REWARDS_MPH/MERCHANT_MPH (:25/:34/:42/:50) with the token-name byte strings.
 - Trace labels LCV1-LCV23 dropped (no trace form; a failed require aborts silently).
 - LittercoinDatum record declared but unread in policy — it documents the datum wire ABI (field order adaAmount, lcAmount) only; disclosure, not silence.
 - Off-chain consts LC_DATUM / VAL_*_REDEEMER (:167-174) are deployment initialization scaffolding, not validator policy — not translated.
@@ -37,7 +45,6 @@ Lane uncertainties for the reviewer: resolved in W3 round 1 - the round-1 uncert
 
 Lane uncertainties for the reviewer: Program/type names (Littercoin, LittercoinDatum, LittercoinAction) derived from the unit slug per PAS-14 (CU-210 slug-derived precedent); a reviewer may prefer a different PascalCase derivation. The datum record is kept although no branch dereferences it — chosen to preserve the source datum wire ABI; CU-035 dropped its record only because its source never read the datum, so a reviewer could prefer dropping it here too. AddAda's bare accept sits at the PAS-19(b)-vs-(c) boundary: the source leg is not no-op-ish, so it is recorded as a fail-open deviation, not rung-(c) posture; review sets the posture. Parse gate NOT run — the ask forbids running parsers/compilers; the controller verifies.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 3-arm constr dispatch. Verdict battery pairs-3.json CU-131 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 79 of the .abas. Needs source guard per line-1 comment.

@@ -1,0 +1,41 @@
+{
+ "unit": "CU-133-plutus-cardano-samples",
+ "corpus_row": "CC-133",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-133.head.pascard",
+ "artifact_sha256": "c3b99c8852f1ea2cd8606bd3600f0d7bd0a76372def96c21c76fa45cd9de5428",
+ "oracle": {
+  "repo": "ernius/plutus-cardano-samples",
+  "commit": "3b5476e45725578622889114e1b36d9a6cf56535",
+  "path": "src/MathBounty.hs",
+  "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus header quotes (validateSolution x*x==y MathBounty.hs:60-62; emulator target 4 solution 2 :188-204)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-correct-solution",
+   "expect": "accept",
+   "why": "source accepts: 2*2 == target 4 (MathBounty.hs:60-62; emulator solution 2 :188-204)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 2, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-solution-3",
+   "expect": "reject",
+   "why": "source rejects: 3*3=9 != 4 (MathBounty.hs:60-62); artifact accepts (gap: no arithmetic)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 3, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-solution-0",
+   "expect": "reject",
+   "why": "source rejects: 0*0=0 != 4; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-purpose",
+   "expect": "reject",
+   "why": "source rejects: spending validator never fires at minting; artifact rejects: SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 2, Constr 0 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

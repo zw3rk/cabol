@@ -1,0 +1,35 @@
+{
+ "unit": "CU-001-cardano-foundation-template-anonymous-da",
+ "corpus_row": "CC-0001",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard",
+ "artifact_sha256": "3935d8af5c44b64b6febd328e854beabee52574982da4ad5dff2374f26cea5a3",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak",
+  "note": "reveal (spend) leg: marker UTxO + preimage-knowing extra signatory; header documents fail-open"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-valid-reveal",
+   "expect": "accept",
+   "why": "source accepts: marker token in spent input, extra signatory present (preimage knowledge modelled by signer presence)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d, I 1)]), (B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-no-marker",
+   "expect": "reject",
+   "why": "source rejects: spent input carries no marker token",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-no-signer",
+   "expect": "reject",
+   "why": "source rejects: no extra signatory with preimage knowledge",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d, I 1)]), (B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open"
+}

@@ -21,7 +21,7 @@
    swap-of-ada-for-ada.yaml:3-31, :91-185) are wallet and harness
    effects with no on-chain form (PAS-15(14)); the on-chain policy
    the row contains is the Marlowe swap contract inlined in the
-   Initialize source block (swap-of-ada-for-ada.yaml:36-89) - a
+   Initialize source block (swap-of-ada-for-ada.yaml:31-89) - a
    spending state machine - and that contract is what this
    single-program artifact renders: the Ada provider deposits 30 ADA
    into their own role account (the source's folded
@@ -50,26 +50,26 @@
    outside the row-pinned hash): marlowe
    src/Language/Marlowe/Core/V1/Semantics.hs:684-685 - a Deposit case
    matches only an IDeposit with an EQUAL amount and equal
-   account/party/token (exact, not at-least); Semantics.hs:623 - a
-   When arm is appliable only while the interval end is strictly
-   before its timeout (an upper-bound requirement spanning the whole
-   validity range), :627 - the timeout continuation takes over once
+   account/party/token (exact, not at-least). A fence-gated arm is
+   appliable under the fence view (Semantics.hs:623); :627 - the timeout
+   continuation takes over once
    timeout <= interval start, and a straddling interval is an
    AmbiguousTimeIntervalReductionError; Semantics.hs:607-612 - a pay
    leg transfers exactly min(balance, amountToPay)
-   (ReducePartialPay); src/Language/Marlowe/Analysis/Safety/
-   Transaction.hs:147-156 - a role-party payment settles at the
-   payout address carrying the (rolesCurrency, role) datum, and
-   :167-171 - a role-party input carries one (rolesCurrency, role)
-   token among the tx inputs.
+   (ReducePartialPay), with the role-party payout settling at the
+   payout address carrying the (rolesCurrency, role) datum via
+   makePayment (Safety/Transaction.hs:147-153), and a role-party
+   input carrying one (rolesCurrency, role) token among the tx
+   inputs per findRole (Safety/Transaction.hs:167-171).
 
    Time legs: the contract's only time content is the two upper-bound
    arm fences - the outer deposit window 1929587625000 (:88-89) and
    the inner swap window 1961123625000 (:86-87), each with
    timeout_continuation close - and both are dropped as capability
    gaps, never silenced: a When arm is appliable only while the
-   interval end is strictly before its timeout (Semantics.hs:623),
-   and only effective-lower-bound views are evidenced on this surface
+   interval end is strictly before its timeout. The fence view is
+   uncarried (Semantics.hs:623).
+   Only effective-lower-bound views are evidenced on this surface
    (StartsAfter / StartsAtOrAfter, PAS-16), so spelling either would
    INVERT the fence direction; every arm is fail-open in time (the
    CU-138 Redeem precedent) and the timeout_continuation close
@@ -80,16 +80,15 @@
    no zero-consumption fields).
 
    Roles: the two role tokens (currency RoleTokenCurrency, minted and
-   distributed by the driver at :21-27; role names "Ada provider",
-   "Other provider") relocate to datum PaymentKeyHash fields
+   distributed by the driver at :21-27; role names "Ada provider", "Other
+   provider" of RoleTokenCurrency) relocate to datum PaymentKeyHash fields
    adaProvider/otherProvider (PAS-21(3)): authorization changes from
-   role-token presentation (Transaction.hs:167-171) to the tx
-   signature of the datum-named party - a disclosed trust-model
-   change, incommensurable (neither subsumes the other); no key
-   literals are invented (the source fixes no keys; the wallets are
-   created at test time, :5-19). The ADA token identity
-   (currency_symbol "" / token_name "", :43-45, :56-58) has no
-   token-identity form on this surface and stays implicit.
+   role-token presentation (swap-of-ada-for-ada.yaml:21-27) to the tx
+   signature of the datum-named party - a disclosed trust-model change,
+   incommensurable (neither subsumes the other); no key literals are invented
+   (the source fixes no keys; the wallets are created at test time, :5-19).
+   The ADA token identity (currency_symbol "" / token_name "", :43-45, :56-58)
+   has no token-identity form on this surface and stays implicit.
 
    Amounts: the deposit/pay amounts are contract literals, not
    parameters, and stay typed consts - adaAmount = 30000000
@@ -112,7 +111,7 @@
    source arm pays, the payout as Context.Tx.ValuePaidToAtLeast
    (PAS-12, AtLeast kept, never tightened to equality):
    AdaProviderDeposit SignedBy(adaProvider) - a pure deposit arm: the
-   source matches an EQUAL 30000000 deposit into the depositor's own
+   source applyAction matches an EQUAL 30000000 IDeposit into the depositor's own
    role account (:37-47, Semantics.hs:684-685), and this surface has
    no value-received-by-script accessor (PAS-12 bars output scans),
    so the arm is fail-open on amount (the CU-170 Deposit precedent).
@@ -123,10 +122,13 @@
    ValuePaidToAtLeast(adaProvider, otherAmount) (the pay from Other
    provider's role account to Ada provider, :74-84) - a disclosed
    payout-timing deviation: the source realizes role payouts at the
-   payout validator (Transaction.hs:147-156) and the driver's later
+   payout validator and
+   the driver's later
    Withdraw operations (:165-185), for which this single-program
    surface has no second program (PAS-01) and no script-address
-   accessor (the CU-170 payout precedent). The at-least direction is
+   accessor (the CU-170 payout precedent). The payout hash is the
+   payoutHash hashScript payoutValidator
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221). The at-least direction is
    kept even though the source transfers are exact and balance-capped
    (min(balance, amountToPay), Semantics.hs:607-612) - a recorded
    widening, never a silent tighten.
@@ -167,6 +169,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-6.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on arm sequencing, amounts and time at default and -O1 (the swap fires without either deposit locked). The guard cannot be
+    restored on the locked surface (no state threading (PAS-15(3)), no value-received-by-script accessor (PAS-12)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (30M Ada provider into_account deposit case + deposit order, swap-of-ada-for-ada.yaml:35-60), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-172.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-172.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program MarloweExampleAtomicSwap;
 uses PlutusV3;
@@ -190,6 +201,7 @@ begin
     Spend.Datum as AtomicSwapDatum;
   case ctx.Redeemer of
     constr 0:
+      require(AdaDepositLocksThirtyMillionToScript(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.adaProvider));
       accept;
     constr 1:

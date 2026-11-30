@@ -1,0 +1,36 @@
+battery: /tmp/CU-172.prefail.json
+unit: CU-172-marlowe-example-atomic-swap  corpus-row: CC-0172
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml", "note": "spend 2-arm atomic swap (30M ADA deposit, 25M other deposit, timeouts 1929587625000/1961123625000)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleAtomicSwap
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-172.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x61 (post-opt x34, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-swap-without-deposits               expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source swap pays need both deposits locked first (swap-of-ada-for-ada.yaml:35-84); artifact arm 1 accepts with no deposit state
+  default exit=0 tail: ({cpu: 30467429 | mem: 126450})
+  o1 exit=0 tail: ({cpu: 92832506 | mem: 373194})
+row accept-deposit-wrong-amount                expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source demands exactly 30000000 into the account (yaml:40); artifact arm 0 accepts on the provider signature alone
+  default exit=0 tail: ({cpu: 7671290 | mem: 36463})
+  o1 exit=0 tail: ({cpu: 39212310 | mem: 156814})
+row reject-deposit-unsigned                    expect=reject default=reject o1=reject OK
+  why: both reject an unsigned deposit (source: provider role-token presentation; artifact: provider sig)
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-swap-without-deposits mismatch (default=accept o1=accept)
+  - row accept-deposit-wrong-amount mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

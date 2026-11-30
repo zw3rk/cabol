@@ -1,0 +1,18 @@
+{
+ "unit": "CU-235-imperator-proof-of-concept-contracts",
+ "corpus_row": "CC-0235",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.pascard",
+ "oracle": {
+  "repo": "OpShin/imperator",
+  "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2",
+  "path": "examples/validator/validator.pluto",
+  "fetched_blob_sha256": "177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073",
+  "note": "fetched at pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md); first arg is bare pkh Data, ==d signatory walk"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DatumIsBareKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "disclosure": "unit header + LIMITATIONS.md pascard section",
+ "reason": "wire-shape-wrong retired artifact (rejects every source-shaped datum, accepts datums the source rejects); located refusal, no artifact ships"
+}

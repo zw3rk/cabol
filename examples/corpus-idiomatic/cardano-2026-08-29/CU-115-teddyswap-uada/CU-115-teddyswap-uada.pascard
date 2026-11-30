@@ -61,16 +61,17 @@
    leg's withdrawal invocation (:155, check_withdrawal_invoked :70-80:
    own staking credential in the tx withdrawals map) has no withdrawal
    or credential accessor on this surface (PAS-15(10)); the unique-NFT
-   check (:159-162, token_present_in_output, util.py:170-180) needs
+   check (:159-162, token_present_in_output, plus input indexing via
+   only_one_input_from_address, util.py:170-179) needs
    input indexing by the redeemer's integer operand (:159), value
    dictionary lookups (PAS-15(12)), and a PolicyId/TokenName datum
    (PAS-15(10): evidenced field types are PaymentKeyHash and Integer
    only) - and this surface carries redeemer operands only through
    predicate checks (PAS-13). The dropped rewarding core would add:
    the lovelace locked/unlocked sums (:37-67), the
-   mint-exactly-the-diff check on b"uADA" under the own script hash
-   (:169-181, check_mint_exactly_n_with_name util.py:106-116), the
-   parameter_auth_nft reference-input check (:184-189), the
+   mint-exactly-the-diff check (:169-181) on b"uADA" under the own script
+   hash. The check uses check_mint_exactly_n_with_name (util.py:137).
+   The parameter_auth_nft reference-input check (:184-189), the
    resolve_datum_unsafe UAdaFeeParams read (:190-193), and the
    min/percent fee arithmetic with Fraction ceiling (:83-96), the
    1_000_000 lovelace threshold (:110) and the treasury payout checks
@@ -106,6 +107,7 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the Withdraw arm is value-proven fail-open on source-shaped scenarios (r27 battery CU-115.prefail: spends with no withdrawal invocation and no unique NFT in the named input are accepted here while the source rejects them - the withdrawal-map and value lookups the source demands (uada.py:155, :159-162) cannot be spelled on the locked surface; the ContractInteraction and Nothing UAdaRedeemer union (uada.py:34). Bare-accept at spending where the source asserts False (uada.py:214-215)). The honest guards above spell those source checks, but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-115.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-115.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program TeddySwapUada;
 uses PlutusV3;
@@ -120,10 +122,13 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(WithdrawalInvokedForOwnStakingCredential(ctx.TxInfo));
       accept;
     constr 1:
+      require(NoContractInteractionPathAtSpendingPurpose(ctx.TxInfo));
       accept;
     constr 2:
+      require(NoNothingDatumPathAtSpendingPurpose(ctx.TxInfo));
       accept;
   end;
 end.

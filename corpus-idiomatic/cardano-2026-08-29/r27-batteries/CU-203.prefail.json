@@ -1,0 +1,41 @@
+{
+ "unit": "CU-203-nft-multisig",
+ "corpus_row": "CC-0203",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.pascard",
+ "artifact_sha256": "8ab6117c87989cbcc3a47fcb0d2b5d0b1f0c9a487e779c59c582d5ed69a0d5d1",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "nft-multisig/pages/index.tsx",
+  "note": "sha256 verified a5df812a vs SOURCE.md; NFT1..NFT5 policy index.tsx:185-195"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-single-unit-instantiated",
+   "expect": "accept",
+   "why": "source accepts under instantiation (policy,q/name,token): exactly one unit of the instantiated asset class, pinned input, 3-of-3 sigs (NFT1..NFT5 index.tsx:190-195); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #746f6b656e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000, B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #71717171717171717171717171717171717171717171717171717171]]))"
+  },
+  {
+   "name": "reject-wrong-token-name",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (NFT1: minted != AssetClass(mph,name),1); artifact MintsExactlyOne does not pin the name and accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #6576696c, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000, B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #71717171717171717171717171717171717171717171717171717171]]))"
+  },
+  {
+   "name": "reject-wrong-policy",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (NFT1: minted under another policy); artifact accepts (policy identity inexpressible, PAS-15(12))",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #72727272727272727272727272727272727272727272727272727272, Map [(B #746f6b656e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000, B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #72727272727272727272727272727272727272727272727272727272]]))"
+  },
+  {
+   "name": "reject-missing-admin-sig",
+   "expect": "reject",
+   "why": "source rejects: admin signature required (NFT5 index.tsx:194); artifact rejects: SignedBy(admin) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #746f6b656e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #71717171717171717171717171717171717171717171717171717171]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

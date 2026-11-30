@@ -1,0 +1,17 @@
+{
+ "unit": "CU-111-opshin-example-simple-script",
+ "corpus_row": "CC-0111",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/simple_script.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; validate_script :54-108, validator with script param :113-116"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown script parameter type 'SimpleScript'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed static tree instance (rejects every source-accepted instantiation); script-tree parameter inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-111.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

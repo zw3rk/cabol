@@ -42,6 +42,8 @@
 - diagnostic: name: CardanoFoundationTemplateCrowdfundScal | params: [ctx] | body: [case]
 - compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc truth-table battery (test_ep_int_datum test_cu012_exemplar, enrolled rewrite vs partial older twin on goal-satisfied fixtures + locked goal-short row, default and -O1) all agree
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-012.prefail value-proves the r22 fail-open (3 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (141:15), no artifact. R27 battery CU-012.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## r2 item-4 provenance
 
 - 2026-11-14 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, Withdraw StartsAfter + totalSum >= goal + SignedBy, Reclaim deadline fence, Create/Donate accept) with the source verdicts preserved (Withdraw follows all three conjuncts; unmatched/non-Constr redeemers reject on both routes; Create/Donate/Reclaim rows agree with the partial older twin on every fixture). LIMITATIONS.md pascard section extended with the r2 provenance note; the remaining gaps (dropped legs, deviation rows, E010 pin on the older route) persist. Mechanical bullets above re-baselined from the route result.

@@ -1,0 +1,53 @@
+{
+ "unit": "CU-115-teddyswap-uada",
+ "corpus_row": "CC-0115",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-115.head.pascard",
+ "artifact_sha256": "bfb4b878a444a9ca32d7fc01aaed43cbde4443fdefe92a359a89e70381d46079",
+ "oracle": {
+  "repo": "teddy-swap/uada-contracts",
+  "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8",
+  "path": "uada/onchain/uada.py",
+  "note": "spend WithdrawUAdaStakingPosition(withdrawal invoked :155 + unique NFT in named input :159-162)/else assert False (:214-215); minting arm withdrawal-only (:138-145)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-withdraw-no-invocation",
+   "expect": "reject",
+   "why": "PROBE fail-open: Withdraw arm with no withdrawal in map and no NFT; source rejects (check_withdrawal_invoked uada.py:155, unique NFT uada.py:159-162); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-withdraw-unsigned-no-nft",
+   "expect": "reject",
+   "why": "PROBE fail-open: Withdraw arm signed by nobody relevant, withdrawal map empty; source rejects (uada.py:151-162); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-contract-interaction-at-spending",
+   "expect": "reject",
+   "why": "PROBE fail-open: ContractInteraction redeemer at spending; source rejects (assert False uada.py:214-215); artifact bare-accepts arm 1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-nothing-redeemer-at-spending",
+   "expect": "reject",
+   "why": "PROBE fail-open: Nothing redeemer (index 6 wire, artifact Constr 2) at spending; source rejects (uada.py:214-215); artifact bare-accepts arm 2",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: Union redeemer Nothing UAdaRedeemer (uada.py:34). assert False invalid purpose datum redeemer combination (uada.py:214-215); artifact rejects: no arm matches Constr 5",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: minting arm needs withdrawal invoked (uada.py:138-145), map empty; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

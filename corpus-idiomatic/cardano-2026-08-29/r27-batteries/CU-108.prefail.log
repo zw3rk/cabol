@@ -1,0 +1,37 @@
+battery: /tmp/CU-108.prefail.json
+unit: CU-108-opshin-example-nft-minting-policy  corpus-row: CC-0108
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/nft_minting_policy.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; derive_nft_name :5-7, name plus spent checks :17-29"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleNftMintingPolicy
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-108.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x19 (post-opt x18, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 3 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row mint-correct                               expect=accept default=accept o1=accept OK
+  why: source ACCEPTS name ref.id++idx with amount 1 and the ref spent (:17-29); artifact accepts
+row mint-wrongname                             expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS wrong-name mint (:24-26); artifact ACCEPTS the singleton guard -- fail-open
+  default exit=0 tail: ({cpu: 7419049 | mem: 30335})
+  o1 exit=0 tail: ({cpu: 26549034 | mem: 104262})
+row mint-unspent                               expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS mint whose ref is not spent (:28-29); artifact ACCEPTS -- fail-open
+  default exit=0 tail: ({cpu: 7419049 | mem: 30335})
+  o1 exit=0 tail: ({cpu: 26549034 | mem: 104262})
+row mint-two                                   expect=reject default=reject o1=reject OK
+  why: source REJECTS two-name mint (len != 1 :19); artifact rejects (MintsExactlyOne)
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row mint-wrongname mismatch (default=accept o1=accept)
+  - row mint-unspent mismatch (default=accept o1=accept)

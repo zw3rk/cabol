@@ -1,0 +1,39 @@
+battery: /tmp/CU-044.prefail.json
+unit: CU-044-minswap-dex-v2  corpus-row: CC-0044
+oracle: {"repo": "minswap/minswap-dex-v2", "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6", "path": "validators/pool_validator.ak", "note": "fetched at pinned commit 2026-11-24; Batching withdrawals probe (:34-38), UpdatePoolParameters authorizer conjunction (:39-93), WithdrawFeeSharing (:94-136)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MinswapDexV2
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-044.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x28, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-authorized-batching                 expect=accept default=accept o1=accept OK
+  why: source accepts: Batching with the pool-batching withdrawal present (pool_validator.ak:34-38; withdrawal membership is outside the signatories/validity/datum/redeemer projection, assumed well-formed); artifact accepts (bare arm)
+row reject-batching-no-withdrawal              expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: withdrawals dict lacks the pool-batching credential key (pool_validator.ak:34-38)
+  default exit=0 tail: ({cpu: 4847970 | mem: 23519})
+  o1 exit=0 tail: ({cpu: 29310329 | mem: 114805})
+row reject-update-no-authorizer                expect=reject default=reject o1=reject OK
+  why: source rejects: unlicensed UpdatePoolFee update fails authorize_pool_license (pool_validator.ak:63-77)
+row reject-fee-sharing-no-auth                 expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: unauthorized WithdrawFeeSharing fails the fee_sharing_taker leg (pool_validator.ak:94-136)
+  default exit=0 tail: ({cpu: 5144636 | mem: 24721})
+  o1 exit=0 tail: ({cpu: 30079093 | mem: 118009})
+row reject-bad-redeemer-tag                    expect=reject default=reject o1=reject OK
+  why: source rejects: no PoolRedeemer arm matches tag 5
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-batching-no-withdrawal mismatch (default=accept o1=accept)
+  - row reject-fee-sharing-no-auth mismatch (default=accept o1=accept)

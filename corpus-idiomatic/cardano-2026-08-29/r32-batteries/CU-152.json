@@ -1,0 +1,99 @@
+{
+ "unit": "CU-152-plutus-apps-use-case-token-account",
+ "corpus_row": "CC-0152",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs",
+  "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)",
+  "fetched_blob_sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-152.params.json",
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "acc-token-in-second-input",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source: valueSpent includes the account token (TokenAccount.hs:129) // artifact: accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6163636f756e74, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-token-in-own-input",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source: own input holds the token; valueSpent geq (:129) // artifact: accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6163636f756e74, I 1)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-token-qty-3",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source: geq: 3 >= 1 (:129) // artifact: accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6163636f756e74, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-no-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source: valueSpent lacks the token (:129) // artifact: rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrong-token-name",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source: other name under the currency does not satisfy geq (:125,129) // artifact: rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6f74686572, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-wrong-currency",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source: same name, other policy (:125,129) // artifact: rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #78787878787878787878787878787878787878787878787878787878, Map [(B #6163636f756e74, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-token-only-minted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source: valueSpent counts inputs only, a mint of the token does not count (:129) // artifact: rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #6163636f756e74, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-nonunit-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source: datum DatumType TokenAccount (TokenAccount.hs:77-78), V2 typed wrapper :136 // artifact: rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 []], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6163636f756e74, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-mint-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source: spending typed validator only (:131-136) // artifact: rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6163636f756e74, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))"
+  },
+  {
+   "name": "DISCLOSED-nonunit-redeemer",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source: source V2 () redeemer decode rejects I 3 (:77); probe leaves redeemer unread // artifact: accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6163636f756e74, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 3, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "PARTIAL: SpendsAssetAtLeast exact; token name is a per-instance literal (no Data param slot); redeemer unread.",
+ "reason": "value gate exact on original-shaped rows; token literal per instance"
+}

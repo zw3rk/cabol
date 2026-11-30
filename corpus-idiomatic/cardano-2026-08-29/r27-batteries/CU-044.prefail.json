@@ -1,0 +1,47 @@
+{
+ "unit": "CU-044-minswap-dex-v2",
+ "corpus_row": "CC-0044",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.pascard",
+ "artifact_sha256": "281e5e23a3b08ff0795796b0f79f53b9640aee3ea49173df344cb9aa2426f6dc",
+ "oracle": {
+  "repo": "minswap/minswap-dex-v2",
+  "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6",
+  "path": "validators/pool_validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; Batching withdrawals probe (:34-38), UpdatePoolParameters authorizer conjunction (:39-93), WithdrawFeeSharing (:94-136)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-authorized-batching",
+   "expect": "accept",
+   "why": "source accepts: Batching with the pool-batching withdrawal present (pool_validator.ak:34-38; withdrawal membership is outside the signatories/validity/datum/redeemer projection, assumed well-formed); artifact accepts (bare arm)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-batching-no-withdrawal",
+   "expect": "reject",
+   "why": "source rejects: withdrawals dict lacks the pool-batching credential key (pool_validator.ak:34-38)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-update-no-authorizer",
+   "expect": "reject",
+   "why": "source rejects: unlicensed UpdatePoolFee update fails authorize_pool_license (pool_validator.ak:63-77)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [Constr 0 []], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-fee-sharing-no-auth",
+   "expect": "reject",
+   "why": "source rejects: unauthorized WithdrawFeeSharing against the authorize_pool_license fee_sharing_taker leg (pool_validator.ak:94-136)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-bad-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: no PoolRedeemer arm matches tag 5",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (bare-accept arms admit source-rejected pool transitions)"
+}

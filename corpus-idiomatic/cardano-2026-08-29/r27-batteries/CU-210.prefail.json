@@ -1,0 +1,41 @@
+{
+ "unit": "CU-210-helios-escrow",
+ "corpus_row": "CC-0210",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.pascard",
+ "artifact_sha256": "92d8e7951ed8ef3533f5f17e77023cff4392fd8e7646f5e6463d689d8c5aa6a7",
+ "oracle": {
+  "repo": "PiotrNap/escrow-smart-contract",
+  "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7",
+  "path": "src/Escrow/helios/EscrowContract.hl",
+  "note": "sha256 verified 446be0e8 vs SOURCE.md; cancel traces 1-6, complete 7-10, recycle 11-12 (EscrowContract.hl:83-135)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-complete-valid",
+   "expect": "accept",
+   "why": "source accepts: beneficiary-signed collect with now=4000 > releaseDate=3000 on the signer+date subset (traces 7,8 EscrowContract.hl:118-120); artifact arm1 accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #74747474747474747474747474747474747474747474747474747474, I 3000, I 5, I 1000, I 2000, I 0]]]]))"
+  },
+  {
+   "name": "reject-cancel-past-window",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects cancel at now=5000 past cancelWindowEnd=2000 (trace 1 cancelWindowEnd > now, EscrowContract.hl:84-88); artifact arm0 (both sigs + StartsAtOrAfter(windowStart)) accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #74747474747474747474747474747474747474747474747474747474, B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #74747474747474747474747474747474747474747474747474747474, I 3000, I 5, I 1000, I 2000, I 0]]]]))"
+  },
+  {
+   "name": "reject-recycle-young",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects treasury recycle of a fresh UTxO (trace 12: now > createdAt + oneYearTime, EscrowContract.hl:131-134); artifact arm2 (treasury sig only) accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #74747474747474747474747474747474747474747474747474747474, I 3000, I 5, I 1000, I 2000, I 0]]]]))"
+  },
+  {
+   "name": "reject-complete-nosig",
+   "expect": "reject",
+   "why": "source rejects: complete without beneficiary signature (trace 7 EscrowContract.hl:118); artifact rejects: SignedBy(beneficiary) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 4000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #74747474747474747474747474747474747474747474747474747474, I 3000, I 5, I 1000, I 2000, I 0]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

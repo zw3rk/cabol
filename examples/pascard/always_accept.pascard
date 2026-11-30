@@ -1,0 +1,2 @@
+# always_accept.pascard — R1 always-accept script (no purpose declared).
+program AlwaysAccept; plutus v3; begin accept end.

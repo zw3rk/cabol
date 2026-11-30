@@ -1,0 +1,41 @@
+{
+ "unit": "CU-047-jpg-store-contracts-v3",
+ "corpus_row": "CC-0047",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.pascard",
+ "artifact_sha256": "9fb1e3abbe07b02780c431bf10eb5e75809cf36d7768ada870ff62412c315f99",
+ "oracle": {
+  "repo": "jpg-store/contracts-v3",
+  "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e",
+  "path": "validators/ask.ak",
+  "note": "fetched at pinned commit 2026-11-24; Buy payout-verification policy (check_payouts/check_marketplace_payout), WithdrawOrUpdate owner leg (list.has extra_signatories owner)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-buy-no-payouts",
+   "expect": "reject",
+   "why": "source REJECTS: Buy{payout_outputs_offset} cannot decode bare Constr 0 redeemer and no payout outputs exist (ask.ak Buy arm); artifact accepts (bare constr-0 arm)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))"
+  },
+  {
+   "name": "match-cancel-owner",
+   "expect": "accept",
+   "why": "source ACCEPTS: owner-signed WithdrawOrUpdate (ask.ak: list.has extra_signatories owner); artifact accepts (SignedBy owner)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))"
+  },
+  {
+   "name": "match-cancel-nosig",
+   "expect": "reject",
+   "why": "source REJECTS: unsigned WithdrawOrUpdate (ask.ak owner leg); artifact rejects (SignedBy owner fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))"
+  },
+  {
+   "name": "match-buy-bad-tag",
+   "expect": "reject",
+   "why": "source REJECTS: no redeemer arm matches tag 5 (ask.ak when-is); artifact case has no arm 5",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (bare Buy arm accepts source-rejected purchases)"
+}

@@ -45,7 +45,8 @@
    stronger on that leg because the fee subtraction is uncomputable here (no
    arithmetic, PAS-15(11)); Cancel keeps the owner-signature leg as
    SignedBy(Datum.owner), matching the source's VerificationKeyCredential arm
-   (list.has extra_signatories, utils.ak:46). Sell keeps no policy leg and
+   (list.has checks keyhash over extra_signatories, utils.ak:46). Sell keeps
+   no policy leg and
    accepts - every Sell condition sits below the surface (the own-input value
    read, the royalty fee trail, the protocol-output scan, the buyer value
    checks), so it is recorded fail-open exactly like CU-047's Buy - adding
@@ -59,9 +60,9 @@
    validator parameter over an output scan, PAS-15(6)/(8)). The
    payment-datum tagging is dropped on every paid leg: the source pays only
    outputs that carry the inline PaymentDatum { output_reference of the
-   spent input } and are the unique such output for the address
-   (nebula.ak:16-18, utils.ak:91-107); ValuePaidToAtLeast checks address and
-   amount only.
+   spent input } and are the unique such output for the address. The own
+   input payment_datum output_reference (nebula.ak:16-18, utils.ak:91-107);
+   ValuePaidToAtLeast checks address and amount only.
 
    Datum ABI: the two-variant TradeDatum flattens to one record (variant
    payloads are PAS-15(3)); it keeps owner (field 0 in both source variants)
@@ -90,7 +91,7 @@
    artifact's re-spelled ABI: Sell strictly weaker (accepts unconditionally);
    Buy neither weaker nor stronger (strictly stronger on the seller amount,
    strictly weaker on every dropped conjunct); Cancel matches the source's
-   key-credential arm, and is strictly stronger over the source's full owner
+   key-credential arm (signed_with_input), and is strictly stronger over the source's full owner
    domain, which additionally admits script owners through the
    same-script-input mechanism (utils.ak:51-66) that a key-hash-typed owner
    field cannot represent. The source states no validity-interval or mint
@@ -103,6 +104,12 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): Sell accepts unconditionally and Buy drops the fee-trail/private-listing/protocol conjuncts (fail-open on guarded paths). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(NebulaTradeSettlementComplete) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'NebulaTradeSettlementComplete' (measured line:col recorded
+   in CU-048.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-048.json (refusal) + CU-048.prefail.json (conversion evidence).
 *)
 program Nebula;
 uses PlutusV3;
@@ -126,9 +133,11 @@ begin
     Spend.Datum as TradeDatum;
   case ctx.Redeemer of
     constr 0:
+      require(NebulaTradeSettlementComplete(ctx.TxInfo));
       accept;
     constr 1:
       require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.requested_lovelace));
+      require(NebulaTradeSettlementComplete(ctx.TxInfo));
       accept;
     constr 2:
       require(SignedBy(ctx.TxInfo, D.owner));

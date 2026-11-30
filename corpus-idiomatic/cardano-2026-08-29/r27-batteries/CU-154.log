@@ -1,0 +1,35 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-154.json
+unit: CU-154-plutus-apps-use-case-vesting  corpus-row: CC-0154
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs", "note": "fetched at pinned commit 2026-11-24; validate = valueLockedBy >= remainingExpected && owner-signed (Vesting.hs:130-150); tranche release via Interval.from containment (108-129)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseVesting
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x30, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-owner-post-deadline                 expect=accept default=accept o1=accept OK
+  why: source accepts: both tranches available, remainingExpected 0, owner signed (Vesting.hs:130-150); artifact accepts
+row accept-owner-among-others-late             expect=accept default=accept o1=accept OK
+  why: source accepts: owner among signatories, nothing unreleased; artifact accepts
+row reject-owner-early-narrowing               expect=reject default=reject o1=reject OK
+  why: DISCLOSED NARROWING: source ACCEPTS this early full-cover spend (lock 300 >= unreleased 300, owner signed); the stated subset fence excludes it (CU-022 precedent); artifact rejects
+row reject-unsigned-late                       expect=reject default=reject o1=reject OK
+  why: source rejects: owner signature missing (:145); artifact rejects
+row reject-malformed-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: UTxO without datum fails the typed () decode; artifact rejects (record decode)
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source validate is spending-only; artifact cast fails
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED PARTIAL

@@ -1,0 +1,36 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-134.prefail.json
+unit: CU-134-plutus-scaffold  corpus-row: CC-134
+oracle: {"repo": "mlabs-haskell/the-plutus-scaffold", "commit": "26ff37dca7a529f3370b7a109f6bde8975d2ee7e", "path": "onchain/src/Plutarch/ExampleContracts.hs", "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus header quotes (ref-consumption :27-29; quantity==1 :30-31; mkSimpleMP/mkPasswordValidator dropped :34-85)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusScaffold
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-134.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x19 (post-opt x18, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 3 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-valid-oneshot                       expect=accept default=accept o1=accept OK
+  why: source accepts: ref consumed and pvalueOf(mint, ownSym, tn)==1 (ExampleContracts.hs:27-31)
+row reject-ref-unconsumed                      expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: UTxO-not-consumed guard pguardC fails though quantity==1 (ExampleContracts.hs:27-29); artifact accepts (ref leg missing)
+  default exit=0 tail: ({cpu: 7419049 | mem: 30335})
+  o1 exit=0 tail: ({cpu: 26549034 | mem: 104262})
+row reject-wrong-quantity                      expect=reject default=reject o1=reject OK
+  why: source rejects: quantity 2 != 1 (ExampleContracts.hs:30-31); artifact rejects: MintsExactlyOne fails
+row reject-empty-mint                          expect=reject default=reject o1=reject OK
+  why: source rejects: pvalueOf missing != 1; artifact rejects: MintsExactlyOne fails
+row reject-wrong-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: minting policy never fires at spending; artifact rejects: MintingScript cast fails
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-ref-unconsumed mismatch (default=accept o1=accept)

@@ -36,8 +36,10 @@
    LenderDeposit = Constr 0 and BorrowerRepay = Constr 1, preserving
    the when-tree arm order (PAS-18); the contract declares no other
    input constructor (no IChoice/INotify arms exist to protect). The
-   driver's empty-input close is Marlowe's no-input reduction once the
-   fence has passed (Semantics.hs:620-630), not an input constructor,
+   driver's empty-input close is Marlowe's no-input reduction when the
+   timeout is past (timeout <= startTime reduces, endTime < timeout
+   stays NotReduced, a straddling interval errors, Semantics.hs:620-630),
+   not an input constructor,
    and has no surface form here - the fence is unenforceable (recorded
    below), so the artifact has no arm matching that path.
 
@@ -56,16 +58,20 @@
    outside the row-pinned hash): marlowe
    src/Language/Marlowe/Core/V1/Semantics.hs:684-697 - a Deposit case
    matches only an IDeposit with an EQUAL amount (exact, not
-   at-least); Semantics.hs:620-630 - a When arm is appliable only
-   while the interval end is strictly before the timeout, and the
-   timeout continuation takes over once timeout <= interval start;
+   at-least); a When arm is appliable only while the interval endTime
+   is strictly before timeout (Semantics.hs:620-630), and the timeout
+   continuation takes over once timeout <= interval start;
    Semantics.hs:600-612 - the pay leg transfers exactly the stated
    amount capped by the account balance (paidAmount = min balance
    amountToPay, ReducePartialPay);
    src/Language/Marlowe/Analysis/Safety/Transaction.hs:167-175 - a
    role-party input carries one token (rolesCurrency, roleName) among
-   the tx inputs, and Transaction.hs:147-156 settles role payments at
-   a payout address carrying the (rolesCurrency, role) datum.
+   the tx inputs. Role payments settle at the payout address. The
+   payoutHash hashScript payoutValidator and openRolesValidator hash
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222). The
+   roles fmap over findRole inputs with rolesCurrency singleton
+   (src/Language/Marlowe/Analysis/Safety/Transaction.hs:171); the payout
+   carries the (rolesCurrency, role) datum.
 
    Mapping. The pay legs become Context.Tx.ValuePaidToAtLeast on the
    counterparty (the CU-139/CU-017 idiom); the at-least direction is
@@ -86,10 +92,10 @@
    relative - timeout relative: 240 at both fences (inner yaml:82-84,
    outer yaml:85-87, the same 240 s for both arms) - and a relative
    fence has no source-fixed deadline at all: the marlowe-cli driver
-   resolves it against the wall clock at creation time
-   (marlowe-cli/src/Language/Marlowe/CLI/Types.hs:672-679,
-   someTimeoutToMilliseconds (RelativeTimeout seconds) = addUTCTime
-   seconds <$> getCurrentTime), and this surface has neither a clock
+   resolves RelativeTimeout via someTimeoutToMilliseconds against the
+   wall clock at creation time
+   (marlowe-cli/src/Language/Marlowe/CLI/Types.hs:672-679), and this
+   surface has neither a clock
    nor arithmetic to express or re-derive a relative fence (PAS-10,
    PAS-15(11)). No deadline value exists in the source to carry, so -
    unlike sibling CU-169, which carried its absolute fence deadlines
@@ -105,13 +111,13 @@
    bookkeeping, role-payout outputs, merkleization - is the Marlowe
    compiler's machinery, not translated; this datum record is a
    campaign stand-in ABI, not the Marlowe datum (deadline fields
-   would have been Integer in any case - no PosixTime, PAS-15(10)).
+   are Integer in any case (times are Integers on this surface, PAS-15(10)).
 
    Net acceptance relation vs the source (PAS-19): neither weaker nor
    stronger. On each arm the artifact is strictly weaker in time (the
    source applies the deposit/repay legs only with the interval end
    strictly before the fence and takes the close continuation at or
-   after it; the artifact accepts at any time - here that dropped
+   after it; the retired form accepted at any time (retired form) - here that dropped
    fence is the row's tested behavior), incommensurable on
    authorization (a party key signature is required where the source
    demands role-token presentation: a token-bearing tx without the
@@ -125,7 +131,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): amounts are pinned only by the spent datum and the relative-240 fence is unenforceable; Value-proven by r27
+    battery CU-183.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-183.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-183.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program MarloweExampleZeroCouponBondVariant;
 uses PlutusV3;
 plutus v3;
@@ -151,10 +169,12 @@ begin
     Spend.Datum as ZeroCouponBondDatum;
   case ctx.Redeemer of
     constr 0:
+      require(LenderDepositsFiftyAdaLoanExactly(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.lender));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.borrower, D.loanAmount));
       accept;
     constr 1:
+      require(BorrowerRepaysFiftyThreeAdaExactly(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.borrower));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.lender, D.repaymentDue));
       accept;

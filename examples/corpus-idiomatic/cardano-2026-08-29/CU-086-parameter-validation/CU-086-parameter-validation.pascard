@@ -23,12 +23,13 @@
     parameters (PAS-15(7), PAS-04), and its generic
     ParameterizedRedeemer/Parameter records are not declarable (PAS-04) with
     field types that would be fabricated. The expressible subset is therefore
-    the spending program shell alone; its bare accept fails OPEN where the
-    source wrapper accepts only transactions whose redeemer-carried resolved
-    parameter serialises and blake2b_224-hashes to the wrapper's baked-in
-    parameter hash and whose validator_function passes - the artifact is
-    strictly weaker (accepts a strict superset), a recorded deviation, not a
-    silence. The source has no concrete signers, deadlines, datum, or hash
+    the spending program shell alone; its bare accept failed OPEN (retired
+    form) where the source wrapper accepts only transactions whose
+    redeemer-carried resolved parameter serialises and blake2b_224-hashes
+    to the wrapper's baked-in parameter hash and whose validator_function
+    passes - the retired artifact was strictly weaker (accepted a strict
+    superset), a recorded deviation, not a silence. The current unit
+    ships no artifact (r27 lane-88-c5 refusal below). The source has no concrete signers, deadlines, datum, or hash
     literals beyond the two ByteArray consts (recorded here verbatim:
     param_header_28_bytes = 004c011e581c, postfix = 0001); nothing is
     fabricated (A7). The off-chain dummy-instance codegen use of apply_* for
@@ -52,6 +53,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-086-parameter-validation
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    parameter-hash gate (wrapper: expect blake2b_224(parameter_serialiser
+    (param)) == hashed_parameter, parameter-validation.ak:179-194; the
+    apply family :73-177 is off-chain codegen). No blake2b form exists on
+    the surface (PAS-13 names blake2b a gap; only Context.Redeemer.Sha256
+    is evidenced) and no byte-builtins serve integer_to_bytearray or
+    concat (PAS-15(11)). parse stays exit 0, check/compile refuse located
+    PASC-EP-E008, no artifact ships; batteries CU-086.prefail (fail-open
+    proof, consumer-level) and CU-086 (refusal).
 *)
 program ParameterValidation;
 uses PlutusV3;
@@ -64,6 +74,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(ParamBlake2bMatches(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

@@ -1,0 +1,39 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-132.prefail.json
+unit: CU-132-cardano-options-catalyst-milestone  corpus-row: CC-132
+oracle: {"repo": "geniusyield/cardano-options-catalyst-m2", "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5", "path": "aiken/options/validators/option.ak", "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (Execute :168-264; Retrieve :269-296; CancelEarly :301-326)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoOptionsCatalystMilestone
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-132.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x29, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-retrieve-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: NFT burnt, seller-signed, lower bound 6000 at/after end 5000, output paid to seller key (option.ak:270-288)
+row reject-execute-unfunded                    expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: Execute without option-token burn, price payment or NFT retention (option.ak:179-184); artifact accepts on lower-bound leg alone
+  default exit=0 tail: ({cpu: 7859022 | mem: 37509})
+  o1 exit=0 tail: ({cpu: 49232154 | mem: 193938})
+row reject-cancelearly-noburn                  expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: CancelEarly without deposit/NFT burns though seller-signed (option.ak:314-318); artifact accepts on signature alone
+  default exit=0 tail: ({cpu: 7951956 | mem: 37565})
+  o1 exit=0 tail: ({cpu: 41117364 | mem: 164348})
+row reject-retrieve-unsigned                   expect=reject default=reject o1=reject OK
+  why: source rejects: seller signature fails (option.ak:272-273); artifact rejects: SignedBy fails
+row reject-undeclared-redeemer                 expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer outside Execute/Retrieve/CancelEarly; artifact rejects: no arm matches Constr 9
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-execute-unfunded mismatch (default=accept o1=accept)
+  - row reject-cancelearly-noburn mismatch (default=accept o1=accept)

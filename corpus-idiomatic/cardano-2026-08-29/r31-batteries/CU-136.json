@@ -1,0 +1,19 @@
+{
+ "unit": "CU-136-plutus-apps-use-case-crowdfunding",
+ "corpus_row": "CC-0136",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs",
+  "note": "fetched at pinned commit (review r30 spot/B/orig, sha256 == SOURCE.md); source datum is the bare contributor PaymentPubKeyHash (Crowdfunding.hs:137); retired r27 artifact decoded the 4-field [contributor, deadline, collectionDeadline, owner] record, rejecting every source-shaped datum (review r30 B1 wire probes)",
+  "fetched_blob_sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DatumIsBareKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "disclosure": "unit header + LIMITATIONS.md pascard section (lane l88 r31)",
+ "reason": "wire-shape-wrong retired artifact (4-field record rejects every bare-key-hash source datum); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-136.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

@@ -1,0 +1,54 @@
+{
+ "unit": "CU-106-opshin-example-micropayments",
+ "corpus_row": "CC-0106",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/micropayments.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; TearDown :85-107, Micropayments :108-173"
+ },
+ "expect_compiles": true,
+ "claim": "PARTIAL",
+ "disclosure": "TearDown both-signed subset only (micropayments.py:85-107); unilateral single-signer teardown (source-accepts via the :87-90 or-leg) rejects here -- no disjunction on this surface, both-signatures fail-closed narrowing; whole Micropayments leg fail-closed via SignedBy(nobody); payout floors lovelace-only ValuePaidToAtLeast; see unit header + LIMITATIONS.md section pascard",
+ "reason": "TearDown both-signed path matches source verdicts at default and -O1; single-signer and channel-update legs disclosed as fail-closed gaps",
+ "rows": [
+  {
+   "name": "teardown-both",
+   "expect": "accept",
+   "why": "source ACCEPTS either-signer teardown with full floors (:85-107); artifact accepts (both signed, floors met)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [I 1000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 7]]]]))"
+  },
+  {
+   "name": "teardown-both-extra",
+   "expect": "accept",
+   "why": "source ACCEPTS overpaid teardown (:92-106 at-least floors); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [I 1000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 7]]]]))"
+  },
+  {
+   "name": "teardown-nosig",
+   "expect": "reject",
+   "why": "source REJECTS unsigned teardown (:87-90); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [I 1000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 7]]]]))"
+  },
+  {
+   "name": "teardown-underpaid",
+   "expect": "reject",
+   "why": "source REJECTS alice-underpaid teardown (:101-103); artifact rejects (ValuePaidToAtLeast)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [I 1000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 7]]]]))"
+  },
+  {
+   "name": "bad-redeemer",
+   "expect": "reject",
+   "why": "source REJECTS unknown redeemer (:174-176); artifact rejects (no arm)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [I 1000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 7]]]]))"
+  },
+  {
+   "name": "no-datum",
+   "expect": "reject",
+   "why": "source REJECTS missing datum (own_datum_unsafe fails :74-75); artifact rejects at the datum binding",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  }
+ ],
+ "superseded_by": "r30-batteries/CU-106.json (lane 88 r30 RECORDED-GAP refusal battery; this r27 PARTIAL battery covered distinct-key datums only and missed the same-key case)"
+}

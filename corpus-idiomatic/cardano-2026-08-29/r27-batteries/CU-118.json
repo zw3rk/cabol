@@ -1,0 +1,60 @@
+{
+ "unit": "CU-118-smart-contracts-for-ai-inference-payments",
+ "corpus_row": "CC-0118",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.pascard",
+ "oracle": {
+  "repo": "unboundedmarket/Smart-Contracts-for-AI",
+  "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0",
+  "path": "onchain/contract.py",
+  "note": "spend UpdateSubscription(owner sig only :68-73)/UnlockPayment(model-owner sig + not-paused + after_ext fence + retention floor + datum rebuild :75-116)/PauseResumeSubscription(model-owner sig + pause/resume fork + datum/amount equalities :118-175)/else assert False (:178-179)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-update-owner-signed",
+   "expect": "accept",
+   "why": "source accepts: subscription-owner-signed update, no other check (contract.py:68-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 1000, I 30, I 500000, I 0]]]]))"
+  },
+  {
+   "name": "accept-update-owner-signed-varied",
+   "expect": "accept",
+   "why": "source accepts: owner-signed update under varied datum values (contract.py:68-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 5000, I 60, I 900000, I 0]]]]))"
+  },
+  {
+   "name": "reject-update-modelowner-signed",
+   "expect": "reject",
+   "why": "source rejects: subscription-owner signature missing (contract.py:71); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 1000, I 30, I 500000, I 0]]]]))"
+  },
+  {
+   "name": "reject-update-unsigned",
+   "expect": "reject",
+   "why": "source rejects: no signatures (contract.py:71); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 1000, I 30, I 500000, I 0]]]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: redeemer outside PaymentRedeemer union (assert False contract.py:178-179); artifact rejects: no arm matches Constr 5",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 1000, I 30, I 500000, I 0]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: Spending assert fails on minting (contract.py:66); artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: SubscriptionDatum decode fails; artifact rejects: datum decode fails (missing field)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "PARTIAL subset: UpdateSubscription arm + dispatch only; UnlockPayment/PauseResumeSubscription arms fail-closed (nothing accepted there); datum ABI narrowed (payment_token/is_paused dropped, pause_start_time shifted); see unit header + LIMITATIONS.md pascard section",
+ "reason": "UpdateSubscription arm exact; fail-closed narrowings disclosed; no fail-open arm",
+ "superseded_by": "r30-batteries/CU-118.json (lane 88 r30 RECORDED-GAP refusal battery; this r27 PARTIAL battery covered the artifact datum shape only)"
+}

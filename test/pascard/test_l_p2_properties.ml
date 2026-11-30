@@ -1,9 +1,9 @@
 open OUnit2
 
 module P = Pascard_legacy_regression.Parse
-module Smoke = Cabol_pascard.Pascard
-module Pretty = Smoke.Pretty
-module Host = Smoke.Host_eval
+module Smoke = Pascard_legacy_regression.Smoke
+module Pretty = Pascard_legacy_regression.Pretty
+module Host = Pascard_legacy_regression.Host_eval
 module Eval = Cabol_backend.Eval_reference
 module Diagnostic = Cabol_backend.Diagnostic
 
@@ -419,12 +419,12 @@ let test_example_positive_negative_and_v2_boundary _ =
       (compile_v1_source negative_source)
   in
   assert_semantics "named example negative" false negative_program negative_artifact;
-  let v2 = Smoke.compile_source source in
+  let v2 = Cabol_pascard.Pascard.compile_source source in
   assert_equal None v2.Cabol_backend.Compile.artifacts;
   assert_bool "non-flagship source is rejected by default v2 route"
     (Diagnostic.has_error v2.Cabol_backend.Compile.diagnostics);
   let v2_minting =
-    Smoke.compile_source ~purpose:(Some Cabol_kernel.Script_context.Minting) source
+    Cabol_pascard.Pascard.compile_source ~purpose:(Some Cabol_kernel.Script_context.Minting) source
   in
   assert_equal None v2_minting.Cabol_backend.Compile.artifacts;
   assert_bool "v2 remains closed for non-Spending/non-flagship input"

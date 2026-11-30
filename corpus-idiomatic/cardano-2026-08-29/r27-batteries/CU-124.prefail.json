@@ -1,0 +1,53 @@
+{
+ "unit": "CU-124-plinth-faucet-validator",
+ "corpus_row": "CC-0124",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.pascard",
+ "artifact_sha256": "f5ba947d488e9b776d1ec1b4559b36de9c35705b9a959cb7030c7b081098abf0",
+ "oracle": {
+  "repo": "lley154/cardano-plinth-examples",
+  "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe",
+  "path": "src/FaucetValidator.hs",
+  "note": "spend faucet drip: inputHasAccessToken :122-126 + outputHasAccessToken :131-132 + outputHasFaucetToken :134-135 + exactly-one continuing output :137-146 + remaining-tokens equality :154-157 + datum preserved :159-175; datum presence required :182-186"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-drip-valid",
+   "expect": "accept",
+   "why": "source accepts: access token in inputs, sender gets access token + 5 faucet tokens, 95 remain at contract, datum preserved (FaucetValidator.hs:171-175)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #7070626c, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #7070626c, I 1)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #666175636574, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #666175636574, I 95)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #7070626c], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 5, B #666175636574]]]]))"
+  },
+  {
+   "name": "accept-drip-valid-varied",
+   "expect": "accept",
+   "why": "source accepts: second well-formed drip with different amounts (FaucetValidator.hs:171-175)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a, I 1], Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #7070626c, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #7070626c, I 1)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #666175636574, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #66666666666666666666666666666666666666666666666666666666, Map [(B #666175636574, I 95)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #7070626c], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 3, B #666175636574]]]]))"
+  },
+  {
+   "name": "reject-empty-tx",
+   "expect": "reject",
+   "why": "PROBE fail-open: empty tx; source rejects (no access token :122-126, no datum :182-186); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #7070626c], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 5, B #666175636574]]]]))"
+  },
+  {
+   "name": "reject-no-faucet-return",
+   "expect": "reject",
+   "why": "PROBE fail-open: access token present in inputs but nothing returns faucet tokens to sender; source rejects (outputHasFaucetToken :134-135); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #7070626c, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #7070626c], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 5, B #666175636574]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: minting invocation carries no spending datum (No datum found :182-186); artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  },
+  {
+   "name": "reject-malformed-scriptinfo",
+   "expect": "reject",
+   "why": "source rejects: scriptInfo not SpendingScript-with-datum (No datum found :182-186); artifact rejects: SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #7070626c], I 0]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

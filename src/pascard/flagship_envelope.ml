@@ -138,7 +138,6 @@ end.|}
 
 let flagship_name = function Fc01 -> "FC01" | Fc03 -> "FC03" | Fc05 -> "FC05"
 let expectation_name = function Accept -> "accept" | Reject -> "reject"
-let residual_route = "canonical-v2-menhir"
 
 let observation_name = function
   | Observed_accept -> "accept"
@@ -195,21 +194,6 @@ let cost_with_data ?command ?timeout_seconds ~data uplc_text =
    with the fixture argument ending up verbatim in the report's
    fixture_script_context_data field) stays FE-side so report bytes cannot
    drift; the text replacement itself is the shared backend helper. *)
-let pluc_data_argument fixture_data =
-  let printed =
-    Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data fixture_data
-  in
-  List.fold_left
-    (fun text (lower, upper) -> Pluc.replace_all ~needle:lower ~replacement:upper text)
-    printed
-    [
-      ("(constr ", "(Constr ");
-      ("(map ", "(Map ");
-      ("(list ", "(List ");
-      ("(i ", "(I ");
-      ("(b ", "(B ");
-    ]
-
 let pluc_info ?(command = "pluc") () =
   let result = Process.run ~command [| command; "--version" |] in
   match (result.stdout, result.stderr) with
@@ -249,33 +233,6 @@ let inspect_artifact (arts : Arts.t) =
     source_map = source_map_status arts.source_map_v3;
   }
 
-let metric_with_flat (artifact : Arts.t) ~command =
-  match flat_encode ~command artifact.uplc_text with
-  | Error reason ->
-      let flat_size, double_cbor_size = Pluc.flat_and_double_cbor (Error reason) in
-      ({
-         (inspect_artifact artifact) with
-         flat_bytes = metric_of_size flat_size;
-         double_cbor_bytes = metric_of_size double_cbor_size;
-       }, None)
-  | Ok flat ->
-      let flat_size, double_cbor_size = Pluc.flat_and_double_cbor (Ok flat) in
-      ({
-         (inspect_artifact artifact) with
-         flat_bytes = metric_of_size flat_size;
-         double_cbor_bytes = metric_of_size double_cbor_size;
-       }, Some flat)
-
-let ceiling_for : flagship -> ceilings option = function
-  (* v2 Menhir canonical routes (2026-08-27 surface retirement). Caps are
-     historical ledger-budget probes — several native metrics exceed them on
-     purpose; tests pin the measured exceedance, not the ceiling itself. *)
-  | Fc01 ->
-      Some { pretty_text = 30000; compact_text = 5000; flat = 600; double_cbor = 620 }
-  | Fc03 ->
-      Some { pretty_text = 18000; compact_text = 3500; flat = 450; double_cbor = 470 }
-  | Fc05 -> None
-
 (* Ceiling verdict arithmetic is the shared core (M61); the PasCard-spelled
    status vocabulary maps from the canonical verdict at this seam. *)
 let check_ceiling_status ~ceiling = function
@@ -285,47 +242,13 @@ let check_ceiling_status ~ceiling = function
       | Core.Within -> Within_ceiling
       | Core.Exceeded -> Ceiling_exceeded { observed; ceiling })
 
-let ceiling_checks (ceilings : ceilings) (artifact : artifact_metrics) =
-  {
-    pretty_text = check_ceiling_status ~ceiling:ceilings.pretty_text artifact.pretty_text_bytes;
-    compact_text = check_ceiling_status ~ceiling:ceilings.compact_text artifact.compact_text_bytes;
-    flat = check_ceiling_status ~ceiling:ceilings.flat artifact.flat_bytes;
-    double_cbor = check_ceiling_status ~ceiling:ceilings.double_cbor artifact.double_cbor_bytes;
-  }
-
 let admit_artifact artifact =
   match artifact.source_map with
   | Source_map_invalid reason ->
       Error ("native artifact has a malformed present source map: " ^ reason)
   | Source_map_present _ | Source_map_unavailable _ -> Ok ()
 
-let expected_agreement expected observed =
-  match (expected, observed) with
-  | Accept, Observed_accept -> true
-  | Reject, Observed_reject _ -> true
-  | _ -> false
-
-let successful_artifact ~route (outcome : Compile.compile_outcome) =
-  if Diagnostic.has_error outcome.Compile.diagnostics then
-    Error
-      (Printf.sprintf "native %s route diagnostics: %s" route
-         (String.concat "; "
-            (List.map Diagnostic.to_string outcome.Compile.diagnostics)))
-  else
-    match outcome.Compile.artifacts with
-    | Some artifact -> Ok artifact
-    | None ->
-        Error (Printf.sprintf "native %s route produced no artifact" route)
-
-let evaluate artifact fixture_data =
-  match Eval.evaluate_validator_with_data artifact fixture_data with
-  | result when Eval.is_unit_success result -> Observed_accept
-  | Eval.Failure message -> Observed_reject message
-  | Eval.Unsupported message -> Observed_evaluation_error message
-  | Eval.Success _ ->
-      Observed_evaluation_error "reference evaluator returned a non-unit success"
-
-let measure ~flagship ~scenario ~expected ~source ~fixture_data =
+let measure ~flagship ~scenario:_scenario ~expected:_expected ~source ~fixture_data:_fixture_data =
   match flagship with
   | Fc05 -> Error "FC05 is unavailable; use unavailable_fc05"
   | Fc01 | Fc03 ->
@@ -336,80 +259,7 @@ let measure ~flagship ~scenario ~expected ~source ~fixture_data =
         Error
           (Printf.sprintf "%s requires its exact canonical source"
              (flagship_name flagship))
-      else
-        match Canonical_v2.parse ~filename:(flagship_name flagship ^ ".pascard") source with
-        | Error error -> Error ("v2 parser proof failed: " ^ Surface_bridge.error_to_string error)
-        | Ok _ ->
-            let public_outcome = Product_compile.compile_source source in
-            (match
-               successful_artifact ~route:"public Canonical_v2.compile_source"
-                 public_outcome
-             with
-            | Error message -> Error message
-            | Ok public_artifact ->
-                let artifact = public_artifact in
-                          (match artifact.residual_mode with
-                          | None ->
-                              Error
-                                (Printf.sprintf
-                                   "%s normal route artifact has no residual mode"
-                                   (flagship_name flagship))
-                          | Some mode ->
-                              if mode <> Arts.Residual then
-                                Error
-                                  (Printf.sprintf
-                                     "%s normal route artifact mode is %s, expected Residual"
-                                     (flagship_name flagship)
-                                     (Arts.string_of_residual_mode mode))
-                              else
-                                let residual_mode = Arts.string_of_residual_mode mode in
-                                let residual_stamp = Arts.cli_stamp_of_residual_mode mode in
-                                let route = residual_route in
-                                let initial_metrics = inspect_artifact artifact in
-                                match admit_artifact initial_metrics with
-                                | Error message -> Error message
-                                | Ok () ->
-                                    let artifact_metrics, _flat =
-                                      metric_with_flat artifact ~command:"pluc"
-                                    in
-                                    match ceiling_for flagship with
-                                    | None -> Error "native flagship has no admitted ceiling"
-                                    | Some ceilings ->
-                                        let fixture_script_context_data =
-                                          pluc_data_argument fixture_data
-                                        in
-                                        let observed = evaluate artifact fixture_data in
-                                        let cost =
-                                          cost_with_data ~data:fixture_script_context_data
-                                            artifact.uplc_text
-                                        in
-                                        let pluc_version, supported_plc_target =
-                                          pluc_info ()
-                                        in
-                                        Ok
-                                          (Native_report
-                                             {
-                                               flagship;
-                                               scenario;
-                                               route;
-                                               residual_mode;
-                                               residual_stamp;
-                                               expected;
-                                               observed;
-                                               agreement = expected_agreement expected observed;
-                                               artifact = artifact_metrics;
-                                               build_fingerprint = artifact.build_fingerprint;
-                                               ceilings;
-                                               ceiling_checks = ceiling_checks ceilings artifact_metrics;
-                                               fixture_script_context_data;
-                                               pluc_version;
-                                               supported_plc_target;
-                                               plutus_version = "Plutus V3";
-                                               purpose = "spending";
-                                               provisional_units =
-                                                 "provisional PluC exunits (not final ledger budget)";
-                                               cost;
-                                             })))
+      else Error "native artifact retired"
 
 let unavailable_fc05 ~scenario =
   Unavailable_report

@@ -1,0 +1,178 @@
+(**
+   unit-id: CU-062-payment-subscription
+   corpus-row: CC-0062
+   source-repo: Anastasia-Labs/payment-subscription
+   source-commit: b3bbba982d20610189c58cdddd39ef6e3554ee47
+   source-path: validators/payment-multi-validator.ak
+   source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0062-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Anastasia-Labs payment subscription (validators/payment-multi-validator.ak)
+   under the locked PasCard surface, spending purpose, shell 2 of style-guide
+   PAS-17 (params before purpose, no era clause; the CU-103/CU-157 sibling
+   shape: const + action enum + case dispatch). The source is one Aiken
+   multi-validator parameterized by two policy ids (payment-multi-validator.ak:13,
+   service_policy_id and account_policy_id, both ByteArray) with two purpose
+   arms: mint (:14-46, redeemers InitSubscripton - the source's own spelling,
+   types.ak:57, preserved - and TerminateSubscription) and spend (:48-144,
+   redeemers Extend, MerchantWithdraw, Unsubscribe, SubscriberWithdraw),
+   closing with else(_) fail (:146-148). The policy logic lives in the same
+   pinned tree at lib/payment-subscription/payment-multi-validator/validation.ak
+   and its sibling utils.ak.
+
+   Subject choice: one file is one program with one purpose clause
+   (PAS-01, PAS-17; the CU-113 dual-purpose wording), so the artifact renders
+   the spend arm - four of the six redeemers, the carrier of the
+   PaymentValidatorDatum and of the row's subscription lifecycle (extend,
+   merchant installment withdrawal, unsubscribe with penalty, final subscriber
+   withdrawal) - and leaves the mint arm unmapped, the dropped alternative
+   disclosed here (the CU-092 multi-validator subject wording). The declared
+   purpose spending clause is this surface's structural form of the spend arm
+   (a non-spending invocation never reaches a purpose-spending program), and
+   the source's else(_) fail arm is the purpose pinning of this artifact (the
+   CU-019/CU-052 wording). Purpose is preserved, never swapped.
+
+   Validator parameters: service_policy_id and account_policy_id have no
+   script-parameter form on this surface and no PolicyId/ByteArray datum
+   field type to relocate to (PAS-21(3), the CU-152/CU-157 rule), and they
+   feed only token-membership legs that die with the branches (below), so
+   they are dropped and recorded, not fabricated as hex literals.
+
+   Datum ABI: the spend endpoint's datum is PaymentValidatorDatum
+   (types.ak:51-54), the two-variant sum Payment(PaymentDatum) |
+   Penalty(PenaltyDatum) with constructor payloads - undeclarable here
+   (PAS-15(3)). It is not declared: of PaymentDatum's six fields
+   (types.ak:37-44) only the three Integers (subscription_start,
+   subscription_end, original_subscription_end) have a declarable type, and
+   they feed only the Extend/MerchantWithdraw continuing-output datum-equality
+   legs, themselves inexpressible; the two reference token names are
+   AssetNames and installments is a List of an Installment record
+   (PAS-15(9)/(10)) with no carrier (the CU-103 no-landing-place wording). A
+   missing or malformed datum rejects at the source's expect
+   Some(datum) = datum_option (payment-multi-validator.ak:54); that rejection
+   is not carried (no datum binding is declared).
+
+   Redeemer ABI: type SpendAction preserves the source declaration order of
+   SpendPayment (types.ak:65-90) - Extend binds Constr 0, MerchantWithdraw 1,
+   Unsubscribe 2, SubscriberWithdraw 3 under this surface's
+   first-declared-is-Constr-0 binding (PAS-18): no shift, no drop. The
+   per-branch payloads (input/output indices, additional_intervals,
+   installments_withdrawn) have no constructor-payload form (PAS-15(3);
+   PAS-13) and carry no operands into the policy.
+
+   Recorded capability gaps, branch by branch - every policy leg of every
+   branch is below the expressive subset except the one fence named below.
+   The source has no key signer anywhere; authorization is entirely
+   reference-token possession, and no token-membership predicate exists on
+   this surface (PAS-15(12)); input/output/reference-input access by
+   redeemer-carried index has no accessor (PAS-15(6)/(8), with PAS-12 barring
+   manual output scans); address-credential and datum equality have no form
+   (PAS-15(11): only >= is evidenced); quantity and fee arithmetic is barred
+   (PAS-15(11)/(12)). Extend (validation.ak:223-312) dies on these: the
+   spent-input identity and own-credential conjuncts (:241-243) are the
+   spending boundary itself, structural here (the CU-112/CU-113 own-input
+   reading); the service-token leg (:253-258), the service reference datum
+   with its is_active gate (:245-259, types.ak:103), the continuing-output
+   address/datum/value equality (:261-271), the fee-composition scan
+   calculate_service_fee_in_value (:50-93) and the extension-datum arithmetic
+   (utils.ak:44-103) have no form; the source's Penalty arm returns False
+   (:310). MerchantWithdraw (:315-480) additionally dies on the merchant's
+   service-owner token possession (:378-385, the branch's authorization), the
+   installments drop (:415-423), the per-installment fence expect
+   claimable_at < current_time (:425-434 - the strict StartsAfter family
+   exists, but the operands live in an undeclarable installments list) and
+   the value-removal comparison (:435-436); its Penalty arm (:451-478) dies
+   on the same token legs plus the mint-field burn check
+   quantity_of(mint, own_policy, payment_tokenname) == -1 (:467-468; no
+   negative-quantity or mint-value form, PAS-11 bars invented accessors).
+   Unsubscribe (:483-604) forks on can_unsubscribe_without_penalty =
+   original_subscription_end <= current_time (:551-555), an if/else this
+   surface cannot spell (PAS-15(5)). The fence itself is expressible - the
+   lower bound at or after the datum field is exactly
+   Context.Validity.StartsAtOrAfter(original_subscription_end) - but it
+   authenticates nothing: the branch's entire evidence set (the subscriber's
+   account token :507-514, the payment token :524-525, the service token
+   :527-540, and either the exact burn == [("subscription", -1)] :556-559 or
+   the penalty output at the own script address with value >= penalty_fee
+   :568-600, a script-address output no evidenced form reaches) is below the
+   surface, so rendering the fence alone would admit an unauthenticated
+   extraction of the payment UTxO's remaining fee value after the original
+   end. The source's Penalty-datum arm returns False (:602).
+   SubscriberWithdraw (:607-686) dies on the same token-possession legs, the
+   service-inactive gate read from a reference input's datum (:673) and the
+   burn check (:675-676).
+
+   Posture: every rendered branch is load-bearing - each authorizes movement
+   of the payment UTxO (the locked installments value) or a state transition
+   over it - so documented fail-open (PAS-19(c)) is barred; each branch fails
+   closed per PAS-19(b) with the CU-103/CU-157-AddRewards mechanism: it
+   requires the signature of the 56-zero const nobody (PAS-21(3)
+   instantiation placeholder, not a source value), which no real key
+   satisfies. The single expressible fence above is deliberately not rendered
+   as an accepting guard, for the reason stated - a recorded decision, not a
+   silence. The source's payment_tokenname const "subscription"
+   (validation.ak:22) has no AssetName carrier on this surface and is
+   recorded here, not invented into a form.
+
+   Net acceptance relation against the source, on the artifact's redeemer
+   ABI: strictly stronger. The artifact accepts nothing - every well-formed
+   redeemer lands on a fail-closed branch, and a redeemer outside the four
+   declared constructors matches no branch and rejects, mirroring the
+   source's own else(_) fail. Source-rejected transactions are rejected here
+   too, so no class is loosened. The disclosed cost is the subscription
+   lifecycle's entire liveness on this artifact: no extend, no merchant
+   installment withdrawal, no unsubscribe with or without penalty, and no
+   final subscriber withdrawal is reachable. The unmapped mint arm carried
+   the issuance gate validate_initial_subscription (validation.ak:96-211:
+   the subscriber/service token quantities :130-146, the schedule validation
+   utils.ak:3-42 with subscription_start >= the validity upper bound - no
+   upper-bound validity comparator is evidenced on this surface (PAS-10) -
+   end - start == num_intervals * interval_length and the installments fold
+   (arithmetic, PAS-15(11)), the payment-value composition fold :167-197,
+   and the mint == exactly one "subscription" token :199-200) and the
+   terminate burn check validate_terminate_subscription (:214-220, exactly
+   -1 of the token: no negative-quantity form, and MintsExactlyOne would
+   twist, not translate, a burn demand - the CU-092 Burn wording). The
+   source has no key signers and no surviving expressible deadline at the
+   spend endpoints; none is added beyond the placeholder.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program PaymentSubscription;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

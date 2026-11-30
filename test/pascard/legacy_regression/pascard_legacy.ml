@@ -93,7 +93,7 @@ let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
           else
             let prog = Parse_checked.program_of_detailed detailed in
             match
-              Cabol_pascard.Pascard.compile_program_with_source_located ?config
+              Host_ir_compile.compile_program_with_source_located ?config
                 ?purpose ~filename ~source:src
                 ~plutus_primary:
                   (Parse_checked.plutus_primary_of_detailed ~filename detailed)
@@ -108,22 +108,17 @@ let compile_source_v1 ?config ?purpose ?(filename = "<input>") (src : string) :
                       diagnostics = [];
                     }
                 | Error _ -> (
-                    match
-                      Canonical_v2.compile_source ?config ?purpose ~filename src
-                    with
-                    | { artifacts = Some _; _ } as vault_out -> vault_out
-                    | _ -> (
-                        match Residual_sc_surface.classify ?purpose src with
-                        | Residual_sc_surface.Classified_error (msg, line) ->
-                            let scanner =
-                              Residual_sc_surface.error_outcome ?line msg
-                            in
-                            {
-                              general_out with
-                              diagnostics =
-                                general_out.diagnostics @ scanner.diagnostics;
-                            }
-                        | _ -> general_out))))
+                    match Residual_sc_surface.classify ?purpose src with
+                    | Residual_sc_surface.Classified_error (msg, line) ->
+                        let scanner =
+                          Residual_sc_surface.error_outcome ?line msg
+                        in
+                        {
+                          general_out with
+                          diagnostics =
+                            general_out.diagnostics @ scanner.diagnostics;
+                        }
+                    | _ -> general_out)))
 
 let compile_file_v1 ?config ?purpose ?output_file:_ (path : string) :
     Compile.compile_outcome =

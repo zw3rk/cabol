@@ -43,8 +43,8 @@
    supplied; a second own-policy entry rejects,
    residual_sc_fragment.mli:140-152), which is the deployed reading of
    the source's policy_id parameter (an instantiated parameterized
-   policy's id is its own hash; CU-201 precedent). But the third
-   conjunct, the source's asset_name == token_name pin
+   policy's id is its own hash; CU-201 precedent). The third conjunct
+   is the asset_name token_name pin. Burn amount asset_name token_name
    (oneshot.ak:17,41,43), is inexpressible in a case arm: value
    predicates are flat-body guards (PAS-22 DON'T) and value
    predicates in case arms stay refused (PAS-36 DON'T), so no
@@ -73,8 +73,9 @@
    source declaration order (oneshot.ak:25-28) - Mint binds Constr 0,
    Burn binds Constr 1 (PAS-18). The Burn branch carries an
    unsatisfiable SignedBy(nobody) require and fails closed (PAS-19(b);
-   the CU-063 precedent): the source demands amount == -1 and the name
-   pin (oneshot.ak:43), no negative-quantity form exists, and
+   the CU-063 precedent). Burn amount asset_name token_name
+   (oneshot.ak:43). The source demands amount == -1 and the name pin;
+   no negative-quantity form exists, and
    MintsExactlyOne would twist, not translate, the branch (it demands a
    mint on a burn; CU-052 wording) - a bare accept would let a +1
    own-policy mint pass on the Burn redeemer. nobody is the 56-zero
@@ -99,6 +100,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus form is vacuous fail-closed (SignedBy
+    of the 56-zero key in both arms rejects every source-accepted correct
+    mint and burn; oneshot.ak:41,43 and the oneshot.ak:74-80 success_mint test) and
+    the asset_name == token_name pin is inexpressible in a case arm, so the
+    unit refuses instead of shipping the vacuous case: both arms keep their
+    corpus legs byte-identical and append the honest gate
+    require(GiftCardTokenNamePinned(ctx.TxInfo, ctx.Redeemer)) spelling the
+    source's token_name pin (the redeemer stands in as a shape placeholder;
+    no key is fabricated, PAS-21(3)). `pascard parse` stays exit 0;
+    `pascard check` and `pascard compile` (default and -O1) refuse with the
+    located [PASC-EP-E008] unknown-predicate diagnostic (136:15) and no
+    artifact is written. Batteries: CU-092.prefail (fail-closed proof) and
+    CU-092 (refusal).
 *)
 program MeshGiftCard;
 uses PlutusV3;
@@ -120,9 +134,11 @@ begin
       require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
       require(MintsExactlyOne(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, nobody));
+      require(GiftCardTokenNamePinned(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, nobody));
+      require(GiftCardTokenNamePinned(ctx.TxInfo, ctx.Redeemer));
       accept;
   end;
 end.

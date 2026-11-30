@@ -1,0 +1,47 @@
+{
+  "unit": "CU-132-cardano-options-catalyst-milestone",
+  "corpus_row": "CC-132",
+  "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-132.head.pascard",
+  "artifact_sha256": "8c1bf1b6b9b56fca08c57fd771ad3090b794f2ea6364453ca624703aa7cd8bcf",
+  "oracle": {
+    "repo": "geniusyield/cardano-options-catalyst-m2",
+    "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5",
+    "path": "aiken/options/validators/option.ak",
+    "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (Execute :168-264; Retrieve :269-296; CancelEarly :301-326)"
+  },
+  "expect_compiles": true,
+  "rows": [
+    {
+      "name": "accept-retrieve-valid",
+      "expect": "accept",
+      "why": "source accepts: NFT burnt, seller-signed, lower bound 6000 at/after end 5000, output paid to seller key (option.ak:270-288)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #66666666666666666666666666666666666666666666666666666666, Map [(B #6f6e6674, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
+    },
+    {
+      "name": "reject-execute-unfunded",
+      "expect": "reject",
+      "why": "source rejects: Execute without option-token burn or NFT retention (option.ak:179-184), without price payment via payment_sufficient (option.ak:214-222); artifact accepts on lower-bound leg alone",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 2100], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
+    },
+    {
+      "name": "reject-cancelearly-noburn",
+      "expect": "reject",
+      "why": "source rejects: CancelEarly without deposit/NFT burns though seller-signed (option.ak:314-318); artifact accepts on signature alone",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
+    },
+    {
+      "name": "reject-retrieve-unsigned",
+      "expect": "reject",
+      "why": "source rejects when the seller key is absent from signatories. signed_by_seller over tx.extra_signatories (option.ak:272-273); artifact rejects: SignedBy fails",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
+    },
+    {
+      "name": "reject-undeclared-redeemer",
+      "expect": "reject",
+      "why": "source rejects: redeemer outside Execute/Retrieve/CancelEarly; artifact rejects: no arm matches Constr 9",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 5000, I 3000, B #73737373737373737373737373737373737373737373737373737373]]]]))"
+    }
+  ],
+  "claim": "FAITHFUL",
+  "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

@@ -43,19 +43,21 @@
    (plutus_nft.ak:26-30) has no byte concatenation or int-to-bytes form
    (PAS-15(11)/(12) family), so the minted token's name identity is
    unconstrained. Validator parameters collection_name: ByteArray and
-   oracle_nft: PolicyId have no script-parameter form on this surface
-   (PAS-21(3)) - no ByteArray/PolicyId types, no datum channel under
-   minting purpose - so both are dropped with no placeholder: unlike
-   CU-092's utxo_ref, neither parameter feeds an expressible guard here.
+   oracle_nft: PolicyId take the CU-148 treatment - the parameter form
+   ships (declaration plus datum relocation carry parameters); the surface
+   declares no ByteArray/PolicyId field types and the minting-purpose
+   program reads no datum channel (PAS-21(3)) - so both are dropped with
+   no placeholder: unlike CU-092's utxo_ref, neither parameter feeds an
+   expressible guard here.
 
    Both branches carry an unsatisfiable SignedBy(nobody) require and fail
    closed (PAS-19(b); the CU-063 precedent). On RMint the expressed
    MintsExactlyOne leg is kept, but the oracle gate (input, inline datum
    and oracle datum legs above) is inexpressible: without it a bare or
    singleton-guarded arm would accept non-oracle mints the source
-   rejects, so the arm is closed. On RBurn the source demands
-   check_policy_only_burn(tx.mint, policy_id) (plutus_nft.ak:34) - no
-   positive quantity under the own policy - and no negative-quantity or
+   rejects, so the arm is closed. On RBurn check_policy_only_burn
+   tx.mint policy_id (plutus_nft.ak:34); no positive quantity under
+   the own policy - and no negative-quantity or
    Value-comparison form exists (PAS-15(12)); MintsExactlyOne would
    twist, not translate, the branch (CU-092 wording) - a bare accept
    would let a +1 own-policy mint pass on the RBurn redeemer, so the arm
@@ -76,6 +78,22 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus form is vacuous fail-closed
+    (SignedBy of the 56-zero key in both arms rejects every source-accepted
+    oracle-gated mint and policy-only burn; plutus_nft.ak success_mint /
+    success_burn / success_burn_with_other_minting tests) while the oracle
+    gate, inline-datum and count-derived-name legs are inexpressible, so the
+    unit refuses instead of shipping the vacuous case: both arms keep their
+    corpus legs byte-identical; RMint appends the honest gate
+    require(OracleGatedMint(ctx.TxInfo, ctx.Redeemer)) spelling the source's
+    oracle-input gate (:23-31) and RBurn appends
+    require(OnlyBurnUnderOwnPolicy(ctx.TxInfo)) spelling
+    check_policy_only_burn (:34); the redeemer stands in as a shape
+    placeholder and no key is fabricated (PAS-21(3)). `pascard parse` stays
+    exit 0; `pascard check` and `pascard compile` (default and -O1) refuse
+    with the located [PASC-EP-E008] unknown-predicate diagnostic (115:15)
+    and no artifact is written. Batteries: CU-095.prefail (fail-closed
+    proof) and CU-095 (refusal).
 *)
 program MeshNftMintingMachine;
 uses PlutusV3;
@@ -96,9 +114,11 @@ begin
     constr 0:
       require(MintsExactlyOne(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, nobody));
+      require(OracleGatedMint(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, nobody));
+      require(OnlyBurnUnderOwnPolicy(ctx.TxInfo));
       accept;
   end;
 end.

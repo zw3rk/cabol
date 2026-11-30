@@ -1,11 +1,10 @@
-(* FE-only family public gates.
-   Accept cases compile the enrolled locked-surface ports (FAM-1 forward
-   surface; single source of truth with the rewrite batches). FC02/FC04/FC05
-   still pin the retired canonical route: FAM-1 retirement is armed, so
-   the library route retires them with located 1:1 [PASC-SURFACE-RETIRED]
-   naming the canonical v2 surface and no artifact, and the public-profile
-   CLI compile exits 2 with the structured retired JSON diagnostic and no
-   artifacts. *)
+(* FE-only family public gates. Lane 88 r22: only the locked surface
+   ships. Accept cases compile the enrolled locked-surface ports.
+   FC02/FC04/FC05 pin the retired canonical route: the library route
+   retires them with located 1:1 [PASC-SURFACE-RETIRED] and no
+   artifact, and the public-profile CLI compile refuses nonzero with
+   the structured retired JSON diagnostic (code PASC-SURFACE-RETIRED,
+   span 1:1-1:2) and no artifacts. *)
 
 open OUnit2
 open Cabol_pascard
@@ -161,12 +160,27 @@ let test_fc01_refund_accepts _ =
     (compile_source_ok ~label:"FC01 refund bound" fc01_refund_bound)
     (require_case (load_frozen ()) "fc01-refund-accept")
 
+(* Lane 88 r22: a non-locked source refuses at the library route
+   with exactly the single located retirement diagnostic and no
+   artifact. *)
+let assert_source_retires ~label source =
+  let out = Pascard.compile_source source in
+  assert_equal ~msg:(label ^ ": no artifacts") None out.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
+      out.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+    (List.hd errors).Diagnostic.code
+
 let test_fc02_accepts _ =
-  (* Retirement disarmed: the canonical FC02 twin admits at the library
-     route and accepts the frozen vector. *)
-  eval_accept
-    (compile_source_ok ~label:"FC02 bound" fc02_bound)
-    (require_case (load_frozen ()) "fc02-accept")
+  (* Lane 88 r22: the canonical FC02 twin retires at the library route
+     (was an admission accepting the frozen vector while disarmed). *)
+  assert_source_retires ~label:"FC02 bound" fc02_bound
 
 let test_fc07_accepts _ =
   eval_accept
@@ -234,27 +248,62 @@ let artifact_paths output =
   [ output.pretty; output.compact; output.source_map; output.fingerprint;
     output.blueprint ]
 
-(* FAM-1 retirement disarmed (lane 88 r10): the public-profile CLI
-   compile of a canonical-shaped source exits 0 and publishes the
-   artifact set. *)
-let assert_public_compile_admits ~label source_text =
+(* Lane 88 r22: the public-profile CLI compile of a non-locked source
+   refuses with the structured retired diagnostic — nonzero exit,
+   empty stdout, no artifacts, and the JSON diagnostic carries
+   [PASC-SURFACE-RETIRED] located at 1:1-1:2 (the public profile
+   requires --family-diagnostic, so the plain located line never
+   renders here; the library legs pin the message). *)
+let assert_public_compile_retires ~label source_text =
   with_temp_dir label (fun root ->
       let output = paths root in
       let source_path = Filename.concat root (label ^ ".pascard") in
       write_text source_path source_text;
       let status = run_public_compile ~source:source_path output in
-      assert_equal ~printer:string_of_int ~msg:(label ^ " exit") 0 status;
+      assert_bool (label ^ " retired must refuse") (status <> 0);
+      assert_equal ~msg:(label ^ " retired stdout is empty") ""
+        (read_file output.stdout);
       List.iter
         (fun path ->
-          assert_bool ("admitted route published " ^ path)
-            (Sys.file_exists path))
-        (artifact_paths output))
+          assert_bool ("retired route did not publish " ^ path)
+            (not (Sys.file_exists path)))
+        (artifact_paths output);
+      let stderr = read_file output.stderr in
+      match Yojson.Safe.from_string stderr with
+      | `Assoc fields -> (
+          (match List.assoc_opt "code" fields with
+          | Some (`String code) ->
+              assert_equal ~msg:(label ^ " retired code")
+                ~printer:(fun s -> s) "PASC-SURFACE-RETIRED" code
+          | _ -> assert_failure (label ^ " retired diagnostic missing code"));
+          match List.assoc_opt "span" fields with
+          | Some (`Assoc span) ->
+              let int_field name =
+                match List.assoc_opt name span with
+                | Some (`Int n) -> n
+                | _ ->
+                    assert_failure
+                      (label ^ " retired span missing " ^ name)
+              in
+              assert_equal ~msg:(label ^ " retired line_start")
+                ~printer:string_of_int 1 (int_field "line_start");
+              assert_equal ~msg:(label ^ " retired column_start")
+                ~printer:string_of_int 1 (int_field "column_start");
+              assert_equal ~msg:(label ^ " retired line_end")
+                ~printer:string_of_int 1 (int_field "line_end");
+              assert_equal ~msg:(label ^ " retired column_end")
+                ~printer:string_of_int 2 (int_field "column_end")
+          | _ -> assert_failure (label ^ " retired diagnostic missing span"))
+      | _ ->
+          assert_failure
+            (label ^ " retired compile must emit JSON on stderr, got: "
+           ^ stderr))
 
 let test_fc04_public_compile_profile _ =
-  assert_public_compile_admits ~label:"FC04" fc04_local
+  assert_public_compile_retires ~label:"FC04" fc04_local
 
 let test_fc05_public_compile_profile _ =
-  assert_public_compile_admits ~label:"FC05" fc05_local
+  assert_public_compile_retires ~label:"FC05" fc05_local
 
 let test_invalid_public_compile_keeps_structured_diagnostics _ =
   with_temp_dir "public_invalid" (fun root ->
@@ -287,10 +336,10 @@ let suite =
   >::: [ "FC01 claim accepts fc01-claim-accept" >:: test_fc01_claim_accepts;
          "FC01 port accepts fc01-claim-accept" >:: test_fc01_port_accepts_claim;
          "FC01 refund accepts fc01-refund-accept" >:: test_fc01_refund_accepts;
-         "FC02 port accepts frozen vector" >:: test_fc02_accepts;
+         "FC02 port retires at the library route" >:: test_fc02_accepts;
          "FC07 port accepts fc07-accept" >:: test_fc07_accepts;
-         "FC04 public compile pins admission" >:: test_fc04_public_compile_profile;
-         "FC05 public compile pins admission" >:: test_fc05_public_compile_profile;
+         "FC04 public compile pins retirement" >:: test_fc04_public_compile_profile;
+         "FC05 public compile pins retirement" >:: test_fc05_public_compile_profile;
          "invalid public compile keeps structured diagnostics"
          >:: test_invalid_public_compile_keeps_structured_diagnostics ]
 

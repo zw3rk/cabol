@@ -1,0 +1,16 @@
+{
+ "unit": "CU-062-payment-subscription",
+ "corpus_row": "CC-0062",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/payment-subscription",
+  "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47",
+  "path": "validators/payment-multi-validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md af07f756. spend arm (:48-144) dispatches Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw to validation legs; else fail (:146-148)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SubscriptionTokensHeld'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (nobody key rejects the source-accepted Extend/MerchantWithdraw spends); token-possession guard inexpressible; located refusal, no artifact ships"
+}

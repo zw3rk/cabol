@@ -1,0 +1,16 @@
+{
+ "unit": "CU-050-projected-nft-whirlpool",
+ "corpus_row": "CC-0050",
+ "oracle": {
+  "repo": "PaimaStudios/projected-nft-whirlpool",
+  "commit": "53f8840c25350cbe7509e02e935e801d31ff762e",
+  "path": "cardano/validators/hololocker.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 matches SOURCE.md pin; fail-open of the r2 form on the Locked reading value-proven by CU-050.prefail.json (two accepts-of-reject at default and -O1)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'LockedOutputsValid'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open on the Locked reading (signature plus fence accepted without output-shape or conservation evidence); Locked output checks inexpressible; located refusal, no artifact ships",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard"
+}

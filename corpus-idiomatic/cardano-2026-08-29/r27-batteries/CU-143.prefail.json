@@ -1,0 +1,41 @@
+{
+ "unit": "CU-143-plutus-apps-use-case-governance",
+ "corpus_row": "CC-143",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.pascard",
+ "artifact_sha256": "a40e6a6c7dd5c04aa53dee9f0ec900756850e7ec83f398b8906aab4c1d15ffdc",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs",
+  "note": "transition arms MintTokens/ProposeChange/AddVote/FinishVoting/Check catch-all (Governance.hs:184-208); machine rejects unlisted inputs S6; verified at pinned commit this session"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-minttokens-valid",
+   "expect": "accept",
+   "why": "source accepts: MintTokens transition pays one voting token to each initial holder and mints the total (Governance.hs:186-191); artifact rejects: no key satisfies the zero placeholder",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #68686868686868686868686868686868686868686868686868686868], Constr 1 []], Map [(B #67676767676767676767676767676767676767676767676767676767, Map [(B #6e6d31, I 1)]), (B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a], Constr 1 []], Map [(B #67676767676767676767676767676767676767676767676767676767, Map [(B #6e6d32, I 1)]), (B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #67676767676767676767676767676767676767676767676767676767, Map [(B #6e6d31, I 1), (B #6e6d32, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #68686868686868686868686868686868686868686868686868686868], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-addvote-valid",
+   "expect": "accept",
+   "why": "source accepts: AddVote transition with token custody and in-window validity (Governance.hs:197-201); artifact rejects: zero placeholder",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777], Constr 1 []], Map [(B #67676767676767676767676767676767676767676767676767676767, Map [(B #6e6d31, I 1)]), (B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [B #76767676767676767676767676767676767676767676767676767676], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-check",
+   "expect": "reject",
+   "why": "source rejects: Check has no transition arm, falls to the catch-all. The Nothing definition (Governance.hs:208, S6); artifact rejects: zero placeholder",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #76767676767676767676767676767676767676767676767676767676], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-undeclared-redeemer",
+   "expect": "reject",
+   "why": "source rejects: redeemer outside GovInput; artifact rejects: no arm matches Constr 9",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #76767676767676767676767676767676767676767676767676767676], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

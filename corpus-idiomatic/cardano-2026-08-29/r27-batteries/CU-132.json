@@ -1,0 +1,16 @@
+{
+ "unit": "CU-132-cardano-options-catalyst-milestone",
+ "corpus_row": "CC-132",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.pascard",
+ "oracle": {
+  "repo": "geniusyield/cardano-options-catalyst-m2",
+  "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5",
+  "path": "aiken/options/validators/option.ak",
+  "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (Execute :168-264; Retrieve :269-296; CancelEarly :301-326)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ExecuteBurnsOptionTokensAndPaysPrice'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (execute/cancelEarly arms accept on lower-bound/signature alone); burn/payment legs inexpressible; located refusal, no artifact ships"
+}

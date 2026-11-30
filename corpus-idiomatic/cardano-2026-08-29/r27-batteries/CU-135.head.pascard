@@ -1,0 +1,81 @@
+(**
+   unit-id: CU-135-plutus-apps-use-case-auction
+   corpus-row: CC-0135
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Auction.hs
+   source-sha256: 3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-135-pascard
+   reviewer: queued
+
+   plutus-apps use-case Auction (Plutus.Contract.StateMachine) under the
+   locked PasCard surface, spending purpose. The source AuctionState
+   (Ongoing/Finished HighestBid) and AuctionParams (apOwner, apAsset,
+   apEndTime) flatten into one Spending Just-datum [Constr 0 [owner,
+   end_time, highest_bid, highest_bidder]]; the Finished arm produces no
+   continuing output, so the state flattening is unobservable there. The
+   redeemer enum keeps the source constructor order Bid=0/Payout=1. The
+   Bid branch keeps the one expressible leg of auctionTransition: the
+   payback Constraints.mustPayToAddress highestBidder
+   (Ada.toValue highestBid) spelled ValuePaidToAtLeast on the old-state
+   datum fields, a weakening of the source's exact payment; the
+   highestBid == 0 conditional has no if/else on this surface and is
+   flattened unconditionally (CU-005 posture, fails closed on first
+   bids). The newBid > highestBid guard (strict > is unevidenced, and
+   the Bid payload newBid/newBidder has no redeemer form), the
+   bid-window upper bound lessThan (1 + apEndTime) (no upper-bound
+   Validity predicate is evidenced), the continuing output's datum and
+   value relock, and the thread-token authentication of the state UTXO
+   are recorded capability gaps, so the Bid residual is fail-open.
+   Payout keeps the two expressible legs: mustValidateInTimeRange (from
+   apEndTime), inclusive lower bound, spelled StartsAtOrAfter on the
+   relocated end_time, and the owner payment spelled ValuePaidToAtLeast;
+   the mustPayToAddress highestBidder apAsset leg is a Value-operations
+   gap. apOwner and apEndTime relocate from validator parameters to the
+   datum (PAS-21(3)), so the initial state (highestBid = 0, highestBidder
+   = owner) is datum-provisioned; apAsset drops with the inexpressible
+   leg it gates. Net relation: the artifact is strictly weaker than the
+   source (fail-open residuals on Bid and on the asset payout) on its
+   own datum ABI (see lane limitations).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseAuction;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AuctionDatum = record
+    owner: PaymentKeyHash;
+    end_time: Integer;
+    highest_bid: Integer;
+    highest_bidder: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AuctionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AuctionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.highest_bidder, D.highest_bid));
+      accept;
+    constr 1:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.highest_bid));
+      accept;
+  end;
+end.

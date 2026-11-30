@@ -832,14 +832,32 @@ let signatories_member b ~sigs_list ~key ~reject_malformed ~reject_absent
       fix_term b ~params:[ xs; found ] ~args:[ sigs_list; seed ] ~body )
 
 (* Effective finite lower bound of a validity range: closed [t] yields
-   [t], open [t] yields [t+1]; infinite or malformed bounds run
-   [reject_malformed]. [k eff]. The extended/closure decodes follow in
-   the same [let]/[and] chain. *)
+   [t], open [t] yields [t+1]; a finite bound runs [k eff]. An infinite
+   (NegInf) lower bound is a valid ledger shape with no lower endpoint,
+   not a malformed range: it runs [infinite], the leg-false continuation
+   (the comparison against it is simply false). A degenerate PosInf
+   lower bound and unknown tags stay [reject_malformed]. The
+   extended/closure decodes follow in the same [let]/[and] chain. *)
 (** Ledger shape of the validity range is off. A finite lower point still
     yields an integer. Closure tag 0 is open ([t + 1]); every other tag,
     including a closure [Constr 2 []], is closed ([t]) and is not rejected. *)
+(* Lane 88 r33 (A): split an absent lower bound from a malformed one.
+   Ledger NegInf (tag 0) means "no lower endpoint": run [infinite].
+   Ledger PosInf as a lower bound is degenerate, and any other tag is
+   unknown: both stay [reject_malformed]. *)
+let neg_inf_tag = Cabol_common.Plutus_v3.Interval.Extended.neg_inf_tag
+
+let if_neg_inf_else_reject b ~ext_tag ~infinite ~reject_malformed : C.term =
+  let ni_k = fresh b "vni" in
+  let is_neg = fresh b "vnv" in
+  C.TLetCont
+    ( ni_k,
+      [ is_neg ],
+      C.TIf (v b is_neg, infinite, reject_malformed),
+      C.TPrimApp (C.PEq, [ v b ext_tag; i b neg_inf_tag ], ni_k) )
+
 let project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed
-    (k : string -> C.term) : C.term =
+    ~infinite (k : string -> C.term) : C.term =
   un_constr b ~scrut:range_d (fun _tag range_fields ->
       proj_field b ~fields:range_fields ~index:0 (fun lower_d ->
           un_constr b ~scrut:lower_d (fun _tag lb_fields ->
@@ -862,16 +880,20 @@ let project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed
                                                     prim_add b ~left:t
                                                       ~right:one k ))
                                              ~else_:(k t)))))
-                            ~else_:reject_malformed))))))
+                            ~else_:
+                              (if_neg_inf_else_reject b ~ext_tag
+                                 ~infinite ~reject_malformed)))))))
 
 let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
-    ~closed_tag ~reject_malformed (k : string -> C.term) : C.term =
+    ~closed_tag ~reject_malformed ~infinite (k : string -> C.term) : C.term =
   (* Lane 57: txinfo-arity off drops the range/bound envelope proof the
      same way ledger-context off does. *)
   if
     (not (class_on b Cabol_common.Check_policy.Ledger_context))
     || not (class_on b Cabol_common.Check_policy.Txinfo_arity)
-  then project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed k
+  then
+    project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed
+      ~infinite k
   else
   expect_constr_exact b ~d:range_d ~tag:range_tag ~arity:2
     ~reject:reject_malformed (fun range_fields ->
@@ -883,10 +905,10 @@ let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
                   proj_field_from b ~fields:lb_fields ~tails:lb_tails
                     ~index:1 (fun clos_d ->
                       with_finite_lower b ~ext_d ~clos_d ~finite_tag
-                        ~closed_tag ~reject_malformed k)))))
+                        ~closed_tag ~reject_malformed ~infinite k)))))
 
 and with_finite_lower b ~ext_d ~clos_d ~finite_tag ~closed_tag
-    ~reject_malformed (k : string -> C.term) : C.term =
+    ~reject_malformed ~infinite (k : string -> C.term) : C.term =
   expect_data_tag ~unwraps:true b ~d:ext_d ~want:0 ~reject:reject_malformed
     (fun pair ->
       un_constr_pair b ~pair (fun ext_tag ext_fields ->
@@ -904,8 +926,11 @@ and with_finite_lower b ~ext_d ~clos_d ~finite_tag ~closed_tag
                             (fun t ->
                               with_closure b ~clos_d ~t ~closed_tag
                                 ~reject_malformed k))),
-                  (* Infinite and unknown points reject. *)
-                  reject_malformed ),
+                  (* Lane 88 r33 (A): an absent (NegInf) lower bound is
+                     leg-false, not malformed; a degenerate PosInf lower
+                     bound and unknown points still reject. *)
+                  if_neg_inf_else_reject b ~ext_tag ~infinite
+                    ~reject_malformed ),
               C.TPrimApp
                 (C.PEq, [ v b ext_tag; i b finite_tag ], fin_k) )))
 

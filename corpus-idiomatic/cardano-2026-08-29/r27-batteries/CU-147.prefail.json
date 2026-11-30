@@ -1,0 +1,53 @@
+{
+ "unit": "CU-147-plutus-apps-use-case-prism",
+ "corpus_row": "CC-0147",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard",
+ "artifact_sha256": "58a4b6805ae0d95875976f9420bac69e3e2190fd3cf3357f2aedb2cb1ca13881",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator over (Active|Revoked) x (PresentCredential|RevokeCredential) (Prism/StateMachine.hs:64-77); Present demands owner sig (66-70), Revoke demands authority sig + token burn (71-75)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-present-owner-signed",
+   "expect": "accept",
+   "why": "source accepts: (Active, PresentCredential) + owner sig (Prism/StateMachine.hs:66-70); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #75757575757575757575757575757575757575757575757575757575]]]]))"
+  },
+  {
+   "name": "accept-revoke-authority-signed",
+   "expect": "accept",
+   "why": "source REJECTS: (Active, RevokeCredential) also demands the credential-token burn mustMintValue (inv ucToken) (:71-75), tx mints nothing; artifact ACCEPTS (burn dropped, FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #75757575757575757575757575757575757575757575757575757575]]]]))"
+  },
+  {
+   "name": "accept-present-revoked",
+   "expect": "reject",
+   "why": "source rejects: (Revoked, PresentCredential) -> Nothing (:77); artifact ACCEPTS (state gate dropped, FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #75757575757575757575757575757575757575757575757575757575]]]]))"
+  },
+  {
+   "name": "reject-present-unsigned",
+   "expect": "reject",
+   "why": "source rejects: mustBeSignedBy ucAddress fails (:68); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #75757575757575757575757575757575757575757575757575757575]]]]))"
+  },
+  {
+   "name": "reject-revoke-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: mustBeSignedBy authority fails (:73); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #75757575757575757575757575757575757575757575757575757575]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose-twin",
+   "expect": "reject",
+   "why": "source pairs no minting policy with this validator; artifact cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+}

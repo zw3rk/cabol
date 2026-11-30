@@ -1,0 +1,53 @@
+{
+ "unit": "CU-153-plutus-apps-use-case-uniswap",
+ "corpus_row": "CC-0153",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.pascard",
+ "artifact_sha256": "72f58098c28e6cf7480bc840c478362c3523c48fc6aa9a431da49bf4d7a3ac43",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending mkUniswapValidator over Factory/Pool x Create/Swap/Close/Remove/Add + catch-all False (OnChain.hs:297-303); leg math (42-263); liquidity-minting policy validateLiquidityMinting (305+)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-swap-valid",
+   "expect": "accept",
+   "why": "source accepts: validateSwap price check holds (OnChain.hs:42-84); artifact accepts (bare arm)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-add-valid",
+   "expect": "accept",
+   "why": "source accepts: validateAdd liquidity math holds (:233-263); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-remove-draining",
+   "expect": "reject",
+   "why": "source rejects: validateRemove drains the pool (:187-231); artifact ACCEPTS (FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-close-pool-no-factory",
+   "expect": "reject",
+   "why": "source rejects: validateClosePool demands the factory input (:174-185), none present; artifact ACCEPTS (FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-bad-constr-9",
+   "expect": "reject",
+   "why": "source rejects: unmatched input -> False (:303); artifact rejects (no arm)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-mint-purpose-twin",
+   "expect": "reject",
+   "why": "source liquidity-minting policy validateLiquidityMinting (:305+) is unrendered; artifact cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+}

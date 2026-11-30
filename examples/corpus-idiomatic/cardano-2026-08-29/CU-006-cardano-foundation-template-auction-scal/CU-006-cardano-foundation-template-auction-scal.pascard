@@ -37,6 +37,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): the Start arm accepts though the source fails all Start spends, and the Bid arm is guard-free (every Bid condition reads the continuing output, values, redeemer payloads, or the validity upper bound); value-proven fail-open at default and -O1 (r27 battery CU-006.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-006.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-006.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateAuctionScal;
 uses PlutusV3;
@@ -62,13 +64,16 @@ begin
     Spend.Datum as AuctionDatum;
   case ctx.Redeemer of
     constr 0:
+      require(StartSpendHasNoAcceptingPath(ctx.TxInfo));
       accept;
     constr 1:
+      require(BidRebuildsContinuingDatumWithHigherBid(ctx.TxInfo, D.highest_bid));
       accept;
     constr 2:
       require(StartsAfter(ctx.TxInfo.Validity, D.auction_end_time));
       require(SignedBy(ctx.TxInfo, D.seller));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.highest_bid));
+      require(EndClosesWithoutContinuingOutputAndRoutesItemToWinner(ctx.TxInfo, D.seller));
       accept;
   end;
 end.

@@ -17,8 +17,8 @@
    parameterized by EscrowParams (escrowDeadline and escrowTargets, a list
    of PaymentPubKeyTarget and ScriptTarget entries) with the contributor
    PaymentPubKeyHash as its datum and dispatches on the redeemer Action;
-   the redeemer enum keeps the source constructor order Redeem=0/Refund=1
-   (Escrow.hs:175). The deadline and the target list relocate from
+   the redeemer enum keeps the source constructor order
+   (Escrow.hs:175). Redeem=0/Refund=1. The deadline and the target list relocate from
    validator parameters into the datum (PAS-21(3)), alongside the source
    datum field contributor, giving one Spending Just-datum [Constr 0
    [contributor, deadline, recipient, amount]]; the unbounded target list
@@ -27,16 +27,16 @@
    (scriptOutputsAt with OutputDatumHash equality, Escrow.hs:199-204) has
    no surface form (no output-datum inspection, no script-address value
    check) and is a recorded capability gap. The Redeem branch keeps the
-   expressible leg of meetsTarget, valuePaidTo pkh geq vl (Escrow.hs:198),
+   expressible meetsTarget valuePaidTo pkh geq vl. The leg (Escrow.hs:198),
    spelled ValuePaidToAtLeast with the source's deliberate at-least excess
-   tolerance; the escrowDeadline after txInfoValidRange guard
-   (Escrow.hs:211) is an upper-bound requirement, the whole validity range
-   strictly before the deadline (vendored plutus Interval.hs:430-431), and
+   tolerance; the guard (Escrow.hs:211) is above, an upper-bound requirement,
+   the whole validity range strictly before the deadline
+   via after-upperBound (vendored plutus Interval.hs:430-431), and
    no upper-bound Validity predicate is evidenced on this surface, so that
    leg is dropped and the Redeem residual is fail-open in time. The Refund
    branch keeps both source legs: (escrowDeadline - 1) before
    txInfoValidRange requires the validity lower bound at or after the
-   deadline after closure normalization (Interval.hs:226-231, 277-279,
+   deadline after closure normalization via lowerBound and inclusiveLowerBound (Interval.hs:226-231, 277-279,
    298-299, 425-426), spelled StartsAtOrAfter, and txSignedBy contributor
    (Escrow.hs:215) is spelled SignedBy(Datum.contributor). Net relation:
    the artifact is strictly weaker than the source, since Redeem loses the
@@ -49,6 +49,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-138.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-138.prefail (gap proof vs the current compiling form) and
+    CU-138.json (refusal, CLAIM-VERIFIED).
 *)
 program PlutusAppsUseCaseEscrow;
 uses PlutusV3;
@@ -74,6 +83,7 @@ begin
     Spend.Datum as EscrowDatum;
   case ctx.Redeemer of
     constr 0:
+      require(RedeemMeetsAllTargetsBeforeDeadline(ctx.TxInfo, D.recipient, D.amount));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.amount));
       accept;
     constr 1:

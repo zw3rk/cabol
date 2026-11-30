@@ -1,0 +1,35 @@
+{
+ "unit": "CU-082-wingriders-parsing-comparison",
+ "corpus_row": "CC-0082",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-082.head.pascard",
+ "artifact_sha256": "f3400b0b06b72f72092835657d03b8c296da0bb6cb67cf846feede24923ed683",
+ "oracle": {
+  "repo": "WingRiders/parsing-education",
+  "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f",
+  "path": "aiken/validators/pool.ak",
+  "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at master match SOURCE.md sha256 a3e4fc3d exactly. spend: datum/redeemer downcasts (:27-30), Evolve request scan (:62-71), per-request gates (:165-192), no-duplicate + at-least-one (:88-93), else fail (:34-36)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-evolve-shape",
+   "expect": "accept",
+   "why": "source accepts an Evolve flow of this shape (one request index, pool output plus compensation, pool.ak:29-31,62-93); artifact accepts every shape",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-empty-request-set",
+   "expect": "reject",
+   "why": "source rejects: no request processed violates list.length(parsed_requests) > 0 (pool.ak:88-93); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List []], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-duplicate-index",
+   "expect": "reject",
+   "why": "source rejects: duplicated request index violates no_request_duplicated (pool.ak:88-93); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0, I 0]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept)"
+}

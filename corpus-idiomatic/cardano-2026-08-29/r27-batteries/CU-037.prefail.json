@@ -1,0 +1,29 @@
+{
+ "unit": "CU-037-cardano-foundation-template-upgradable-p",
+ "corpus_row": "CC-0037",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard",
+ "artifact_sha256": "34c18ec964744d3fed8536d0a8d12e78a145328f0d2d8e6d5c4c76bcd025840d",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "upgradable-proxy/onchain/aiken/validators/proxy.ak",
+  "note": "dual-purpose validator: mint endpoint (INIT/MINT) + spend endpoint (UPDATE/SPEND); UPDATE needs owner sig + state anchor + continuation (proxy.ak:194-235)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-update-no-anchor",
+   "expect": "reject",
+   "why": "source rejects: owner-signed UPDATE without the state-token anchor / continuing output (proxy.ak:194-235)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))"
+  },
+  {
+   "name": "reject-update-no-sig",
+   "expect": "reject",
+   "why": "source rejects: UPDATE needs old-owner signature (proxy.ak:228-231); unit rejects too (gate works)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the anchor-less row to evidence fail-open"
+}

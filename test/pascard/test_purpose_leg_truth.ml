@@ -1,31 +1,29 @@
 (* WO-OX-PASCARD-PURPOSE-LEGS-P0 — purpose coherence and conjunctive teaching
    legs. Public compile must stamp source purpose on the runtime guard and
-   retain every checked require in source order (or refuse with one located
-   unsupported-teaching-lowering diagnostic and no artifacts).
+   retain every checked require in source order.
 
-   Retirement disarmed (lane 88 r10): the older-route spellings below
-   admit on the live older route — one value cell per old spelling.
-   Conjunction verdicts keep their assertions on locked twins (same
-   predicates, casts for datum reads, declared consts spelling frozen
-   keys) and replay them on the older-route artifacts. Behaviors with no
-   locked spelling keep precise refusals ([PASC-P5-E022]) and stay
-   FLAGged explicitly:
+   Lane 88 r22: the product route compiles ONLY locked-surface sources
+   (via Ep_compile); every other source refuses with ONE located
+   [PASC-SURFACE-RETIRED] diagnostic (primary 1:1-1:2) naming the locked
+   surface, and no artifact. The older-route spellings below therefore
+   retire — one retirement pin per old spelling. Conjunction verdicts
+   keep their assertions on locked twins (same predicates, casts for
+   datum reads, declared consts spelling frozen keys). Behaviors with no
+   locked spelling keep their cells as retirement pins:
 
-   - two-sha256 conjunction (lane 88 r10 twin): two sha256 legs stay
-     conjunctive on locked (the S-02 crash is fixed by composing each
-     sha leg under an explicit Spending purpose declaration);
-     verdict agreement default/-O1 plus the cost cap live in
-     [test_two_sha256_conjunction]; the older spellings admit on the
+   - two-sha256 conjunction: two sha256 legs stay conjunctive on locked
+     (the S-02 crash is fixed by composing each sha leg under an
+     explicit Spending purpose declaration); twin verdict agreement
+     default/-O1 plus the cost cap live in
+     [test_two_sha256_conjunction]; the older spellings retire on the
      product route.
-   - teaching-lowering [PASC-P5-E022] refusals (duplicate validity,
+   - teaching-lowering [PASC-P5-E022] shapes (duplicate validity,
      deadline+paid, signer+signer_datum, unknown signer shortcut,
-     StartsAfter literal): the locked lowerer accepts these combinations
-     or refuses them with its own codes; the E022 class has no locked
-     spelling, FLAGged; the older route keeps the precise refusal.
-   - teaching source-map site pins (a4g stable names, purpose-guard O3
-     counts, PROGRAM mapping) and case-arm nesting: teaching-route
-     concepts with no locked spelling, FLAGged; the older spellings
-     admit and publish the filename-provenance map law. *)
+     StartsAfter literal): the E022 class has no locked spelling; the
+     older spellings retire with [PASC-SURFACE-RETIRED].
+   - teaching source-map filename-provenance law: the older spellings
+     retire; the locked twins keep the validating map assertions.
+   - case-arm nesting: no locked spelling; the older spelling retires. *)
 
 open OUnit2
 
@@ -139,21 +137,74 @@ let contains_substring hay needle =
   in
   if n = 0 then true else go 0
 
-(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
-   with it — all pins are converted (admission + verdicts for compiling
-   spellings, precise refusals for the E022 class).
+(* Lane 88 r22 retirement pins: every non-locked source refuses on the
+   product route with exactly ONE [PASC-SURFACE-RETIRED] Error
+   (primary 1:1-1:2) naming the locked surface, and no artifact.
+   CLI legs pin nonzero exit + no uplc/map artifact + the located code
+   naming the locked surface; library legs pin artifacts=None + exactly
+   one Error carrying the retire code. *)
+let retire_code = "PASC-SURFACE-RETIRED"
 
-   r10 item 4: [src] parses on no route, so the product CLI reports the
-   precise located diagnostic (code + line + col) — never retired. *)
-let assert_cli_precise ~label ~code ~line ~col src =
+let assert_lib_retired ~label src =
+  let out = compile src in
+  (match out.Cabol_backend.Compile.artifacts with
+  | None -> ()
+  | Some _ -> assert_failure (label ^ ": retired source must not compile"));
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code d.Diag.code;
+  (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line_start") 1
+        loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": primary line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": primary col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": primary col_end") 2 loc.Diag.col_end);
+  assert_bool (label ^ ": names the locked surface")
+    (contains_substring d.Diag.message "locked surface")
+
+let assert_lib_retired_with ~label ~opt src =
+  let out = Cabol_pascard.Pascard.compile_source_with ~requested_optimization:opt src in
+  (match out.Cabol_backend.Compile.artifacts with
+  | None -> ()
+  | Some _ -> assert_failure (label ^ ": retired source must not compile"));
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code (List.hd errors).Diag.code
+
+let assert_check_retired ~label src =
+  let diags = Cabol_pascard.Pascard.check_source src in
+  let errors =
+    List.filter (fun (d : Diag.t) -> d.Diag.severity = Diag.Error) diags
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code (List.hd errors).Diag.code
+
+let assert_cli_retired ~label src =
   let cli = retire_cli () in
   if not (Sys.file_exists cli) then
     assert_failure
       "pascard_main.exe not built — the test stanza injects this dependency \
        (L32: a missing injected exe is a real failure, not a skip)";
-  let dir = Filename.temp_dir "purpose_precise_" "" in
-  let src_path = Filename.concat dir "precise.pascard" in
-  let uplc = Filename.concat dir "precise.uplc" in
+  let dir = Filename.temp_dir "purpose_retired_" "" in
+  let src_path = Filename.concat dir "retired.pascard" in
+  let uplc = Filename.concat dir "retired.uplc" in
   let oc = open_out_bin src_path in
   Fun.protect ~finally:(fun () -> close_out_noerr oc) (fun () ->
       output_string oc src);
@@ -164,7 +215,7 @@ let assert_cli_precise ~label ~code ~line ~col src =
       (try Sys.remove (uplc ^ ".map") with Sys_error _ -> ());
       (try Unix.rmdir dir with _ -> ()))
     (fun () ->
-      let out_path = Filename.concat dir "precise.out" in
+      let out_path = Filename.concat dir "retired.out" in
       let status =
         Sys.command
           (Printf.sprintf "%s compile %s -o %s >%s 2>&1" (Filename.quote cli)
@@ -179,16 +230,19 @@ let assert_cli_precise ~label ~code ~line ~col src =
       in
       (try Sys.remove out_path with Sys_error _ -> ());
       assert_bool (label ^ ": must refuse") (status <> 0);
-      assert_bool (label ^ ": no artifact, got: " ^ log)
+      assert_bool (label ^ ": no uplc artifact, got: " ^ log)
         (not (Sys.file_exists uplc));
+      assert_bool (label ^ ": no map artifact, got: " ^ log)
+        (not (Sys.file_exists (uplc ^ ".map")));
       assert_bool
-        (label ^ ": must carry [" ^ code ^ "], got: " ^ log)
-        (contains_substring log ("[" ^ code ^ "]"));
+        (label ^ ": must carry [PASC-SURFACE-RETIRED], got: " ^ log)
+        (contains_substring log ("[" ^ retire_code ^ "]"));
       assert_bool
-        (label ^ ": located at " ^ string_of_int line ^ ":"
-        ^ string_of_int col ^ ", got: " ^ log)
-        (contains_substring log
-           (Printf.sprintf ":%d:%d:" line col)))
+        (label ^ ": located at :1:1:, got: " ^ log)
+        (contains_substring log ":1:1:");
+      assert_bool
+        (label ^ ": names the locked surface, got: " ^ log)
+        (contains_substring log "locked surface"))
 
 (* —— 1. Minting purpose must not emit a Spending guard —— *)
 
@@ -215,19 +269,43 @@ begin
 end.|}
 
 let test_minting_purpose_not_spending_guard _ =
-  (* Retirement disarmed: the older route admits the minting accept and
-     keeps the verdicts (rejects Spending, accepts Minting), matching
-     the locked twin. *)
-  let old_arts = arts_of ~label:"minting accept older route" minting_accept_source in
-  assert_fail ~label:"older minting accept rejects Spending context" old_arts
-    (spending_ctx ());
-  assert_unit ~label:"older minting accept accepts Minting context" old_arts
-    (minting_ctx ());
+  (* Lane 88 r22: the older minting-accept spelling retires on the
+     product route (no artifact, the single retirement diagnostic);
+     the locked twin keeps the verdicts. *)
+  assert_lib_retired ~label:"minting accept older route" minting_accept_source;
   let arts = arts_of ~label:"minting accept" locked_minting_accept_source in
   assert_fail ~label:"minting accept rejects Spending context" arts
     (spending_ctx ());
   assert_unit ~label:"minting accept accepts Minting context" arts
     (minting_ctx ())
+
+let test_declared_purpose_authoritative_over_api _ =
+  (* Lane 88 r26 (FAM-1 rule 4, restored at full strength from deleted
+     [test_source_purpose_authoritative_over_api]): a declared Minting
+     purpose wins over the [~purpose] API argument — the locked route
+     ignores [~purpose] when the source declares one (source wins by
+     construction). The API-fills-omitted half has no locked spelling
+     (GAPS-recorded gap: a purpose-less locked source cannot take its
+     purpose from the argument). *)
+  let out =
+    Cabol_pascard.Pascard.compile_source
+      ~purpose:(Some Cabol_kernel.Script_context.Spending)
+      locked_minting_accept_source
+  in
+  let arts =
+    match out.Cabol_backend.Compile.artifacts with
+    | Some a -> a
+    | None ->
+        assert_failure
+          ("declared purpose over API: expected artifacts; diagnostics="
+          ^ String.concat "; "
+              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+  in
+  assert_fail
+    ~label:"declared minting rejects Spending context despite API purpose"
+    arts (spending_ctx ());
+  assert_unit ~label:"declared minting accepts Minting context despite API purpose"
+    arts (minting_ctx ())
 
 (* —— 2. Two validity legs: both load-bearing; independent first/second mutants —— *)
 
@@ -279,30 +357,18 @@ begin
 end.|}
 
 let test_two_validity_conjunction _ =
-  (* Retirement disarmed: the older route admits both conjunction
-     members and keeps the verdicts — both bounds load-bearing,
-     the single bound accepts the middle. *)
-  let old_arts =
-    arts_of ~label:"two validity older route"
-      (two_validity_source ~d1:1000 ~d2:2000)
-  in
-  assert_fail ~label:"older validity between bounds fails" old_arts
-    (spending_ctx ~validity_lower:1500 ());
-  assert_fail ~label:"older validity meets first only" old_arts
-    (spending_ctx ~validity_lower:1000 ());
-  assert_unit ~label:"older validity meets both" old_arts
-    (spending_ctx ~validity_lower:2000 ());
-  let old_single_arts =
-    arts_of ~label:"one validity older route"
-      {|program OneValidity;
+  (* Lane 88 r22: both older validity spellings retire on the product
+     route (no artifact, the single retirement diagnostic); the locked
+     twin keeps the conjunction verdicts below. *)
+  assert_lib_retired ~label:"two validity older route"
+    (two_validity_source ~d1:1000 ~d2:2000);
+  assert_lib_retired ~label:"one validity older route"
+    {|program OneValidity;
 params Context
 begin
   require Context.Validity.StartsAtOrAfter(1000);
   accept
-end.|}
-  in
-  assert_unit ~label:"older single validity accepts 1500" old_single_arts
-    (spending_ctx ~validity_lower:1500 ());
+end.|};
   let src = locked_two_validity_source ~d1:1000 ~d2:2000 in
   let arts = arts_of ~label:"two validity" src in
   assert_fail ~label:"validity between bounds fails" arts
@@ -335,32 +401,9 @@ end.|}
   assert_unit ~label:"deleted second accepts 1500" deleted
     (spending_ctx ~validity_lower:1500 ())
 
-(* —— 2b. Installed-shaped public compile_legs: exact find_map RED ——
-   Old V2_teaching.compile_legs used List.find_map on Validity and kept only
-   the first deadline (1000). Retained eval at lower=1500 would then wrongly
-   accept. Compositional bridge must keep both legs. *)
-
-let test_public_compile_legs_two_validity_no_find_map _ =
-  let module T = Cabol_pascard.V2_teaching in
-  let out = T.compile_legs [ T.Validity 1000; T.Validity 2000 ] in
-  let arts =
-    match out.Cabol_backend.Compile.artifacts with
-    | Some a -> a
-    | None ->
-        assert_failure
-          ("public compile_legs two Validity: expected artifacts; diagnostics="
-          ^ String.concat "; "
-              (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
-  in
-  assert_fail
-    ~label:"public compile_legs rejects Spending lower=1500 (second Validity)"
-    arts
-    (spending_ctx ~validity_lower:1500 ());
-  assert_fail
-    ~label:"public compile_legs rejects lower=1000 (meets first only)" arts
-    (spending_ctx ~validity_lower:1000 ());
-  assert_unit ~label:"public compile_legs accepts Spending lower=2000" arts
-    (spending_ctx ~validity_lower:2000 ())
+(* Lane 88 r22 DO(2): the installed-shaped public compile_legs pin went
+   with the deleted V2_teaching facade. Two-validity composition now
+   lives on the locked route. *)
 
 (* —— 3. Two paid legs —— *)
 
@@ -399,18 +442,11 @@ end.|}
     frozen_ben_hex frozen_carol_hex a1 n1 a2 n2
 
 let test_two_paid_conjunction _ =
-  (* Retirement disarmed: the older route admits the paid conjunction
-     and keeps the verdicts — each party load-bearing. *)
-  let old_arts =
-    arts_of ~label:"two paid older route"
-      (two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10)
-  in
-  assert_fail ~label:"older paid missing carol" old_arts
-    (spending_ctx ~outputs:[ (key_ben, 40) ] ());
-  assert_fail ~label:"older paid missing ben" old_arts
-    (spending_ctx ~outputs:[ (key_carol, 10) ] ());
-  assert_unit ~label:"older paid both" old_arts
-    (spending_ctx ~outputs:[ (key_ben, 40); (key_carol, 10) ] ());
+  (* Lane 88 r22: the older paid conjunction retires on the product
+     route (no artifact, the single retirement diagnostic); the locked
+     twin keeps the verdicts below. *)
+  assert_lib_retired ~label:"two paid older route"
+    (two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10);
   let src = locked_two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10 in
   let arts = arts_of ~label:"two paid" src in
   assert_fail ~label:"paid missing carol" arts
@@ -474,28 +510,18 @@ end.|}
 let test_two_message_conjunction _ =
   (* Distinct messages: honest conjunction cannot accept either alone.
      First-leg-only would wrongly accept m1 and ignore m2. *)
-  (* Retirement disarmed: the older route admits both message members
-     and keeps the verdicts — neither message alone accepts; the single
-     message accepts its own. *)
-  let old_arts =
-    arts_of ~label:"two message older route"
-      (two_message_source ~m1:"alpha" ~m2:"beta")
-  in
-  assert_fail ~label:"older message alpha alone must fail" old_arts
-    (spending_ctx ~redeemer_bytes:"alpha" ());
-  assert_fail ~label:"older message beta alone must fail" old_arts
-    (spending_ctx ~redeemer_bytes:"beta" ());
-  let old_single_arts =
-    arts_of ~label:"single message older route"
-      {|program OneMessage;
+  (* Lane 88 r22: both older message spellings retire on the product
+     route (no artifact, the single retirement diagnostic); the locked
+     twin keeps the conjunction verdicts below. *)
+  assert_lib_retired ~label:"two message older route"
+    (two_message_source ~m1:"alpha" ~m2:"beta");
+  assert_lib_retired ~label:"single message older route"
+    {|program OneMessage;
 params Context
 begin
   require Context.Redeemer.Message("hello");
   accept
-end.|}
-  in
-  assert_unit ~label:"older single message accepts hello" old_single_arts
-    (spending_ctx ~redeemer_bytes:"hello" ());
+end.|};
   let src = locked_two_message_source ~m1:"alpha" ~m2:"beta" in
   let arts = arts_of ~label:"two message" src in
   assert_fail ~label:"message alpha alone must fail" arts
@@ -527,8 +553,8 @@ let digest_a =
   "7ea8727d5f5a31d138a09da8f037ec2233bf224c66a27f79aa350aaa1eec1ebf"
 let digest_b =
   "769dd0c7de94c9d1d3f1f9ee05c94761c8be536afec78e2bc85213574cf006e9"
-(* Two-sha256 conjunction twins below (lane 88 r10): the locked crash is
-   fixed; the older spellings admit on the live older route.
+(* Two-sha256 conjunction twins below: the locked crash is fixed;
+   the older spellings retire on the product route (lane 88 r22).
    [digest_secret] is the sha256 of [preimage_secret] (the D-P
    prior-sha256 pair). *)
 
@@ -605,17 +631,14 @@ let sha_ledger_off_policy () =
   | Error message -> assert_failure message
   | Ok cli -> Sha_pol.merge ~cli ~source:[]
 
-(* Retirement disarmed: the older sha twin compiles on the live product
-   route (the teaching/canonical route it shared the lowerer with), so the
-   agreement battery below proves the verdicts of the artifacts the
-   product route actually ships. *)
-let compile_old_sha ~opt src =
-  sha_artifact_of ~label:"older sha twin"
-    (match opt with
-    | None -> Cabol_pascard.Pascard.compile_source src
-    | Some level ->
-        Cabol_pascard.Pascard.compile_source_with
-          ~requested_optimization:level src)
+(* Lane 88 r22: the older sha twin retires on the product route at
+   every opt level (no artifact, the single retirement diagnostic), so
+   the agreement battery below proves the verdicts of the locked twins
+   the product route actually ships (ledger off vs on). *)
+let assert_old_sha_retired ~label ~opt src =
+  match opt with
+  | None -> assert_lib_retired ~label src
+  | Some level -> assert_lib_retired_with ~label ~opt:level src
 
 let compile_new_sha ~opt ~ledger src =
   let check_policy =
@@ -699,11 +722,7 @@ let txinfo_fields ctx =
 let run_two_sha256_agrees ~label ~opt =
   (* Identical digests: the conjunction accepts exactly the preimage —
      non-vacuous agreement. Distinct digests (the surveyed shape): no
-     redeemer hashes to both, so both routes always reject. *)
-  let old_same =
-    compile_old_sha ~opt
-      (two_sha256_source ~h1:digest_secret ~h2:digest_secret)
-  in
+     redeemer hashes to both, so both twins always reject. *)
   let off_same =
     compile_new_sha ~opt ~ledger:false
       (locked_two_sha256_source ~h1:digest_secret ~h2:digest_secret)
@@ -711,9 +730,6 @@ let run_two_sha256_agrees ~label ~opt =
   let on_same =
     compile_new_sha ~opt ~ledger:true
       (locked_two_sha256_source ~h1:digest_secret ~h2:digest_secret)
-  in
-  let old_distinct =
-    compile_old_sha ~opt (two_sha256_source ~h1:digest_secret ~h2:digest_a)
   in
   let off_distinct =
     compile_new_sha ~opt ~ledger:false
@@ -735,12 +751,11 @@ let run_two_sha256_agrees ~label ~opt =
           (what ^ ": expected failure; got " ^ Eval.string_of_outcome ev)
           (Eval.is_failure ev))
   in
-  (* Lane 88 r12 (BL-1/B2): per-artifact verdicts for envelope rows:
-     the older route and the ledger-on twin agree; the ledger-off
-     twin drops the envelope checks (a non-Constr TxInfo still faults
-     the degraded unwrap). *)
-  let check3 ~what ~old ~off ~on ctx =
-    check ~what:("older/" ^ what) old old_same ctx;
+  (* Lane 88 r12 (BL-1/B2): per-artifact verdicts for envelope rows.
+     The ledger-on twin enforces the envelope; the ledger-off twin
+     drops the envelope checks (a non-Constr TxInfo still faults the
+     degraded unwrap). *)
+  let check2 ~what ~off ~on ctx =
     check ~what:("twin-off/" ^ what) off off_same ctx;
     check ~what:("twin-on/" ^ what) on on_same ctx
   in
@@ -753,25 +768,22 @@ let run_two_sha256_agrees ~label ~opt =
   in
   let empty_ctx = spending_ctx () in
   List.iter
-    (fun (name, wants, ctx, old_arts, off_arts, on_arts) ->
-      check ~what:("older/" ^ name) wants old_arts ctx;
+    (fun (name, wants, ctx, off_arts, on_arts) ->
       check ~what:("twin-off/" ^ name) wants off_arts ctx;
       check ~what:("twin-on/" ^ name) wants on_arts ctx)
     [
-      ("same-accept", `Accept, accept_ctx, old_same, off_same, on_same);
-      ("same-wrong-reject", `Reject, wrong_ctx, old_same, off_same, on_same);
-      ( "same-nonbytes-reject", `Reject, nonbytes_ctx, old_same, off_same,
-        on_same );
-      ("same-empty-reject", `Reject, empty_ctx, old_same, off_same, on_same);
-      ( "distinct-secret-reject", `Reject, accept_ctx, old_distinct,
-        off_distinct, on_distinct );
-      ( "distinct-wrong-reject", `Reject, wrong_ctx, old_distinct,
-        off_distinct, on_distinct );
+      ("same-accept", `Accept, accept_ctx, off_same, on_same);
+      ("same-wrong-reject", `Reject, wrong_ctx, off_same, on_same);
+      ("same-nonbytes-reject", `Reject, nonbytes_ctx, off_same, on_same);
+      ("same-empty-reject", `Reject, empty_ctx, off_same, on_same);
+      ( "distinct-secret-reject", `Reject, accept_ctx, off_distinct,
+        on_distinct );
+      ( "distinct-wrong-reject", `Reject, wrong_ctx, off_distinct,
+        on_distinct );
     ];
-  (* Lane 88 r12 (BL-1): the staged TxInfo envelope check the older
-     route enforces on the sha path (tag/arity/kind mutants reject
-     there). The ledger-off twin drops the envelope (accepts tag/arity
-     mutants; a non-Constr TxInfo faults the degraded unwrap). *)
+  (* Lane 88 r12 (BL-1): the staged TxInfo envelope check. The
+     ledger-off twin drops the envelope (accepts tag/arity mutants;
+     a non-Constr TxInfo faults the degraded unwrap). *)
   let fields = txinfo_fields accept_ctx in
   let drop_last fs =
     match List.rev fs with _ :: rest -> List.rev rest | [] -> []
@@ -790,18 +802,13 @@ let run_two_sha256_agrees ~label ~opt =
       accept_ctx
   in
   let tx_int = with_txinfo_data (Sha_u.I (Z.of_int 7)) accept_ctx in
-  check3 ~what:"txinfo-tag1-reject" ~old:`Reject ~off:`Accept ~on:`Reject
-    tx_tag1;
-  check3 ~what:"txinfo-arity15-reject" ~old:`Reject ~off:`Accept ~on:`Reject
-    tx_ar15;
-  check3 ~what:"txinfo-arity17-reject" ~old:`Reject ~off:`Accept ~on:`Reject
-    tx_ar17;
-  check3 ~what:"txinfo-int-reject" ~old:`Reject ~off:`Reject ~on:`Reject
-    tx_int;
+  check2 ~what:"txinfo-tag1-reject" ~off:`Accept ~on:`Reject tx_tag1;
+  check2 ~what:"txinfo-arity15-reject" ~off:`Accept ~on:`Reject tx_ar15;
+  check2 ~what:"txinfo-arity17-reject" ~off:`Accept ~on:`Reject tx_ar17;
+  check2 ~what:"txinfo-int-reject" ~off:`Reject ~on:`Reject tx_int;
   (* Lane 88 r12 (B2): wrong-purpose and malformed ScriptInfo rows.
      The R2 sha twin keeps the Spending fragment guard (its only
-     protection), so it rejects exactly like the Spending-default
-     older program; a non-Constr ScriptInfo faults the R2 unwrap at
+     protection); a non-Constr ScriptInfo faults the R2 unwrap at
      default and rejects named at -O1 (verdict Reject either way). *)
   let si_of tag fs = Sha_u.Constr (Z.of_int tag, fs) in
   let si_spending ctx =
@@ -819,7 +826,7 @@ let run_two_sha256_agrees ~label ~opt =
   let cred28 = Sha_u.Constr (Z.zero, [ Sha_u.B (Bytes.make 28 'b') ]) in
   List.iter
     (fun (name, si) ->
-      check3 ~what:name ~old:`Reject ~off:`Reject ~on:`Reject
+      check2 ~what:name ~off:`Reject ~on:`Reject
         (with_scriptinfo_data si accept_ctx))
     [
       ("si-minting-reject", si_of 0 [ policy28 ]);
@@ -847,38 +854,48 @@ let run_two_sha256_agrees ~label ~opt =
   in
   assert_bool "mutating the first digest changes UPLC"
     (off_same.Arts.uplc_text <> mutant.Arts.uplc_text);
-  (* Cost cap on the accept path: ledger-context off <= old; the ON
-     column is reported for the ruling-18 gate. (pluc emits no cost
-     line for error-term failures, so reject paths are
-     verdict-agreement only.) *)
-  let old_cost = sha_cost_of ~label:"old/accept" old_same accept_ctx in
+  (* Cost cap on the accept path: the ledger-off twin costs no more
+     than the ledger-on twin (the ON gate only adds the ruling-18
+     check). (pluc emits no cost line for error-term failures, so
+     reject paths are verdict-agreement only.) *)
   let off_cost = sha_cost_of ~label:"twin-off/accept" off_same accept_ctx in
   let on_cost = sha_cost_of ~label:"twin-on/accept" on_same accept_ctx in
   let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-  Printf.printf "sha-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-    (show old_cost) (show off_cost) (show on_cost);
-  sha_assert_cost_le ~label:("sha-twin/" ^ label ^ "/accept") old_cost off_cost
+  Printf.printf "sha-twin cost %s accept: off=%s on=%s\n%!" label
+    (show off_cost) (show on_cost);
+  sha_assert_cost_le ~label:("sha-twin/" ^ label ^ "/accept") on_cost off_cost
 
 let test_two_sha256_conjunction _ =
-  (* Retirement disarmed: both older spellings admit on the product
-     route (the agreement battery below replays the verdicts on the
-     product-route artifacts at both opt levels). *)
-  ignore
-    (compile_old_sha ~opt:None
-       (two_sha256_source ~h1:digest_a ~h2:digest_b));
-  ignore
-    (compile_old_sha ~opt:None
-       (Printf.sprintf
-          {|program OneSha256;
+  (* Lane 88 r22: both older sha spellings retire on the product route
+     (no artifact, the single retirement diagnostic); the agreement
+     battery below replays the verdicts on the locked twins. *)
+  assert_old_sha_retired ~label:"older two sha256" ~opt:None
+    (two_sha256_source ~h1:digest_a ~h2:digest_b);
+  assert_old_sha_retired ~label:"older one sha256" ~opt:None
+    (Printf.sprintf
+       {|program OneSha256;
 params Context
 begin
   require Context.Redeemer.Sha256("%s");
   accept
 end.|}
-          digest_a));
+       digest_a);
   run_two_sha256_agrees ~label:"default" ~opt:None
 
 let test_two_sha256_conjunction_o1 _ =
+  (* Lane 88 r22: the older sha spellings retire at -O1 too; the
+     agreement battery below replays the verdicts on the locked twins. *)
+  assert_old_sha_retired ~label:"older two sha256 -O1" ~opt:(Some Sha_opt.O1)
+    (two_sha256_source ~h1:digest_a ~h2:digest_b);
+  assert_old_sha_retired ~label:"older one sha256 -O1" ~opt:(Some Sha_opt.O1)
+    (Printf.sprintf
+       {|program OneSha256;
+params Context
+begin
+  require Context.Redeemer.Sha256("%s");
+  accept
+end.|}
+       digest_a);
   run_two_sha256_agrees ~label:"-O1" ~opt:(Some Sha_opt.O1)
 
 (* —— 6. Two authority legs —— *)
@@ -920,20 +937,11 @@ end.|}
     tx1 ix1 tx2 ix2
 
 let test_two_authority_conjunction _ =
-  (* Retirement disarmed: the older route admits the authority
-     conjunction and keeps the verdicts — both present accepts,
-     a missing one (or a Spending context) rejects. *)
-  let old_arts =
-    arts_of ~label:"two authority older route"
-      (two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1)
-  in
-  let policy = String.make 28 'p' in
-  assert_unit ~label:"older both authorities present" old_arts
-    (minting_ctx ~policy ~input_refs:[ (txid_a, 0); (txid_b, 1) ] ());
-  assert_fail ~label:"older missing second authority" old_arts
-    (minting_ctx ~policy ~input_refs:[ (txid_a, 0) ] ());
-  assert_fail ~label:"older authority program rejects Spending" old_arts
-    (spending_ctx ());
+  (* Lane 88 r22: the older authority conjunction retires on the
+     product route (no artifact, the single retirement diagnostic);
+     the locked twin keeps the verdicts below. *)
+  assert_lib_retired ~label:"two authority older route"
+    (two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1);
   let src =
     locked_two_authority_source ~tx1:txid_a_hex ~ix1:0 ~tx2:txid_b_hex ~ix2:1
   in
@@ -1006,21 +1014,10 @@ end.|}
     frozen_alice_hex frozen_ben_hex
 
 let test_mixed_legs_preserve_all _ =
-  (* Retirement disarmed: the older route admits the mixed conjunction
-     and keeps the verdicts — each leg load-bearing, all ok accepts. *)
-  let old_arts = arts_of ~label:"mixed legs older route" mixed_source in
-  assert_fail ~label:"older mixed missing signer" old_arts
-    (spending_ctx ~signatories:[ pkh_bob ] ~validity_lower:1000
-       ~outputs:[ (key_ben, 40) ] ());
-  assert_fail ~label:"older mixed missing validity" old_arts
-    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:0
-       ~outputs:[ (key_ben, 40) ] ());
-  assert_fail ~label:"older mixed missing paid" old_arts
-    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:1000
-       ~outputs:[ (key_ben, 1) ] ());
-  assert_unit ~label:"older mixed all ok" old_arts
-    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:1000
-       ~outputs:[ (key_ben, 40) ] ());
+  (* Lane 88 r22: the older mixed conjunction retires on the product
+     route (no artifact, the single retirement diagnostic); the locked
+     twin keeps the verdicts below. *)
+  assert_lib_retired ~label:"mixed legs older route" mixed_source;
   let arts = arts_of ~label:"mixed" locked_mixed_source in
   assert_fail ~label:"mixed missing signer" arts
     (spending_ctx ~signatories:[ pkh_bob ] ~validity_lower:1000
@@ -1078,38 +1075,10 @@ begin
 end.|}
 
 let test_datum_shortcut_keeps_both_legs _ =
-  (* Retirement disarmed: the older route admits the datum shortcut and
-     keeps the verdicts — both legs load-bearing, Minting rejected. *)
-  let old_arts =
-    arts_of ~label:"datum shortcut older route" datum_shortcut_source
-  in
-  let fx =
-    Fx.Spending
-      {
-        tx_id = "datum-short";
-        out_index = 0;
-        redeemer_int = 0;
-        deadline_posix_ms = 1000;
-        lovelace_have = 100;
-        lovelace_need = 0;
-        datum_beneficiary = key_ben;
-      }
-  in
-  let old_good =
-    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
-  in
-  let old_bad_signer =
-    Fx.to_script_context_data ~signatories:[ key_alice ] ~validity_lower:1000
-      fx
-  in
-  let old_bad_time =
-    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
-  in
-  assert_unit ~label:"older datum both legs ok" old_arts old_good;
-  assert_fail ~label:"older datum signer leg load-bearing" old_arts old_bad_signer;
-  assert_fail ~label:"older datum validity leg load-bearing" old_arts old_bad_time;
-  assert_fail ~label:"older datum shortcut rejects Minting context" old_arts
-    (minting_ctx ());
+  (* Lane 88 r22: the older datum shortcut retires on the product route
+     (no artifact, the single retirement diagnostic); the locked twin
+     keeps the verdicts below. *)
+  assert_lib_retired ~label:"datum shortcut older route" datum_shortcut_source;
   let arts = arts_of ~label:"datum shortcut" locked_datum_shortcut_source in
   let fx =
     Fx.Spending
@@ -1156,14 +1125,15 @@ begin
   accept
 end.|}
 
-(* FLAG (FAM-1, no locked spelling): the unknown-signer-shortcut [E022]
-   refusal. The teaching shortcut only recognizes [Datum.beneficiary];
-   the locked surface has no signer shortcut — any declared
-   [PaymentKeyHash] field works in [SignedBy] — so the E022 class has no
-   locked spelling. The older route keeps the precise refusal. *)
+(* FLAG (FAM-1, no locked spelling): the unknown-signer-shortcut shape.
+   The teaching shortcut only recognizes [Datum.beneficiary]; the
+   locked surface has no signer shortcut — any declared
+   [PaymentKeyHash] field works in [SignedBy] — so the shape has no
+   locked spelling. Lane 88 r22: the older spelling retires on the
+   product CLI with [PASC-SURFACE-RETIRED]. *)
 let test_datum_unknown_signer_field_no_locked_spelling_flagged _ =
-  assert_cli_precise ~label:"unknown Datum signer field"
-    ~code:"PASC-P5-E022" ~line:9 ~col:3 datum_unknown_signer_source
+  assert_cli_retired ~label:"unknown Datum signer field"
+    datum_unknown_signer_source
 
 (* Extra duplicate Validity_datum must not collapse into one Datum_bound. *)
 let datum_duplicate_validity_source =
@@ -1181,13 +1151,14 @@ begin
   accept
 end.|}
 
-(* FLAG (FAM-1, no locked spelling): the duplicate-validity [E022]
-   refusal. The locked lowerer accepts the duplicated leg (verified: the
-   locked twin of this shape compiles via the product CLI), so the E022
-   class has no locked spelling. The older route keeps the precise refusal. *)
+(* FLAG (FAM-1, no locked spelling): the duplicate-validity shape.
+   The locked lowerer accepts the duplicated leg (verified: the locked
+   twin of this shape compiles via the product CLI), so the shape has no
+   locked spelling. Lane 88 r22: the older spelling retires on the
+   product CLI with [PASC-SURFACE-RETIRED]. *)
 let test_datum_duplicate_validity_no_locked_spelling_flagged _ =
-  assert_cli_precise ~label:"duplicate Datum.deadline validity"
-    ~code:"PASC-P5-E022" ~line:11 ~col:3 datum_duplicate_validity_source
+  assert_cli_retired ~label:"duplicate Datum.deadline validity"
+    datum_duplicate_validity_source
 
 (* N1 (user decision 2026-11-03): field spelling is not a new leg — this
    flat datum-signer-plus-validity body over the declared unlock_time
@@ -1218,13 +1189,13 @@ begin
   accept
 end.|}
 
-(* FLAG (FAM-1, no locked spelling): the StartsAfter-literal [E022]
-   refusal. The locked surface supports [StartsAfter] legs (verified: the
-   locked twin of this shape compiles via the product CLI), so the E022
-   class has no locked spelling. The older route keeps the precise refusal. *)
+(* FLAG (FAM-1, no locked spelling): the StartsAfter-literal shape.
+   The locked surface supports [StartsAfter] legs (verified: the locked
+   twin of this shape compiles via the product CLI), so the shape has no
+   locked spelling. Lane 88 r22: the older spelling retires on the
+   product CLI with [PASC-SURFACE-RETIRED]. *)
 let test_starts_after_literal_no_locked_spelling_flagged _ =
-  assert_cli_precise ~label:"StartsAfter literal" ~code:"PASC-P5-E022"
-    ~line:4 ~col:3 starts_after_literal_source
+  assert_cli_retired ~label:"StartsAfter literal" starts_after_literal_source
 
 (* —— 10. Accept must be terminal (located E012, not E022) —— *)
 
@@ -1315,12 +1286,32 @@ let pascard_cli () =
       if Sys.file_exists candidate then candidate
       else "_build/default/src/pascard/pascard_main.exe"
 
+(* Lane 88 r22: [compile_file] on a retired source yields no artifacts
+   (exactly the single retirement diagnostic) and preserves any
+   pre-existing outputs. *)
+let assert_file_retired ~label ~uplc ~map ~sentinel_uplc ~sentinel_map out =
+  (match out.Cabol_backend.Compile.artifacts with
+  | None -> ()
+  | Some _ -> assert_failure (label ^ ": retired source must not compile"));
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code (List.hd errors).Diag.code;
+  assert_equal ~msg:(label ^ ": uplc sentinel preserved") sentinel_uplc
+    (read_bin uplc);
+  assert_equal ~msg:(label ^ ": map sentinel preserved") sentinel_map
+    (read_bin map)
+
 let test_accept_not_followed_by_require _ =
-  (* r10 item 4: the older spelling parses nowhere (accept is not
-     terminal, E012) → precise E012 at 6:3 (was retired in r9). The
-     locked twin keeps E007 above. *)
-  assert_cli_precise ~label:"after-accept older route" ~code:"PASC-P5-E012"
-    ~line:6 ~col:3 after_accept_source;
+  (* Lane 88 r22: the older after-accept spelling retires on the
+     product CLI with [PASC-SURFACE-RETIRED]. The locked twin keeps
+     E007 below. *)
+  assert_cli_retired ~label:"after-accept older route" after_accept_source;
   let dir = Filename.temp_dir "purpose_after_accept_" "" in
   let src_path = Filename.concat dir "AfterAccept.pascard" in
   let uplc = Filename.concat dir "out.uplc" in
@@ -1381,19 +1372,15 @@ end.|}
 (* FLAG (FAM-1, no locked spelling): case arms. The locked surface has
    no [case ... of] arms (branching is [if/then/else]), so the nested
    case-arm accept-terminal law has no locked spelling. The top-level
-   law is kept above; the older-route spelling is pinned retired. *)
+   law is kept above; lane 88 r22: the older spelling retires on the
+   product CLI with [PASC-SURFACE-RETIRED]. *)
 let test_nested_case_arm_no_locked_spelling_flagged _ =
-  (* r10 item 4: the older spelling parses nowhere (undeclared
-     beneficiary/custodian, E028 at 7:33) → precise (was retired in r9).
-     The nested case-arm accept-terminal law itself still has no locked
-     spelling. *)
-  assert_cli_precise ~label:"nested case-arm older route"
-    ~code:"PASC-P5-E028" ~line:7 ~col:33 nested_case_after_accept_source
+  assert_cli_retired ~label:"nested case-arm older route"
+    nested_case_after_accept_source
 
 (* —— 11. Law 7: teaching source maps, purpose API, CLI atomic publish —— *)
 
 module Envelope = Cabol_pascard.Flagship_envelope
-module V2 = Cabol_pascard.Canonical_v2
 module Smr = Cabol_backend.Source_map_v3_reader
 
 let teaching_map_source =
@@ -1458,27 +1445,23 @@ let assert_teaching_source_map ~label ~src_path ~filename arts =
    inherits the purpose site. *)
 
 (* FLAG (FAM-1, no locked spelling): the PROGRAM-mapping pin. The
-   teaching map emits a named PROGRAM mapping at the program declaration;
-   the locked map's program-site naming is its own (the locked map keeps
-   a PROGRAM name — see the CLI probe — but the declaration-vs-purpose
-   provenance law is teaching-route-specific). The older-route spelling
-   admits and publishes the same filename-provenance map law; locked map
-   validity is kept in the test above. *)
+   PROGRAM-mapping provenance law is teaching-route-specific (the
+   locked map's program-site naming is its own). Lane 88 r22: the
+   older spelling retires at [compile_file] with [PASC-SURFACE-RETIRED]
+   and no artifact; locked map validity is kept in the test above. *)
 let test_teaching_program_mapping_no_locked_spelling_flagged _ =
   let dir = Filename.temp_dir "purpose_program_map_" "" in
   let src_path = Filename.concat dir "TeachMapProg.pascard" in
   let uplc = Filename.concat dir "TeachMapProg.uplc" in
+  let map = uplc ^ ".map" in
+  let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
+  let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
   write_bin src_path teaching_map_source;
+  write_bin uplc sentinel_uplc;
+  write_bin map sentinel_map;
   let out = Cabol_pascard.Pascard.compile_file ~output_file:uplc src_path in
-  (match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_failure
-        ("older PROGRAM map: no artifacts; "
-        ^ String.concat "; "
-            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
-  | Some arts ->
-      assert_teaching_source_map ~label:"older PROGRAM map" ~src_path
-        ~filename:src_path arts)
+  assert_file_retired ~label:"older PROGRAM map" ~uplc ~map ~sentinel_uplc
+    ~sentinel_map out
 
 (* —— Fixed Signer + Validity_datum(deadline) — FC01-shaped composition —— *)
 
@@ -1529,37 +1512,11 @@ end.|}
     frozen_ben_hex
 
 let test_fixed_signer_plus_validity_datum _ =
-  (* Retirement disarmed: the older route admits the fixed-signer
-     composition and keeps the verdicts. *)
-  let old_arts =
-    arts_of ~label:"fixed signer + datum deadline older route"
-      fixed_signer_datum_deadline_source
-  in
-  let fx =
-    Fx.Spending
-      {
-        tx_id = "fixed-ddl";
-        out_index = 0;
-        redeemer_int = 0;
-        deadline_posix_ms = 1000;
-        lovelace_have = 100;
-        lovelace_need = 0;
-        datum_beneficiary = "c01_beneficiary_pkh";
-      }
-  in
-  let old_good =
-    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
-  in
-  let old_bad_signer =
-    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
-  in
-  let old_bad_time =
-    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
-  in
-  assert_unit ~label:"older fixed+datum both legs ok" old_arts old_good;
-  assert_fail ~label:"older fixed signer leg load-bearing" old_arts old_bad_signer;
-  assert_fail ~label:"older datum deadline leg load-bearing" old_arts old_bad_time;
-  assert_fail ~label:"older fixed+datum rejects Minting" old_arts (minting_ctx ());
+  (* Lane 88 r22: the older fixed-signer composition retires on the
+     product route (no artifact, the single retirement diagnostic);
+     the locked twin keeps the verdicts below. *)
+  assert_lib_retired ~label:"fixed signer + datum deadline older route"
+    fixed_signer_datum_deadline_source;
   let arts =
     arts_of ~label:"fixed signer + datum deadline"
       locked_fixed_signer_datum_deadline_source
@@ -1658,49 +1615,13 @@ end.|}
     frozen_ben_hex
 
 let test_fixed_signer_deadline_source_order_emitted _ =
-  (* Retirement disarmed: the older route admits both orders and keeps
-     the verdicts on each — signer and deadline each load-bearing in
-     both orders. *)
-  let old_arts_signer_first =
-    arts_of ~label:"Signer then deadline older route"
-      fixed_signer_datum_deadline_source
-  in
-  let old_arts_deadline_first =
-    arts_of ~label:"deadline then Signer older route"
-      fixed_deadline_then_signer_source
-  in
-  let fx =
-    Fx.Spending
-      {
-        tx_id = "order-ddl";
-        out_index = 0;
-        redeemer_int = 0;
-        deadline_posix_ms = 1000;
-        lovelace_have = 100;
-        lovelace_need = 0;
-        datum_beneficiary = "c01_beneficiary_pkh";
-      }
-  in
-  let old_good =
-    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
-  in
-  let old_bad_signer =
-    Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
-  in
-  let old_bad_time =
-    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
-  in
-  assert_unit ~label:"older signer-first both ok" old_arts_signer_first old_good;
-  assert_fail ~label:"older signer-first signer load-bearing"
-    old_arts_signer_first old_bad_signer;
-  assert_fail ~label:"older signer-first deadline load-bearing"
-    old_arts_signer_first old_bad_time;
-  assert_unit ~label:"older deadline-first both ok" old_arts_deadline_first
-    old_good;
-  assert_fail ~label:"older deadline-first signer load-bearing"
-    old_arts_deadline_first old_bad_signer;
-  assert_fail ~label:"older deadline-first deadline load-bearing"
-    old_arts_deadline_first old_bad_time;
+  (* Lane 88 r22: both older orders retire on the product route (no
+     artifact, the single retirement diagnostic); the locked twins keep
+     the order-survives-lowering law below. *)
+  assert_lib_retired ~label:"Signer then deadline older route"
+    fixed_signer_datum_deadline_source;
+  assert_lib_retired ~label:"deadline then Signer older route"
+    fixed_deadline_then_signer_source;
   let arts_signer_first =
     arts_of ~label:"Signer then Datum.deadline"
       locked_fixed_signer_datum_deadline_source
@@ -1839,13 +1760,14 @@ begin
   accept
 end.|}
 
-(* FLAG (FAM-1, no locked spelling): the duplicate-validity [E022]
-   refusal. The locked lowerer accepts the duplicated leg (verified: the
-   locked twin of this shape compiles via the product CLI), so the E022
-   class has no locked spelling. The older route keeps the precise refusal. *)
+(* FLAG (FAM-1, no locked spelling): the duplicate-validity shape.
+   The locked lowerer accepts the duplicated leg (verified: the locked
+   twin of this shape compiles via the product CLI), so the shape has no
+   locked spelling. Lane 88 r22: the older spelling retires on the
+   product CLI with [PASC-SURFACE-RETIRED]. *)
 let test_fixed_signer_duplicate_validity_no_locked_spelling_flagged _ =
-  assert_cli_precise ~label:"fixed Signer + duplicate Datum.deadline"
-    ~code:"PASC-P5-E022" ~line:12 ~col:3 fixed_signer_duplicate_validity_source
+  assert_cli_retired ~label:"fixed Signer + duplicate Datum.deadline"
+    fixed_signer_duplicate_validity_source
 
 (* —— General E022 ownership: first combination-breaking leg, not the valid Signer —— *)
 
@@ -1866,13 +1788,14 @@ begin
   accept
 end.|}
 
-(* FLAG (FAM-1, no locked spelling): the deadline+paid [E022]
-   refusal. The locked lowerer accepts this combination (the enrolled
-   locked claim shape is exactly signer+validity+paid), so the E022
-   class has no locked spelling. The older route keeps the precise refusal. *)
+(* FLAG (FAM-1, no locked spelling): the deadline+paid shape.
+   The locked lowerer accepts this combination (the enrolled locked
+   claim shape is exactly signer+validity+paid), so the shape has no
+   locked spelling. Lane 88 r22: the older spelling retires on the
+   product CLI with [PASC-SURFACE-RETIRED]. *)
 let test_fixed_signer_deadline_paid_no_locked_spelling_flagged _ =
-  assert_cli_precise ~label:"fixed Signer+deadline then Paid"
-    ~code:"PASC-P5-E022" ~line:12 ~col:3 fixed_signer_deadline_then_paid_source
+  assert_cli_retired ~label:"fixed Signer+deadline then Paid"
+    fixed_signer_deadline_then_paid_source
 
 (* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_then_signer_datum_deadline_source =
@@ -1891,20 +1814,19 @@ begin
   accept
 end.|}
 
-(* FLAG (FAM-1, no locked spelling): the signer+signer_datum [E022]
-   refusal. The locked lowerer accepts stacked signer legs (verified:
-   the locked twin of this shape compiles via the product CLI), so the
-   E022 class has no locked spelling. The older-route spelling keeps the
-   precise refusal. *)
+(* FLAG (FAM-1, no locked spelling): the signer+signer_datum shape.
+   The locked lowerer accepts stacked signer legs (verified: the locked
+   twin of this shape compiles via the product CLI), so the shape has no
+   locked spelling. Lane 88 r22: the older spelling retires on the
+   product CLI with [PASC-SURFACE-RETIRED]. *)
 let test_fixed_signer_then_signer_datum_no_locked_spelling_flagged _ =
-  assert_cli_precise ~label:"fixed Signer then Signer_datum+deadline"
-    ~code:"PASC-P5-E022" ~line:11 ~col:3
+  assert_cli_retired ~label:"fixed Signer then Signer_datum+deadline"
     fixed_signer_then_signer_datum_deadline_source
 
-(* Unlowerable Redeemer.Sha256 digest must keep a located refusal on the
-   REQUIRE. Locked twin: [Sha256Of(ctx.TxInfo, ctx.Redeemer, 'x')] refuses
-   with [PASC-EP-E008] at line 6 (measured via the product CLI before
-   conversion); the E022 class has no locked spelling. *)
+(* Unlowerable Redeemer.Sha256 digest keeps a located refusal.
+   Locked twin: [Sha256Of(ctx.TxInfo, ctx.Redeemer, 'x')] refuses with
+   [PASC-EP-E008] at line 6 (measured via the product CLI before
+   conversion); the older spelling retires with [PASC-SURFACE-RETIRED]. *)
 let bad_redeemer_sha256_source =
   {|program BadSha256;
 params Context
@@ -1925,10 +1847,11 @@ begin
 end.|}
 
 let test_bad_redeemer_sha256_refused_at_require _ =
-  (* Retirement disarmed: the older route keeps its precise E022 refusal
-     at the REQUIRE (the locked twin refuses with PASC-EP-E008). *)
-  assert_cli_precise ~label:"Redeemer.Sha256 odd hex older route"
-    ~code:"PASC-P5-E022" ~line:5 ~col:3 bad_redeemer_sha256_source;
+  (* Lane 88 r22: the older odd-hex spelling retires on the product CLI
+     with [PASC-SURFACE-RETIRED]; the locked twin keeps its PASC-EP-E008
+     refusal below. *)
+  assert_cli_retired ~label:"Redeemer.Sha256 odd hex older route"
+    bad_redeemer_sha256_source;
   let out = compile locked_bad_redeemer_sha256_source in
   assert_equal ~msg:"odd digest: no artifacts" None
     out.Cabol_backend.Compile.artifacts;
@@ -1970,47 +1893,35 @@ begin
 end.|}
 
 let test_teaching_source_map_filename_and_uplc _ =
-  (* Retirement disarmed: the older-route spellings publish the same
-     filename-provenance map law as the locked twins (validated below);
-     the locked twin blocks keep their own map assertions. *)
+  (* Lane 88 r22: the older-route spellings retire at [compile_file]
+     with [PASC-SURFACE-RETIRED] and no artifact; the locked twin
+     blocks below keep their own filename-provenance map assertions. *)
   let dir = Filename.temp_dir "purpose_teach_map_" "" in
+  let sentinel_uplc = "SENTINEL-UPLC-UNCHANGED\n" in
+  let sentinel_map = "SENTINEL-MAP-UNCHANGED\n" in
   let old_src_path = Filename.concat dir "TeachMapOld.pascard" in
   let old_uplc = Filename.concat dir "TeachMapOld.uplc" in
+  let old_map = old_uplc ^ ".map" in
   write_bin old_src_path teaching_map_source;
+  write_bin old_uplc sentinel_uplc;
+  write_bin old_map sentinel_map;
   let old_out =
     Cabol_pascard.Pascard.compile_file ~output_file:old_uplc old_src_path
   in
-  (match old_out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_failure
-        ("older teaching map: no artifacts; "
-        ^ String.concat "; "
-            (List.map Diag.to_string old_out.Cabol_backend.Compile.diagnostics))
-  | Some old_arts ->
-      assert_teaching_source_map ~label:"older teaching minting map"
-        ~src_path:old_src_path ~filename:old_src_path old_arts);
+  assert_file_retired ~label:"older teaching minting map" ~uplc:old_uplc
+    ~map:old_map ~sentinel_uplc ~sentinel_map old_out;
   let old_datum_path = Filename.concat dir "DatumShortcutOld.pascard" in
   let old_datum_uplc = Filename.concat dir "DatumShortcutOld.uplc" in
+  let old_datum_map = old_datum_uplc ^ ".map" in
   write_bin old_datum_path datum_shortcut_map_source;
+  write_bin old_datum_uplc sentinel_uplc;
+  write_bin old_datum_map sentinel_map;
   let old_datum_out =
     Cabol_pascard.Pascard.compile_file ~output_file:old_datum_uplc
       old_datum_path
   in
-  (match old_datum_out.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_failure
-        ("older datum shortcut map: no artifacts; "
-        ^ String.concat "; "
-            (List.map Diag.to_string
-               old_datum_out.Cabol_backend.Compile.diagnostics))
-  | Some old_datum_arts ->
-      assert_teaching_source_map ~label:"older datum shortcut map"
-        ~src_path:old_datum_path ~filename:old_datum_path old_datum_arts;
-      let old_map_text = Option.get old_datum_arts.Arts.source_map_v3 in
-      assert_bool "older datum map must not cite fake datum-bound filename"
-        (not
-           (String.equal (map_sources_json old_map_text)
-              "pascard-datum-bound.pascard")));
+  assert_file_retired ~label:"older datum shortcut map" ~uplc:old_datum_uplc
+    ~map:old_datum_map ~sentinel_uplc ~sentinel_map old_datum_out;
   let src_path = Filename.concat dir "TeachMap.pascard" in
   let uplc = Filename.concat dir "TeachMap.uplc" in
   write_bin src_path locked_teaching_map_source;
@@ -2058,40 +1969,15 @@ let test_teaching_source_map_filename_and_uplc _ =
          own sites; the validity + filename-provenance law is kept above. *)
       ()
 
-let test_source_purpose_authoritative_over_api _ =
-  (* Declared minting must win over API Spending. *)
-  let declared =
-    V2.compile_source
-      ~purpose:(Some Cabol_kernel.Script_context.Spending)
-      ~filename:"SrcMint.pascard" minting_accept_source
-  in
-  (match declared.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "declared minting: expected artifacts"
-  | Some arts ->
-      assert_fail ~label:"declared minting rejects Spending despite API"
-        arts (spending_ctx ());
-      assert_unit ~label:"declared minting accepts Minting" arts
-        (minting_ctx ()));
-  (* Omitted source purpose may be filled by API Minting. *)
-  let omitted_src =
-    {|program ApiFillMint;
-params Context
-begin
-  accept
-end.|}
-  in
-  let filled =
-    V2.compile_source
-      ~purpose:(Some Cabol_kernel.Script_context.Minting)
-      ~filename:"ApiFillMint.pascard" omitted_src
-  in
-  match filled.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "API-filled minting: expected artifacts"
-  | Some arts ->
-      assert_fail ~label:"API-filled minting rejects Spending" arts
-        (spending_ctx ());
-      assert_unit ~label:"API-filled minting accepts Minting" arts
-        (minting_ctx ())
+(* Lane 88 r22 pass-2: [test_source_purpose_authoritative_over_api] went
+   with the retired route (it drove the retired internal canonical route
+   with the [~purpose] API override). Lane 88 r26 restores the
+   declared-wins half at full strength in
+   [test_declared_purpose_authoritative_over_api] above (locked
+   Minting-cast source compiled with [~purpose:(Some Spending)] still
+   rejects Spending and accepts Minting); the API-fills-omitted half has
+   no locked spelling (the locked route ignores [~purpose]: source wins
+   by construction) — GAPS-recorded gap. *)
 
 let run_pascard_cli ~cli ~args ~stdout_path ~stderr_path =
   let cmd =
@@ -2232,10 +2118,10 @@ let test_cli_source_map_atomic_publish _ =
     assert_failure
       "pascard_main.exe not built — the test stanza injects this dependency
        (L32: a missing injected exe is a real failure, not a skip)";
-  (* —— Success path: teaching --source-map writes UPLC+map together —— *)
-  (* Retirement disarmed: the older-route TeachMap spelling admits on
-     the product CLI (exit 0 with a validating map pair) alongside the
-     locked twin, which keeps the atomic-publish law. *)
+  (* —— Retirement path: the older TeachMap spelling retires —— *)
+  (* Lane 88 r22: the older-route TeachMap spelling retires on the
+     product CLI (nonzero exit, no artifact, the located retirement
+     diagnostic); the locked twin below keeps the atomic-publish law. *)
   let old_src = Filename.concat dir "TeachMapOld.pascard" in
   let old_uplc = Filename.concat dir "old_out.uplc" in
   let old_map = old_uplc ^ ".map" in
@@ -2249,8 +2135,23 @@ let test_cli_source_map_atomic_publish _ =
       ~args:[ "compile"; old_src; "-o"; old_uplc; "--source-map" ]
       ~stdout_path ~stderr_path
   in
-  assert_equal ~msg:"older TeachMap --source-map exit 0" 0 old_status;
-  assert_map_matches_uplc ~label:"older TeachMap pair" ~uplc_text:(read_bin old_uplc)
+  assert_bool "older TeachMap --source-map: nonzero exit" (old_status <> 0);
+  assert_equal ~msg:"older TeachMap: success stdout empty (no stamp/ok)" ""
+    (read_bin stdout_path);
+  let old_stderr = read_bin stderr_path in
+  assert_bool
+    ("older TeachMap: stderr carries [PASC-SURFACE-RETIRED], got: "
+    ^ old_stderr)
+    (contains_substring old_stderr ("[" ^ retire_code ^ "]"));
+  assert_bool
+    ("older TeachMap: stderr located at :1:1:, got: " ^ old_stderr)
+    (contains_substring old_stderr ":1:1:");
+  assert_bool
+    ("older TeachMap: stderr names the locked surface, got: " ^ old_stderr)
+    (contains_substring old_stderr "locked surface");
+  assert_equal ~msg:"older TeachMap: uplc sentinel preserved" sentinel_uplc
+    (read_bin old_uplc);
+  assert_equal ~msg:"older TeachMap: map sentinel preserved" sentinel_map
     (read_bin old_map);
   write_bin src_path locked_teaching_map_source;
   write_bin uplc sentinel_uplc;
@@ -2281,13 +2182,15 @@ let test_cli_source_map_atomic_publish _ =
   let mapless_uplc = Filename.concat dir "mapless.uplc" in
   let mapless_map = mapless_uplc ^ ".map" in
   write_bin mapless_src mapless_public_line_source;
+  write_bin mapless_uplc sentinel_uplc;
+  write_bin mapless_map sentinel_map;
   let pre =
     Cabol_pascard.Pascard.compile_file ~output_file:mapless_uplc mapless_src
   in
-  assert_bool "retired mapless line DSL is a public v2 error"
-    (Diag.has_error pre.Cabol_backend.Compile.diagnostics);
-  assert_equal ~msg:"retired mapless line DSL has no public artifacts" None
-    pre.Cabol_backend.Compile.artifacts;
+  (* Lane 88 r22: the retired mapless line DSL retires at [compile_file]
+     with [PASC-SURFACE-RETIRED] and no artifact. *)
+  assert_file_retired ~label:"retired mapless line DSL" ~uplc:mapless_uplc
+    ~map:mapless_map ~sentinel_uplc ~sentinel_map pre;
   write_bin mapless_uplc sentinel_uplc;
   write_bin mapless_map sentinel_map;
   write_bin stdout_path "STALE-STDOUT\n";
@@ -2326,11 +2229,10 @@ let test_cli_source_map_atomic_publish _ =
     (read_bin io_uplc);
   assert_bool "CLI map-dir: map path still a directory" (Sys.is_directory io_map);
   (* —— Law 6: diagnostic failures keep stdout empty for every stub combo —— *)
-  (* Retirement disarmed: the older-route BadStartsAfter spelling keeps
-     its precise E022 refusal; Law 6 keeps a genuine diagnostic failure
+  (* Lane 88 r22: the older-route BadStartsAfter spelling retires with
+     [PASC-SURFACE-RETIRED]; Law 6 keeps a genuine diagnostic failure
      via the locked twin, which refuses with [PASC-EP-E008]. *)
-  assert_cli_precise ~label:"Law 6 BadStartsAfter older route"
-    ~code:"PASC-P5-E022" ~line:4 ~col:3
+  assert_cli_retired ~label:"Law 6 BadStartsAfter older route"
     {|program BadStartsAfter;
 params Context
 begin
@@ -2479,27 +2381,11 @@ begin
 end.|}
 
 let test_datum_swapped_record_reads_declared_indices _ =
-  (* Retirement disarmed: the older route admits the swapped record and
-     keeps the verdicts — indices resolve from the declared order. *)
-  let old_arts =
-    arts_of ~label:"datum swapped record older route"
-      datum_swapped_record_source
-  in
-  let fields deadline beneficiary =
-    [ U.I (Z.of_int deadline); U.B (Bytes.of_string beneficiary) ]
-  in
-  assert_unit ~label:"older swapped record accepts the intended datum shape"
-    old_arts
-    (datum_ctx_with_fields (fields 1000 key_ben) ~signatories:[ key_ben ]
-       ~validity_lower:1000);
-  assert_fail ~label:"older swapped record rejects wrong beneficiary bytes"
-    old_arts
-    (datum_ctx_with_fields (fields 1000 key_alice) ~signatories:[ key_ben ]
-       ~validity_lower:1000);
-  assert_fail ~label:"older swapped record rejects before the real deadline"
-    old_arts
-    (datum_ctx_with_fields (fields 2000 key_ben) ~signatories:[ key_ben ]
-       ~validity_lower:1000);
+  (* Lane 88 r22: the older swapped record retires on the product route
+     (no artifact, the single retirement diagnostic); the locked twin
+     keeps the verdicts below. *)
+  assert_lib_retired ~label:"datum swapped record older route"
+    datum_swapped_record_source;
   let arts =
     arts_of ~label:"datum swapped record" locked_datum_swapped_record_source
   in
@@ -2544,30 +2430,11 @@ begin
 end.|}
 
 let test_datum_extra_field_reads_real_deadline _ =
-  (* Retirement disarmed: the older route admits the extra-field record
-     and keeps the verdicts — the real deadline gates, never the extra
-     field. *)
-  let old_arts =
-    arts_of ~label:"datum extra field older route" datum_extra_field_source
-  in
-  let fields deadline extra beneficiary =
-    [
-      U.B (Bytes.of_string beneficiary);
-      U.I (Z.of_int extra);
-      U.I (Z.of_int deadline);
-    ]
-  in
-  assert_fail ~label:"older extra field never substitutes for the deadline"
-    old_arts
-    (datum_ctx_with_fields (fields 1000 500 key_ben) ~signatories:[ key_ben ]
-       ~validity_lower:500);
-  assert_unit ~label:"older real deadline field gates acceptance" old_arts
-    (datum_ctx_with_fields (fields 1000 500 key_ben) ~signatories:[ key_ben ]
-       ~validity_lower:1000);
-  assert_fail ~label:"older wrong signer still rejected with extra field"
-    old_arts
-    (datum_ctx_with_fields (fields 1000 500 key_alice) ~signatories:[ key_ben ]
-       ~validity_lower:1000);
+  (* Lane 88 r22: the older extra-field record retires on the product
+     route (no artifact, the single retirement diagnostic); the locked
+     twin keeps the verdicts below. *)
+  assert_lib_retired ~label:"datum extra field older route"
+    datum_extra_field_source;
   let arts =
     arts_of ~label:"datum extra field" locked_datum_extra_field_source
   in
@@ -2625,24 +2492,11 @@ end.|}
     frozen_ben_hex
 
 let test_fixed_signer_unlock_time_validity_admits _ =
-  (* Retirement disarmed: the older route admits the unlock_time
-     composition and keeps the verdicts. *)
-  let old_arts =
-    arts_of ~label:"fixed signer + datum unlock_time older route"
-      fixed_signer_unlock_time_validity_source
-  in
-  assert_unit ~label:"older signer + bound met accepts" old_arts
-    (datum_ctx_with_fields
-       [ U.I (Z.of_int 1000) ]
-       ~signatories:[ key_ben ] ~validity_lower:1000);
-  assert_fail ~label:"older below bound rejects" old_arts
-    (datum_ctx_with_fields
-       [ U.I (Z.of_int 1000) ]
-       ~signatories:[ key_ben ] ~validity_lower:999);
-  assert_fail ~label:"older wrong key rejects" old_arts
-    (datum_ctx_with_fields
-       [ U.I (Z.of_int 1000) ]
-       ~signatories:[ key_alice ] ~validity_lower:1000);
+  (* Lane 88 r22: the older unlock_time composition retires on the
+     product route (no artifact, the single retirement diagnostic);
+     the locked twin keeps the verdicts below. *)
+  assert_lib_retired ~label:"fixed signer + datum unlock_time older route"
+    fixed_signer_unlock_time_validity_source;
   let arts =
     arts_of ~label:"fixed signer + datum unlock_time"
       locked_fixed_signer_unlock_time_validity_source
@@ -2685,24 +2539,11 @@ begin
 end.|}
 
 let test_datum_unlock_time_validity_admits _ =
-  (* Retirement disarmed: the older route admits the unlock_time
-     composition and keeps the verdicts. *)
-  let old_arts =
-    arts_of ~label:"datum signer + datum unlock_time older route"
-      datum_unlock_time_validity_source
-  in
-  assert_unit ~label:"older signer + bound met accepts" old_arts
-    (datum_ctx_with_fields
-       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
-       ~signatories:[ key_ben ] ~validity_lower:1000);
-  assert_fail ~label:"older below bound rejects" old_arts
-    (datum_ctx_with_fields
-       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
-       ~signatories:[ key_ben ] ~validity_lower:999);
-  assert_fail ~label:"older wrong key rejects" old_arts
-    (datum_ctx_with_fields
-       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
-       ~signatories:[ key_alice ] ~validity_lower:1000);
+  (* Lane 88 r22: the older unlock_time composition retires on the
+     product route (no artifact, the single retirement diagnostic);
+     the locked twin keeps the verdicts below. *)
+  assert_lib_retired ~label:"datum signer + datum unlock_time older route"
+    datum_unlock_time_validity_source;
   let arts =
     arts_of ~label:"datum signer + datum unlock_time"
       locked_datum_unlock_time_validity_source
@@ -2721,19 +2562,13 @@ let test_datum_unlock_time_validity_admits _ =
        ~signatories:[ key_alice ] ~validity_lower:1000)
 
 let test_datum_shortcut_check_agrees_with_compile _ =
-  (* pascard check and pascard compile must agree on the exact shortcut:
-     both admit when the declared record resolves both fields. The locked
-     twin checks and compiles clean; the older spelling now checks and
-     compiles clean on the live older route too. *)
-  let old_diags = Cabol_pascard.Pascard.check_source datum_swapped_record_source in
-  assert_bool "check admits older swapped-order record (no errors)"
-    (not
-       (List.exists
-          (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-          old_diags));
-  let old_out = Cabol_pascard.Pascard.compile_source datum_swapped_record_source in
-  assert_bool "compile produces artifacts for older swapped-order record"
-    (match old_out.Cabol_backend.Compile.artifacts with Some _ -> true | None -> false);
+  (* pascard check and pascard compile agree: both refuse the retired
+     older spelling with the single [PASC-SURFACE-RETIRED] diagnostic
+     and no artifact. The locked twin checks and compiles clean below. *)
+  assert_check_retired ~label:"check retires older swapped-order record"
+    datum_swapped_record_source;
+  assert_lib_retired ~label:"compile retires older swapped-order record"
+    datum_swapped_record_source;
   let diags =
     Cabol_pascard.Pascard.check_source locked_datum_swapped_record_source
   in
@@ -2748,38 +2583,12 @@ let test_datum_shortcut_check_agrees_with_compile _ =
   assert_bool "compile produces artifacts for swapped-order record"
     (match out.Cabol_backend.Compile.artifacts with Some _ -> true | None -> false)
 
-let test_datum_shortcut_without_unique_record_refused _ =
-  (* D-6 backstop: with no unique declared record the shortcut must refuse
-     with a located diagnostic instead of assuming indices 0/1. *)
-  let parsed =
-    match Cabol_pascard.Canonical_v2.parse datum_swapped_record_source with
-    | Ok parsed -> parsed
-    | Error error ->
-        assert_failure
-          ("parse should succeed: "
-          ^ Cabol_pascard.Surface_bridge.error_to_string error)
-  in
-  let typed_bare =
-    {
-      parsed.Cabol_pascard.Canonical_v2.typed with
-      Cabol_pascard.V2_teaching.P.records = [];
-    }
-  in
-  let diags =
-    Cabol_pascard.Canonical_v2.check_typed ~source:datum_swapped_record_source
-      typed_bare
-  in
-  assert_bool
-    "check refuses the datum shortcut without a declared record"
-    (List.exists
-       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-       diags);
-  let out =
-    Cabol_pascard.Canonical_v2.compile_typed ~source:datum_swapped_record_source
-      typed_bare
-  in
-  assert_equal ~msg:"compile refuses without a declared record" None
-    out.Cabol_backend.Compile.artifacts
+(* Lane 88 r22 pass-2: [test_datum_shortcut_without_unique_record_refused]
+   went with the retired route (it drove the retired internal typed-route
+   APIs with a hand-mutated typed program). The D-6 no-unique-record
+   refusal has no locked spelling; the swapped-order admit path stays
+   covered by [test_datum_shortcut_check_agrees_with_compile] above. See
+   the pass-2 report GAP note. *)
 
 (* —— ADDENDUM 6(3): purpose-cast refusal —— *)
 (* A program that uses a purpose-specific leg without casting its
@@ -2981,9 +2790,9 @@ let suite =
   >::: [
          "minting purpose rejects Spending / accepts Minting"
          >:: test_minting_purpose_not_spending_guard;
+         "declared purpose wins over API purpose argument"
+         >:: test_declared_purpose_authoritative_over_api;
          "two validity legs conjunction" >:: test_two_validity_conjunction;
-         "public compile_legs two Validity no find_map"
-         >:: test_public_compile_legs_two_validity_no_find_map;
          "two paid legs conjunction" >:: test_two_paid_conjunction;
          "two message legs conjunction" >:: test_two_message_conjunction;
          "two sha256 legs conjunction (twin)" >:: test_two_sha256_conjunction;
@@ -3021,8 +2830,6 @@ let suite =
          >:: test_datum_extra_field_reads_real_deadline;
          "DEF-H-01 check and compile agree on exact shortcut"
          >:: test_datum_shortcut_check_agrees_with_compile;
-         "DEF-H-01 shortcut without unique record is refused"
-         >:: test_datum_shortcut_without_unique_record_refused;
          "StartsAfter literal has no locked spelling (FLAG)"
          >:: test_starts_after_literal_no_locked_spelling_flagged;
          "accept-not-terminal is located E007 with file/CLI atomicity"
@@ -3033,8 +2840,6 @@ let suite =
          >:: test_teaching_source_map_filename_and_uplc;
          "PROGRAM mapping has no locked spelling (FLAG)"
          >:: test_teaching_program_mapping_no_locked_spelling_flagged;
-         "source purpose authoritative; API fills omitted only"
-         >:: test_source_purpose_authoritative_over_api;
          "atomic publish injected allocation/backup-2/publish-2"
          >:: test_atomic_publish_injected_failures;
          "CLI --source-map atomic publish / refuse without map"

@@ -1,0 +1,36 @@
+battery: /tmp/CU-170.prefail.json
+unit: CU-170-marlowe-example-escrow  corpus-row: CC-0170
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/escrow.yaml", "note": "spend 7-arm escrow (50M buyer deposit, seller/mediator/buyer payouts, 4 timeout fences)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-170.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x102 (post-opt x39, pre-opt x63); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 22 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-paySeller-without-deposit           expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source pays the seller only after the 50M buyer deposit into the seller account (escrow.yaml:44-50); artifact arm 1 accepts with no deposit state
+  default exit=0 tail: ({cpu: 17314057 | mem: 75769})
+  o1 exit=0 tail: ({cpu: 61401369 | mem: 247285})
+row accept-mediate-unfunded                    expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source mediator payment needs funded complaint state (escrow.yaml:103-118); artifact arm 5 accepts on mediator sig + payment
+  default exit=0 tail: ({cpu: 17907389 | mem: 78173})
+  o1 exit=0 tail: ({cpu: 62938897 | mem: 253693})
+row reject-deposit-unsigned                    expect=reject default=reject o1=reject OK
+  why: both reject an unsigned deposit (source: buyer role-token presentation; artifact: buyer sig)
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-paySeller-without-deposit mismatch (default=accept o1=accept)
+  - row accept-mediate-unfunded mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

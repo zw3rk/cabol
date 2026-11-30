@@ -1,0 +1,16 @@
+{
+ "unit": "CU-045-minswap-stableswap",
+ "corpus_row": "CC-0045",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.pascard",
+ "oracle": {
+  "repo": "minswap/minswap-stableswap",
+  "commit": "0f093d57f158572437f7fb02b967672508867a19",
+  "path": "validators/pool_validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; ApplyPool arm (:30-40), single pool input/output continuity (:95-116), license window (:140-165), mint==LP-delta (:241-255), WithdrawAdminFee single-script (:308-352)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'StableSwapInvariantHolds'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (rejects source-accepted swaps/admin actions); invariant/license legs inexpressible; located refusal, no artifact ships"
+}

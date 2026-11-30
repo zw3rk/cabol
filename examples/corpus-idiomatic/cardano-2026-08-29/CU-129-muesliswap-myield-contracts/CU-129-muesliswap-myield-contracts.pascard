@@ -48,11 +48,13 @@ Family CU-129 MuesliSwap mYield contracts: the MYIELD minting policy
     CU-137 reasoning: it would overconstrain the transaction globally
     and underconstrain the token identity) and no AuthoritySpent leg is
     fabricated (the source spends no reference output). Fail-open
-    direction: the artifact accepts owner-signed mints of any quantity
+    direction: the retired form accepted owner-signed mints of any quantity
     and any token composition under the policy's own currency, including
     classes the source errors on. (2) The burn/mint split on sign(n)
-    (:86-90) has no carrier: no if/then/else (PAS-15(5)) and no minted
-    quantity to branch on (PAS-15(12)); the deadline leg applies to the
+    (:86-90) has no carrier in its retired wording (retired form,
+    superseded r32): the if-expression form ships, but there is no
+    minted-quantity operand to branch on (PAS-15(12)) [CAP:MINT];
+    the deadline leg applies to the
     mint branch only, so it cannot be carried even as a shared guard
     without misplacing it onto burns. (3) The deadline leg itself,
     mpDeadline after (txInfoValidRange info) (:88), is an UPPER-bound
@@ -103,6 +105,15 @@ Family CU-129 MuesliSwap mYield contracts: the MYIELD minting policy
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-129-muesliswap-myield-contracts
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-129.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-129.prefail (gap proof vs the current compiling form) and
+    CU-129.json (refusal, CLAIM-VERIFIED).
 *)
 program MuesliswapMyieldContracts;
 uses PlutusV3;
@@ -121,5 +132,7 @@ begin
     ctx.ScriptInfo as PlutusV3.MintingScript;
 
   require(SignedBy(ctx.TxInfo, owner));
+  require(MintedCompositionIsSingletonMyield(ctx.TxInfo));
+  require(MintWindowClosesAtDeadline(ctx.TxInfo.Validity));
   accept
 end.

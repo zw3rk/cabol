@@ -15,9 +15,9 @@
    Single-asset receiver gate (Cardano Foundation token-transfer template,
    Aiken, spend purpose) under the locked PasCard surface, route-register
    shell 2 of PAS-17 (params-before-purpose; CU-019 shape). The source
-   validator is parameterised on (receiver, policy, assetName) — each
-   script instance escrows one specific token for one receiver
-   (token-transfer.ak:15-24). This surface has no validator-parameter
+   validator (token-transfer.ak:15-24) is parameterised on (receiver,
+   policy, assetName) — each script instance escrows one specific token
+   for one receiver. This surface has no validator-parameter
    form, and moving the receiver into the output datum would hand
    receiver selection to whoever locks the token instead of the address
    instantiation, changing the escrow trust model, so per PAS-21(3) the
@@ -29,8 +29,9 @@
    Expressed: the receiver-signature leg key_signed(extra_signatories,
    receiver) (token-transfer.ak:67) as Context.Tx.SignedBy(receiver).
    Dropped as capability gaps: the asset-presence conditionality over
-   found_policy Some/None (token-transfer.ak:34-36,73) — no Option
-   matching (PAS-15(8)) and no if/else (PAS-15(5)); the
+   found_policy Some/None (token-transfer.ak:34-36) — no Option matching
+   and no if/else (PAS-15(5)) with the None arm (token-transfer.ak:73);
+   the
    dict.has_key(expected_tokens, assetName) check on the spent value
    (token-transfer.ak:66); and the anti-batching scan that no output
    departing the script address may carry a foreign policy or an
@@ -57,11 +58,7 @@
 program CardanoFoundationTemplateTokenTransfer;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
-
-const
-  receiver: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+params ctx: PlutusV3.ScriptContext; receiver: VerificationKeyHash; policy: PolicyId; assetName: ByteArray;
 
 var
   SpendScript: PlutusV3.SpendingScript;

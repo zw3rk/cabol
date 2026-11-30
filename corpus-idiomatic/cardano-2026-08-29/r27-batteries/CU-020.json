@@ -1,0 +1,16 @@
+{
+ "unit": "CU-020-cardano-foundation-template-factory-scal",
+ "corpus_row": "CC-0020",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "factory/fullstack/scalus/Factory.scala",
+  "note": "mint Create/Destroy; Create needs seed, blake2b name, product output, creator sig (Factory.scala:88-155)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedNameIsBlake2bOfConsumedSeed'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (any single qty-1 mint accepted: wrong name, no seed/sig); located refusal, no artifact ships"
+}

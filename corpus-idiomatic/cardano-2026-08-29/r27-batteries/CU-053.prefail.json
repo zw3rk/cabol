@@ -1,0 +1,35 @@
+{
+ "unit": "CU-053-cip-113-programmable-tokens-platform",
+ "corpus_row": "CC-0053",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-053.head.pascard",
+ "artifact_sha256": "53dd4e171c13e6a4fb85a75a289b541fdc845fcad5b2e3b49d6831aab05220b5",
+ "oracle": {
+  "repo": "cardano-foundation/cip113-programmable-tokens-platform",
+  "commit": "e63fa0af433ee39b2069521c2dd7579e1c919f89",
+  "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak",
+  "note": "pinned commit unfetchable from GitHub (404 on raw; repo path absent at HEAD too); oracle from SOURCE.md + LIMITATIONS.md pascard quotes: Init one-shot/node-shape legs (blacklist_mint.ak:28-43, linked_list.ak:136-155), Insert length/order/single-mint legs (:51,77-84), Remove burn/merge legs (:108-130), manager-signer legs (:39-43,92-96)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-init-valid",
+   "expect": "accept",
+   "why": "PROBE for mismatch: source accepts a well-formed one-shot Init mint (utxo_ref spent, origin node, has_nft); artifact rejects (zero-key)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "accept-insert-valid",
+   "expect": "accept",
+   "why": "PROBE for mismatch: source accepts a manager-signed Insert with ordered nodes + single key mint (blacklist_mint.ak:77-96); artifact rejects (zero-key)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "reject-remove-no-sig",
+   "expect": "reject",
+   "why": "source rejects: manager signature missing on Remove (blacklist_mint.ak:90-96); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted init/insert mints)"
+}

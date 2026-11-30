@@ -1,0 +1,35 @@
+{
+ "unit": "CU-214-reward-governance-votes",
+ "corpus_row": "CC-0214",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-214.head.pascard",
+ "artifact_sha256": "2c44918660cdea4320184071b40d5126e7a700c8270ecad86ab407db8a8eca93",
+ "oracle": {
+  "repo": "HarmonicLabs/reward-gov-votes",
+  "commit": "84b7c677d4c7e31f06b0f7010519b2c656addcb2",
+  "path": "src/index.pebble",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 6871382b. recoverExpired needs strict past-expiry fence + exactly one output + owner-credential output (index.pebble:18-24)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-recover-two-outputs",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (outputs.length() 2 !== 1, index.pebble:22); artifact accepts (output count unread, StartsAfter+SignedBy pass)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #57575757575757575757575757575757575757575757575757575757], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 600], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 500, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))"
+  },
+  {
+   "name": "reject-recover-wrong-owner",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (single output pays non-owner credential, index.pebble:23); artifact accepts (output address unread)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #57575757575757575757575757575757575757575757575757575757], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 600], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 500, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))"
+  },
+  {
+   "name": "reject-recover-open-bound-at-expiry",
+   "expect": "reject",
+   "why": "PROBE fail-open (one-tick class): source rejects (raw bound 500 > expiry 500 is false, index.pebble:21); artifact accepts (effective bound 501 > 500)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 500, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

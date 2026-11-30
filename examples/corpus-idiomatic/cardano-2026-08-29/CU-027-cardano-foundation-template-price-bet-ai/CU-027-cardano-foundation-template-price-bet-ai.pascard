@@ -30,9 +30,10 @@
 
    Win's expressible subset: the joined player's signature
    list.has(extra_signatories, player) (price_bet.ak:92-94) spelled
-   Context.Tx.SignedBy(Datum.player). The source datum field is
-   Option<VerificationKeyHash> (price_bet.ak:21); Option has no surface
-   form (PAS-15(8)), so the record flattens it to a plain field with
+   Context.Tx.SignedBy(Datum.player). player: Option<VerificationKeyHash>
+   (price_bet.ak:21). The source datum field is that player field; Option
+   has no surface form (PAS-15(8)), so the record flattens it to a plain
+   field with
    the 56-zero hash as the unjoined sentinel - an instantiation
    convention, not a source value (PAS-21(3)): a joined bet
    (source Some(p)) names the real player and the guard is exact; an
@@ -80,8 +81,9 @@
    (71-75) - the new datum is inaccessible; the pot doubling
    lovelace_of >= 2 * bet_amount (76) - no value arithmetic or
    aggregation (PAS-15(11)/(12)); and the pre-deadline fence
-   tx_upper <= deadline (79-82) - no upper-bound endpoint method
-   (above). Net acceptance relation for this branch: strictly stronger
+   tx_upper <= deadline (79-82) - the upper-bound spelling ships
+   (EndsBefore, CU-136, above); the arm stays dropped on its
+   oracle/price legs, so the fence is not instantiated. Net acceptance relation for this branch: strictly stronger
    than the source - it rejects everything, including source-valid
    joins (a liveness loss, disclosed).
 
@@ -123,7 +125,7 @@
    oracle library's PriceData/GenericData price-map structure
    (oracle_datum.ak:6-17) is unrendered - its getters are the
    inexpressible oracle-read legs recorded above. The Aiken test
-   blocks (validators/price_bet_test.ak, oracle_datum.ak:117-195) are
+   blocks (validators/price_bet_test.ak create_oracle_datum blocks, oracle_datum.ak:117-195) are
    host-side harness code, not policy; not translated (A7).
     r2 locked-surface rewrite (lane 88, item 4): the body is the locked
     spelling of the same checks (uses PlutusV3, params ctx:
@@ -144,6 +146,7 @@ type
     targetRate: Integer;
     deadline: Integer;
     betAmount: Integer;
+    price_map: Pairs;
   end;
 
 const

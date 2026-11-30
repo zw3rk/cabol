@@ -16,7 +16,9 @@
    public [Pascard.fixture_residual_warning_code]). *)
 
 module P = Cabol_pascard.Pascard
-module Ast = P.Ast
+module HA = Pascard_legacy_regression.Ast
+module HP = Pascard_legacy_regression.Host_ir_compile
+module Ast = HA
 
 open Cabol_backend
 
@@ -24,11 +26,11 @@ let language_id = P.language_id
 
 let language_version = P.language_version
 
-let with_sc_fixture = P.with_sc_fixture
+let with_sc_fixture = HP.with_sc_fixture
 
-let compile_program = P.compile_program
+let compile_program = HP.compile_program
 
-let project_sc_data_int_bindings = P.project_sc_data_int_bindings
+let project_sc_data_int_bindings = HP.project_sc_data_int_bindings
 
 let default_config () : Backend_config.t =
   let c = Backend_config.default () in
@@ -48,7 +50,7 @@ let fixture_residual_warning_message : string =
   "fixture-residual mode: with_sc_fixture injects flat host int bindings;    this is not pure surface ScriptContext Data residual alone    (use eval_with_sc_data_project for the SC-Data-projected path)"
 
 let fixture_residual_warning : Diagnostic.t =
-  Diagnostic.warning ~code:P.fixture_residual_warning_code
+  Diagnostic.warning ~code:HP.fixture_residual_warning_code
     ~message:fixture_residual_warning_message
     ~help:
       "remove with_sc_fixture for a pure surface program, or accept this        residual-injection mode for host-bound scalars"

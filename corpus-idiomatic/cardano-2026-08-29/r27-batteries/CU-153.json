@@ -1,0 +1,16 @@
+{
+ "unit": "CU-153-plutus-apps-use-case-uniswap",
+ "corpus_row": "CC-0153",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending mkUniswapValidator over Factory/Pool x Create/Swap/Close/Remove/Add + catch-all False (OnChain.hs:297-303); leg math (42-263); liquidity-minting policy validateLiquidityMinting (305+)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'CreateInitialisesPoolWithFactoryDatum'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accepts admit invalid swaps/removes/closes); AMM math + minting gate inexpressible; located refusal, no artifact ships"
+}

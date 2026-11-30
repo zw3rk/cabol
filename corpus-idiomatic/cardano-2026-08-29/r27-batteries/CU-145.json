@@ -1,0 +1,16 @@
+{
+ "unit": "CU-145-plutus-apps-use-case-multisig-state-mach",
+ "corpus_row": "CC-0145",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator (MultiSigStateMachine.hs:248-253); transition Holding/CollectingSignatures/Finished x ProposePayment/AddSignature/Cancel/Pay (MultiSigStateMachine.hs:195-237)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ProposePaymentPreservesValue'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Cancel arm (time-fence-only admits wrong-state cancels); threshold/value/state gates inexpressible; located refusal, no artifact ships"
+}

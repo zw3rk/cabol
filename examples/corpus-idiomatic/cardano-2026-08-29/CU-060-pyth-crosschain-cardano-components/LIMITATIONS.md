@@ -20,21 +20,26 @@ Lane uncertainties for the reviewer: 1) REWARDING-INFO TAG 2: ScriptInfo positio
 
 ## pascard
 
-- Certifying purpose unspellable (PAS-15(13)): publish leg (:17-20) reduced to header disclosure, no purpose clause written.
-- Rewarding purpose unspellable (PAS-15(13)): withdraw leg (:22-40) has no surface route; relation stated branch-wise.
+- Lane l88 r27 (batch C4, verified centrally):
+- RECORDED GAP: this unit ships no artifact. The refused parse-only body accepts every spending-shaped input (the source has no spend arm: else fail) and rejects every gov-shaped input by construction (SpendingScript cast): r27-batteries/CU-060.prefail.json (rows reject-spend-anything, reject-spend-withdraw-shaped, accept-withdraw-valid, accept-publish-valid) logs mismatches in both directions. Wormhole signature verification and reference-input state reads are inexpressible.
+- Honest guard: require(PythPriceUpdatesVerified(ctx.TxInfo)), naming the withdraw publish/verify rule (pyth_price.ak withdraw).
+- Measured refusal: proposed-CU-060.pascard, `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] unknown-predicate diagnostic at 139:11; no artifact is written. See CU-060.verification.md for commands, exits and the runner logs.
+- Batteries: CU-060.json (refusal, CLAIM-VERIFIED RECORDED-GAP) + CU-060.prefail.json (conversion evidence: runner reports CLAIM-NOT-VERIFIED on the listed mismatches).
+
+- Certifying purpose: publish leg (:17-20) reduced to header disclosure; the spending-shape body rejects certifying-shaped inputs at the SpendingScript cast, so the purpose is carried in the header only (CU-085 device, PAS-15(13)).
+- Rewarding purpose: withdraw leg (:22-40) likewise rejected at the SpendingScript cast for rewarding-shaped inputs; the branch-wise relation is stated in the header (PAS-15(13)).
 - Reference-input state lookup state.find (:23-24, lib/state.ak:17-33): no reference-input access, collection iteration (PAS-15(6)), or Option plumbing (PAS-15(8)).
-- Withdraw-script currency check (:25, :47-58): needs hash equality and disjunction (PAS-15(11)), list.any over pairs (PAS-15(6)), an interval-includes verb (PAS-10 evidences only Validity endpoint checks), and own-credential inspection (no form).
+- Withdraw-script currency check (:25-26, :47-58): needs hash equality and disjunction (PAS-15(11)), list.any over pairs (PAS-15(6)), an interval-includes verb (PAS-10 evidences only Validity endpoint checks), and own-credential inspection (no form). [CAP:HASH-BLAKE] [CAP:LOOPS]
 - Price-message verification (:27-38): needs ByteArray decoding (no byte-array type), list iteration (PAS-15(6)), and a signature verb — PAS-13 evidences only the redeemer Sha256 predicate.
 - Net acceptance relation: strictly WEAKER than the source's withdraw branch; identical to the publish branch within its purpose; bare accept is documented fail-open (PAS-19(c)); posture left for senior review.
 - Pinned snapshot's 12 Aiken files do not include the pyth / pyth/message modules the validator imports (nor parser/types/*) — both live in the aiken.lock-pinned external dependency pyth-network/pyth-lazer-cardano (carried by the corpus at repositories/pyth-network/pyth-lazer-cardano/217b5917228b/), so those bodies are known only at use sites; pyth_state IS in the snapshot — validators/pyth_state.ak:16-17 defines the imported config (state_nft: "Pyth State", owner_nft: "Pyth Ops"), whose values feed only the already-gapped state.find leg (PAS-15(6), (8)); the price-message signature scheme is not evidenced in the snapshot.
-- No datum record declared: the Pyth state is a reference-input inline datum, unreachable on this surface; PAS-18 has no redeemer constructor order to preserve.
+- No datum record declared: the Pyth state is a reference-input inline datum, unreachable on this surface; PAS-18 has no redeemer constructor order to preserve. [CAP:REF-INPUT]
 - Validator parameter pyth_id (state NFT policy id) neither instantiated nor fabricated (CU-025 treatment; a PAS-21(3) placeholder would mistype a PolicyId as a key hash and feed no expressible consumer).
 - Sibling validators pyth_state.ak / wormhole_state.ak and lib modules are outside the pinned path — disclosed dropped alternatives (CU-056 same-repo wording); SOURCE.md and LIMITATIONS.md were NOT written by this lane (the ask restricts writes to the one artifact file), so the controller should integrate this self-report into them.
 
 Lane uncertainties for the reviewer: 1) The corpus row (units.jsonl row 48, CC-0060) carries no explicit purpose field; the header purpose value 'certifying/rewarding + disclosure' follows the accepted CU-085 device — the controller may prefer different phrasing at integration. 2) Lane id w5-cu-060-pascard derived from PAS-21(2) and wave practice (w1-cu-0117-pascard, w4-cu-0085-pascard); grep found no pre-created W5 coverage row to match. 3) Program name PythCrosschainCardanoComponents is slug-derived per PAS-14; no WO file pins it (none exists for CU-060). 4) date 2026-09-29 self-pinned from the ask/W5-selection date. 5) Parse gate NOT run (ask + L-4 forbid); the identical-shape CU-085 artifact parsed clean per its r1 review — precedent, not a run. All source-line citations in the header were spot-verified at exact line numbers with awk during this ask.
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-060-pyth-crosschain-cardano-components agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 100 (`DIM PriceInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.

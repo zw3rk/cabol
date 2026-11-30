@@ -65,10 +65,21 @@ Lane uncertainties for the reviewer: vodka 0.1.0-beta helper internals (get_all_
 Lane uncertainties for the reviewer: vodka_* helpers are outside the corpus snapshot; semantics read from call sites (same disclosure as sibling CU-094). Exact get_all_value_from/from_asset_list multiset semantics assumed from call-site shape only. The unit's CABOL sibling records posture 'strictly stronger' (that surface has redeemer dispatch; Swap fails closed, CBL-28); karda's locked surface has no redeemer dispatch (KRD-15(4)), so its initiator-signature guard applies to every spend and the net relation is 'neither weaker nor stronger' -- a per-language capability difference, flagged for controller reconciliation (KRD-18). Syntax route NOT run: the ask forbids builds/parsers/compilers, and the style guide's verification note records the base-commit route rejects the locked surface anyway -- A6 accepted-pending-route applies (verified checks this session: source sha256, header token order, ASCII/tab purity).
 
 ## pascard
+- Lane l88 r27 (batch C6, verified centrally):
+- RECORDED GAP (lane 88 r27, C6): the unit ships no artifact. fail-open Swap arm: the corpus Swap reads to_receive as a lovelace-only Integer floor and drops the one-script-input and token-unlocked conditions (swap.ak:41-54) -- a token-unpaid double-satisfaction Swap the source rejects is accepted; the unit refuses instead of shipping the divergent corpus form.
+- exactly-one-script-input condition (:41-46) inexpressible -- no input enumeration or counting (PAS-15(6)) [CAP:INPUT-ENUM].
+- token-unlocked condition get_all_value_from(inputs_from_script) >= to_provide (:51-53) inexpressible -- no own-input value lookup (PAS-15(8) FindOutput family); to_provide stays declared but unconsumed [CAP:VALUE-SUM].
+- MValue (Pairs<PolicyId, Pairs<AssetName, Int>>) reduced to Integer lovelace-only fields -- no list/pair/map types (PAS-15(9)) or Value ops (PAS-15(12)); multi-asset quantities unexpressible. [CAP:DATUM-LIST] [CAP:VALUE-SUM]
+- initiator Address retyped PaymentKeyHash (CU-029/CU-094 precedent).
+- Aiken mocktail/vodka test blocks (:68-184) off-surface, nothing translated.
+- Honest guard: require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide, D.to_receive)) in the Swap arm spells the source's single-input plus token-unlocked check (:41-54); no key is fabricated.
+- faithful Cancel arm (SignedBy initiator, :56-59) kept byte-identical -- the refusal trips only on the Swap arm gate.
+- parse stays exit 0 (route-sweep compatibility); no artifact is written by check or compile.
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is the unit's liveness (the source-accepted paths unreachable on the refused form). Review sets the posture (PAS-19).
 
-- MValue (Pairs<PolicyId, Pairs<AssetName, Int>>) reduced to Integer lovelace-only fields: no list/pair/map field types (PAS-15(9)) or Value ops (PAS-15(12)); multi-asset quantities unexpressible.
-- Swap leg is_only_one_input_from_script (swap.ak:41-46) dropped: input enumeration and counting have no surface form — the double-satisfaction guard is unenforceable.
-- Swap leg is_token_unlocked (swap.ak:51-53) dropped: consumed-script-input value lookup (find_input + get_all_value_from, FindOutput family, PAS-15(8)) has no surface form; to_provide kept in datum but unconsumed.
+- MValue (Pairs<PolicyId, Pairs<AssetName, Int>>) reduced to Integer lovelace-only fields: no list/pair/map field types (PAS-15(9)) or Value ops (PAS-15(12)); multi-asset quantities unexpressible. [CAP:DATUM-LIST] [CAP:VALUE-SUM]
+- Swap leg is_only_one_input_from_script (swap.ak:41-46) dropped: input enumeration and counting have no surface form — the double-satisfaction guard is unenforceable. [CAP:INPUT-ENUM]
+- Swap leg is_token_unlocked (swap.ak:51-53) dropped: consumed-script-input value lookup (find_input + get_all_value_from, FindOutput family, PAS-15(8)) has no surface form; to_provide kept in datum but unconsumed. [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
 - Proceeds floor checks the Lovelace component only: source demands full multi-asset coverage of to_receive via value_geq over from_asset_list (swap.ak:48-50).
 - initiator Address → PaymentKeyHash: staking-credential half dropped; source address_pub_key rejection of non-payment-key initiator datums becomes structurally unrepresentable (CU-029/CU-094 precedent).
 - Net acceptance relation (stated in header): Cancel exact on expressible datums; Swap strictly WEAKER than source (drops the two input conditions, lovelace-restricted proceeds floor); missing datum still rejects at binding.

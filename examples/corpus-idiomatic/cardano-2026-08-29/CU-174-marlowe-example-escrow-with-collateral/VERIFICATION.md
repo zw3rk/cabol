@@ -23,6 +23,7 @@
 - diagnostic: name: MarloweExampleEscrowWithCollateral | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-6.json CU-174: BASE-vs-HEAD agree (pinned pluc, default and -O1, 36 contexts with 12 documented partial-twin flips (see pairs file allow_flip)).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-174.prefail value-proves the pre-r27 form fail-open (deposit arms accept with no deposit, every arm drops its timeout fence, payouts AtLeast-vs-exact); exact-amount/into-account/timeout legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (183:15), no artifact. R27 battery CU-174.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

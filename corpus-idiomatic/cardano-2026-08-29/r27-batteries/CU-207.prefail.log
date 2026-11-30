@@ -1,0 +1,40 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-207.prefail.json
+unit: CU-207-gimbalabs-helios-faucet  corpus-row: CC-0207
+oracle: {"repo": "gimbalabs/ppbl-2024-helios-examples", "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd", "path": "contracts/faucet.hl", "note": "pinned-commit raw fetch 404s; master-branch file sha256 aff230e8 matches SOURCE.md, used as oracle text; SPV1..SPV6 faucet.hl:40-59"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: GimbalabsHeliosFaucet
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-207.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-drip-valid                          expect=accept default=accept o1=accept OK
+  why: source accepts: shape-conserving drip (SPV1 in-out == withdrawalAmount, SPV2/SPV3 exact, SPV4 datum preserved, single continuing output, faucet.hl:40-56); artifact accepts (bare)
+row reject-empty-tx                            expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects an empty transaction (SPV5 wrong number of outputs, SPV1 conservation faucet.hl:44,52); artifact bare-accepts
+  default exit=0 tail: ({cpu: 3997756 | mem: 20489})
+  o1 exit=0 tail: ({cpu: 27391360 | mem: 107709})
+row reject-wrong-redeemer                      expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects a non-Withdraw redeemer (SPV6 else=>false faucet.hl:59); artifact redeemer is unconstrained and accepts Constr 9
+  default exit=0 tail: ({cpu: 3997756 | mem: 20489})
+  o1 exit=0 tail: ({cpu: 27391360 | mem: 107709})
+row reject-drains-everything                   expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects a drip that drains the contract without conserving withdrawalAmount (SPV1 faucet.hl:47); artifact accepts
+  default exit=0 tail: ({cpu: 3997756 | mem: 20489})
+  o1 exit=0 tail: ({cpu: 27391360 | mem: 107709})
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-empty-tx mismatch (default=accept o1=accept)
+  - row reject-wrong-redeemer mismatch (default=accept o1=accept)
+  - row reject-drains-everything mismatch (default=accept o1=accept)

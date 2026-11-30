@@ -22,6 +22,8 @@
 - controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; pins unchanged (verified from the fixed header); purpose continuation joined (pascard plain-indent variant)
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2d.json CU-166-plinth-plutarch-comparison-certifying-vo: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2d-20261113.txt).
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-166.params.json, artifacts to /tmp. Battery r32-batteries/CU-166.json: 9 rows (incl. 1 FC deleg-abstain). The r27 refusal and vacuity history stays recorded below (superseded).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3), superseded r32): r27 battery CU-166.prefail value-proves the pre-r27 form refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (137:11), no artifact. R27 battery CU-166.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

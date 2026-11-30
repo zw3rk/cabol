@@ -1,0 +1,41 @@
+{
+ "unit": "CU-051-encoins-core-aiken",
+ "corpus_row": "CC-0051",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-051.head.pascard",
+ "artifact_sha256": "b0b27280c168853ac9484fdf1235c8efd6eb1482d70d6b493815c7efbf4647db",
+ "oracle": {
+  "repo": "encryptedcoins/encoins-core-aiken",
+  "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a",
+  "path": "validators/encoins.ak",
+  "note": "pinned commit unfetchable from GitHub (404; commit ref gone); logic confirmed against HEAD 2026-11-24 (cond0 list-match :84-85, cond1 ed25519-over-sha2_256(serialise) :88, cond2-7 ledger/beacon/conservation/output-shape/fee/balance rules) + LIMITATIONS.md pascard quotes (encoins.ak:40-43,73,84-100,127-161)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-valid-single-mint",
+   "expect": "accept",
+   "why": "PROBE for mismatch: source accepts a well-formed +1 single mint whose redeemer carries a valid verifier ed25519 sig (cond0-cond7, encoins.ak:65-165); artifact rejects (zero-key witness unsatisfiable)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b656e31, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "accept-batch-two-tokens",
+   "expect": "accept",
+   "why": "PROBE for mismatch: source cond7 batch arm accepts N tokens each |1| (encoins.ak:154-161); artifact rejects (MintsExactlyOne)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #61, I 1), (B #62, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "reject-empty-mint",
+   "expect": "reject",
+   "why": "source rejects: no mint violates the policy rule; artifact rejects (MintsExactlyOne fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "reject-wrong-quantity",
+   "expect": "reject",
+   "why": "source rejects: quantity 2 violates cond7 abs==1 (encoins.ak:154-161); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #61, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted mints)"
+}

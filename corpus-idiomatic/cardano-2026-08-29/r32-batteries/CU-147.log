@@ -1,0 +1,44 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-147.json
+unit: CU-147-plutus-apps-use-case-prism  corpus-row: CC-0147
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCasePrism
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-147.params.json
+params sha256: 9ec2c4f7dbb2f0ca7b7c765b00619deab2e813119cfad65f697f6e4484f35695
+params body: {"params": [{"data": "581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "authority"}, {"data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "name": "credSym"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x24, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x149 (post-opt x74, pre-opt x75); rerun with --verbose for the full list
+row acc-revoke-signed-burn                   expect=accept default=accept o1=accept OK
+  why: original=accept ((Active, RevokeCredential) -> mustBeSignedBy authority <> mustMintValue (inv ucToken) (StateMachine.hs:72-75); final Revoked mempty); artifact=accept
+row rej-revoke-no-burn                       expect=reject default=reject o1=reject OK
+  why: original=reject (mustMintValue (inv ucToken) unmet (StateMachine.hs:74)); artifact=reject
+row rej-revoke-burn-2                        expect=reject default=reject o1=reject OK
+  why: original=reject (mint quantity -2 /= -1 (MustMintValue exact valueOf)); artifact=reject
+row rej-revoke-wrong-signer                  expect=reject default=reject o1=reject OK
+  why: original=reject (holder is not the authority (StateMachine.hs:73)); artifact=reject
+row rej-revoke-from-revoked                  expect=reject default=reject o1=reject OK
+  why: original=reject ((Revoked, _) -> Nothing (StateMachine.hs:77)); artifact=reject
+row rej-revoke-wrong-token                   expect=reject default=reject o1=reject OK
+  why: original=reject (burn of another token name does not satisfy mustMintValue (inv ucToken)); artifact=reject
+row FAILCLOSED-present-holder-signed-continued expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept ((Active, PresentCredential) -> mustBeSignedBy ucAddress, Active kept with continuing output (StateMachine.hs:66-69); dropped arm); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (spending validator only); artifact=reject
+
+rows_tested=8 accepts_matched=1 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED PARTIAL

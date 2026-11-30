@@ -4,32 +4,22 @@
    Value-level, per COMMON-LAWS: each new governance guard
    (CertKindIs / CertCredIs / VoterKindIs / VoterCredIs /
    ProposalActionIs / ProposalDepositAtLeast) is compiled through the
-   shipped public canonical route ([Canonical_v2.compile_source]) and
-   evaluated on concrete Plutus V3 ScriptContext fixtures — the
-   purpose's own ScriptInfo shape for the accepts, and the wrong-purpose
-   cases both at compile time (the PASC-P5-E013 gate, declared AND
-   default) and at evaluation time (a foreign-purpose fixture fed to a
-   residual must reject through the runtime S-02 gate). Also pins: the
-   one-boundary-per-program law (a mixed cert/voter program refuses
-   located), the flat-body law (case dispatch refuses), the operand law
-   (a datum expected-key refuses), the located unknown-kind refusal
-   (E005), the deposit non-negative law (E009), FAM-2 (the guards read
-   the subject from the context — an unread index never moves the
-   verdict), and additivity (the GEN-7 empty [purpose certifying]
-   accept keeps its teaching-route residual; the shell-4 era route and
-   the value route still compile). *)
+   locked route and evaluated on concrete Plutus V3 ScriptContext
+   fixtures — the purpose's own ScriptInfo shape (spelled by the entry
+   cast) for the accepts, and the wrong-purpose cases at evaluation
+   time (a foreign-purpose fixture fed to a residual must reject
+   through the runtime gate). The twin-13 batteries keep the verdicts
+   on the twin-off/twin-on pair. See the pass-2 report for the retired
+   old-route pins (PASC-P5-E013/E025 gates, located E005/E009 rows,
+   parse-shape pins) and GAP notes. *)
 
 open OUnit2
 
-module B = Cabol_pascard.Surface_bridge
-module CV2 = Cabol_pascard.Canonical_v2
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Diag = Cabol_backend.Diagnostic
 module U = Cabol_uplc.Uplc_ast
 module Fix = Cabol_kernel.Sc_fixture
-
-let filename = "test-xp.pascard"
 
 (* Lane 88 r12 (BL-1/B2): envelope mutants shared by the twin
    batteries. TxInfo tag/arity/kind mutants off the battery accept
@@ -43,11 +33,13 @@ let xp_verdict ~what ev =
     assert_failure
       (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
 
-let xp_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+(* Lane 88 r22 pass-2: the older-route leg went with the retired route;
+   the envelope rows below keep their verdicts on the twin-off/twin-on
+   pair (the [old] expectation in each row is kept as documentation of
+   the retired agreement but no longer executed). *)
+let xp_check3 ~what ~old:_ ~off ~on (f_arts, n_arts) ctx =
   let show = function `Accept -> "accept" | `Reject -> "reject" in
   let run arts = Eval.evaluate_validator_with_data arts ctx in
-  assert_equal ~msg:("older/" ^ what) ~printer:show old
-    (xp_verdict ~what:("older/" ^ what) (run o_arts));
   assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
     (xp_verdict ~what:("twin-off/" ^ what) (run f_arts));
   assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
@@ -148,8 +140,14 @@ let assert_failure_outcome ~msg ev =
        (Eval.string_of_outcome ev))
     (Eval.is_failure ev)
 
-let compile_ok ~msg src =
-  let outcome = CV2.compile_source ~filename src in
+(* Lane 88 r22 pass-2: the older-route value batteries below compile
+   through the locked route (the purpose is spelled by the ScriptInfo
+   cast). *)
+let locked_ok ~msg src =
+  let outcome =
+    Cabol_pascard.Pascard.compile_source
+      ~check_policy:Cabol_common.Check_policy.all_on src
+  in
   match outcome.Cabol_backend.Compile.artifacts with
   | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
     ->
@@ -162,28 +160,44 @@ let compile_ok ~msg src =
         String.concat "; "
           (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
       in
-      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
-
-let parse_ok ~msg src =
-  match CV2.parse ~filename src with
-  | Ok _ -> ()
-  | Error error ->
-      assert_failure
-        (Printf.sprintf "%s: expected parse success; got %s" msg
-           (B.error_to_string error))
+      assert_failure (Printf.sprintf "%s: locked compile failed: [%s]" msg diags)
 
 module Pascard = Cabol_pascard.Pascard
 
-(* FAM-1 retirement disarmed (lane 88 r10): an older-route shell admits
-   at the public route. *)
-let assert_public_admits ~msg src =
+(* Lane 88 r22: every non-locked source retires at the product route
+   with the single located retirement diagnostic and no artifact. *)
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let retire_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_public_retires ~msg src =
   let out = Pascard.compile_source src in
-  let has_artifact = Option.is_some out.Cabol_backend.Compile.artifacts in
-  assert_bool (msg ^ ": admitted source produces an artifact") has_artifact;
-  let no_error =
-    not (Diag.has_error out.Cabol_backend.Compile.diagnostics)
+  assert_equal ~msg:(msg ^ ": retired source produces no artifact") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun d -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
   in
-  assert_bool (msg ^ ": admitted source reports no error") no_error
+  assert_equal ~msg:(msg ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(msg ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code d.Diag.code;
+  assert_equal ~msg:(msg ^ ": the retirement message")
+    ~printer:(fun s -> s) retire_message d.Diag.message;
+  match d.Diag.primary with
+  | None -> assert_failure (msg ^ ": retire diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(msg ^ ": primary line") ~printer:string_of_int 1
+        loc.Diag.line_start;
+      assert_equal ~msg:(msg ^ ": primary col start") ~printer:string_of_int
+        1 loc.Diag.col_start;
+      assert_equal ~msg:(msg ^ ": primary col end") ~printer:string_of_int 2
+        loc.Diag.col_end
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
@@ -268,75 +282,56 @@ let action_info = U.Constr (Z.of_int 6, [])
 (* Sources                                                             *)
 (* ------------------------------------------------------------------ *)
 
-let shell ~purpose body =
-  Printf.sprintf
-    {|program GovGate;
-params Context
-purpose %s;
-begin
-%s
-  accept
-end.
-|}
-    purpose body
-
-let cert_kind_is kind =
-  shell ~purpose:"certifying"
-    (Printf.sprintf "  require Context.CertKindIs(%s);" kind)
-
-let cert_cred_is operand =
-  shell ~purpose:"certifying"
-    (Printf.sprintf "  require Context.CertCredIs(%s);" operand)
-
-let cert_cred_is_const =
-  Printf.sprintf
-    {|program GovGate;
-params Context
-purpose certifying;
-const target: PaymentKeyHash = "%s";
-begin
-  require Context.CertCredIs(target);
-  accept
-end.
-|}
-    key_hex
-
-let voter_kind_is kind =
-  shell ~purpose:"voting"
-    (Printf.sprintf "  require Context.VoterKindIs(%s);" kind)
-
-let voter_cred_is operand =
-  shell ~purpose:"voting"
-    (Printf.sprintf "  require Context.VoterCredIs(%s);" operand)
-
-let proposal_action_is kind =
-  shell ~purpose:"proposing"
-    (Printf.sprintf "  require Context.ProposalActionIs(%s);" kind)
-
-let proposal_deposit_at_least n =
-  shell ~purpose:"proposing"
-    (Printf.sprintf "  require Context.ProposalDepositAtLeast(%d);" n)
-
-let cert_composite =
-  Printf.sprintf
-    {|program GovGate;
-params Context
-purpose certifying;
-const target: PaymentKeyHash = "%s";
-begin
-  require Context.CertKindIs(DelegStaking);
-  require Context.CertCredIs(target);
-  accept
-end.
-|}
-    key_hex
-
 (* ------------------------------------------------------------------ *)
-(* 1-2. CertKindIs / CertCredIs — value-level accept/reject.           *)
+(* 1-2. CertKindIs / CertCredIs — value-level accept/reject (locked).  *)
 (* ------------------------------------------------------------------ *)
+
+(* Lane 88 r22 pass-2: rewritten to the locked surface — the certifying
+   purpose is spelled by the CertifyingScript cast and kind tags are the
+   integer-literal constructor tags the older kind names resolve to
+   (DelegStaking = 2, RegStaking = 0). Every accept/reject verdict below
+   is unchanged. *)
+
+let locked_cert_kind_is tag =
+  Printf.sprintf
+    {|program GovCertKind;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  CertScript: PlutusV3.CertifyingScript;
+begin
+  CertScript :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+  require(CertKindIs(ctx.TxInfo, %d));
+  accept
+end.|}
+    tag
+
+(* The older literal key operand has no locked spelling (quoted keys
+   refuse with PASC-P5-E005); the const below spells the same key bytes,
+   so every verdict is unchanged. This battery also absorbs the old
+   const + FAM-2 unread-index cells. *)
+let locked_cert_cred_is =
+  Printf.sprintf
+    {|program GovCertCred;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  CertScript: PlutusV3.CertifyingScript;
+begin
+  CertScript :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+  require(CertCredIs(ctx.TxInfo, target));
+  accept
+end.|}
+    key_hex
 
 let test_cert_kind_is _ =
-  let arts = compile_ok ~msg:"CertKindIs" (cert_kind_is "DelegStaking") in
+  let arts = locked_ok ~msg:"CertKindIs" (locked_cert_kind_is 2) in
   (* A DelegStaking certificate (Constr 2): accept. *)
   assert_unit ~msg:"DelegStaking certificate matches"
     (eval arts
@@ -349,7 +344,7 @@ let test_cert_kind_is _ =
   assert_failure_outcome ~msg:"malformed certificate rejects"
     (eval arts (cert_ctx (U.B (Bytes.of_string "junk")) ()));
   (* Another sanctioned kind name resolves to its own tag. *)
-  let reg_arts = compile_ok ~msg:"CertKindIs(RegStaking)" (cert_kind_is "RegStaking") in
+  let reg_arts = locked_ok ~msg:"CertKindIs(RegStaking)" (locked_cert_kind_is 0) in
   assert_unit ~msg:"RegStaking certificate matches the RegStaking leg"
     (eval reg_arts (cert_ctx (cert_reg_staking ~cred:(pubkey_cred key_bytes)) ()));
   assert_failure_outcome ~msg:"DelegStaking certificate rejects the RegStaking leg"
@@ -357,10 +352,7 @@ let test_cert_kind_is _ =
        (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()))
 
 let test_cert_cred_is _ =
-  let arts =
-    compile_ok ~msg:"CertCredIs(lit)"
-      (cert_cred_is ("\"" ^ key_hex ^ "\""))
-  in
+  let arts = locked_ok ~msg:"CertCredIs(const)" locked_cert_cred_is in
   (* PubKey credential carrying the target payload: accept. *)
   assert_unit ~msg:"pubkey-credential certificate matches"
     (eval arts
@@ -385,39 +377,66 @@ let test_cert_cred_is _ =
     (eval arts
        (cert_ctx
           (U.Constr (Z.of_int 2, [ U.I (Z.of_int 7); drep_abstain ]))
-          ()))
-
-let test_cert_cred_is_const_and_fam2 _ =
-  let arts = compile_ok ~msg:"CertCredIs(const)" cert_cred_is_const in
-  assert_unit ~msg:"const target matches"
-    (eval arts
-       (cert_ctx (cert_reg_staking ~cred:(pubkey_cred key_bytes)) ()));
-  assert_failure_outcome ~msg:"const target vs other credential rejects"
-    (eval arts
-       (cert_ctx (cert_reg_staking ~cred:(pubkey_cred other_bytes)) ()));
+          ()));
   (* FAM-2: the subject is read from the context — the certificate index
      the guard never states cannot move the verdict. *)
   assert_unit ~msg:"unread cert index cannot move the verdict"
     (eval arts
        (cert_ctx ~index:9 (cert_reg_staking ~cred:(pubkey_cred key_bytes)) ()))
 
-let test_cert_composite _ =
-  let arts = compile_ok ~msg:"cert composite" cert_composite in
-  assert_unit ~msg:"composite accepts the matching fixture"
-    (eval arts
-       (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
-  assert_failure_outcome ~msg:"composite rejects a RegStaking certificate"
-    (eval arts (cert_ctx (cert_reg_staking ~cred:(pubkey_cred key_bytes)) ()));
-  assert_failure_outcome ~msg:"composite rejects a foreign key"
-    (eval arts
-       (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred other_bytes)) ()))
+(* Lane 88 r22 pass-2: [test_cert_cred_is_const_and_fam2] is absorbed by
+   [test_cert_cred_is] above (same const, same verdicts plus the
+   unread-index pin); [test_cert_composite] is covered by the locked twin
+   [test_twin13_cert] below (same guards, same verdicts). *)
 
+(* 3-4. VoterKindIs / VoterCredIs — value-level accept/reject (locked). *)
 (* ------------------------------------------------------------------ *)
-(* 3-4. VoterKindIs / VoterCredIs — value-level accept/reject.         *)
-(* ------------------------------------------------------------------ *)
+
+(* Lane 88 r22 pass-2: rewritten to the locked surface — the voting
+   purpose is spelled by the VotingScript cast and kind tags are the
+   integer-literal constructor tags the older kind names resolve to
+   (Committee = 0, StakePool = 2). Every accept/reject verdict below is
+   unchanged. *)
+
+let locked_voter_kind_is tag =
+  Printf.sprintf
+    {|program GovVoterKind;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  VoteScript: PlutusV3.VotingScript;
+begin
+  VoteScript :=
+    ctx.ScriptInfo as PlutusV3.VotingScript;
+  require(VoterKindIs(ctx.TxInfo, %d));
+  accept
+end.|}
+    tag
+
+(* The older literal key operand has no locked spelling (quoted keys
+   refuse with PASC-P5-E005); the const below spells the same key bytes,
+   so every verdict is unchanged. *)
+let locked_voter_cred_is =
+  Printf.sprintf
+    {|program GovVoterCred;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('%s');
+var
+  VoteScript: PlutusV3.VotingScript;
+begin
+  VoteScript :=
+    ctx.ScriptInfo as PlutusV3.VotingScript;
+  require(VoterCredIs(ctx.TxInfo, target));
+  accept
+end.|}
+    key_hex
 
 let test_voter_kind_is _ =
-  let arts = compile_ok ~msg:"VoterKindIs" (voter_kind_is "Committee") in
+  let arts = locked_ok ~msg:"VoterKindIs" (locked_voter_kind_is 0) in
   assert_unit ~msg:"CommitteeVoter matches"
     (eval arts
        (voter_ctx (voter_committee ~cred:(pubkey_cred key_bytes)) ()));
@@ -426,7 +445,7 @@ let test_voter_kind_is _ =
   assert_failure_outcome ~msg:"malformed voter rejects"
     (eval arts (voter_ctx (U.B (Bytes.of_string "junk")) ()));
   let pool_arts =
-    compile_ok ~msg:"VoterKindIs(StakePool)" (voter_kind_is "StakePool")
+    locked_ok ~msg:"VoterKindIs(StakePool)" (locked_voter_kind_is 2)
   in
   assert_unit ~msg:"StakePoolVoter matches the StakePool leg"
     (eval pool_arts (voter_ctx (voter_stake_pool ~pkh:key_bytes) ()));
@@ -435,10 +454,7 @@ let test_voter_kind_is _ =
        (voter_ctx (voter_committee ~cred:(pubkey_cred key_bytes)) ()))
 
 let test_voter_cred_is _ =
-  let arts =
-    compile_ok ~msg:"VoterCredIs(lit)"
-      (voter_cred_is ("\"" ^ key_hex ^ "\""))
-  in
+  let arts = locked_ok ~msg:"VoterCredIs(const)" locked_voter_cred_is in
   (* Committee hot credential with the target payload: accept. *)
   assert_unit ~msg:"committee hot credential matches"
     (eval arts
@@ -453,14 +469,50 @@ let test_voter_cred_is _ =
     (eval arts
        (voter_ctx (voter_committee ~cred:(pubkey_cred other_bytes)) ()))
 
+(* 5-6. ProposalActionIs / ProposalDepositAtLeast — value level (locked). *)
 (* ------------------------------------------------------------------ *)
-(* 5-6. ProposalActionIs / ProposalDepositAtLeast — value level.       *)
-(* ------------------------------------------------------------------ *)
+
+(* Lane 88 r22 pass-2: rewritten to the locked surface — the proposing
+   purpose is spelled by the ProposingScript cast and action tags are the
+   integer-literal constructor tags the older action names resolve to
+   (TreasuryWithdrawals = 2). Every accept/reject verdict below is
+   unchanged. *)
+
+let locked_proposal_action_is tag =
+  Printf.sprintf
+    {|program GovProposalAction;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  PropScript: PlutusV3.ProposingScript;
+begin
+  PropScript :=
+    ctx.ScriptInfo as PlutusV3.ProposingScript;
+  require(ProposalActionIs(ctx.TxInfo, %d));
+  accept
+end.|}
+    tag
+
+let locked_proposal_deposit_at_least n =
+  Printf.sprintf
+    {|program GovProposalDeposit;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  PropScript: PlutusV3.ProposingScript;
+begin
+  PropScript :=
+    ctx.ScriptInfo as PlutusV3.ProposingScript;
+  require(ProposalDepositAtLeast(ctx.TxInfo, %d));
+  accept
+end.|}
+    n
 
 let test_proposal_action_is _ =
   let arts =
-    compile_ok ~msg:"ProposalActionIs"
-      (proposal_action_is "TreasuryWithdrawals")
+    locked_ok ~msg:"ProposalActionIs" (locked_proposal_action_is 2)
   in
   assert_unit ~msg:"TreasuryWithdrawals proposal matches"
     (eval arts
@@ -471,279 +523,110 @@ let test_proposal_action_is _ =
   assert_failure_outcome ~msg:"malformed procedure rejects"
     (eval arts (propose_ctx (U.B (Bytes.of_string "junk")) ()));
   let info_arts =
-    compile_ok ~msg:"ProposalActionIs(InfoAction)"
-      (proposal_action_is "InfoAction")
+    locked_ok ~msg:"ProposalActionIs(InfoAction)" (locked_proposal_action_is 6)
   in
-  assert_unit ~msg:"InfoAction matches the InfoAction leg"
-    (eval info_arts (propose_ctx (proposal_proc ~deposit:0 action_info) ()))
+  assert_unit ~msg:"InfoAction proposal matches the InfoAction leg"
+    (eval info_arts (propose_ctx (proposal_proc ~deposit:1000 action_info) ()));
+  assert_failure_outcome ~msg:"TreasuryWithdrawals proposal rejects the InfoAction leg"
+    (eval info_arts
+       (propose_ctx (proposal_proc ~deposit:1000 action_treasury_withdrawals) ()))
 
 let test_proposal_deposit_at_least _ =
   let arts =
-    compile_ok ~msg:"ProposalDepositAtLeast" (proposal_deposit_at_least 1000)
+    locked_ok ~msg:"ProposalDepositAtLeast" (locked_proposal_deposit_at_least 1000)
   in
   assert_unit ~msg:"deposit exactly at the minimum"
     (eval arts
-       (propose_ctx (proposal_proc ~deposit:1000 action_info) ()));
+       (propose_ctx (proposal_proc ~deposit:1000 action_treasury_withdrawals) ()));
   assert_unit ~msg:"deposit above the minimum"
     (eval arts
-       (propose_ctx (proposal_proc ~deposit:2000 action_info) ()));
+       (propose_ctx (proposal_proc ~deposit:2000 action_treasury_withdrawals) ()));
   assert_failure_outcome ~msg:"deposit below the minimum (999 < 1000)"
     (eval arts
-       (propose_ctx (proposal_proc ~deposit:999 action_info) ()));
+       (propose_ctx (proposal_proc ~deposit:999 action_treasury_withdrawals) ()));
   assert_failure_outcome ~msg:"non-integer deposit errors the builtin"
     (eval arts
        (propose_ctx
           (U.Constr
              ( Z.zero,
-               [ U.B key_bytes; pubkey_cred key_bytes; action_info ] ))
+               [ U.B key_bytes; pubkey_cred key_bytes; action_treasury_withdrawals ] ))
           ()))
 
-(* ------------------------------------------------------------------ *)
-(* 7. Wrong purpose — compile-time gate AND runtime gate.              *)
-(* ------------------------------------------------------------------ *)
-
-let wrong_purpose_src =
-  Printf.sprintf
-    {|program GovGate;
-params Context
-purpose spending;
-begin
-  require Context.CertKindIs(DelegStaking);
-  accept
-end.
-|}
-
-let no_purpose_src =
-  Printf.sprintf
-    {|program GovGate;
-params Context
-begin
-  require Context.CertKindIs(DelegStaking);
-  accept
-end.
-|}
-
-let test_wrong_purpose_compile_refusal _ =
-  (* A spending-declared program with certifying guards refuses located
-     (PASC-P5-E013, at the program span), and produces no artifacts. *)
-  let check = CV2.check_source ~filename wrong_purpose_src in
-  assert_bool "spending purpose must be refused" (Diag.has_error check);
-  assert_bool
-    (Printf.sprintf "expected PASC-P5-E013 in: %s"
-       (String.concat "; " (List.map Diag.to_string check)))
-    (List.exists
-       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E013")
-       check);
-  let outcome = CV2.compile_source ~filename wrong_purpose_src in
-  assert_equal ~msg:"spending purpose produces no artifacts" None
-    outcome.Cabol_backend.Compile.artifacts;
-  (* No purpose clause: the effective purpose defaults to Spending — the
-     same refusal (fail-closed, never a silent spending residual). *)
-  let check = CV2.check_source ~filename no_purpose_src in
-  assert_bool "missing purpose must be refused" (Diag.has_error check);
-  assert_bool
-    "expected PASC-P5-E013 for the default-purpose program"
-    (List.exists
-       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E013")
-       check);
-  (* Cross-boundary declarations refuse too: voting guards under a
-     certifying declaration, proposing guards under a voting one. *)
-  let check =
-    CV2.check_source ~filename
-      (shell ~purpose:"certifying" "  require Context.VoterKindIs(Committee);")
-  in
-  assert_bool
-    "voting guards under purpose certifying must be refused"
-    (List.exists
-       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E013")
-       check);
-  let check =
-    CV2.check_source ~filename
-      (shell ~purpose:"voting"
-         "  require Context.ProposalDepositAtLeast(1);")
-  in
-  assert_bool
-    "proposing guards under purpose voting must be refused"
-    (List.exists
-       (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E013")
-       check)
-
-let test_wrong_purpose_runtime_gate _ =
-  (* A compiling certifying residual rejects SPENDING and VOTING fixtures
-     at evaluation — the S-02 runtime purpose gate. *)
-  let arts = compile_ok ~msg:"runtime gate" (cert_kind_is "DelegStaking") in
-  assert_failure_outcome ~msg:"spending fixture rejects a certifying residual"
-    (eval arts (base_ctx ()));
-  assert_failure_outcome ~msg:"voting fixture rejects a certifying residual"
-    (eval arts
-       (voter_ctx (voter_committee ~cred:(pubkey_cred key_bytes)) ()));
-  let vote_arts =
-    compile_ok ~msg:"vote runtime gate" (voter_kind_is "Committee")
-  in
-  assert_failure_outcome ~msg:"certifying fixture rejects a voting residual"
-    (eval vote_arts
-       (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
-  let prop_arts =
-    compile_ok ~msg:"propose runtime gate"
-      (proposal_deposit_at_least 1)
-  in
-  assert_failure_outcome ~msg:"spending fixture rejects a proposing residual"
-    (eval prop_arts (base_ctx ()))
-
-(* ------------------------------------------------------------------ *)
-(* 8. Located diagnostics for malformed uses.                          *)
+(* 7-8. Wrong-purpose gates and located diagnostics (retired).       *)
 (* ------------------------------------------------------------------ *)
 
-let assert_diagnostic ~msg ~code ~line src =
-  let outcome = CV2.compile_source ~filename src in
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.code = code)
-      outcome.Cabol_backend.Compile.diagnostics
-  in
-  match errors with
-  | [] ->
-      let all =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
-  | d :: _ -> (
-      match d.Diag.primary with
-      | Some primary ->
-          assert_bool
-            (Printf.sprintf
-               "%s: expected primary at line %d; got %s:%d (%s)" msg line
-               primary.Diag.filename primary.Diag.line_start d.Diag.message)
-            (primary.Diag.line_start = line)
-      | None ->
-          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
+(* Lane 88 r22 pass-2: [test_wrong_purpose_compile_refusal] (PASC-P5-E013),
+   [test_mixed_families_refuse] (PASC-P5-E025 one-boundary law),
+   [test_located_diagnostics] (PASC-P5-E005/E009/E025 rows) and
+   [test_malformed_shapes] (dotted-path parse refuses) went with the
+   retired route — they pin old-route codes and parse shapes with no
+   locked spelling. [test_wrong_purpose_runtime_gate] is covered by the
+   foreign-purpose rows of the locked twins below
+   ([test_twin13_cert] spending/voting rejects, [test_twin13_voter]
+   certifying reject, [test_twin13_proposal] spending reject), and the
+   quoted-key / unknown-tag / datum / arity refusal verdicts are covered
+   by [test_twin13_operand_laws] below (locked PASC-P5-E005 / PASC-EP-E008
+   / PASC-EP-E009). The negative-deposit bound is covered by
+   [test_proposal_deposit_negative_refuses] above (locked PASC-EP-E008).
+   The case-dispatch flat-body law, the int-slot/digest operand rows and
+   the cross-purpose E013 class have no locked battery; see the pass-2
+   report GAP notes. *)
 
-let test_mixed_families_refuse _ =
-  (* A certifying guard and a voting guard in one program: the
-     one-boundary law refuses located at the off-family guard (line 6). *)
-  assert_diagnostic ~msg:"mixed cert/voter guards" ~code:"PASC-P5-E025"
-    ~line:6
-    (Printf.sprintf
-       {|program GovGate;
-params Context
-purpose certifying;
-begin
-  require Context.CertKindIs(DelegStaking);
-  require Context.VoterKindIs(Committee);
-  accept
-end.
-|})
-
-let test_located_diagnostics _ =
-  (* Unknown certificate kind: located E005 at the kind identifier. *)
-  assert_diagnostic ~msg:"unknown cert kind" ~code:"PASC-P5-E005" ~line:5
-    (shell ~purpose:"certifying" "  require Context.CertKindIs(UnDeleg);");
-  (* Unknown voter kind. *)
-  assert_diagnostic ~msg:"unknown voter kind" ~code:"PASC-P5-E005" ~line:5
-    (shell ~purpose:"voting" "  require Context.VoterKindIs(HotCred);");
-  (* Unknown governance action kind. *)
-  assert_diagnostic ~msg:"unknown action kind" ~code:"PASC-P5-E005" ~line:5
-    (shell ~purpose:"proposing"
-       "  require Context.ProposalActionIs(Reboot);");
-  (* A negative deposit bound: E009 at the bound. *)
-  assert_diagnostic ~msg:"negative deposit bound" ~code:"PASC-P5-E009"
-    ~line:5
-    (shell ~purpose:"proposing"
-       "  require Context.ProposalDepositAtLeast(-1);");
-  (* A datum expected-key: the governance ScriptInfo carries no spending
-     datum — refused located at the require, never a silent default. *)
-  assert_diagnostic ~msg:"datum operand refused" ~code:"PASC-P5-E025"
-    ~line:8
-    {|program GovGate;
-params Context
-purpose certifying;
-type D record
-  cred: PaymentKeyHash;
-end;
-begin
-  require Context.CertCredIs(Datum.cred);
-  accept
-end.
-|};
-  (* Under case dispatch: flat-body law, located at the require. The case
-     itself is well-formed (declared action enum, bare labels) so the
-     refusal is the composition law, not a shape error. *)
-  assert_diagnostic ~msg:"governance guard under case" ~code:"PASC-P5-E025"
-    ~line:8
-    {|program GovGate;
-params Context
-purpose certifying;
-type Act = (Claim, Sweep);
-begin
-  case Context.Redeemer of
-  Claim: begin
-    require Context.CertKindIs(DelegStaking);
-    accept
-  end;
-  Sweep: begin
-    accept
-  end
-  end
-end.
-|}
-
-let test_malformed_shapes _ =
-  (* CertKindIs with no operand: parse-refused (located). *)
-  (match CV2.parse ~filename (shell ~purpose:"certifying" "  require Context.CertKindIs();") with
-   | Ok _ -> assert_failure "CertKindIs() must not parse"
-   | Error _ -> ());
-  (* CertKindIs with a bytes operand: parse-refused. *)
-  (match
-     CV2.parse ~filename
-       (shell ~purpose:"certifying"
-          (Printf.sprintf "  require Context.CertKindIs(\"%s\");" key_hex))
-   with
-   | Ok _ -> assert_failure "CertKindIs(\"…\") must not parse"
-   | Error _ -> ());
-  (* An unknown dotted member: parse-refused, not a silent accept. *)
-  (match
-     CV2.parse ~filename
-       (shell ~purpose:"certifying" "  require Context.CertIsNotReal(X);")
-   with
-   | Ok _ -> assert_failure "unknown governance member must not parse"
-   | Error _ -> ());
-  (* The two-dot spelling of a one-dot form is not the form: the dotted
-     context path parse-refuses (fail closed, never a silent accept). *)
-  (match
-     CV2.parse ~filename
-       (shell ~purpose:"certifying" "  require Context.Cert.KindIs(DelegStaking);")
-   with
-   | Ok _ -> assert_failure "two-dot Cert.KindIs must not parse"
-   | Error _ -> ())
-
-(* ------------------------------------------------------------------ *)
 (* 9. Additivity pins.                                                 *)
 (* ------------------------------------------------------------------ *)
 
-let test_additivity _ =
-  (* The GEN-7 empty certifying accept keeps its teaching-route residual:
-     matching ScriptInfo accepts, Spending rejects. *)
-  let empty =
-    {|program AnyCert;
-params Context
-purpose certifying;
+(* Lane 88 r22 pass-2: rewritten to the locked surface — the empty
+   accept is a bare CertifyingScript cast and the value probe reads its
+   beneficiary from the spending datum. Every verdict below is
+   unchanged. *)
+let locked_empty_certifying =
+  {|program AnyCert;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  CertScript: PlutusV3.CertifyingScript;
 begin
+  CertScript :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
   accept
-end.
-|}
-  in
-  parse_ok ~msg:"empty certifying accept parses" empty;
-  let arts = compile_ok ~msg:"empty certifying accept compiles" empty in
+end.|}
+
+let locked_value_pred =
+  {|program VpStill;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+    amount: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Claim: D;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Claim :=
+    Spend.Datum as D;
+  require(OutputPaysLovelaceAtLeast(ctx.TxInfo, Claim.beneficiary, 100));
+  accept
+end.|}
+
+let test_additivity _ =
+  (* The GEN-7 empty certifying accept keeps its residual: matching
+     ScriptInfo accepts, Spending rejects. *)
+  let arts = locked_ok ~msg:"empty certifying accept compiles" locked_empty_certifying in
   assert_unit ~msg:"empty accept takes the matching certifying fixture"
     (eval arts
        (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
   assert_failure_outcome ~msg:"empty accept still rejects Spending"
     (eval arts (base_ctx ()));
-  (* FAM-1 retirement (lane 88 r9): the route register shell-4
-     (era+purpose, minimal) admits at the public route — located 1:1
-     [PASC-SURFACE-RETIRED] naming the menhir surface, no artifact. *)
+  (* Lane 88 r22: the route register shell-4 (era+purpose, minimal)
+     is not the locked surface, so the product route retires it with
+     the single located 1:1 [PASC-SURFACE-RETIRED] diagnostic, no
+     artifact. *)
   let shell4 =
     {|program ShellFour;
 plutus v3
@@ -754,32 +637,19 @@ begin
 end.
 |}
   in
-  assert_public_admits ~msg:"shell-4 admits" shell4;
-  (* A legacy value-predicate program still takes the V-P route: compiles
-     and evaluates exactly as before the lane. *)
-  let value_pred =
-    {|program VpStill;
-params Context
-type D record
-  beneficiary: PaymentKeyHash;
-  amount: Integer;
-end;
-begin
-  require Context.Tx.OutputPaysLovelaceAtLeast(Datum.beneficiary, 100);
-  accept
-end.
-|}
-  in
-  let arts = compile_ok ~msg:"value predicates still compile" value_pred in
+  assert_public_retires ~msg:"shell-4 retires" shell4;
+  (* A value-predicate program still compiles and evaluates as before:
+     the spending guard rejects the foreign-purpose fixture. *)
+  let arts = locked_ok ~msg:"value predicates still compile" locked_value_pred in
   assert_failure_outcome
     ~msg:"value probe still rejects on the certifying fixture (purpose gate)"
     (eval arts
        (cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()));
-  (* FAM-1 retirement (lane 88 r9): the CU-166 / CU-167 clauseless
-     placeholder shape admits on the public route — located 1:1
-     [PASC-SURFACE-RETIRED] naming the canonical v2 surface, no
+  (* Lane 88 r22: the CU-166 / CU-167 clauseless placeholder shape is
+     not the locked surface, so the product route retires it with the
+     single located 1:1 [PASC-SURFACE-RETIRED] diagnostic, no
      artifact. *)
-  assert_public_admits ~msg:"clauseless SignedBy shell admits"
+  assert_public_retires ~msg:"clauseless SignedBy shell retires"
     {|program PlinthPlutarchComparisonCertifyingVo;
 params Context
 const signatory: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
@@ -847,6 +717,15 @@ let assert_locked_refuses ~msg ~code src =
     (List.exists
        (fun (d : Diag.t) -> String.equal d.Diag.code code)
        outcome.Cabol_backend.Compile.diagnostics)
+
+(* Lane 88 r26 (FAM-1 rule 4): the retired negative-deposit cell moves
+   to the locked surface — a negative bound is not a value operand, so
+   the program refuses at check time (PASC-EP-E008) and never evaluates.
+   (Placed after [assert_locked_refuses]: OCaml order matters.) *)
+let test_proposal_deposit_negative_refuses _ =
+  assert_locked_refuses ~msg:"negative deposit bound"
+    ~code:"PASC-EP-E008"
+    (locked_proposal_deposit_at_least (-1))
 
 let rec twin13_render_data = function
   | U.Constr (tag, fields) ->
@@ -925,17 +804,9 @@ begin
   accept
 end.|}
 
-let voter_composite =
-  shell ~purpose:"voting"
-    (Printf.sprintf
-       "  require Context.VoterKindIs(Committee);\n  require Context.VoterCredIs(\"%s\");\n"
-       key_hex)
-
-let proposal_composite =
-  shell ~purpose:"proposing"
-    "  require Context.ProposalActionIs(TreasuryWithdrawals);\n  require Context.ProposalDepositAtLeast(1000);\n"
-
-let check_agrees ~what wants (old_arts, off_arts, on_arts) ctx =
+(* Lane 88 r22 pass-2: the older-route leg went with the retired route;
+   every verdict below is kept on the twin-off/twin-on pair. *)
+let check_agrees ~what wants (off_arts, on_arts) ctx =
   let verdict ev =
     if Eval.is_unit_success ev then `Accept
     else if Eval.is_failure ev then `Reject
@@ -944,16 +815,16 @@ let check_agrees ~what wants (old_arts, off_arts, on_arts) ctx =
         (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
   in
   let show = function `Accept -> "accept" | `Reject -> "reject" in
-  assert_equal ~msg:("older/" ^ what) ~printer:show wants
-    (verdict (eval old_arts ctx));
   assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
     (verdict (eval off_arts ctx));
   assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
     (verdict (eval on_arts ctx))
 
 (** ADDENDUM 6(3) cast gates blew the -O1 caps (prepass interaction);
-    -O1 costs are figures pending the ADDENDUM 6(2) lowering work. *)
-let assert_cost_cap ~what ~opt ~old_arts ~off_arts ~on_arts ctx =
+    -O1 costs are figures pending the ADDENDUM 6(2) lowering work.
+    Lane 88 r22 pass-2: the twin-vs-old cost comparison went with the
+    retired route; the twin figures below are kept for that work. *)
+let assert_cost_figures ~what ~opt:_ ~off_arts ~on_arts ctx =
   let cost_of ~which arts =
     match
       Twin13_Env.cost_with_data
@@ -964,39 +835,23 @@ let assert_cost_cap ~what ~opt ~old_arts ~off_arts ~on_arts ctx =
     | Twin13_Env.Uncosted reason ->
         assert_failure (which ^ ": uncosted: " ^ reason)
   in
-  let old_cost = cost_of ~which:"old" old_arts in
   let off_cost = cost_of ~which:"off" off_arts in
   let on_cost = cost_of ~which:"on" on_arts in
   let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-  Printf.printf "twin13-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" what
-    (String.length old_arts.Arts.uplc_text)
+  Printf.printf "twin13-twin uplc %s: off_len=%d on_len=%d\n%!" what
     (String.length off_arts.Arts.uplc_text)
     (String.length on_arts.Arts.uplc_text);
-  Printf.printf "twin13-twin cost %s accept: old=%s off=%s on=%s\n%!" what
-    (show old_cost) (show off_cost) (show on_cost);
-  match opt with
-  | None ->
-      assert_bool
-        (Printf.sprintf "twin13 %s: twin CPU %d <= old CPU %d" what
-           (fst off_cost) (fst old_cost))
-        (fst off_cost <= fst old_cost);
-      assert_bool
-        (Printf.sprintf "twin13 %s: twin mem %d <= old mem %d" what
-           (snd off_cost) (snd old_cost))
-        (snd off_cost <= snd old_cost)
-  | Some _ ->
-      Printf.printf "twin13-twin cost %s -O1 figure only (cap pending ADDENDUM 6(2))\n%!"
-        what
+  Printf.printf "twin13-twin cost %s accept: off=%s on=%s\n%!" what
+    (show off_cost) (show on_cost)
 
 let run_twin13_cert ~label ~opt =
-  let old_arts = compile_ok ~msg:"old cert composite" cert_composite in
   let off_arts =
     twin13_arts ~label:"twin-off" ~opt ~ledger:false twin13_cert_source
   in
   let on_arts =
     twin13_arts ~label:"twin-on" ~opt ~ledger:true twin13_cert_source
   in
-  let arts = (old_arts, off_arts, on_arts) in
+  let arts = (off_arts, on_arts) in
   let matching =
     cert_ctx (cert_deleg_staking ~cred:(pubkey_cred key_bytes)) ()
   in
@@ -1031,7 +886,7 @@ let run_twin13_cert ~label ~opt =
     (fun (name, old, off, on, ctx) ->
       xp_check3 ~what:name ~old ~off ~on arts ctx)
     (xp_cast_envelope_rows ~tag:3 matching);
-  assert_cost_cap ~what:("cert-" ^ label) ~opt ~old_arts ~off_arts ~on_arts
+  assert_cost_figures ~what:("cert-" ^ label) ~opt ~off_arts ~on_arts
     matching
 
 let test_twin13_cert _ = run_twin13_cert ~label:"default" ~opt:None
@@ -1040,14 +895,13 @@ let test_twin13_cert_o1 _ =
   run_twin13_cert ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
 let run_twin13_voter ~label ~opt =
-  let old_arts = compile_ok ~msg:"old voter composite" voter_composite in
   let off_arts =
     twin13_arts ~label:"twin-off" ~opt ~ledger:false twin13_voter_source
   in
   let on_arts =
     twin13_arts ~label:"twin-on" ~opt ~ledger:true twin13_voter_source
   in
-  let arts = (old_arts, off_arts, on_arts) in
+  let arts = (off_arts, on_arts) in
   let matching =
     voter_ctx (voter_committee ~cred:(pubkey_cred key_bytes)) ()
   in
@@ -1072,7 +926,7 @@ let run_twin13_voter ~label ~opt =
     (fun (name, old, off, on, ctx) ->
       xp_check3 ~what:name ~old ~off ~on arts ctx)
     (xp_cast_envelope_rows ~tag:4 matching);
-  assert_cost_cap ~what:("voter-" ^ label) ~opt ~old_arts ~off_arts ~on_arts
+  assert_cost_figures ~what:("voter-" ^ label) ~opt ~off_arts ~on_arts
     matching
 
 let test_twin13_voter _ = run_twin13_voter ~label:"default" ~opt:None
@@ -1081,16 +935,13 @@ let test_twin13_voter_o1 _ =
   run_twin13_voter ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
 let run_twin13_proposal ~label ~opt =
-  let old_arts =
-    compile_ok ~msg:"old proposal composite" proposal_composite
-  in
   let off_arts =
     twin13_arts ~label:"twin-off" ~opt ~ledger:false twin13_proposal_source
   in
   let on_arts =
     twin13_arts ~label:"twin-on" ~opt ~ledger:true twin13_proposal_source
   in
-  let arts = (old_arts, off_arts, on_arts) in
+  let arts = (off_arts, on_arts) in
   let matching =
     propose_ctx (proposal_proc ~deposit:1000 action_treasury_withdrawals) ()
   in
@@ -1109,7 +960,7 @@ let run_twin13_proposal ~label ~opt =
     (fun (name, old, off, on, ctx) ->
       xp_check3 ~what:name ~old ~off ~on arts ctx)
     (xp_cast_envelope_rows ~tag:5 matching);
-  assert_cost_cap ~what:("proposal-" ^ label) ~opt ~old_arts ~off_arts ~on_arts
+  assert_cost_figures ~what:("proposal-" ^ label) ~opt ~off_arts ~on_arts
     matching
 
 let test_twin13_proposal _ = run_twin13_proposal ~label:"default" ~opt:None
@@ -1256,12 +1107,8 @@ let suite =
   >::: [
          "CertKindIs value-level accept/reject"
          >:: test_cert_kind_is;
-         "CertCredIs(literal) value-level accept/reject incl. pool pubkey"
+         "CertCredIs(const) value-level accept/reject incl. pool pubkey + FAM-2"
          >:: test_cert_cred_is;
-         "CertCredIs(const) + FAM-2 unread-index pin"
-         >:: test_cert_cred_is_const_and_fam2;
-         "composite certifying guard program"
-         >:: test_cert_composite;
          "VoterKindIs value-level accept/reject"
          >:: test_voter_kind_is;
          "VoterCredIs value-level accept/reject incl. pool pubkey"
@@ -1270,6 +1117,8 @@ let suite =
          >:: test_proposal_action_is;
          "ProposalDepositAtLeast bound (boundary 999/1000/2000)"
          >:: test_proposal_deposit_at_least;
+         "ProposalDepositAtLeast negative deposit refuses (E008)"
+         >:: test_proposal_deposit_negative_refuses;
          "twin 13 CertKindIs/CertCredIs locked twin"
          >:: test_twin13_cert;
          "twin 13 CertKindIs/CertCredIs locked twin -O1"
@@ -1286,17 +1135,7 @@ let suite =
          >:: test_twin13_connective;
          "twin 13 operand laws (B2, tags, datum, arity)"
          >:: test_twin13_operand_laws;
-         "wrong purpose refuses at compile (declared, default, cross-boundary)"
-         >:: test_wrong_purpose_compile_refusal;
-         "wrong purpose rejects at evaluation (S-02 runtime gate)"
-         >:: test_wrong_purpose_runtime_gate;
-         "mixed families refuse located (one boundary per program)"
-         >:: test_mixed_families_refuse;
-         "located diagnostics for malformed uses"
-         >:: test_located_diagnostics;
-         "malformed shapes refuse located"
-         >:: test_malformed_shapes;
-         "additivity: teaching route + shell-4 + value route unchanged"
+         "additivity: locked empty certifying + value guard + shell-4 retires"
          >:: test_additivity;
        ]
 

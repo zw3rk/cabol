@@ -18,8 +18,8 @@
    policy: redeemer Buy/Close over datum MarketplaceDatum [seller:
    Address, price: Int, policy: ByteArray, tokenName: ByteArray]; Buy
    demands exactly one transaction input at the script's own address
-   (marketplace.ak:35-39), proceeds to the seller of at least price
-   plus the Lovelace held by the spent script input
+   (marketplace.ak:32-39), proceeds to the seller of at least price
+   plus the lovelace held by the spent script input
    (marketplace.ak:41-45), and a fee to the validator-parameter owner
    of at least price * fee_percentage_basis_point / 10000
    (marketplace.ak:46-50); Close requires the seller's signature via
@@ -66,6 +66,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus Buy arm is fail-open (drops the
+    one-script-input condition, the proceeds step-up over the spent input's
+    Lovelace, and the owner fee leg, marketplace.ak:32-50; a fee-less
+    double-spend Buy the source rejects is accepted, value-proven by r27
+    battery CU-094.prefail), so the unit refuses instead of shipping the
+    weakened Buy: the arm keeps its corpus ValuePaidToAtLeast floor and
+    appends the honest gate
+    require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price)) spelling
+    the source's full Buy proceeds-plus-fee check. The faithful Close arm is
+    untouched. `pascard parse` stays exit 0; `pascard check` and `pascard
+    compile` (default and -O1) refuse with the located [PASC-EP-E008]
+    unknown-predicate diagnostic (106:15) and no artifact is written.
+    Batteries: CU-094.prefail (fail-open proof) and CU-094 (refusal).
 *)
 program MeshMarketplace;
 uses PlutusV3;
@@ -90,6 +103,7 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.price));
+      require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.seller));

@@ -11,14 +11,21 @@
     the tx validity range starts at or after its date (remainingFrom =
     amount minus availableFrom; availableFrom = full tranche amount when
     Interval.from date contains the validity range, zero otherwise). The
-    signature leg renders as SignedBy(Datum.owner). The value-conservation
+    signature leg renders as SignedBy(owner) with the source parameter
+    carried as a typed script parameter (PAS-26
+    `params ... owner: PaymentKeyHash`, valued per instance from the
+    deployment sidecar) — key selection stays at script configuration,
+    exactly like the source's mkTypedValidatorParam instantiation; no key
+    hash is invented and no key moves into the datum (lane l88 r31,
+    review r30 B1; the retired r27 form relocated the parameters into the
+    datum — superseded). The value-conservation
     leg has no form on this surface — there is no value-locked-by-the-
     script construct, and the needed Value operations, arithmetic, and
     conditional branch are recorded capability gaps (PAS-15(5)(11)(12)) —
     so the leg is rendered by a fail-closed time-gate approximation
     (PAS-19(b)): the artifact requires the tx validity range to start at
-    or after BOTH tranche dates (Context.Validity.StartsAtOrAfter on
-    Datum.tranche1Date and Datum.tranche2Date; the inclusive boundary is
+    or after BOTH tranche dates (StartsAtOrAfter on the two date
+    parameters; the inclusive boundary is
     the PAS-16 opshin-contains reading of Interval.from d contains range
     (Vesting.hs:109-116), the same mapping the cabol ("IS AT OR AFTER")
     and karda (">=") siblings used, not the vodka valid_after strict
@@ -29,34 +36,30 @@
     tranche dates (the fully-vested region, where the source's
     remainingExpected is zero and the source also accepts owner-signed
     txs) and rejects source-admissible pre-vest and between-date partial
-    withdrawals. The two tranche amount fields stay unread — their only
-    source use was the dropped value math. The three
-    VestingParams fields are validator parameters (PlutusTx.makeLift over
-    the record, mkTypedValidatorParam instantiation), which have no form
-    on this surface, and the source datum is (): they become fields of the
-    spending datum (VestingParamsDatum, flattened in source order
-    tranche1Date/tranche1Amount/tranche2Date/tranche2Amount/owner), moving
-    tranche and owner selection from validator parameterization to
-    output-datum configuration — a recorded intentional deviation
-    (per-output configurations become possible where the source fixes one
-    configuration per validator instance); no key hash is invented. Owner
-    and both tranche dates are read by the policy; the two tranche amount
-    fields are kept in source order to preserve the parameter shape but
-    are unread here — their only use was the dropped value math. Tranche amounts are
-    multi-asset Values and tranche dates POSIXTimes in the source; the
-    evidenced record field types on this surface are PaymentKeyHash and
-    Integer only, so both stand as Integer fields (amounts on a
-    single-asset scale, dates keeping the source POSIX convention; no
-    unit conversion) — the amount stand-ins matter only to the dropped
-    value math; the date stand-ins feed the two StartsAtOrAfter gates.
-    The unit datum and unit redeemer become the implicit spending Datum
-    binding and an unconstrained redeemer (no case dispatch). The
+    withdrawals (pinned as r31 battery row reject-partial-value-covered:
+    a value-covered between-date spend the source accepts and this
+    artifact rejects). The two tranche dates are likewise typed script
+    parameters (`tranche1Date`, `tranche2Date: Integer` — the source
+    POSIXTimes as wire integers, no unit conversion). The two tranche
+    amounts stay instance configuration with no surface form: their only
+    source use was the dropped value math, so no stand-in is declared and
+    none is read. The source unit datum () is the empty record UnitDatum
+    (tag 0, exactly zero fields): the typed decode rejects every non-unit
+    datum. Decided strictness difference (review r31 B2(a)): the
+    source's plutus-tx () decoder checks only the constructor index
+    and ignores fields, so it ACCEPTS Constr 0 [I 1] where the
+    artifact rejects (battery row reject-malformed-datum-field). The unit
+    redeemer stays unconstrained (no case dispatch): any redeemer is
+    accepted here while the source's V2 () decoder rejects non-unit
+    redeemers — a disclosed difference (review r30 N3). The
     helpers totalAmount, availableFrom, remainingFrom, availableAt are
     pure functions with no declaration form on this surface, and the
     off-chain contract (vest funds / retrieve funds endpoints, liveness
     bookkeeping, InsufficientFundsError, tx building and submission) is
     wallet/PAB host orchestration, not on-chain policy: none is
-    translated (no procedures-as-effects or I/O on this surface).
+    translated (no procedures-as-effects or I/O on this surface). The
+    source is a Plutus V2 typed validator; the artifact runs the V3
+    context (the read validity/signatory legs coincide).
 
     unit-id: CU-154-plutus-apps-use-case-vesting
     corpus-row: CC-0154
@@ -75,34 +78,34 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-154-plutus-apps-use-case-vesting
     (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): the relocated datum parameters are the
+    typed script parameters they are (PAS-26 dates + owner, review r30
+    B1); the source () datum is the empty UnitDatum record. r31 battery
+    r31-batteries/CU-154.json rebuilds every row in the original's wire
+    shape (pinned pluc, default and -O1).
 *)
 program PlutusAppsUseCaseVesting;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; tranche1Date: Integer; tranche2Date: Integer; owner: PaymentKeyHash;
 
 type
-  VestingParamsDatum = record
-    tranche1Date: PosixTime;
-    tranche1Amount: PosixTime;
-    tranche2Date: PosixTime;
-    tranche2Amount: PosixTime;
-    owner: PaymentKeyHash;
+  UnitDatum = record
   end;
 
 var
   SpendScript: PlutusV3.SpendingScript;
-  D: VestingParamsDatum;
+  D: UnitDatum;
 
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
   D :=
-    SpendScript.Datum as VestingParamsDatum;
+    SpendScript.Datum as UnitDatum;
 
-  require(SignedBy(ctx.TxInfo, D.owner));
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.tranche1Date));
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.tranche2Date));
+  require(SignedBy(ctx.TxInfo, owner));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, tranche1Date));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, tranche2Date));
   accept
 end.

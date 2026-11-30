@@ -120,7 +120,9 @@ CHECK_ART_DIRNAME = "adabasic-corpus-check"
 # the approved pluc. Update a pin only with the lane's reviewed change.
 HARNESS_PINS = {
     HARNESS_REL: "c3aa501764fbae2d083fe745281c8a18023f3ef9b1a5a2bcdb5ea59c66ee3f6d",
-    CONTEXTS_REL: "27f4ef02359c2474d7b35907147da6fcc40ab10fe3de47a414f1ed322834f3c5",
+    # Phase 3 Batch 1: lane 86 r31 CBL-88 repair (CABOL_MINT_AUTH 28-byte
+    # UTXO id -> 32-byte authority TxId; reviewed txid-width change).
+    CONTEXTS_REL: "590dfb54645da53966837993d4a232ba7a9a23689095669a908ec9697063261a",
 }
 CAPABILITY_PROBES_REL = "test/adabasic/corpus_capability_probes"
 CAPABILITY_MANIFEST = "capability_probes.jsonl"

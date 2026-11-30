@@ -1,0 +1,16 @@
+{
+ "unit": "CU-056-cardano-swaps",
+ "corpus_row": "CC-0056",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.pascard",
+ "oracle": {
+  "repo": "fallen-icarus/cardano-swaps",
+  "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9",
+  "path": "aiken/validators/two_way_swap.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic per HEAD 2026-11-24 + LIMITATIONS.md pascard quotes (two_way_swap.ak:20-196)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(SwapStakingMintApproved|SwapStakingStakeApproved|SwapTakeAsset1Valid|SwapTakeAsset2Valid)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open arms; staking/beacon/valid_swap guards inexpressible, located refusal, no artifact ships"
+}

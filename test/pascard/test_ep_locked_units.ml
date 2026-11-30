@@ -162,7 +162,9 @@ let test_dispatch_legacy_keeps_route _test_ctxt =
 (* Lane l88 rewrite set: the corpus units ported to the locked surface
    (batches b2a/b2b/b2c/b2d, plus r2 capability exemplars). Every other
    census file keeps a retired route. Controller decisions extend this
-   set; update it with them. *)
+   set; update it with them. Lane 88 r22 adds CU-019/022/024/141/142,
+   rewritten to the locked surface value-proven against the approved
+   pluc (47/47 cells). *)
 let lane_l88_locked_corpus =
   [
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard";
@@ -178,9 +180,12 @@ let lane_l88_locked_corpus =
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard";
@@ -260,6 +265,8 @@ let lane_l88_locked_corpus =
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-142-plutus-apps-use-case-game-state-machine/CU-142-plutus-apps-use-case-game-state-machine.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.pascard";
@@ -607,10 +614,11 @@ end.
     ~line:5 ~col:1 src
 
 (* An older-surface program (purpose line) with a [uses] line keeps its
-   route: it compiles to the same UPLC as without the line. The source is
-   inline: the pre-lane-88 CU-001 body (that file now carries the locked
-   port, lane l88 b2a). *)
-let test_dispatch_uses_older_surface_same_uplc _test_ctxt =
+   (non-locked) classification: both spellings retire at the product
+   route with the single located 1:1 PASC-SURFACE-RETIRED refusal and
+   no artifact. The sources are inline: the pre-lane-88 CU-001 body
+   (that file now carries the locked port, lane l88 b2a). *)
+let test_dispatch_uses_older_surface_retired _test_ctxt =
   let plain =
     {|program CardanoFoundationTemplateAnonymousData;
 plutus v3
@@ -633,26 +641,33 @@ end.
     String.concat "\n" (insert lines)
   in
   assert_bool "the uses line was inserted" (with_uses <> plain);
-  (* FAM-1 retirement disarmed (lane 88 r10): the older surface keeps
-     its (non-locked) classification with or without the uses line, and
-     both spellings admit and compile to the same UPLC. *)
+  (* Lane 88 r22: the older surface keeps its (non-locked)
+     classification with or without the uses line, and both spellings
+     retire with exactly one PASC-SURFACE-RETIRED error and no
+     artifact. *)
   assert_bool "older surface must not route locked"
     (not (Ep_compile.is_locked_surface plain));
   assert_bool "older surface with uses must not route locked"
     (not (Ep_compile.is_locked_surface with_uses));
-  let uplc_of label src =
+  let assert_retired label src =
     let outcome = Cabol_pascard.Pascard.compile_source src in
     assert_bool
-      (label ^ ": no errors")
-      (not (Cabol_backend.Diagnostic.has_error
-              outcome.Cabol_backend.Compile.diagnostics));
-    match outcome.Cabol_backend.Compile.artifacts with
-    | None -> assert_failure (label ^ ": no artifact")
-    | Some artifact -> artifact.Cabol_backend.Backend_artifacts.uplc_text
+      (label ^ ": refusal leaves no artifact")
+      (outcome.Cabol_backend.Compile.artifacts = None);
+    match outcome.Cabol_backend.Compile.diagnostics with
+    | [ d ] ->
+        assert_equal ~msg:(label ^ ": code") "PASC-SURFACE-RETIRED" d.Diag.code;
+        assert_equal ~msg:(label ^ ": severity") Diag.Error d.Diag.severity;
+        (match d.Diag.primary with
+        | None -> assert_failure (label ^ ": error has no primary location")
+        | Some loc ->
+            assert_equal ~msg:(label ^ ": line") 1 loc.Diag.line_start;
+            assert_equal ~msg:(label ^ ": col") 1 loc.Diag.col_start)
+    | [] -> assert_failure (label ^ ": expected an error, got none")
+    | _ :: _ :: _ -> assert_failure (label ^ ": expected exactly one error")
   in
-  let plain_uplc = uplc_of "plain older surface admits" plain in
-  let with_uses_uplc = uplc_of "older surface with uses admits" with_uses in
-  assert_equal ~msg:"uses line keeps the same UPLC" plain_uplc with_uses_uplc
+  assert_retired "plain older surface retires" plain;
+  assert_retired "older surface with uses retires" with_uses
 
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
@@ -913,8 +928,17 @@ let test_r16_comment_garbage_ignored _test_ctxt =
   let src = r16_shell ^ "\n{ @@@ }\n" in
   assert_bool "R16 comment garbage: stays on the locked route"
     (Ep_compile.is_locked_surface src);
-  assert_equal ~msg:"R16 comment garbage: checks clean" []
-    (Ep_compile.check_source ~filename:"<r16>" src)
+  (* Lane 88 r28 N2: the probe shell is the degenerate R2 always-accept
+     form, so check carries the mandated PASC-W001 warning; the comment
+     garbage itself contributes no diagnostic. *)
+  let diags = Ep_compile.check_source ~filename:"<r16>" src in
+  assert_bool "R16 comment garbage: checks with no error"
+    (List.for_all
+       (fun (d : Diag.t) -> d.Diag.severity <> Diag.Error)
+       diags);
+  assert_equal ~msg:"R16 comment garbage: only the always-accept warning"
+    ~printer:(String.concat ";") [ "PASC-W001" ]
+    (List.map (fun (d : Diag.t) -> d.Diag.code) diags)
 
 let () =
   run_test_tt_main
@@ -939,8 +963,8 @@ let () =
            "check: purpose conflict" >:: test_check_purpose_conflict;
            "check: parse error located" >:: test_check_parse_error_located;
           "check: StartsAfter admitted (P-1)" >:: test_check_starts_after_admitted;
-          "dispatch: older surface with uses keeps its route (same UPLC)"
-          >:: test_dispatch_uses_older_surface_same_uplc;
+          "dispatch: older surface with uses retires (PASC-SURFACE-RETIRED)"
+          >:: test_dispatch_uses_older_surface_retired;
           "dispatch: retired record spelling refused"
           >:: test_dispatch_retired_record_spelling_refused;
           "dispatch: single cast is locked (P-4)"

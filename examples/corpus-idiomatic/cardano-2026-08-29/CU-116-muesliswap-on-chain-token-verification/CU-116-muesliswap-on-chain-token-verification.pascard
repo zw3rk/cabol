@@ -91,6 +91,7 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-116-muesliswap-on-chain-token-verification
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the spending arm is value-proven vacuous: the compiled form rejects every source-shaped input, including signer-signed revocations the source accepts (r27 battery CU-116.prefail accept rows mismatch), because the whole per-output loop is inexpressible - the minted and existing trusted-token return/burn scan (:28-33), the output-datum resolution (:37-43) and the successor-datum gate (:44-48). The honest guards above spell those source checks (oracle derived from SOURCE.md + LIMITATIONS.md quotes of the original: the upstream repo is gone, fetch 404 at pin and branches), but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-116.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-116.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program MuesliswapOnChainTokenVerification;
 uses PlutusV3;
@@ -101,10 +102,6 @@ type
   Registration = record
     signer: PaymentKeyHash;
   end;
-
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   SpendScript: PlutusV3.SpendingScript;
@@ -118,6 +115,7 @@ begin
     SpendScript.Datum as Registration;
 
   require(SignedBy(ctx.TxInfo, D.signer));
-  require(SignedBy(ctx.TxInfo, nobody));
+  require(TrustedTokensReturnToContractOrBurn(ctx.TxInfo, D.signer));
+  require(SuccessorDatumNamesConsentingSignerOrMinter(ctx.TxInfo, D.signer));
   accept
 end.

@@ -43,6 +43,7 @@
 
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-6.json CU-205: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts with 6 documented partial-twin flips (see pairs file allow_flip)).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-205.prefail value-proves the pre-r27 form fail-open (wrong-split and merchant-less spends pass the AtLeast subset); exact-amount/head-selection legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (117:15), no artifact. R27 battery CU-205.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P3 R4P3 provenance
 

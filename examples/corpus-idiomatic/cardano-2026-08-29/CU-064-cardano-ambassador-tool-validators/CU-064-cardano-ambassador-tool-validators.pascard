@@ -1,26 +1,25 @@
-(** Family CU-064 ambassador-tool proposal spend: the Cardano Foundation
-    ambassador tool's proposal-token burn gate (on-chain/validators/
-    proposal/spend.ak:1-29, the unit's recorded representative main source
-    among its eight validator pairs). A parameterized Aiken spending
-    validator, `validator proposal(oracle_nft: PolicyId)` (spend.ak:7),
-    whose single spend arm ignores both its datum and its redeemer
-    (`_datum: Option<ProposalDatum>`, `_`, spend.ak:9-12) and implements
-    exactly the spec's sole user action, "Approve Sign-off Proposal -
-    `Proposal` token in own input is burnt" (spec/5_proposal/spend.md:16-18).
-    In source trace order: the transaction's reference inputs must contain
-    the oracle UTxO - the one holding quantity 1 of the oracle_nft policy -
-    carrying its datum inline, decoded as OracleDatum (pinned lib/utils.ak:13-33
-    get_oracle_nft_datum, the `""` asset-name quantity_of test at utils.ak:21);
-    `proposal_token: PolicyId` is read out of that oracle datum
-    (lib/types.ak:33); the spent own input is located by its output
-    reference (spend.ak:19 find_input); its value is scanned for the
-    proposal_token policy to recover the concrete (policy_id, asset_name)
-    (spend.ak:21-22 value_policy_info); and the mint field must burn
-    exactly -1 of that token and nothing else under any other policy
-    (spend.ak:23 policy_only_minted_token), with the explicit rejection arm
-    `else(_) { fail }` at spend.ak:26-28. Purpose stays spending and is not
-    swapped (A9); the unit's sibling mint policies lie outside the pinned
-    path.
+   (** Family CU-064 ambassador-tool proposal spend: the Cardano Foundation
+   ambassador tool's proposal-token burn gate (on-chain/validators/
+   proposal/spend.ak:1-29, the unit's recorded representative main source
+   among its eight validator pairs). A parameterized Aiken spending validator,
+   `validator proposal(oracle_nft: PolicyId)` (spend.ak:7), whose single spend
+   arm ignores both its datum and its redeemer (`_datum:
+   Option<ProposalDatum>`, `_`, spend.ak:9-12) and implements exactly the
+   spec's sole user action, "Approve Sign-off Proposal - "Approve Sign-off
+   Proposal - `Proposal` token in own input is burnt"
+   (spec/5_proposal/spend.md:16-18). In source trace order: the transaction's
+   reference inputs must contain the oracle UTxO - the one holding quantity 1
+   of the oracle_nft policy - carrying its datum inline, decoded as
+   OracleDatum (pinned lib/utils.ak:13-33 get_oracle_nft_datum, the `""`
+   asset-name quantity_of test at utils.ak:21); `proposal_token: PolicyId` is
+   read out of that oracle datum. the spent own input is located by its output
+   (spend.ak:19 find_input); its value is scanned for the proposal_token
+   policy to recover the concrete (policy_id, asset_name) (spend.ak:21-22
+   value_policy_info); and the mint field must burn exactly -1 of that token
+   and nothing else under any other policy (spend.ak:23
+   policy_only_minted_token), with the explicit rejection arm `else(_) { fail
+   }` at spend.ak:23-28. Purpose stays spending and is not swapped (A9); the
+   unit's sibling mint policies lie outside the pinned path.
 
     Unspellable parameter (PAS-21(3)): `oracle_nft: PolicyId` is a
     validator parameter with no form on this surface. Datum relocation
@@ -65,11 +64,11 @@
 
     Posture: the whole policy is inexpressible, so the expressible subset
     is the spending program shell alone (PAS-17 shell 4, the
-    CU-084/CU-086/CU-087 form); its bare accept fails OPEN where the
+    CU-084/CU-086/CU-087 form); its bare accept failed OPEN (retired form) where the
     source rejects every transaction lacking the oracle reference input,
     the token-bearing own input, or the exact burn (every source leg is
     fail-closed via expect/fail). Net acceptance relation against the
-    source: strictly weaker - the artifact accepts a strict superset
+    source: strictly weaker - the retired form accepted a strict superset
     (every spending transaction) and no leg is stronger. A recorded
     deviation, not a silence (PAS-19(c)); the source has no signers,
     deadlines, or hash literals, and none is added (A7).
@@ -91,6 +90,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-064-cardano-ambassador-tool-validators
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27, ADDENDUM 13(3)): the unit ships no
+    artifact. The r22 bare-accept shell is fail-OPEN (accepts spends
+    lacking the oracle reference input or the exact burn, both rejected
+    by the source; value-proven by r27 battery CU-064.prefail). The burn
+    guard cannot be restored on the locked surface, so the unit declares
+    the honest burn predicate and `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located unknown-predicate
+    diagnostic and no artifact is written; `pascard parse` still
+    exits 0.
 *)
 program CardanoAmbassadorToolValidators;
 uses PlutusV3;
@@ -103,6 +111,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(ProposalTokenBurnt(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

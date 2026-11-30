@@ -1,0 +1,41 @@
+{
+ "unit": "CU-204-vesting",
+ "corpus_row": "CC-0204",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard",
+ "artifact_sha256": "b1eb0549c70bf9f382919cec8127bfda36952ab35fa456b3c586e801ebb6edde",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "vesting/contracts/vesting.hl",
+  "note": "sha256 verified 035686d8 vs SOURCE.md; Cancel now<deadline (:21-24), Claim now>deadline (:28-31)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-claim-valid",
+   "expect": "accept",
+   "why": "source accepts: beneficiary-signed claim with now=2000 > deadline=1000 (vesting.hl:28-31); artifact arm1 accepts (StartsAfter + beneficiary sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+  },
+  {
+   "name": "reject-cancel-late",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects creator-signed cancel at now=2000 >= deadline (vesting.hl:21 now<deadline); artifact arm0 checks only SignedBy(creator) and accepts (header admits)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+  },
+  {
+   "name": "reject-cancel-at-boundary",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects cancel at now == deadline (strict <, vesting.hl:21); artifact arm0 accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+  },
+  {
+   "name": "reject-claim-nosig",
+   "expect": "reject",
+   "why": "source rejects: claim without beneficiary signature (vesting.hl:31); artifact rejects: SignedBy(beneficiary) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

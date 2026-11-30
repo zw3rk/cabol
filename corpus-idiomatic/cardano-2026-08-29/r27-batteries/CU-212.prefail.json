@@ -1,0 +1,29 @@
+{
+ "unit": "CU-212-pebble-two-party-escrow",
+ "corpus_row": "CC-0212",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.pascard",
+ "artifact_sha256": "bb95b2f5c3f19e7314186d7536e004589d569d4d253e4ecded7eb980090018cc",
+ "oracle": {
+  "repo": "HarmonicLabs/pebble",
+  "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
+  "path": "examples/two-party-escrow/src/index.pebble",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 01a193df. accept needs seller sig + upper-bound txLatest <= deadline + exactly-one-input + seller payment >= price with inline-datum pin (index.pebble:41-70)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-accept-late",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (txLatest 6000 > deadline 1000, index.pebble:49-50); artifact accept arm has no upper-bound check, SignedBy+ValuePaidToAtLeast pass",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [I 1000, B #62626262626262626262626262626262626262626262626262626262, B #53535353535353535353535353535353535353535353535353535353, I 500]]]]))"
+  },
+  {
+   "name": "reject-accept-unpinned-payment",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (payment output carries no InlineDatum spent-ref tagData TxOutRef, index.pebble:66-69 destructure fails); artifact accepts (ValuePaidToAtLeast checks payee+amount only)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [I 1000, B #62626262626262626262626262626262626262626262626262626262, B #53535353535353535353535353535353535353535353535353535353, I 500]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

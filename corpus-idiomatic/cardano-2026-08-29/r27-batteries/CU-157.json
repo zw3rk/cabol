@@ -1,0 +1,16 @@
+{
+ "unit": "CU-157-anastasia-yield-farming",
+ "corpus_row": "CC-0157",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/yieldfarming",
+  "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4",
+  "path": "src/YieldFarming.hs",
+  "note": "fetched at pinned commit 2026-11-24; Plutarch spending validator: Terminate = owner sig, HarvestRewards = owner sig + output continuation, AddRewards = ownIndex/authIndex/value/token-count gates (YieldFarming.hs:146-175,177-192); redeemer tags Terminate 0 / HarvestRewards 1 / AddRewards 2 (86-92)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'HarvestContinuesAddressAndDatum'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Harvest arm (sig-only admits redirected harvests) + vacuous AddRewards arm; continuation gates inexpressible; located refusal, no artifact ships"
+}

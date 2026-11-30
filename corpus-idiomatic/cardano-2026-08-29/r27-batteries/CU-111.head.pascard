@@ -1,0 +1,82 @@
+(** OpShin example simple script (examples/smart_contracts/simple_script.py)
+    under the locked PasCard surface, route-register shell 2 (params before
+    purpose, no era clause). The source is a parameterized Spending
+    validator emulating Cardano native scripts: six Script constructors
+    (CONSTR_ID 0-5: RequireSignature(vkeyhash), RequireAllOf(scripts),
+    RequireAnyOf(scripts), RequireMOf(num, scripts), RequireBefore(ts),
+    RequireAfter(ts)), a recursive validate_script(tree, signatories,
+    valid_range) evaluator, and validator(script, context) asserting the
+    result. Purpose: opshin's default validator purpose is spending;
+    preserved, not swapped. The source reads no spending datum and no
+    redeemer, so none is declared or constrained here. assert maps to
+    require (both abort on failure); the source's assert-message strings
+    are dropped (no reject-with-message form). The Script parameter is a
+    compile-time contract parameter ("the script is a contract parameter,
+    pass it into the build command"): this surface has no second entry
+    parameter (params binds only Context) and no parameterized-program
+    form, and relocating the tree to the spending datum would change the
+    trust model (per-output policy choice instead of a build-time fix)
+    and add a datum the source never reads, so the PAS-21(3) placeholder
+    alternative is taken: the tree is instantiated at its simplest legal
+    shape, the RequireSignature leaf (constructor 0), whose vkeyhash — a
+    source parameter with no literal anywhere in the file — is the
+    56-zero PaymentKeyHash placeholder const below, not a value taken
+    from the source. The other five legs are below the expressive subset
+    and are dropped, recorded: RequireAllOf/RequireAnyOf/RequireMOf
+    evaluate a List[Datum] sub-tree list (PAS-15(7) function declaration
+    and recursion, PAS-15(9) list types, PAS-15(11) any/all disjunctive
+    and counted accumulation); the evidenced CountUnique m-of-n idiom
+    needs a static signer set and threshold the source does not supply
+    (its num and scripts are parameters), and none is fabricated;
+    RequireBefore reads the validity upper bound with closed/open and
+    posinf/neginfin arms, and this surface evidences no upper-bound
+    validity view (only StartsAtOrAfter/StartsAfter against explicit
+    times); RequireAfter's lower-bound comparison is expressible, but its
+    millisecond timestamp is likewise an unvalued parameter and a
+    placeholder instant would be fail-open, so no time guard is written.
+    The final else-assert ("Invalid simple script passed") is unreachable
+    for a fixed tree. The --force-three-params build note and the
+    opshin.prelude import are tooling plumbing, not policy. Net
+    acceptance: for the instantiated RequireSignature(placeholder) tree
+    the artifact and the source coincide; against other parameter
+    instantiations neither weaker nor stronger in general — the artifact
+    accepts only placeholder-key-signed transactions, regardless of the
+    validity range a time-fence tree would demand.
+
+    unit-id: CU-111-opshin-example-simple-script
+    corpus-row: CC-0111
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/simple_script.py
+    source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-111-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-111-opshin-example-simple-script
+    (pinned pluc, default and -O1).
+*)
+program OpshinExampleSimpleScript;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  vkeyhash: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, vkeyhash));
+  accept
+end.

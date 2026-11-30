@@ -1,0 +1,41 @@
+{
+ "unit": "CU-060-pyth-crosschain-cardano-components",
+ "corpus_row": "CC-0060",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-060.head.pascard",
+ "artifact_sha256": "7e64e74894a1e68e44005efce611edc63ae21f03cf56959d1e1c22599d1fcfed",
+ "oracle": {
+  "repo": "pyth-network/pyth-crosschain",
+  "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43",
+  "path": "lazer/contracts/cardano/validators/pyth_price.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD main 2026-11-24 (publish trivially accepts RegisterCredential; withdraw verifies wormhole sigs over reference state + active script, incl. test vectors validate_single_price/validate_multiple_prices) + LIMITATIONS.md pascard quotes"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-spend-anything",
+   "expect": "reject",
+   "why": "source REJECTS: no spend arm exists (publish/withdraw only, else fail; pyth_price.ak, HEAD main); artifact accepts \u2014 MISMATCH proves fail-open on spending",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-spend-withdraw-shaped",
+   "expect": "reject",
+   "why": "source REJECTS: withdrawals do not select a spend arm (source has none); artifact accepts \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-withdraw-valid",
+   "expect": "accept",
+   "why": "source accepts a withdraw with valid wormhole-signed price updates + active script (test validate_single_price, pyth_price.ak); artifact rejects (SpendingScript cast fails) \u2014 MISMATCH proves vacuous on gov purposes",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 2 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]))"
+  },
+  {
+   "name": "accept-publish-valid",
+   "expect": "accept",
+   "why": "source publish accepts any RegisterCredential certificate (pyth_price.ak publish: expect + True); artifact rejects (cast fails) \u2014 MISMATCH proves vacuous",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 3 [I 0, Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363], Constr 1 []]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch both ways \u2014 fail-open on spending, vacuous on gov purposes"
+}

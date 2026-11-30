@@ -43,6 +43,8 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-017: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-017.prefail value-proves the r22 fail-open (2 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (68:15), no artifact. R27 battery CU-017.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## R1 K3 provenance
 
 - CU-017-cardano-foundation-template-escrow-aiken.karda: combinator datum reference retargeted EscrowDatumV1.EscrowDatum -> EscrowDatumV1.initiation (the module's declared tag-0 record of the initiation/active_escrow sum; no single-tag spelling exists for the sum); policy reads no datum field and admits nothing, so the decode narrowing never changes acceptance; combinator comment updated; karda check now exits 0 (was KARD-E2830 at line 63).

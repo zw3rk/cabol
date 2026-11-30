@@ -1,0 +1,41 @@
+{
+ "unit": "CU-020-cardano-foundation-template-factory-scal",
+ "corpus_row": "CC-0020",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard",
+ "artifact_sha256": "ce7c75eca53db682df97bd3854fdb1eb91e3c5bdd54c46bac2a9f64d2c0717d6",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "factory/fullstack/scalus/Factory.scala",
+  "note": "mint Create(seed token)/Destroy(burn) (Factory.scala:88-155); spend leg needs product-UTxO burn (Factory.scala:172-191)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-create-valid",
+   "expect": "accept",
+   "why": "source accepts: seed consumed, name == blake2b(seed), qty 1, product output with datum, creator-signed (Factory.scala:88-127); artifact MintsExactlyOne holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7373737373737373737373737373737373737373737373737373737373737373, I 3], Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e, I 1)])], Constr 1 [Constr 0 [B #746167, B #31313131313131313131313131313131313131313131313131313131]], Constr 1 []]], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "reject-create-wrong-name-noseed",
+   "expect": "reject",
+   "why": "PROBE fail-open: single qty-1 mint of an arbitrary name, no seed consumed, no creator sig, no product output; source rejects (SeedUtxoMustBeConsumed/WrongTokenName/CreatorMustSign/MissingProductOutput, Factory.scala:96-125); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #726f677565, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "reject-create-two-tokens",
+   "expect": "reject",
+   "why": "source rejects: must mint exactly one token (Factory.scala:103-107); artifact rejects: MintsExactlyOne fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #61, I 1), (B #62, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "accept-destroy-valid",
+   "expect": "accept",
+   "why": "PROBE fail-closed: source accepts a valid Destroy burn qty -1 (Factory.scala:145-155); artifact MintsExactlyOne rejects burns",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

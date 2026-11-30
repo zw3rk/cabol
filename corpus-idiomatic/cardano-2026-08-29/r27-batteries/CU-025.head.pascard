@@ -1,0 +1,79 @@
+(** Family CU-025 payment splitter: Cardano Foundation Aiken template
+    (validator split_payment/spend) under the locked PasCard surface,
+    spending purpose, minimal sanctioned shell with bare accept (CU-084
+    precedent). The source pays an equal share of the spent UTxO's
+    lovelace to a fixed payee set; any payee can trigger settlement
+    (payment-splitter.ak:10-13). Its acceptance condition has two legs:
+    a closed payee set, every distinct output payment credential must
+    be a payee (list.unique/difference test, payment-splitter.ak:38-41),
+    and an equal split with fee correction, per payee lovelace received
+    = their output total minus their input total minus the fee when
+    they fund the transaction (payment-splitter.ak:44-86) with every
+    payee's net equal (payment-splitter.ak:87-94). Both legs are wholly
+    below the expressive subset: scanning and filtering outputs/inputs
+    by payment credential is a manual output scan (forbidden, PAS-12)
+    and collection iteration (PAS-15(6)); the lovelace_of sums, the fee
+    correction, and the cross-payee equality need Value operations and
+    arithmetic (PAS-15(12), (11); only a >= comparison is evidenced, no
+    addition or equality form); the fee-payer change branch is
+    if/then/else (PAS-15(5), payment-splitter.ak:77-84); and the
+    Option/list plumbing (list.head with option.or_else) has no
+    declared form (PAS-15(8)). The expressible subset is therefore the
+    spending program shell alone; its bare accept fails OPEN where the
+    source accepts only compliant equal splits and rejects everything
+    else. Net acceptance relation: strictly WEAKER than the source, a
+    recorded deviation, not a silence. This surface has no reject
+    statement (PAS-15(4)) and no not-exported posture (a program is
+    always the entry), so the sibling cabol artifact's fail-closed
+    rendering cannot be spelled here; the PAS-19 posture is left for
+    the queued senior review. The payees are a validator parameter
+    (script_hashes: List<VerificationKeyHash>, payment-splitter.ak:23;
+    each splitter group has its own script hash); the surface has no
+    validator-parameter construct, and the artifact neither
+    instantiates it nor fabricates payee key hashes (the five-payee
+    instantiation of the source's own test blocks,
+    payment-splitter.ak:226-233 and 335-342, stays source-side). Unlike
+    sibling CU-032 the parameter is not relocated into the datum:
+    nothing here consults it, and binding a typed datum would tighten
+    the source's accept-anything datum handling. The datum (owner key
+    hash) and the redeemer (message bytes) are declared by the source
+    but never consulted (_datum/_redeemer, payment-splitter.ak:25-26);
+    both absent and present datums pass in the source, so neither gates
+    this artifact and no decode is added. The source policy demands no
+    signature, deadline, or minimum amount (the tests'
+    extra_signatories is transaction construction, not policy); none is
+    added. The two Aiken test blocks (payment-splitter.ak:107-355) are
+    off-surface.
+
+    unit-id: CU-025-cardano-foundation-template-payment-spli
+    corpus-row: CC-0025
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: payment-splitter/onchain/aiken/validators/payment-splitter.ak
+    source-sha256: e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-025-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-025-cardano-foundation-template-payment-spli
+    (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplatePaymentSplitter;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

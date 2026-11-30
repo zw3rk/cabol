@@ -42,6 +42,7 @@
 - diagnostic: name: HeliosEscrow | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-210: BASE-vs-HEAD agree (pinned pluc, default and -O1, 18 contexts).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-210.prefail value-proves the pre-r27 form fail-open (past-window cancels, payout-less collects, young-UTxO recycles pass); upper-bound/refund/fee/age legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (134:15), no artifact. R27 battery CU-210.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R1 C1 provenance
 

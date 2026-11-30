@@ -1,0 +1,53 @@
+{
+ "unit": "CU-116-muesliswap-on-chain-token-verification",
+ "corpus_row": "CC-0116",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.pascard",
+ "artifact_sha256": "916387a290c7d597e74fc79461e63721b9bf05fc6c0bc2c20ea9937e039c6dd5",
+ "oracle": {
+  "repo": "MuesliSwapTeam/onchain-token-verification",
+  "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7",
+  "path": "onchain_token_verification/contracts/token_trust.py",
+  "note": "ORACLE FETCH FAILED (upstream repo gone, 404 at pin and branches); derived from SOURCE.md + header quotes: spend revocation needs datum.signer signature (:21-23) plus per-output trusted-token loop (:28-48); README:49 signer-gate"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-signer-signed-revocation",
+   "expect": "accept",
+   "why": "PROBE vacuous: signer-signed revocation with well-formed outputs; source accepts (signer gate :21-23 + output loop :28-48 satisfied); artifact rejects (fail-closed nobody)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  },
+  {
+   "name": "accept-signer-signed-second-key",
+   "expect": "accept",
+   "why": "PROBE vacuous: second designated signer revokes; source accepts (signer gate); artifact rejects (fail-closed nobody)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15]]]]))"
+  },
+  {
+   "name": "reject-wrongsig",
+   "expect": "reject",
+   "why": "source rejects: designated signer missing from signatories (:21-23); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  },
+  {
+   "name": "reject-unsigned",
+   "expect": "reject",
+   "why": "source rejects: no signatures (:21-23); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: minting arm needs own_address mapping, empty tx fails it; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: Registration datum decode fails; artifact rejects: datum decode fails (missing field)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 []]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as vacuous-reject conversion evidence"
+}

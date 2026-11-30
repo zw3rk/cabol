@@ -16,15 +16,21 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (Apache-2.0); W7 includes user-ruling promotions whose corpus license records were empty or copyleft, so if CC-0133 is among them this value reflects the ruling, not an independent registry check (I read only the pinned source file, hash-verified twice). Parse conformance NOT verified: the ask prohibits running builds/parsers, so the controller must verify; this artifact uses only LOCK/CU-124/CU-107-sanctioned forms, which the style guide (A6) says the pre-lock route may reject pending-route. The square runs in the surface-mandated PIC S9(18) COMP-5 carrier vs the source's arbitrary-precision Integer; carrier behavior at |x*x| >= 10^18 is unverified here. The unit directory also holds four sibling-language artifacts written by parallel lanes; I touched only the .cabol.
 
 ## pascard
+- Lane l88 r27 (batch E1, verified centrally):
+- RECORDED GAP: Fail-open (any solution accepted, no arithmetic on the surface); located refusal, no artifact ships
+- Honest guard SolutionSquaresToTarget: solution* solution == target via validateSolution (MathBounty.hs:60-62); no multiplication/arithmetic on this surface (PAS-15(11)). [CAP:ARITH]
+- Battery refs: CU-133.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-133.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Core policy x*x == y (MathBounty.hs:60-62) inexpressible: no arithmetic operator (PAS-15(11), only >= evidenced) - the artifact accepts any spend of the bounty output.
-- No integer-equality predicate exists on this surface (PAS-13 redeemer predicates are Sha256/Message only), so even x == y cannot be spelled.
+- Core policy x*x == y via validateSolution (MathBounty.hs:60-62) inexpressible: no arithmetic operator (PAS-15(11), only >= evidenced) - the retired form accepted any spend of the bounty output.
+- Integer equality spells with = (CU-022/CU-058); the MathBounty leg stays dropped on its multiplication operator (PAS-15(11)), so x*x == y is not instantiated [CAP:ARITH].
 - Bare-Integer redeemer has no surface form: no action enum declared (would fabricate a redeemer ABI) and no case dispatch written (CU-141/FC02 precedent, PAS-18).
-- Net acceptance relation: strictly weaker than source - the artifact's acceptance set strictly contains the source-accepted set (documented fail-open, PAS-19(c), CU-084/CU-081/CU-159 precedent).
+- Net acceptance relation: strictly weaker than source (relation documented in PAS-19(c); CU-084/CU-081/CU-159 precedent).
 - Source's commented-out deadline leg (mDeadline/deadlineReached, :51, :63-66, :105, :197-198) left untranslated as dead source text; no validity guard added.
 - Off-chain bounty/solution endpoints (:126-172) and emulator trace with target 4 / 10_000_000 lovelace / solution 2 (:188-204) not translated - wallet/host effects (A7, PAS-15(14)).
 - Datum field mTarget renamed target (de-Hungarianed lowercase per PAS-14); same one-field Integer ABI.
-- No signer, validity-interval, value, output or mint constraint added - the source has none active; the bare accept is the whole body.
+- Signer, validity-interval, value, output and mint constraints: the source activates none of them; the bare accept is the whole body.
 
 Lane uncertainties for the reviewer: License recorded exactly as the work order gives it (Apache-2.0) per the W7 user-ruling promotion caveat; I corroborated the pinned snapshot's plutus-cardano-samples.cabal 'License: Apache-2.0' field but the snapshot contains no LICENSE text file to read, and I did not audit upstream licensing beyond that. Program name PlutusCardanoSamplesMathBounty is my derivation (PAS-14 unit slug + subject, CU-081 pattern); the work order pinned none. Shell 2 with the explicit purpose clause follows the CU-159 structural twin; a reviewer could prefer CU-141's shell 1 (purpose in header only) - policy content identical. The parse gate was NOT run by this lane (ask forbids parsers/builds; controller verifies); per the style guide this shell-2 route-register form is expected to parse, but that is unverified here.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-133-plutus-cardano-samples agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.

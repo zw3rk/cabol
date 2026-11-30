@@ -1,0 +1,35 @@
+{
+ "unit": "CU-061-aiken-upgradable-multisig",
+ "corpus_row": "CC-0061",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard",
+ "artifact_sha256": "4c98ecd3ba4ee8c389f069629dd10c3369e1b5df9e3e2eddd05b5841669d52c0",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-upgradable-multisig",
+  "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458",
+  "path": "validators/multisig.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; spend arms Sign/Update/Remove delegate to validate_sign/validate_update/validate_remove with m-of-n threshold over extra_signatories (multisig.ak spend)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-sign-quorum",
+   "expect": "accept",
+   "why": "source accepts Sign with 2-of-2 threshold met (multisig.ak spend->validate_sign, pinned commit); artifact rejects (zero-key) \u2014 MISMATCH proves vacuous",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 2, B #70707070707070707070707070707070707070707070707070707070, B #6173736574, I 1000000]]]]))"
+  },
+  {
+   "name": "accept-update-quorum",
+   "expect": "accept",
+   "why": "source accepts Update with threshold met (multisig.ak spend->validate_update); artifact rejects (zero-key) \u2014 MISMATCH proves vacuous",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 2, B #70707070707070707070707070707070707070707070707070707070, B #6173736574, I 1000000]]]]))"
+  },
+  {
+   "name": "reject-no-quorum",
+   "expect": "reject",
+   "why": "source rejects: threshold 2 not met; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 2, B #70707070707070707070707070707070707070707070707070707070, B #6173736574, I 1000000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted threshold signatures)"
+}

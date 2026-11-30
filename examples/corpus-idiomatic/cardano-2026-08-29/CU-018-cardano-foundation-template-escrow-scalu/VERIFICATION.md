@@ -43,6 +43,8 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-018: BASE-vs-HEAD agree (pinned pluc, default and -O1, 19 contexts).
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-018.prefail value-proves the r22 fail-open (3 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (89:15), no artifact. R27 battery CU-018.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

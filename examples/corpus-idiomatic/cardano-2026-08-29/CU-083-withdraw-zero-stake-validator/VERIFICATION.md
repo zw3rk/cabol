@@ -27,6 +27,8 @@
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2d.json CU-083-withdraw-zero-stake-validator: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2d-20261113.txt).
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-083.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: spends with no or key-credential withdrawals accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (109:11), no artifact. R27 battery CU-083.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## adabasic
 
 - command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)

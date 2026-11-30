@@ -8,8 +8,8 @@
     in one unconstrained-redeemer artifact, so the expressible subset
     translated here is the beneficiary claim path — SignedBy(beneficiary)
     and a validity lower bound strictly after lockUntil — and the owner
-    clawback path is dropped fail-closed as a recorded capability gap,
-    not a silence. Strictness follows the pinned dependency
+    clawback path is dropped fail-closed as a recorded capability gap
+    (battery row reject-owner-clawback-dropped), not a silence. Strictness follows the pinned dependency
     sidan-lab/vodka 0.1.23 valid_after: with the inclusive lower bound
     that wallets emit, only a bound beyond lock_until passes (the
     template's own test unlocks at lock_until + 1 ms; "once lock_until

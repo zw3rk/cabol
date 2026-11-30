@@ -1,0 +1,41 @@
+{
+ "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
+ "corpus_row": "CC-0183",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.pascard",
+ "artifact_sha256": "292c5b895e9ff001fac57d3c21368bbdb1357e7103f1c4f7aa53ec18bd306dd8",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml",
+  "note": "sha256 verified 0c35e640 vs SOURCE.md; 50M loan / 53M repayment, relative-240 fences zero-coupon-bond-delayed-timeout.yaml:35-87"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-lender-deposit-valid",
+   "expect": "accept",
+   "why": "source accepts: lender deposits 50000000 into account, pay to borrower (zero-coupon-bond-delayed-timeout.yaml:38-55); artifact arm0 accepts (lender sig + >= loanAmount to borrower)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #72727272727272727272727272727272727272727272727272727272, I 50000000, I 3000000, I 53000000]]]]))"
+  },
+  {
+   "name": "reject-lender-deposit-past-deadline",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects past the creation-resolved relative-240 deadline (timeout_continuation close; header admits fence unenforceable); artifact arm0 accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9999999999999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #72727272727272727272727272727272727272727272727272727272, I 50000000, I 3000000, I 53000000]]]]))"
+  },
+  {
+   "name": "reject-repay-one-lovelace",
+   "expect": "reject",
+   "why": "PROBE fail-open: artifact pins amounts only via the spent datum (repaymentDue=1, pays 1); source add of 50000000 and 3000000 for borrower (zero-coupon-bond-delayed-timeout.yaml:62-80). It demands exactly add(50000000,3000000)=53000000 and rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #72727272727272727272727272727272727272727272727272727272, I 1, I 0, I 1]]]]))"
+  },
+  {
+   "name": "reject-lender-arm-wrongparty",
+   "expect": "reject",
+   "why": "source rejects: lender party deposits (zero-coupon-bond-delayed-timeout.yaml:38-40); lender-owned loan leg by borrower; artifact rejects: SignedBy(lender) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #72727272727272727272727272727272727272727272727272727272], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, B #72727272727272727272727272727272727272727272727272727272, I 50000000, I 3000000, I 53000000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

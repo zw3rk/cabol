@@ -1,0 +1,47 @@
+{
+ "unit": "CU-136-plutus-apps-use-case-crowdfunding",
+ "corpus_row": "CC-136",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard",
+ "artifact_sha256": "f7ed7781b5cac172badfde941b20f367ad8605022f550dacc20abe94dbd65ca2",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs",
+  "note": "Collect window [deadline, collectionDeadline) + owner sig (Crowdfunding.hs validCollection :155); Refund from collectionDeadline + contributor sig (validRefund :147-150); verified at pinned commit this session"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-collect-in-window",
+   "expect": "accept",
+   "why": "source accepts: validity [1500,1600) inside [1000,2000) under validCollection, owner-signed via txSignedBy (Crowdfunding.hs:155-160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-collect-past-upper",
+   "expect": "reject",
+   "why": "source rejects: validity lower 2500 past collectionDeadline 2000 though owner-signed; artifact accepts (upper-containment gap)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "accept-refund",
+   "expect": "accept",
+   "why": "source accepts: validity from 2500, holding under validRefund (Crowdfunding.hs:147-150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-refund-early",
+   "expect": "reject",
+   "why": "source rejects: validity [1500,1600) before collectionDeadline 2000; artifact rejects: StartsAtOrAfter fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-collect-unsigned",
+   "expect": "reject",
+   "why": "source rejects: owner signature missing; artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

@@ -26,23 +26,29 @@ Lane uncertainties for the reviewer: License recorded exactly as given ('unknown
 
 ## pascard
 
+- Lane l88 r27 (batch F1, verified centrally):
+- RECORDED GAP: Fail-open (guard-free Withdraw/ContractInteraction/Nothing arms accept withdraw-less, NFT-less and wrong-arm spends the source rejects); located refusal, no artifact ships
+- Withdraw honest guard WithdrawalInvokedForOwnStakingCredential: check_withdrawal_invoked (uada.py:155, own staking credential in tx withdrawals) - no withdrawal/credential accessor (PAS-15(10)); unique-NFT leg (uada.py:159-162) dies with it
+- ContractInteraction honest guard NoContractInteractionPathAtSpendingPurpose: source asserts False at spending (uada.py:214-215); the arm stays dropped with the False path recorded in prose.
+- Nothing honest guard NoNothingDatumPathAtSpendingPurpose: source asserts False at spending (uada.py:214-215); the arm stays dropped with the False path recorded in prose.
+- Battery refs: CU-115.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-115.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
+
 - Single-purpose artifact: the tri-purpose source (minting/spending/rewarding dispatch, uada.py:138-215) renders only the spending leg; the minting leg (spellable purpose, sole policy = withdrawal invocation :142) is the disclosed dropped alternative - net acceptance relation weaker
-- PAS-15(13): no `purpose rewarding` clause on this surface - the rewarding leg holding the circulating-supply invariant and treasury fees (:163-213) is unspellable and dropped
+- PAS-15(13): the surface offers a spending-only clause inventory - the rewarding leg holding the circulating-supply invariant and treasury fees (:163-213) is dropped
 - Redeemer ABI shift (PAS-18): source wire positions 1/2/6 (pinned blueprint anyOf) bind to surface positions 0/1/2 - Withdraw 1->0, ContractInteraction 2->1, Nothing 6->2
 - Fail-open arms: source-rejected spending redeemers ContractInteraction(2) and non-union constructor 0 accept here; Nothing(6) and constructors 3,4,5 match no branch and reject (aligned)
 - Redeemer operands dropped (unique_nft_input_index, parameter_auth_nft_ref_utxo_index, treasury_payout_tx_out_index): this surface binds redeemer payloads only through predicate checks (PAS-13); none applies
 - check_withdrawal_invoked (:70-80, own staking credential in the withdrawals map, demanded at :142 and :155) dropped - no withdrawal or credential accessor form (PAS-15(10))
 - Unique-NFT presence check (:159-162 with util.py token_present_in_output:170-180) dropped - input indexing by a redeemer integer, Value dictionary lookups (PAS-15(6)/(12))
-- Datum ABI uncarried: union [UAdaStakingPosition@1 (policy_id, token_name bytes), Nothing@6] has no surface form (PAS-15(3)/(8)/(10)); no datum record declared (CU-016/CU-110 convention) - datum-malformed transactions accept
-- Rewarding-leg policy dropped wholesale: lovelace locked/unlocked sums (:37-67), mint-exactly-diff on b"uADA" under own script hash (:169-181, util.py:106-116), auth-NFT reference-input check (:184-189), UAdaFeeParams read (:190-193), Fraction-ceiling fee arithmetic (:83-96), 1_000_000 threshold (:110), treasury payout checks (:99-116) - PAS-15(5)-(8),(11),(12) gaps
-- UAdaFeeParams datum (CONSTR_ID 5, :19-31) has no declarable form (constructor-payload record with Address/OutputDatum fields)
+- Datum ABI uncarried: union [UAdaStakingPosition@1 (policy_id, token_name bytes), Nothing@6] has no surface form (PAS-15(3)/(8)/(10)); no datum record declared (CU-016/CU-110 convention) - datum-malformed transactions accept [CAP:DATUM-NESTED]
+- Rewarding-leg policy dropped wholesale: lovelace locked/unlocked sums (:37-67), mint-exactly-diff (:169-181) on b"uADA" under own script hash. The check uses check_mint_exactly_n_with_name (util.py:137); auth-NFT reference-input check (:184-189), UAdaFeeParams read (:190-193), Fraction-ceiling fee arithmetic (:83-96), 1_000_000 threshold (:110), treasury payout checks (:99-116) - PAS-15(5)-(8),(11),(12) gaps
+- UAdaFeeParams datum (CONSTR_ID 5, :19-31) has no declarable form (constructor-payload record with Address/OutputDatum fields) [CAP:DATUM-NESTED]
 - Compile-time parameter parameter_auth_nft_policy_id left unconsumed - it feeds only the inexpressible rewarding leg; nothing fabricated per PAS-21(3)
 - Assert message strings dropped - no reject channel (PAS-15(4)); a failed require is the only abort form (PAS-07)
 - Parse gate not run: the ask forbids running parsers/builds; controller verifies
 
 Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: this is a W7 user-ruling promotion row whose corpus license record is empty - disclosed per the ask, never upgraded or invented. Purpose selection is grounded in the pinned checkout's build/uada/blueprint.json (validators[0] datum purpose 'spend', parameter purpose 'spend'); a reviewer could prefer the minting leg (the other spellable purpose) - the rewarding leg, the source's invariant core, is unspellable per PAS-15(13). Nothing's CONSTR_ID=6 comes from the pinned build/uada/blueprint.json redeemer anyOf (the pinned uada.py imports Nothing from opshin.prelude without an explicit CONSTR_ID), not from the pinned file itself. Posture PAS-19(c) is lane-proposed; senior review sets it. Parse gate NOT run: the ask forbids running parsers/builds; the controller verifies. Shell 2 is a parse-expected route-register arrangement per PAS-17.
-- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: no checks (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-115 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
-
+- Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: zero kept (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-115 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 136 of the .abas. Needs source guard per the in-body RECORDED GAP comment.

@@ -1,15 +1,15 @@
 (* GEN-2 — Datum field indices come from a user-declared record, not a
-   frozen vault/HTLC English ABI table (FAM-1 retirement, lane 88 r9).
+   frozen vault/HTLC English ABI table (Lane 88 r22).
 
    Locked field reads go through a declared in-file record opened by a
    cast ([R := Spend.Datum as Box]); declaration order owns the Constr
    indices. A bare [Datum] root with no bound datum var is refused
    ([PASC-EP-E008]); so is a field the record does not declare.
 
-   The older-route record spellings ([type Box record]) admit on the
-   live older route and keep the locked verdicts; [Datum.*] with no
-   record declared or an unknown field keeps the precise located
-   [PASC-P5-E023] refusal (pinned by the [test_older_*] cells). *)
+   The older-route record spellings ([type Box record]) are retired:
+   they fail at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] and no artifact (pinned by the
+   [test_older_*_retired] cells). *)
 
 open OUnit2
 
@@ -44,10 +44,17 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* r10 item 4: [src] parses on no route, so the product route reports
-   the precise located diagnostics (code + every (line, col)) — never
-   the retired diagnostic. *)
-let assert_precise_multi ~label ~code ~locs src =
+(* Lane 88 r22: [src] is an older-route program. It must refuse at the
+   product route with exactly the single located retirement diagnostic
+   and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
+
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_retired ~label src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
@@ -56,28 +63,20 @@ let assert_precise_multi ~label ~code ~locs src =
       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  let matching =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code code)
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (matching <> []);
-  let got =
-    List.filter_map
-      (fun (d : Diag.t) ->
-        match d.Diag.primary with
-        | None -> assert_failure (label ^ ": no primary location")
-        | Some loc -> Some (loc.Diag.line_start, loc.Diag.col_start))
-      matching
-  in
-  assert_equal ~msg:(label ^ ": locations")
-    ~printer:(fun l ->
-      String.concat ";"
-        (List.map (fun (ln, c) -> Printf.sprintf "%d:%d" ln c) l))
-    (List.sort compare locs) (List.sort compare got)
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
+  (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
 
 let data_i n = U.I (Z.of_int n)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
@@ -570,83 +569,28 @@ let test_unknown_field_on_declared_record _ =
   assert_fail_closed_located ~label:"Datum.missing on declared record"
     ~must_mention:[ "missing" ] missing_field_source
 
-(* Retirement disarmed: the older-route record spellings admit on the
-   live older route and keep the locked verdicts. *)
+(* Lane 88 r22: the older-route record spellings retire with located
+   1:1 PASC-SURFACE-RETIRED and no artifact. *)
 let test_older_box_retired _ =
-  let compiled = compile_ok "older Box record" retired_box_source in
-  assert_equal ~msg:"older Box residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  let datum = box_datum () in
-  accept compiled "older Go + owner signer + time"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ owner28 ]
-       ~validity_lower:1000);
-  reject compiled "older Go + wrong signer"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ String.make 28 'x' ]
-       ~validity_lower:1000);
-  reject compiled "older Go + owner but early time"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ owner28 ]
-       ~validity_lower:999);
-  accept compiled "older Stop + owner signer"
-    (box_ctx ~redeemer:stop_redeemer ~datum ~signatories:[ owner28 ]
-       ~validity_lower:0);
-  reject compiled "older Stop + wrong signer"
-    (box_ctx ~redeemer:stop_redeemer ~datum ~signatories:[ String.make 28 'x' ]
-       ~validity_lower:0);
-  reject compiled "older Go must not treat a 4-field vault datum as Box"
-    (box_ctx ~redeemer:go_redeemer ~datum:(vault_datum ~ben:owner28 ())
-       ~signatories:[ owner28 ] ~validity_lower:1000)
+  assert_retired ~label:"older Box record" retired_box_source
 
 let test_older_no_record_owner_retired _ =
-  (* r10 item 4: parses nowhere (no record declared) → precise E023s. *)
-  assert_precise_multi ~label:"older Datum.owner without record"
-    ~code:"PASC-P5-E023"
-    ~locs:[ (7, 39); (8, 52); (12, 39) ]
+  assert_retired ~label:"older Datum.owner without record"
     retired_no_record_owner_source
 
 let test_older_no_record_beneficiary_retired _ =
-  (* r10 item 4: parses nowhere (no record declared) → precise E023s. *)
-  assert_precise_multi ~label:"older Datum.beneficiary without record"
-    ~code:"PASC-P5-E023"
-    ~locs:[ (7, 39); (8, 5); (9, 68); (9, 49); (13, 39) ]
+  assert_retired ~label:"older Datum.beneficiary without record"
     retired_no_record_beneficiary_source
 
 let test_older_vault_retired _ =
-  let compiled = compile_ok "older vault record" retired_vault_record_source in
-  assert_equal ~msg:"older vault-record residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  accept compiled "older Claim signer index 0, paid index 0, deadline 2, minimum 3"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ ben28 ]
-       ~validity_lower:1000 ~outputs:[ (ben28, 40) ]);
-  reject compiled "older Claim must not treat custodian as the Claim signer"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ cust28 ]
-       ~validity_lower:1000 ~outputs:[ (ben28, 40) ]);
-  reject compiled "older Claim early time"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ ben28 ]
-       ~validity_lower:999 ~outputs:[ (ben28, 40) ]);
-  reject compiled "older Claim underpaid"
-    (vault_ctx ~redeemer:claim_redeemer ~signatories:[ ben28 ]
-       ~validity_lower:1000 ~outputs:[ (ben28, 39) ]);
-  accept compiled "older Cancel signer index 1"
-    (vault_ctx ~redeemer:cancel_redeemer ~signatories:[ cust28 ]
-       ~validity_lower:0 ~outputs:[ (ben28, 0) ])
+  assert_retired ~label:"older vault record" retired_vault_record_source
 
 let test_older_missing_field_retired _ =
-  (* r10 item 4: parses nowhere (unknown field) → precise E023. *)
-  assert_precise_multi ~label:"older missing field" ~code:"PASC-P5-E023"
-    ~locs:[ (11, 39) ] retired_missing_field_source
+  assert_retired ~label:"older missing field" retired_missing_field_source
 
 let test_older_swapped_record_retired _ =
-  let compiled =
-    compile_ok "older swapped unlock/owner record" retired_swapped_record_source
-  in
-  let datum = swapped_datum () in
-  accept compiled "older Go + owner at index 1, unlock at index 0"
-    (box_ctx ~redeemer:go_redeemer ~datum ~signatories:[ owner28 ]
-       ~validity_lower:1000);
-  reject compiled "older Go + owner bytes in the unlock slot must not sign"
-    (box_ctx ~redeemer:go_redeemer
-       ~datum:(data_constr 0 [ U.B (Bytes.of_string owner28); data_i 1000 ])
-       ~signatories:[ owner28 ] ~validity_lower:1000)
+  assert_retired ~label:"older swapped unlock/owner record"
+    retired_swapped_record_source
 
 let suite =
   "gen2-datum-records"
@@ -662,13 +606,13 @@ let suite =
          >:: test_four_field_vault_record_eval;
          "R.missing on a declared record is a located unknown-field"
          >:: test_unknown_field_on_declared_record;
-         "older Box record admits" >:: test_older_box_retired;
-         "older Datum.owner without record stays precise"
+         "older Box record retired" >:: test_older_box_retired;
+         "older Datum.owner without record retired"
          >:: test_older_no_record_owner_retired;
-         "older Datum.beneficiary without record stays precise"
+         "older Datum.beneficiary without record retired"
          >:: test_older_no_record_beneficiary_retired;
-         "older vault record admits" >:: test_older_vault_retired;
-         "older missing field stays precise" >:: test_older_missing_field_retired;
-         "older swapped record admits" >:: test_older_swapped_record_retired ]
+         "older vault record retired" >:: test_older_vault_retired;
+         "older missing field retired" >:: test_older_missing_field_retired;
+         "older swapped record retired" >:: test_older_swapped_record_retired ]
 
 let () = run_test_tt_main suite

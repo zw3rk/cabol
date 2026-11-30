@@ -1,0 +1,37 @@
+battery: /tmp/CU-104.prefail.json
+unit: CU-104-opshin-example-lp-minting-policy  corpus-row: CC-0104
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/lp_minting_policy.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; per-name pool-NFT backing loop :29-31, purpose gate :24-27"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleLpMintingPolicy
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-104.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x19 (post-opt x18, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 1 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row unbacked-single                            expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS unbacked LP mint (no input carries the pool NFT :11-17,30-31); artifact ACCEPTS the bare body -- fail-open
+  default exit=0 tail: ({cpu: 2714304 | mem: 14327})
+  o1 exit=0 tail: ({cpu: 19357637 | mem: 75757})
+row unbacked-multi                             expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS multi-name unbacked mint (loop fails on first name :30-31); artifact ACCEPTS -- fail-open
+  default exit=0 tail: ({cpu: 2714304 | mem: 14327})
+  o1 exit=0 tail: ({cpu: 19357637 | mem: 75757})
+row empty-mint                                 expect=accept default=accept o1=accept OK
+  why: source ACCEPTS empty mint (zero names, loop vacuous :30-31); artifact accepts
+row wrong-purpose                              expect=reject default=reject o1=reject OK
+  why: source REJECTS non-Minting purpose (assert False :24-27); artifact rejects (purpose cast)
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row unbacked-single mismatch (default=accept o1=accept)
+  - row unbacked-multi mismatch (default=accept o1=accept)

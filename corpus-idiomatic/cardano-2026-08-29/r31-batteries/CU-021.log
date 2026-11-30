@@ -1,0 +1,54 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-021.json
+unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/onchain/aiken/validators/htlc.ak", "note": "r31 rebuild in the ORIGINAL wire shape: datum Constr 0 [] or no datum (meshjs htlc.ts:142, pycardano htlc.py:402-409; datum unread htlc.ak:19); instance expiration 1000, owner = sidecar 0x11*28, secret = sha2_256('open-sesame') (meshjs htlc.ts:131,244); original re-fetched at the pin by review r30 (spot/A/orig + SHA256SUMS manifest), blob sha256 re-verified 2026-11-25", "fetched_blob_sha256": "5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateHtlc
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-021.params.json
+params sha256: 5b53a67c6b092c59c00c65871bfc8a0e8741c816d2c2de6f9d8b7e640c670142
+params body: {"params": [{"name": "expiration", "data": "1903e8"}, {"name": "owner", "data": "581c11111111111111111111111111111111111111111111111111111111"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x62 (post-opt x32, pre-opt x30); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 16 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-src-unitdatum-withdraw-after        expect=accept default=accept o1=accept OK
+  why: source accepts: valid_after closed 1001>1000 (vodka_validity_range.ak:14) + key_signed owner (htlc.ak:33-35); datum unread (htlc.ak:19); artifact accepts
+row accept-src-nodatum-withdraw-after          expect=accept default=accept o1=accept OK
+  why: source accepts: pycardano locks with no datum (htlc.py:402-409), datum unread; artifact accepts (datum unread)
+row accept-retired-datum-shape                 expect=accept default=accept o1=accept OK
+  why: source accepts: datum never read (htlc.ak:19); artifact accepts (datum unread) — the retired artifact-shaped datum now verifies
+row accept-datum-wider                         expect=accept default=accept o1=accept OK
+  why: source accepts: datum never read; artifact accepts (datum unread) — stricter-by-shape rows of r27 are gone
+row reject-withdraw-at-expiration              expect=reject default=reject o1=reject OK
+  why: source rejects: valid_after strict 1000>1000 false (htlc.ak:34 + vodka:14); artifact StartsAfter rejects
+row reject-withdraw-early                      expect=reject default=reject o1=reject OK
+  why: source rejects: 999>1000 false (htlc.ak:34); artifact rejects
+row reject-withdraw-no-lower                   expect=reject default=reject o1=reject OK
+  why: source rejects: infinite lower bound -> False (vodka_validity_range.ak:16); artifact rejects
+row reject-withdraw-wrong-signer               expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed false (htlc.ak:35); artifact rejects
+row reject-guess-correct-disclosed             expect=reject default=reject o1=reject OK
+  why: DISCLOSED DIFFERENCE (dead Guess leg): source ACCEPTS — sha2_256('open-sesame')==secret (htlc.ak:29, instance secret per meshjs htlc.ts:131,244); artifact rejects — the 32-byte digest has no live const/param form, the zero placeholder never matches
+row reject-guess-wrong                         expect=reject default=reject o1=reject OK
+  why: source rejects: hash mismatch (htlc.ak:29); artifact rejects
+row reject-redeemer-tag2                       expect=reject default=reject o1=reject OK
+  why: source rejects: Aiken expect has no constructor 2; artifact case dispatch has no arm 2
+row reject-redeemer-int                        expect=reject default=reject o1=reject OK
+  why: source rejects: expect not a Constr; artifact case dispatch rejects
+row reject-redeemer-withdraw-extra-field       expect=reject default=reject o1=reject OK
+  why: source rejects: WITHDRAW fields must be empty (aiken gen_uplc.rs full expect); artifact rejects
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) fail on non-spend purpose (htlc.ak:40-42); artifact SpendingScript cast fails
+rows_tested=14 accepts_matched=4 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED PARTIAL

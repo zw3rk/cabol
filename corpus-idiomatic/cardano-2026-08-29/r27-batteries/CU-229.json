@@ -1,0 +1,16 @@
+{
+ "unit": "CU-229-scalus-merkle-patricia-forestry",
+ "corpus_row": "CC-0229",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.pascard",
+ "oracle": {
+  "repo": "scalus3/scalus",
+  "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+  "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 56150c73. verify/insert/delete/update abort via require on root/length/proof gates (:56-59, :66, :77, :89, :100-103, :112); consumer-level rows per documented gate use"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ForestryProofVerifiesAgainstRoot'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "bare-accept artifact vs require-gated forestry source; located refusal, no artifact ships"
+}

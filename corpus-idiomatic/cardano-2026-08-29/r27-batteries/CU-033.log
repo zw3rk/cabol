@@ -1,0 +1,29 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-033.json
+unit: CU-033-cardano-foundation-template-storage-aike  corpus-row: CC-033
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "storage/onchain/aiken/validators/storage.ak", "note": "spend arm only"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateStorage
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-spend-owner-signed                  expect=reject default=reject o1=reject OK
+  why: source rejects: spend arm hard-fails, every snapshot is permanent (storage.ak:11-12); artifact rejects: zero-key signature unsatisfiable // original_verdict=reject (== lane expect)
+row reject-spend-unsigned                      expect=reject default=reject o1=reject OK
+  why: source rejects: spend always fails (storage.ak:11-12); artifact rejects // original_verdict=reject (== lane expect)
+row reject-spend-attacker-signed               expect=reject default=reject o1=reject OK
+  why: source rejects: spend always fails regardless of signer (storage.ak:11-12); artifact rejects // original_verdict=reject (== lane expect)
+rows_tested=3 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED FAITHFUL

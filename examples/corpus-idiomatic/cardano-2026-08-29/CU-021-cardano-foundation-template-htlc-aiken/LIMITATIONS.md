@@ -79,13 +79,17 @@ Lane uncertainties for the reviewer: 1) The 'strictly stronger' relation is per 
 
 ## pascard
 
-- Source validator parameter secret: ByteArray rendered as 56-zero const secret: PaymentKeyHash placeholder (PAS-21(3)/CU-019 route), not a source value — the source has no literal; datum relocation was rejected because htlc.ak:8-10 parameterizes the script so the secret never appears on-chain pre-reveal.
-- No ByteArray/digest constant type on this surface (PAS-15(10) gap): the placeholder is 28-byte PaymentKeyHash while the source secret is a 32-byte sha2_256 digest, so a real secret cannot be instantiated in this artifact.
-- Net acceptance relation vs source: as instantiated, Guess accepts nothing (fail-closed) versus the source's accept-on-preimage-knowledge; with a real digest constant the Guess leg would equal the source acceptance; Withdraw is neither weaker nor stronger (strict-after validity lower bound + owner signature, exactly the source conjunction).
-- Parameters expiration and owner relocated to datum fields (PAS-21(3) default): instance configuration moves from script parameters to output datum, so the source's per-instance script-hash property (htlc.ak:8-10) is not preserved.
-- GUESS payload answer: ByteArray has no constructor-payload binding form on this surface; the preimage is carried implicitly by Context.Redeemer.Sha256(secret) (PAS-13/FC06 idiom).
-- else(_) { fail } (reject every non-spend purpose) is represented by the single-purpose purpose spending clause; no multi-purpose validator form exists (PAS-15(2)).
+
+- Lane l88 r32 (FAITHFUL, ADDENDUM 16, review r31 B2(c)): the Guess leg is live — the answer binds from the redeemer payload (`constr 0 (answer: Bytes)`, CU-022 precedent) and `Sha256Of(tx, answer, <64-hex digest>)` checks it against the instance secret carried as a digest literal (the slot the r27 header said admits it). Battery r32-batteries/CU-021.json value-proves 8/8 original-shaped rows (3 accepts + 5 rejects) at default and -O1 with the pinned pluc; no dropped or narrowed leg.
+- (retired premise, superseded r32) Source validator parameter secret was rendered as a 56-zero const secret: PaymentKeyHash placeholder with the Guess leg dead fail-closed ("secret cannot be a script parameter ... and it has no live form here anyway"). The premise was false: the payload binds from the redeemer and the digest literal is the live instance secret (the source keeps the hash out of the datum pre-reveal, htlc.ak:8-10, which the literal preserves — no secret relocation into the datum).
+- (retired premise, superseded r32) "No ByteArray/digest constant type on this surface (PAS-15(10))" — the 64-hex digest literal ships in the Sha256Of slot; the r28 digest-probe rejection note below stays history (it tested the old single-arg Sha256 form with the placeholder const).
+- (retired verdict, superseded r32) Net acceptance relation vs source: as instantiated, Guess accepted nothing (fail-closed) versus the source's accept-on-preimage-knowledge. The shipped form accepts exactly the source's Guess set (correct preimage, any/no datum) and rejects exactly its rejects. Withdraw is neither weaker nor stronger (strict-after validity lower bound + owner signature, exactly the source conjunction).
+- Parameters expiration and owner are typed script parameters (PAS-26 `params ... expiration: Integer; owner: PaymentKeyHash`, valued per instance from the deployment sidecar r31-batteries/CU-021.params.json): instance configuration stays at script configuration, exactly like the source — the source's per-instance script-hash property (htlc.ak:8-10) is preserved, and the unread datum accepts every source datum shape (unit datum, no datum, wider datums; battery rows accept-guess-correct, accept-guess-correct-nodatum). (Lane l88 r31, review r30 B1; the retired r27 form relocated them into the datum — superseded.)
+- (retired premise, superseded r32) "GUESS payload answer: ByteArray has no constructor-payload binding form on this surface" — `constr 0 (answer: Bytes)` ships and binds the payload (CU-022 precedent).
+- else(_) { fail } (reject every non-spend purpose) is the SpendingScript purpose cast; no multi-purpose validator form exists (PAS-15(2)).
 - cocktail/vodka helper imports and the imported-but-unused valid_before are not translated (library plumbing, not policy); no value/output/mint constraints exist in the source and none was added.
+
+- Lane l88 r31 (2026-11-25): expiration+owner as the PAS-26 script parameters they are; datum stays unread; battery rebuilt from the original's encoding (r31-batteries/CU-021.json, 14 rows: 4 accepts + 10 rejects; Guess leg dead as instantiated — superseded r32).
 
 ## r2 capability-7 provenance
 

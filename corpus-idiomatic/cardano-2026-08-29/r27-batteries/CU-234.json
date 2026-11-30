@@ -1,0 +1,16 @@
+{
+ "unit": "CU-234-hebi-example-contracts",
+ "corpus_row": "CC-0234",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.pascard",
+ "oracle": {
+  "repo": "OpShin/hebi",
+  "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac",
+  "path": "examples/smart_contracts/marketplace.py",
+  "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w6-r1 senior review (source read in full 69 lines, sha-verified at review time): Buy needs vendor payment >= price (:29-36, :63), Unlist needs owner sig (:51-52, :65), both need exactly-one own-address input (:39-48, :61)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'BuySpendsExactlyOneOwnInput'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Buy/Unlist arms (no exactly-one-own-input guard); located refusal, no artifact ships"
+}

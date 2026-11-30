@@ -1,0 +1,17 @@
+{
+ "unit": "CU-029-cardano-foundation-template-simple-trans",
+ "corpus_row": "CC-029",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak",
+  "note": "spend arm only; source gates on the script-baked receiver (simple-transfer.ak:8-12), datum/redeemer ignored; fail-open proven by CU-029.prefail (attacker-datum row at default and -O1)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "datum-relocated receiver gate is fail-open: attacker-configured datums accepted where the source demands the baked-in receiver (validator parameter has no surface form); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-029.json (lane 88 r32 review-r31 B1: rewritten with the source parameter as a PAS-26 PaymentKeyHash script parameter; every row in the original wire shape; this r27 battery covered the refused/relocated-datum artifact shape only)"
+}

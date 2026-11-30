@@ -12,22 +12,23 @@
    lane: w7-cu-0160-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-Family CU-160 WSC programmable-token proof of concept (input-output-hk
-    wsc-poc, Plutarch/Haskell, module SmartTokens.Contracts.ProgrammableLogicBase)
-    under the locked PasCard surface, spending purpose, shell 2 of style-guide
-    PAS-17 (params before purpose, no era clause; the CU-052 CIP-113
-    programmable-tokens same-domain arrangement) with the FC05 case dispatch
-    and the CU-005 dead-branch accepts. The pinned module exports THREE
-    validators: the namesake base spend mkProgrammableLogicBase
-    (ProgrammableLogicBase.hs:793-821) and the two withdraw-zero stake
-    validators mkProgrammableLogicGlobal (:1283-1389) and mkProgrammableSeize
-    (:1405-1446). One program per file (PAS-01) plus the one-artifact lane
-    rule pin the artifact to the base spend - the module's own docstring
-    names it "Base spending validator for programmable-token UTxOs" (:754) -
-    and the stake validators' rewarding purpose is itself unexercised on
-    this surface (PAS-15(13)); their policies are preserved below in
-    narrative, never swapped in (the CU-083 withdraw-zero wording: the
-    withdrawal is the delegation target, not the subject).
+   Family CU-160 WSC programmable-token proof of concept (input-output-hk
+   wsc-poc, Plutarch/Haskell, module
+   SmartTokens.Contracts.ProgrammableLogicBase) under the locked PasCard
+   surface, spending purpose, shell 2 of style-guide PAS-17 (params before
+   purpose, no era clause; the CU-052 CIP-113 programmable-tokens same-domain
+   arrangement) with the FC05 case dispatch and the CU-005 dead-branch
+   accepts. The pinned module exports THREE validators: validators: the
+   namesake base spend mkProgrammableLogicBase
+   (ProgrammableLogicBase.hs:793-821) and the two withdraw-zero stake
+   validators mkProgrammableLogicGlobal (:1283-1389) and mkProgrammableSeize
+   (:1405-1446). One program per file (PAS-01) plus the one-artifact lane rule
+   pin the artifact to the base spend - the module's own docstring names it
+   "Base spending validator for programmable-token UTxOs" (:754) - and the
+   stake validators' rewarding purpose is itself unexercised on this surface
+   (PAS-15(13)); their policies are preserved below in narrative, never
+   swapped in (the CU-083 withdraw-zero wording: the withdrawal is the
+   delegation target, not the subject).
 
     Base-spend policy: redeemer BaseSpendRedeemer = SpendViaGlobal Integer |
     SpendViaSeize Integer, constructor indices 0/1 (:786-791). The validator
@@ -95,8 +96,10 @@ Family CU-160 WSC programmable-token proof of concept (input-output-hk
     in any evidenced accessor; collection access PAS-15(6), partial lookups
     PAS-15(8) - the CU-083 same-pattern finding); the credential tag
     dispatch and equality (Credential is a nominal ledger type outside the
-    evidenced field types, PAS-15(10); only >= is evidenced, PAS-15(11);
-    constructor-tag Case is PAS-15(3)); and for the stake validators
+    evidenced field types, PAS-15(10); `=` is evidenced per CU-022/CU-058
+    precedent (the retired wording claimed only >= (retired form,
+    superseded r32)); constructor-tag Case is PAS-15(3)); and for the
+    stake validators
     additionally the params/directory datum decodes (PAS-15(6)/(8)), the
     Value aggregation, union, scale and lower-bound containment checks
     (PAS-15(12)), the sorted value/delta comparator walks (PAS-15(11)), and
@@ -133,6 +136,15 @@ Family CU-160 WSC programmable-token proof of concept (input-output-hk
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on both redeemer arms at default and -O1 (each source reject with no witnessed withdrawal becomes an accept). The guard cannot be
+    restored on the locked surface (no withdrawals accessor (PAS-15(6)), no credential equality (PAS-15(10))), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (witnessed entry credential == claimed validator, ProgrammableLogicBase.hs:818-821), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-160.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-160.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program WscProgrammableTokenProofOfConcept;
 uses PlutusV3;
@@ -147,8 +159,10 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(GlobalValidatorInvokedAtWitnessedIndex(ctx.TxInfo));
       accept;
     constr 1:
+      require(SeizeValidatorInvokedAtWitnessedIndex(ctx.TxInfo));
       accept;
   end;
 end.

@@ -26,6 +26,7 @@
   values verified against units.jsonl (coverage controller_fix).
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-5.json CU-165: BASE-vs-HEAD agree (pinned pluc, default and -O1, 11 contexts).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-165.prefail value-proves the pre-r27 form refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (129:11), no artifact. R27 battery CU-165.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

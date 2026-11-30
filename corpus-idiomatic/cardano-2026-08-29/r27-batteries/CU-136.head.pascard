@@ -1,0 +1,94 @@
+(**
+   unit-id: CU-136-plutus-apps-use-case-crowdfunding
+   corpus-row: CC-0136
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+   source-sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-136-pascard
+   reviewer: queued
+
+   plutus-apps use-case Crowdfunding (the fully parallel collection
+   version) under the locked PasCard surface, spending purpose. The
+   source spending validator mkValidator is parameterized by the
+   Campaign record {campaignDeadline, campaignCollectionDeadline,
+   campaignOwner} (part of the script address), takes the contributor
+   PaymentPubKeyHash as its Spending datum, and dispatches on the
+   CampaignAction redeemer; the source constructor order Collect=0 /
+   Refund=1 is kept. The Campaign parameter record has no form on this
+   surface and relocates to the spending datum (PAS-21(3)), flattened
+   as [Constr 0 [contributor, deadline, collectionDeadline, owner]] —
+   the source datum's sole field leads, the relocated parameter fields
+   follow in source order — moving campaign selection from validator
+   parameterization to output-datum configuration, a recorded
+   trust-model change; no key hash is invented. Collect (Crowdfunding.hs
+   validCollection) requires the tx validity range contained in the
+   window [deadline, collectionDeadline) — closed below, open above
+   (pinned toUpperBound (Just v) = UpperBound (Finite v) False,
+   plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs:104-105)
+   — plus the owner signature: the inclusive lower bound renders as
+   Context.Validity.StartsAtOrAfter(Datum.deadline) (closed
+   ValidityInterval.interval lower bound, the inclusive CU-154 reading)
+   and the signature as Context.Tx.SignedBy(Datum.owner); the upper
+   containment (validity must end strictly before collectionDeadline)
+   has no upper-bound Validity predicate on this surface and is a
+   recorded capability gap (the same gap CU-135 recorded), so the
+   Collect residual is fail-open past the window's upper edge. Refund
+   (Crowdfunding.hs validRefund) requires the tx validity range
+   contained in [collectionDeadline, unbounded above] (closed
+   ValidityInterval.from lower bound) plus the contributor signature:
+   both legs are fully expressible as
+   StartsAtOrAfter(Datum.collectionDeadline) and
+   SignedBy(Datum.contributor). The source validator checks no values,
+   outputs, or mints — contributions are off-chain tx constructions —
+   so none is added. The off-chain contribute and schedule-collection
+   endpoints, the wallet refund-claim driver, the emulator traces, and
+   theCampaign's sample parameters (startTime + 20000 / + 30000,
+   wallet 1 owner) are host orchestration or instantiation, not on-chain
+   policy: none is translated. Net relation: the Refund branch is
+   equivalent to the source; the Collect branch is strictly weaker
+   (the upper-window leg is missing) — on its own datum ABI the
+   artifact is strictly weaker than the source (see lane limitations).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseCrowdfunding;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  CrowdfundingDatum = record
+    contributor: PaymentKeyHash;
+    deadline: Integer;
+    collectionDeadline: Integer;
+    owner: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: CrowdfundingDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as CrowdfundingDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 1:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.collectionDeadline));
+      require(SignedBy(ctx.TxInfo, D.contributor));
+      accept;
+  end;
+end.

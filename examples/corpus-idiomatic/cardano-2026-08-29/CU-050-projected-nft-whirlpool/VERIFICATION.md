@@ -21,6 +21,9 @@
 - diagnostic: name: ProjectedNftWhirlpool | params: [Context] | body: [require; require; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-050-projected-nft-whirlpool: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-050.json on the pinned original: 7/7 subset rows match at default and -O1 (2 accepts + 5 rejects; PKH-owner Unlock path with inclusive time fence, sig and datum rejections). Disclosed differences, outside the battery: Locked arm, NFT/Receipt owner modes and mint leg unrendered (header + LIMITATIONS.md).
+
+- lane l88 r27 CORRECTION (RECORDED GAP, ADDENDUM 13(3)): the C4 partial above is overturned — its battery used the unit's remapped datum, not source-shaped data. B4's battery CU-050.prefail proves fail-open on the remapped ABI (2 Locked-reading accept-of-reject rows) and fail-closed on source-shaped data (source-accepted PKH-Unlocking rejected) at default and -O1. The unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (152:11), no artifact. R27 battery CU-050.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

@@ -1,0 +1,158 @@
+(**
+   unit-id: CU-082-wingriders-parsing-comparison
+   corpus-row: CC-0082
+   source-repo: https://github.com/WingRiders/parsing-education
+   source-commit: 017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f
+   source-path: aiken/validators/pool.ak
+   source-sha256: a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0082-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-082 WingRiders parsing comparison: the WingRiders
+   parsing-education pool spending validator (validators/pool.ak:19-37)
+   under the locked PasCard surface, spending purpose, shell 2 of
+   style-guide PAS-17 (params before purpose, no era clause; the
+   CU-110/CU-044 pool-validator shell - no action enum or case
+   dispatch is rendered, none being formable for this source's
+   single-constructor redeemer without fabricating constructors, the
+   CU-124 route). The pinned file carries exactly one validator,
+   parameterized on PoolConfig (types.ak:6-15 - validity_policy_id,
+   staking_rewards_policy_id, enforced_script_output_datum_hash,
+   treasury_holder_script_hash); the repo's companion request
+   validator (aiken/validators/request.ak) is off the pinned path and
+   is not this artifact's subject. Never swapped.
+
+   Source policy of the rendered subject: an Evolve redeemer
+   (PoolRedeemer, types.ak:18-20 - a single constructor carrying
+   request_indices: List<Int>) drives a per-request scan. The
+   validator selects request inputs at the redeemer's indices
+   (pool.ak:62-69, list.at with a Some/expect partial lookup), pairs
+   them with the transaction outputs after the first (tail_list,
+   pool.ak:70-71 - the first output is the pool, the rest are
+   compensations), and for each pair decodes the request datum from
+   the request output (inline or datum-hash dict lookup,
+   unsafe_request_datum pool.ak:222-238), flattens request and
+   compensation values into the pool's A/B/share assets with an
+   oil-Ada floor (flat_assets_from_value utils.ak:15-30 plus
+   quantity_of_with_oil_check utils.ak:36-63, under request_oil_ada
+   2_000_000 and agent_fee_ada 2_000_000, constants.ak:2-5), and
+   conjunctively requires (pool.ak:165-192): the compensation output
+   addressed to the request beneficiary; the effective validity end
+   strictly before the request deadline (finite_tx_validity_range_
+   timestamps utils.ak:135-148 returns the raw Finite bounds, guard
+   pool.ak:169 - the repo's own summary: "the upper range limit of
+   the transaction must be before the request deadline",
+   README.md:70); the request input's payment-credential script hash
+   equal to the pool datum's request_hash (pool.ak:137, :171); all
+   four A/B policy-id/asset-name equalities against the pool datum
+   (pool.ak:172-179); the compensation datum to be the config's
+   enforced_script_output_datum_hash for script beneficiaries and
+   NoDatum for key ones (pool.ak:139-146); and the action gate -
+   ExtractTreasury only when the beneficiary's script hash equals
+   config.treasury_holder_script_hash, AddStakingRewards only for an
+   ADA pool (ada_policy_id == a_policy_id) whose reward token
+   (quantity_of == 1 in both request and compensation values) was
+   returned (pool.ak:148-163, :201-220), every other RequestAction
+   allowed. Globally: no duplicated request index
+   (contains_duplicate, utils.ak:119-133) and at least one processed
+   request (pool.ak:88-93).
+
+   Expressed subset. The purpose leg becomes the `purpose spending`
+   clause - a non-spending invocation never reaches a purpose-spending
+   program (the CU-112/CU-107 structural form). Redeemer ABI not
+   carried: PoolRedeemer (types.ak:18-20) is a single-constructor
+   enum, so no case dispatch is formable without fabricating
+   constructors the source does not declare (PAS-18; the CU-124
+   record for this same one-constructor source shape) - the Constr-0
+   decode gate, the source's `expect pool_redeemer: PoolRedeemer =
+   redeemer` downcast plus `let Evolve { request_indices }`
+   destructuring (pool.ak:29-30), is inexpressible and stays
+   unrendered. The request_indices payload has no constructor-payload
+   form (PAS-15(3)), and the redeemer stays unconstrained:
+   non-Evolve (non-Constr-0) redeemers, which the source's downcast
+   rejects, pass here.
+
+   Every policy demand is below the expressive subset. The
+   index-addressed input selection (list.map/list.at, pool.ak:62-69),
+   the tail_list output pairing (pool.ak:71) and the zip with
+   fail-on-short (utils.ak:80-91) are collection iteration and
+   Option/Some partial lookups (PAS-15(6)/(8)). The request-datum
+   decode with its DatumHash dict fallback (pool.ak:222-238) is a
+   dict lookup over a partial value (PAS-15(8)). All asset and oil
+   accounting - quantity_of/lovelace_of, the 2_000_000-Ada oil
+   constants and their addition - needs Value operations and
+   arithmetic (PAS-15(11)/(12)); PAS-11 forbids invented value
+   accessors, and per the CU-110 precedent neither the constants nor
+   fee-style values are declared - they feed only inexpressible legs.
+   The address and hash legs (script_hash_from_address utils.ak:65-68,
+   is_script_address utils.ak:70-75, the enforced-datum-hash vs
+   NoDatum choice, the treasury-holder check, the request_hash
+   equality) have no address/credential/hash vocabulary and no
+   equality operator (only >= is evidenced, PAS-15(10)/(11)). The
+   deadline guard `tx_validity_end < request_datum.deadline`
+   (pool.ak:169) is an upper-bound validity leg: this surface spells
+   validity only through the lower-bound endpoints StartsAfter /
+   StartsAtOrAfter (PAS-10; no upper-bound endpoint form appears in
+   any register), and `<` is unevidenced (PAS-15(11)). The action
+   gate cannot be carried by the redeemer case: the runtime action
+   sits in the request output's datum, and RequestAction
+   (types.ak:57-68) has payload variants (Swap direction +
+   min_wanted_tokens, AddLiquidity, WithdrawLiquidity) - variants
+   with payloads have no form (PAS-15(3)) and the selection is
+   if/then/else (PAS-15(5)). The duplicate-index and
+   at-least-one-request guards need negation, list length and
+   traversal (PAS-15(6)/(11)). PoolDatum (types.ak:23-36) fields are
+   a ScriptHash plus four PolicyId/AssetName fields - no declarable
+   field types beyond PaymentKeyHash and Integer (PAS-15(10)) - and
+   no expressible guard consumes any field, so per the
+   CU-110/CU-044/CU-016 convention no datum record is declared and
+   the Option<Data> spent-datum decode (pool.ak:27-28) drops with it
+   (the CU-112 reading).
+
+   Parameters: the four PoolConfig fields are recorded, not relocated
+   or instantiated - no policy-id, datum-hash or script-hash literal
+   is fabricated (the CU-048/CU-055/CU-044 precedent); each feeds
+   only inexpressible legs. The source's `trace @"Pool run"`
+   (pool.ak:26) and the explicit `else(_) { fail }` arm (pool.ak:34-36)
+   have no statement forms here (a failed require aborts; no reject
+   channel, PAS-07) and are dropped.
+
+   Posture: bare accept, documented fail-open (PAS-19(c), the
+   CU-084/CU-110/CU-044 precedents) - a recorded deviation, not a
+   silence; the whole policy is inexpressible, so review sets the
+   posture. Net acceptance relation vs the source: weaker - every
+   spending execution is accepted - the artifact adds no datum,
+   index, output, value, hash, deadline, redeemer or action
+   constraint - and source-rejected executions pass here: missing or
+   malformed pool datums, duplicated request indices, empty request
+   sets, out-of-range indices, mis-addressed or mis-sized
+   compensations, deadline violations, A/B asset mismatches, wrong
+   compensation datums, foreign treasury extractions, unreturned or
+   duplicated staking-reward tokens, and missing oil. Non-Evolve
+   (non-Constr-0) redeemers pass here too - no decode gate is
+   carried, widening the relation beyond the earlier Evolve-only
+   domain.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-082-wingriders-parsing-comparison
+    (pinned pluc, default and -O1).
+*)
+program WingridersParsingComparison;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

@@ -18,15 +18,21 @@ Lane uncertainties for the reviewer: Reviewer-token is 'queued' per CBL-30(1); c
 
 ## pascard
 
-- rewardVote vote-existence leg (tx.votes lookup by datum voter then govActionId, index.pebble:14-15) inexpressible - no votes accessor or map lookup on this surface (PAS-15(15), new); arm fails closed, rejecting every transaction including source-valid voting claims (PAS-19(b), CU-143 posture) - strictly stronger on the whole rewardVote class, a disclosed liveness loss
-- rewardVote datum-presence leg (optionalDatum Some{expectedVoter as Voter}, index.pebble:11) subsumed by the reject-all gate
-- recoverExpired exactly-one-output leg (index.pebble:22) dropped - output counting has no surface form (PAS-15(6))
-- recoverExpired output-pays-ownerPkh leg (index.pebble:23) dropped - no output/address accessor (PAS-12, PAS-15(6)); the recover residual is fail-open in its output class after expiry
+- Lane l88 r27 (batch E5, verified centrally):
+- RECORDED GAP: Fail-open (guard-free source-rejecting paths accept); located refusal, no artifact ships
+- RecoverExpired arm (constr 1) honest guard RecoverPaysSoleOutputToOwner: exactly one output (index.pebble:22) paying the owner credential (:23); outputs are unread on the surface.
+- RecoverExpired keeps the StartsAfter fence with the disclosed one-tick class at an open bound equal to expiry; rewardVote arm (constr 0) fails closed on the unclaimable placeholder (disclosed liveness loss).
+- Battery refs: CU-214.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-214.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+
+- rewardVote vote-existence leg (tx.votes lookup by datum voter then govActionId, index.pebble:14-15): the votes map lies outside the evidenced TxInfo views (PAS-15(15), new); the arm fails closed, rejecting every transaction including source-valid voting claims (PAS-19(b), CU-143 posture) - strictly stronger on the whole rewardVote class, a disclosed liveness loss
+- rewardVote datum-presence leg is subsumed by the reject-all gate. optionalDatum Some expectedVoter as Voter (index.pebble:11).
+- recoverExpired exactly-one-output leg (index.pebble:22) dropped - output counting has no surface form (PAS-15(6)) [CAP:OUTPUT-SCAN]
+- recoverExpired output-pays-ownerPkh leg (index.pebble:23) dropped - no output/address accessor (PAS-12, PAS-15(6)); the recover residual is fail-open in its output class after expiry [CAP:OUTPUT-SCAN]
 - ValuePaidToAtLeast deliberately not repurposed for the owner-output leg: the source binds no amount (any value passes), so a fabricated minimum would swap the policy (CU-211 rule); ownerPkh is decode-only (CU-212 Price disposition)
 - params expiry/ownerPkh relocate into the datum in source param order (PAS-21(3), CU-212 pattern) - instance/trust-model change: per-instance datum configuration instead of deployment constants
 - govActionId: TxOutRef not carried - no TxOutRef/byte-string field type (PAS-15(10)); its only consumer is the gapped vote lookup
-- datum record is the relocated three-field shape: source-shaped Voter datums reject at decode, so no arm - recoverExpired included - fires on source-shaped deposits, and datum-less spends the source's recoverExpired accepts reject here (CU-212 consequence)
-- Voter sum type unspellable (PAS-15(3)): expectedVoter: PaymentKeyHash carries the DRepKeyHash voter class only; the DRepScript class (fundContract.ts:40-46) rejects at decode (PAS-15(10))
+- datum record is the relocated three-field shape: source-shaped Voter datums reject at decode, so every arm — recoverExpired included — rejects source-shaped deposits at decode, and datum-less spends the source's recoverExpired accepts reject here (CU-212 consequence)
+- Voter sum type unspellable (PAS-15(3)): expectedVoter: PaymentKeyHash carries the DRepKeyHash voter class only; the DRepScript class (fundContract.ts:40-46) rejects at decode (PAS-15(10)) [CAP:DATUM-NESTED]
 - raw-vs-effective time bound: StartsAfter compares the effective lower bound while the source reads the raw finite bound - one-tick fail-open on open lower boundaries at exactly expiry; infinite bounds still reject via checked-bound evaluation (CU-211/CU-212 precedent)
 - offchain drivers (fundContract.ts, deployRefScript.ts, emulated probes) not translated - host code, no procedures-as-effects (PAS-15(14))
 - parse gate not run (forbidden by the ask): textual checks only - header key order, shell clause order, branch punctuation, 56-zero literal, forbidden-token sweep; the controller verifies (A5/A6); net acceptance relation vs source: neither weaker nor stronger (rewardVote arm strictly stronger; recoverExpired arm weaker on dropped output legs and the one-tick open-bound class, stronger on the datum class)

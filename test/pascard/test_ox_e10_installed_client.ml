@@ -1,6 +1,8 @@
 (* Compiles the OX-E10 install client against installed cabol.pascard only.
-   Proves Ast.Subrange + public check/compile, current compiler internals stay
-   private, and retired v1/RD units are absent from the full install tree. *)
+   Proves the public locked check/compile entries plus the smoke/cost
+   substrate, current compiler internals stay private, and the retired
+   host-IR units (Menhir chain, Ast/Lower, Script_record, Datum_bound) are
+   absent from the full install tree (lane 88 r26). *)
 
 open OUnit2
 
@@ -64,12 +66,27 @@ let test_ox_e10_install_client _ =
           (Filename.concat install_pascard_lib "cabol_pascard.cmi")))
     "dune build @install has not produced lib/cabol/pascard";
   assert_bool "client source present" (Sys.file_exists client_source);
-  let retained_private_needles =
+  (* Lane 88 r26: the Menhir chain and the retired host-IR units left
+     the installed library — none of their CMIs may ship, public or
+     private. *)
+  let retired_menhir_needles =
     [
       "cabol_pascard__parse_type_meta.cmi";
       "cabol_pascard__parse_checked.cmi";
       "cabol_pascard__subrange_typing.cmi";
       "cabol_pascard__parse_diag.cmi";
+      "cabol_pascard__lexer.cmi";
+      "cabol_pascard__parser.cmi";
+      "cabol_pascard__nongoal.cmi";
+      "cabol_pascard__ast.cmi";
+      "cabol_pascard__lower.cmi";
+      "cabol_pascard__pretty.cmi";
+      "cabol_pascard__host_eval.cmi";
+      "cabol_pascard__host_codec.cmi";
+      "cabol_pascard__bound_coll.cmi";
+      "cabol_pascard__assign.cmi";
+      "cabol_pascard__script_record.cmi";
+      "cabol_pascard__datum_bound.cmi";
     ]
   in
   let retired_needles =
@@ -92,26 +109,16 @@ let test_ox_e10_install_client _ =
   in
   List.iter
     (fun needle ->
-      let public = Filename.concat install_pascard_lib needle in
-      let priv =
-        Filename.concat (Filename.concat install_pascard_lib ".private") needle
-      in
-      let public_hit =
-        List.exists (fun e -> String.equal (basename_ci e) needle) entries
-      in
-      let private_hit =
-        List.exists
-          (fun e -> String.equal (basename_ci e) needle)
-          private_entries
+      let installed =
+        List.exists (fun entry -> String.equal (basename_ci entry) needle) entries
+        || List.exists
+             (fun entry -> String.equal (basename_ci entry) needle)
+             private_entries
       in
       assert_bool
-        (Printf.sprintf "public install must not expose %s (path %s)" needle
-           public)
-        (not public_hit);
-      assert_bool
-        (Printf.sprintf "private install must contain %s (path %s)" needle priv)
-        private_hit)
-    retained_private_needles;
+        (Printf.sprintf "full install tree must not contain retired %s" needle)
+        (not installed))
+    retired_menhir_needles;
   List.iter
     (fun needle ->
       let installed =
@@ -159,14 +166,24 @@ let test_ox_e10_install_client _ =
         ~msg:
           (Printf.sprintf "run exit\nstdout=%s\nstderr=%s" run_out run_err)
         0 run_status;
-      assert_bool "expected stdout"
-        (let sub = "ox_e10_subrange install client ok" in
-         let n = String.length sub in
-         let rec loop i =
-           i + n <= String.length run_out
-           && (String.sub run_out i n = sub || loop (i + 1))
-         in
-         loop 0))
+      let contains sub =
+        let n = String.length sub in
+        let rec loop i =
+          i + n <= String.length run_out
+          && (String.sub run_out i n = sub || loop (i + 1))
+        in
+        loop 0
+      in
+      List.iter
+        (fun needle ->
+          assert_bool
+            ("client output must contain " ^ needle)
+            (contains needle))
+        [ "CHECK 0"; "CHECK 1"; "CHECK 2"; "CHECK 3"; "CHECK 4"; "CHECK 5";
+          "CHECK 6"; "CHECK 7"; "CHECK 8"; "FIRST-DIAG retired-dup";
+          "OX-E10-CLIENT-REPORT tests=9 failures=0" ];
+      assert_bool "client must not report a FAILED check"
+        (not (contains "FAILED")))
 
 let suite =
   "ox-e10-installed-client" >::: [ "install client" >:: test_ox_e10_install_client ]

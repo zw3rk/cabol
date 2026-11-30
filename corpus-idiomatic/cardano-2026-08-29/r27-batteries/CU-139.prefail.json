@@ -1,0 +1,47 @@
+{
+ "unit": "CU-139-plutus-apps-use-case-simple-escrow",
+ "corpus_row": "CC-139",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.pascard",
+ "artifact_sha256": "ba05773fb1c62317b962fc7d3c6f981fd6a0b8e81e49f10b77d2efca03707ed2",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs",
+  "note": "Redeem notLapsed + paid>=expecting (SimpleEscrow.hs:113-119); Refund payee-signed + lapsed (SimpleEscrow.hs:120-126); verified at pinned commit this session"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-redeem-valid",
+   "expect": "accept",
+   "why": "source accepts: validity [100,200) before deadline 5000, payee paid 1000 (SimpleEscrow.hs:113-119)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, I 2000, I 1000, I 5000]]]]))"
+  },
+  {
+   "name": "reject-redeem-late",
+   "expect": "reject",
+   "why": "source rejects: escrow-deadline-lapsed past deadline 5000 though payee paid (SimpleEscrow.hs:114-117); artifact accepts on payment alone",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, I 2000, I 1000, I 5000]]]]))"
+  },
+  {
+   "name": "reject-redeem-underpaid",
+   "expect": "reject",
+   "why": "source rejects: escrow-not-paid, 500 < expecting 1000 (SimpleEscrow.hs:116-118); artifact rejects: ValuePaidToAtLeast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, I 2000, I 1000, I 5000]]]]))"
+  },
+  {
+   "name": "accept-refund-valid",
+   "expect": "accept",
+   "why": "source accepts: payee-signed, validity from 5000 past (deadline-1) (SimpleEscrow.hs:120-126)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #70707070707070707070707070707070707070707070707070707070], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, I 2000, I 1000, I 5000]]]]))"
+  },
+  {
+   "name": "reject-refund-early",
+   "expect": "reject",
+   "why": "source rejects: refund-too-early at [100,200) (SimpleEscrow.hs:126); artifact rejects: StartsAtOrAfter fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [B #70707070707070707070707070707070707070707070707070707070], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, I 2000, I 1000, I 5000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

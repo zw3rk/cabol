@@ -1,0 +1,16 @@
+{
+ "unit": "CU-025-cardano-foundation-template-payment-spli",
+ "corpus_row": "CC-025",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak",
+  "note": "spend leg only; source splits the spent UTxO lovelace equally among the parameter-fixed payee set, any payee may trigger (payment-splitter.ak:10-13); fail-open proven by CU-025.prefail (1 accept-of-reject at default and -O1)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*datum record holds values the legs cannot read",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "bare-accept shell is fail-open: accepts non-compliant splits the source rejects (closed-set rule, equal-split legs inexpressible); located refusal, no artifact ships"
+}

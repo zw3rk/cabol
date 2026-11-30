@@ -1,0 +1,47 @@
+{
+ "unit": "CU-128-muesliswap-pool-contracts",
+ "corpus_row": "CC-0128",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.pascard",
+ "artifact_sha256": "9bb547000657c410836127e0bd07f7d7b9d40796b2851cc2637c04c5b93da71f",
+ "oracle": {
+  "repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts",
+  "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed",
+  "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs",
+  "note": "spend DirectSwap(10 conjunctions :229-238: pool value, NFT/factory/LP quantities, no-mint, fee-adjusted constant-product bound, datum continuity, license fence, batcher isolation)/ApplyPool(9 conjunctions :382-390 + order fold :359-376); findOwnInputV2 spending pin (:89-95)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-directswap-shaped",
+   "expect": "accept",
+   "why": "PROBE vacuous: well-formed DirectSwap-shaped invocation; source accepts a correctly licensed/priced swap via constantProduct and licenseDeadline (OnChain.hs:229-238); artifact rejects (fail-closed nobody)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-applypool-shaped",
+   "expect": "accept",
+   "why": "PROBE vacuous: well-formed ApplyPool-shaped invocation; source accepts a correctly signed batched application (OnChain.hs:382-390); artifact rejects (fail-closed nobody)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: redeemer outside PoolRedeemer (unsafeFromBuiltinData fails OnChain.hs:122); artifact rejects: no arm matches Constr 5",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: findOwnInputV2 matches Spending only (ConstantProductPool/Utils.hs:94-102); artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  },
+  {
+   "name": "reject-malformed-scriptinfo",
+   "expect": "reject",
+   "why": "source rejects: no own spending input resolvable; artifact rejects: SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], I 0]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as vacuous-reject conversion evidence"
+}

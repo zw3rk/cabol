@@ -29,13 +29,13 @@ provenance; each lane re-verified independently (5/5 provenance_ok).
 ## adabasic
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.abas
-- Purpose (header): Idiomatic adabasic translation of the Marlowe contract-for-difference example (marlowe-cli inline role-based CLI test, corpus row CC-0171, Apache-2.0): the embedded Marlowe contract definition (contract-for-differences.yaml:41-182) rendered as a locked-surface spending stand-in under the CU-169/CU-170 same-repo reject-all posture — SELECT CASE REDEEMER over the InputContent constructors, every leg fail-closed with one REJECT message per leg, full provenance and net-acceptance disclosure in the apostrophe notes.
+- Purpose (header): Idiomatic adabasic translation of the Marlowe contract-for-difference example (marlowe-cli inline role-based CLI test, corpus row CC-0171, Apache-2.0): the embedded Marlowe contract definition (contract-for-differences.yaml:36-182) rendered as a locked-surface spending stand-in under the CU-169/CU-170 same-repo reject-all posture — SELECT CASE REDEEMER over the InputContent constructors, every leg fail-closed with one REJECT message per leg, full provenance and net-acceptance disclosure in the apostrophe notes.
 - Provenance verified by lane: yes
 
 ## karda
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.karda
-- Purpose (header): Spending. The row is a marlowe-cli driver scenario whose only on-chain subject is the Marlowe contract-for-difference contract AST embedded in Initialize (contract-for-differences.yaml:41-182), applied by the generic Marlowe V1 spending validator; all margins, choice names/bounds and timeouts travel in the MarloweData datum.
+- Purpose (header): Spending. The row is a marlowe-cli driver scenario whose only on-chain subject is the Marlowe contract-for-difference contract AST embedded in Initialize (contract-for-differences.yaml:36-182), applied by the generic Marlowe V1 spending validator; all margins, choice names/bounds and timeouts travel in the MarloweData datum.
 - Provenance verified by lane: yes
 
 ## cardalog

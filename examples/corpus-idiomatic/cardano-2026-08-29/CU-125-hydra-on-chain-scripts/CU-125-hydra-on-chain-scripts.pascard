@@ -39,6 +39,7 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-125-hydra-on-chain-scripts
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the bare accept is value-proven fail-open (r27 battery CU-125.prefail: late, boundless and unclaimed deposits and unstructured recoveries are accepted here while the source rejects them - the deadline fences, the head-increment claim proof and the commit-hash output match (deposit.ak:67-199) cannot be spelled on the locked surface). The honest guards above spell those source checks (Claim first, Recover folded into the second: the Recover redeemer payload has no constructor-payload form), but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-125.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-125.json (refusal, rows [], runner reports CLAIM-VERIFIED).
 *)
 program HydraOnChainScripts;
 uses PlutusV3;
@@ -52,5 +53,7 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
+  require(DepositClaimedByHeadIncrementBeforeDeadline(ctx.TxInfo));
+  require(OnlyOwnDepositSpentAfterDeadlineWithMatchingHash(ctx.TxInfo));
   accept
 end.

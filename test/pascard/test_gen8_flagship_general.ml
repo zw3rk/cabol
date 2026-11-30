@@ -1,16 +1,17 @@
-(* GEN-8 — CLI compile FILE is the library; PasCard has no --flagship.
+(* GEN-8 — CLI compile FILE is the library; PasCard has no --flagship
+   (Lane 88 r22).
 
-   FAM-1 retirement (lane 88 r9): the GEN-6 Sha256-only source and the
-   GEN-7 purpose-accept source are canonical-shaped, so the CLI and the
-   library retire them with located 1:1 [PASC-SURFACE-RETIRED] naming the
-   canonical v2 surface, and publish no UPLC. Canonical_v2.flagship /
-   Flagship_envelope are not the compile owner. Malformed CLI source
-   exits non-zero and publishes no UPLC. *)
+   The GEN-6 Sha256-only source and the GEN-7 purpose-accept source are
+   older-route programs, so the CLI and the library retire them with
+   located 1:1 [PASC-SURFACE-RETIRED] naming the locked surface, and
+   publish no UPLC. Flagship_envelope.measure refuses the retired
+   GEN-6 sha256 source as Fc01 (the Canonical_v2.flagship shape legs
+   went with the retired route in pass-2). Malformed CLI source exits
+   non-zero and publishes no UPLC. *)
 
 open OUnit2
 
 module Pascard = Cabol_pascard.Pascard
-module Canonical = Cabol_pascard.Canonical_v2
 module Envelope = Cabol_pascard.Flagship_envelope
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
@@ -124,19 +125,44 @@ let with_output f =
         [ output; output ^ ".map" ])
     (fun () -> f output)
 
-(* FAM-1 retirement disarmed (lane 88 r10): a canonical-shaped source
-   admits at the library route — it compiles with an artifact and no
-   errors. *)
-let assert_library_admits ~label src =
-  let out = compile_source src in
-  assert_bool (label ^ ": artifact present")
-    (Option.is_some out.Compile.artifacts);
-  assert_bool (label ^ ": library reports no error")
-    (not (Diag.has_error out.Compile.diagnostics))
+(* Lane 88 r22: [src] is an older-route program. The library route
+   refuses it with exactly the single located retirement diagnostic
+   and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
 
-(* FAM-1 retirement disarmed: [pascard compile FILE -o OUT] of a
-   canonical-shaped source exits zero and publishes UPLC. *)
-let assert_cli_compile_admits ~label:_ src =
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_library_retired ~label src =
+  let out = compile_source src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
+  (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
+
+(* Lane 88 r22: [pascard compile FILE -o OUT] of an older-route source
+   refuses — nonzero exit, no UPLC or .map artifact, and the stderr
+   carries [PASC-SURFACE-RETIRED] at :1:1: naming the locked form. *)
+let assert_cli_retired ~label src =
   assert_bool "GEN-8 CLI binary exists" (Sys.file_exists cli);
   with_source src (fun source ->
       with_output (fun output ->
@@ -145,47 +171,50 @@ let assert_cli_compile_admits ~label:_ src =
           in
           let err = stdout ^ stderr in
           assert_bool
-            ("CLI compile of admitted source must succeed: stdout=" ^ stdout
-           ^ " stderr=" ^ stderr)
-            (status = 0);
-          assert_bool ("CLI compile emits UPLC: " ^ err)
-            (Sys.file_exists output)))
+            (label ^ ": CLI compile of a retired source must refuse: stdout="
+           ^ stdout ^ " stderr=" ^ stderr)
+            (status <> 0);
+          assert_bool (label ^ ": CLI retired code, got: " ^ err)
+            (contains err "[PASC-SURFACE-RETIRED]");
+          assert_bool (label ^ ": CLI retired located at 1:1, got: " ^ err)
+            (contains err ":1:1:");
+          assert_bool (label ^ ": CLI retired names the locked form, got: " ^ err)
+            (contains err "locked surface");
+          assert_bool (label ^ ": CLI retired publishes no UPLC")
+            (not (Sys.file_exists output))))
 
-(* − CLI compile of the admitted sha256 source succeeds exactly like
-   the library: artifact, no errors, UPLC on every route. *)
+(* − CLI compile of the retired sha256 source refuses exactly like
+   the library: no artifact, one retirement diagnostic, no UPLC. *)
 let test_cli_compile_sha256_matches_compile_source _ =
-  assert_library_admits ~label:"library Sha256-only AnyLock"
+  assert_library_retired ~label:"library Sha256-only AnyLock"
     sha256_only_source;
-  assert_cli_compile_admits ~label:"CLI sha256" sha256_only_source;
-  (* compile_file is the same library route: it admits too. *)
+  assert_cli_retired ~label:"CLI sha256" sha256_only_source;
+  (* compile_file is the same library route: it retires too. *)
   with_source sha256_only_source (fun source ->
       with_output (fun output ->
           let file_out = Pascard.compile_file ~output_file:output source in
-          assert_bool "compile_file: artifact present"
-            (Option.is_some file_out.Compile.artifacts);
-          assert_bool "compile_file reports no error"
-            (not (Diag.has_error file_out.Compile.diagnostics))))
+          assert_equal ~msg:"compile_file: no artifacts" None
+            file_out.Compile.artifacts;
+          let errors =
+            List.filter
+              (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+              file_out.Compile.diagnostics
+          in
+          assert_equal ~msg:"compile_file: exactly one Error"
+            ~printer:string_of_int 1 (List.length errors);
+          assert_equal ~msg:"compile_file: the retirement diagnostic"
+            ~printer:(fun s -> s) retired_code (List.hd errors).Diag.code))
 
-(* + library compile_source of the same source admits. *)
+(* + library compile_source of the same source retires. *)
 let test_library_compile_source_sha256 _ =
-  assert_library_admits ~label:"library compile_source Sha256-only"
+  assert_library_retired ~label:"library compile_source Sha256-only"
     sha256_only_source
 
-(* Canonical_v2.flagship / Flagship_envelope are not the compile owner. *)
-let test_flagship_is_not_compile_owner _ =
-  (match Canonical.parse sha256_only_source with
-  | Error err ->
-      assert_failure
-        ("sha256-only must parse on Canonical_v2: "
-       ^ Cabol_pascard.Surface_bridge.error_to_string err)
-  | Ok parsed -> (
-      match Canonical.flagship parsed.typed with
-      | Ok flag ->
-          assert_failure
-            ("sha256-only must not be a Canonical_v2.flagship shape, got "
-           ^
-           match flag with Canonical.Fc01 -> "Fc01" | Canonical.Fc03 -> "Fc03")
-      | Error _ -> ()));
+(* Lane 88 r22 pass-2: the Canonical_v2.parse / Canonical.flagship shape legs
+   pinned the retired route and were removed with it. What remains is the
+   envelope verdict: Flagship_envelope.measure must refuse the retired
+   GEN-6 sha256 source as Fc01. *)
+let test_envelope_refuses_noncanonical_source _ =
   match
     Envelope.measure ~flagship:Envelope.Fc01 ~scenario:"gen8-sha256"
       ~expected:Envelope.Accept ~source:sha256_only_source
@@ -200,9 +229,9 @@ let test_flagship_is_not_compile_owner _ =
         (contains message "canonical source"
         || contains message "exact canonical")
 
-(* + GEN-7 purpose certifying + accept admits via the library. *)
+(* + GEN-7 purpose certifying + accept retires via the library. *)
 let test_gen7_certifying_accept_still_compiles _ =
-  assert_library_admits ~label:"GEN-7 purpose certifying + accept"
+  assert_library_retired ~label:"GEN-7 purpose certifying + accept"
     certifying_accept_source
 
 (* − malformed source CLI exit ≠ 0; no UPLC. *)
@@ -249,13 +278,13 @@ let test_compile_has_no_flagship_flag _ =
 
 let suite =
   "gen8-flagship-general"
-  >::: [ "CLI compile FILE -o sha256 admits like compile_source"
+  >::: [ "CLI compile FILE -o sha256 retires like compile_source"
          >:: test_cli_compile_sha256_matches_compile_source;
-         "library compile_source of sha256 admits"
+         "library compile_source of sha256 retires"
          >:: test_library_compile_source_sha256;
-         "Canonical_v2.flagship / Flagship_envelope are not the owner"
-         >:: test_flagship_is_not_compile_owner;
-         "GEN-7 purpose certifying + accept admits via library"
+         "Flagship_envelope refuses the non-canonical source"
+         >:: test_envelope_refuses_noncanonical_source;
+         "GEN-7 purpose certifying + accept retires via library"
          >:: test_gen7_certifying_accept_still_compiles;
          "malformed CLI source exit <> 0 and publishes no UPLC"
          >:: test_malformed_cli_source_fails_without_uplc;

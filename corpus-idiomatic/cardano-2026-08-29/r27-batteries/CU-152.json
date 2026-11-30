@@ -1,0 +1,17 @@
+{
+ "unit": "CU-152-plutus-apps-use-case-token-account",
+ "corpus_row": "CC-0152",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs",
+  "note": "fetched at pinned commit 2026-11-24; validate = valueSpent >= accountToken (TokenAccount.hs:127-129); accountToken = assetClassValue currency 1 (123-125); datum/redeemer ()"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SpendCoversParamAccountToken'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accept admits token-less spends the source rejects); param-held currency/token unnameable; located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-152.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

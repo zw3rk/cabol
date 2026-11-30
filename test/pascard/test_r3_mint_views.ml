@@ -1,20 +1,15 @@
 (* R3 mint wave (residual-closure 2026-10-05, lane MP) — pascard era-clause
-   mint-view dotted requires, retirement disarmed (lane 88 r10).
+   mint-view dotted requires, lane 88 r22: only the locked surface ships.
 
-   The parsing sources in this file are older-route (era-clause)
-   programs, so they admit at the product route on the live older
-   route. The value behavior these cells pinned pre-retirement
-   (own-policy singleton accept; quantity-2 / two-token / absent-policy
-   / authority-absent / wrong-index rejects; foreign-policy ignore;
-   spending-purpose fail-closed; the FC04 authority+mints idiom) lives
-   on the locked route: test_ep_mint_views.ml (same batch) keeps the
-   whole battery against its expected table; the era-clause admission
-   cells below re-prove the route serves them. The route-specific
-   refusal pins below (PASC-E2330 purpose/surface gate, PASC-E2308
-   unknown dotted path, PASC-P5-E010 TxId decode, the PC-LOWER
-   Spending-gate posture) are precise at the product route (r10 item
-   4): the route's own parse entry refuses those sources, so the
-   retirement gate never fires. *)
+   Every source in this file is an older-route (era-clause) program, so
+   each retires at the product route with located 1:1
+   [PASC-SURFACE-RETIRED] and no artifact. The value behavior these
+   cells pinned pre-retirement (own-policy singleton accept;
+   quantity-2 / two-token / absent-policy / authority-absent /
+   wrong-index rejects; foreign-policy ignore; spending-purpose
+   fail-closed; the FC04 authority+mints idiom) lives on the locked
+   route: test_ep_mint_views.ml (same batch) keeps the whole battery
+   against its expected table. *)
 
 open OUnit2
 
@@ -22,73 +17,24 @@ module Diag = Cabol_backend.Diagnostic
 
 let authority_txid_hex = String.make 64 '1'
 
-(** Retirement disarmed (lane 88 r10): [assert_retired] is retired with
-    it — the compiling era-clause spellings below keep admission cells
-    (verdicts live on the locked battery in test_ep_mint_views.ml);
-    the posture refusals keep message-pinned cells. *)
-
-(** [src] is refused at the product route with no artifact; some
-    diagnostic must carry [text] (for codeless lower refusals). *)
-let assert_refuses_msg ~msg ~text src =
+(** Lane 88 r22: every era-clause source refuses at the product route
+    with exactly the single located retirement diagnostic and no
+    artifact — admissions, message-pinned posture refusals, and precise
+    located codes alike. *)
+let assert_source_retires ~msg src =
   let outcome = Cabol_pascard.Pascard.compile_source src in
   assert_equal ~msg:(msg ^ ": no artifacts") None
     outcome.Cabol_backend.Compile.artifacts;
-  let diags = outcome.Cabol_backend.Compile.diagnostics in
-  assert_bool
-    (msg ^ ": must refuse")
-    (List.exists
-       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-       diags);
-  let contains s sub =
-    let n = String.length sub in
-    let m = String.length s in
-    let rec go i = i + n <= m && (String.sub s i n = sub || go (i + 1)) in
-    n = 0 || go 0
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Cabol_backend.Compile.diagnostics
   in
-  assert_bool
-    (msg ^ ": must mention " ^ text ^ " among "
-    ^ String.concat "; " (List.map Diag.to_string diags))
-    (List.exists
-       (fun (d : Diag.t) -> contains (Diag.to_string d) text)
-       diags)
-
-(** [src] is admitted at the product route (artifacts present). *)
-let assert_admits ~msg src =
-  let outcome = Cabol_pascard.Pascard.compile_source src in
-  (match outcome.Cabol_backend.Compile.artifacts with
-  | None ->
-      assert_failure
-        (msg ^ ": expected artifacts; diagnostics: "
-        ^ String.concat "; "
-            (List.map Diag.to_string
-               outcome.Cabol_backend.Compile.diagnostics))
-  | Some _ -> ())
-
-(** r10 item 4: [src] parses on no route (the route's own parse entry
-    refuses it), so the product route reports the precise located
-    diagnostic (code + line + col) — never the retired diagnostic. *)
-let assert_precise ~msg ~code ~line ~col src =
-  let outcome = Cabol_pascard.Pascard.compile_source src in
-  assert_equal ~msg:(msg ^ ": no artifacts") None
-    outcome.Cabol_backend.Compile.artifacts;
-  let diags = outcome.Cabol_backend.Compile.diagnostics in
-  let matching =
-    List.filter (fun (d : Diag.t) -> String.equal d.Diag.code code) diags
-  in
-  (match matching with
-  | [] ->
-      assert_failure
-        (msg ^ ": missing " ^ code ^ " among "
-        ^ String.concat "; " (List.map Diag.to_string diags))
-  | _ -> ());
-  List.iter
-    (fun (d : Diag.t) ->
-      match d.Diag.primary with
-      | None -> assert_failure (msg ^ ": diagnostic missing primary span")
-      | Some loc ->
-          assert_equal ~msg:(msg ^ ": line") line loc.Diag.line_start;
-          assert_equal ~msg:(msg ^ ": column") col loc.Diag.col_start)
-    matching
+  assert_equal ~msg:(msg ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:(msg ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+    (List.hd errors).Diag.code
 
 (** The PAS-17 shell-4 era-clause minting program: bare params, declared
     minting purpose, dotted mint-view legs. [legs] are the require lines. *)
@@ -112,17 +58,14 @@ let authority_leg =
 (* ------------------------------------------------------------------ *)
 
 let test_mints_one_dotted_value_level _ =
-  (* FAM-1 retirement (lane 88 r9): the era-clause mints-one source no
-     longer compiles. The value behavior it pinned pre-retirement
-     (own-policy singleton accept; quantity-2 / two-token /
-     absent-policy rejects; foreign-policy ignore; alternate
-     ScriptInfo policy; spending-purpose fail-closed) lives on the
-     locked route: test_ep_mint_views.ml (same batch) keeps the whole
-     battery against its expected table. *)
-  (* Retirement disarmed: the era-clause mints-one admits on the live
-     older route (purpose minting). Verdicts live on the locked battery
-     in test_ep_mint_views.ml. *)
-  assert_admits ~msg:"era mints-one admits"
+  (* Lane 88 r22: the era-clause mints-one source retires (was an
+     admission while disarmed). The value behavior it pinned
+     pre-retirement (own-policy singleton accept; quantity-2 /
+     two-token / absent-policy rejects; foreign-policy ignore;
+     alternate ScriptInfo policy; spending-purpose fail-closed) lives
+     on the locked route: test_ep_mint_views.ml (same batch) keeps the
+     whole battery against its expected table. *)
+  assert_source_retires ~msg:"era mints-one retires"
     (shell4 ~purpose_line:None ~legs:[ mints_one_leg ])
 
 (* ------------------------------------------------------------------ *)
@@ -130,16 +73,13 @@ let test_mints_one_dotted_value_level _ =
 (* ------------------------------------------------------------------ *)
 
 let test_authority_txid_dotted_value_level _ =
-  (* FAM-1 retirement (lane 88 r9): the era-clause authority+mints
-     source no longer compiles. The idiom's behavior (authority spent
-     at index 0 + singleton mint accepts; wrong index / missing
+  (* Lane 88 r22: the era-clause authority+mints source retires (was
+     an admission while disarmed). The idiom's behavior (authority
+     spent at index 0 + singleton mint accepts; wrong index / missing
      authority / spending purpose reject) lives on the locked route:
      test_ep_mint_views.ml (same batch) keeps the battery against its
      expected table. *)
-  (* Retirement disarmed: the era-clause authority+mints idiom admits
-     on the live older route. Verdicts live on the locked battery in
-     test_ep_mint_views.ml. *)
-  assert_admits ~msg:"era authority+mints idiom admits"
+  assert_source_retires ~msg:"era authority+mints idiom retires"
     (shell4 ~purpose_line:None ~legs:[ authority_leg; mints_one_leg ])
 
 (* ------------------------------------------------------------------ *)
@@ -147,11 +87,9 @@ let test_authority_txid_dotted_value_level _ =
 (* ------------------------------------------------------------------ *)
 
 let test_wrong_purpose_located _ =
-  (* r10 item 4: the menhir parse entry refuses the wrong-purpose leg
-     (E2330), so the product route reports it precisely — retired only
-     where the route parses. *)
-  assert_precise ~msg:"mints-one under spending precise" ~code:"PASC-E2330"
-    ~line:6 ~col:11
+  (* Lane 88 r22: the wrong-purpose leg retires (was precise E2330 at
+     6:11 while disarmed). *)
+  assert_source_retires ~msg:"mints-one under spending retires"
     (shell4 ~purpose_line:(Some "purpose spending") ~legs:[ mints_one_leg ])
 
 let test_missing_purpose_located _ =
@@ -166,47 +104,41 @@ let test_missing_purpose_located _ =
         "end.";
         "" ]
   in
-  (* r10 item 4: the menhir parse entry refuses the purposeless leg
-     (E2330 at 5:11) — precise, not retired. *)
-  assert_precise ~msg:"mints-one with no purpose line precise"
-    ~code:"PASC-E2330" ~line:5 ~col:11 src
+  (* Lane 88 r22: the purposeless leg retires (was precise E2330 at
+     5:11 while disarmed). *)
+  assert_source_retires ~msg:"mints-one with no purpose line retires" src
 
 let test_unknown_no_operand_path_located _ =
-  (* r10 item 4: the menhir parse entry refuses the unknown path
-     (E2308 at 6:11) — precise, not retired. *)
-  assert_precise ~msg:"unknown no-operand dotted path precise"
-    ~code:"PASC-E2308" ~line:6 ~col:11
+  (* Lane 88 r22: the unknown path retires (was precise E2308 at 6:11
+     while disarmed). *)
+  assert_source_retires ~msg:"unknown no-operand dotted path retires"
     (shell4 ~purpose_line:None ~legs:[ "require Context.Tx.Whatever();" ])
 
 let test_unknown_quoted_txid_path_located _ =
-  (* r10 item 4: the menhir parse entry refuses the unknown path
-     (E2308 at 6:11) — precise, not retired. *)
-  assert_precise ~msg:"unknown quoted-TxId dotted path precise"
-    ~code:"PASC-E2308" ~line:6 ~col:11
+  (* Lane 88 r22: the unknown path retires (was precise E2308 at 6:11
+     while disarmed). *)
+  assert_source_retires ~msg:"unknown quoted-TxId dotted path retires"
     (shell4 ~purpose_line:None
        ~legs:
          [ Printf.sprintf "require Context.Tx.Whatever(\"%s\", 0);"
              authority_txid_hex ])
 
 let test_txid_decode_law_located _ =
-  (* Short source TxId: the exact CU-201 class — refused located at
-     the literal (PASC-P5-E010 at 6:37), never padded or fabricated;
-     r10 item 4 keeps it precise (the menhir parse entry refuses it). *)
-  assert_precise ~msg:"short txid precise" ~code:"PASC-P5-E010" ~line:6
-    ~col:37
+  (* Lane 88 r22: the short-TxId source retires (was the exact CU-201
+     class pinned precise PASC-P5-E010 at 6:37 while disarmed). *)
+  assert_source_retires ~msg:"short txid retires"
     (shell4 ~purpose_line:None
        ~legs:[ "require Context.Tx.AuthoritySpent(\"abc123\", 0);" ]);
-  (* 64 chars but not hex: likewise precise. *)
-  assert_precise ~msg:"nonhex txid precise" ~code:"PASC-P5-E010" ~line:6
-    ~col:37
+  (* 64 chars but not hex: likewise retired. *)
+  assert_source_retires ~msg:"nonhex txid retires"
     (shell4 ~purpose_line:None
        ~legs:
          [ Printf.sprintf "require Context.Tx.AuthoritySpent(\"%s\", 0);"
              (String.make 63 '1' ^ "g") ])
 
 let test_record_surface_mint_view_refuses_located _ =
-  (* The record surface's lattice had no mint views (PASC-E2330 at 7:11
-     naming the shell); r10 item 4 keeps it precise (parse refuses). *)
+  (* Lane 88 r22: the record-surface mint view retires (was precise
+     PASC-E2330 at 7:11 while disarmed). *)
   let src =
     String.concat "\n"
       [ "program RecordMint;";
@@ -220,8 +152,7 @@ let test_record_surface_mint_view_refuses_located _ =
         "end.";
         "" ]
   in
-  assert_precise ~msg:"mint view on the record surface precise"
-    ~code:"PASC-E2330" ~line:7 ~col:11 src
+  assert_source_retires ~msg:"mint view on the record surface retires" src
 
 (* ------------------------------------------------------------------ *)
 (* Retired: lattice stability around the new forms                     *)
@@ -232,11 +163,10 @@ let test_record_surface_mint_view_refuses_located _ =
     refused). The whole posture is retired with the route: the source
     now fails at the retirement gate instead. *)
 let test_signedby_under_minting_stays_sanctioned _ =
-  (* Retirement disarmed: the SignedBy-under-minting posture keeps its
-     lowering refusal (canonical residual predicates need effective
-     Spending purpose). *)
-  assert_refuses_msg ~msg:"minting + SignedBy refused"
-    ~text:"require effective purpose Some Spending"
+  (* Lane 88 r22: the SignedBy-under-minting posture retires (was the
+     lowering refusal naming effective purpose Some Spending while
+     disarmed). *)
+  assert_source_retires ~msg:"minting + SignedBy retires"
     (shell4 ~purpose_line:None ~legs:[ "require Context.Tx.SignedBy(ben);" ])
 
 (** The undeclared-purpose legacy minting posture (a minting plan under
@@ -254,9 +184,9 @@ let test_undeclared_legacy_mint_posture_unchanged _ =
         "end.";
         "" ]
   in
-  (* Retirement disarmed: the undeclared legacy minting posture admits
-     on the live older route. *)
-  assert_admits ~msg:"undeclared legacy mints-one admits" src
+  (* Lane 88 r22: the undeclared legacy minting posture retires (was
+     an admission while disarmed). *)
+  assert_source_retires ~msg:"undeclared legacy mints-one retires" src
 
 (** Evidenced defect-fix flip (recorded in MP-REPORT): a DECLARED
     [purpose minting] program with the legacy minting legs used to be
@@ -277,9 +207,9 @@ let test_declared_minting_legacy_spelling_compiles _ =
         "end.";
         "" ]
   in
-  (* Retirement disarmed: the declared-minting legacy spelling admits
-     on the live older route. *)
-  assert_admits ~msg:"declared minting legacy mints-one admits" src
+  (* Lane 88 r22: the declared-minting legacy spelling retires (was
+     an admission while disarmed). *)
+  assert_source_retires ~msg:"declared minting legacy mints-one retires" src
 
 (** Second evidenced flip (disclosed per the round-1 review,
     lode/critical-review/residual-closure-r3/mp/REVIEW.md finding 1): a
@@ -301,32 +231,32 @@ let test_declared_spending_legacy_mints_refused _ =
         "end.";
         "" ]
   in
-  (* Retirement disarmed: the declared-spending hole stays closed —
-     the minting-law refusal names the minting-only rule. *)
-  assert_refuses_msg ~msg:"declared spending + mints-one refused"
-    ~text:"mint views are minting-only" src
+  (* Lane 88 r22: the declared-spending legacy source retires (was
+     the hole-closing minting-law refusal naming the minting-only rule
+     while disarmed). *)
+  assert_source_retires ~msg:"declared spending + mints-one retires" src
 
 let suite =
   "r3-mint-views" >:::
-  [ "era mints-one admits (FAM-1 disarmed)" >:: test_mints_one_dotted_value_level;
-    "era authority+mints idiom admits (FAM-1 disarmed)"
+  [ "era mints-one retires" >:: test_mints_one_dotted_value_level;
+    "era authority+mints idiom retires"
     >:: test_authority_txid_dotted_value_level;
-    "wrong purpose precise (E2330)" >:: test_wrong_purpose_located;
-    "missing purpose precise (E2330)" >:: test_missing_purpose_located;
-    "unknown no-operand path precise (E2308)"
+    "wrong purpose retires" >:: test_wrong_purpose_located;
+    "missing purpose retires" >:: test_missing_purpose_located;
+    "unknown no-operand path retires"
     >:: test_unknown_no_operand_path_located;
-    "unknown quoted-TxId path precise (E2308)"
+    "unknown quoted-TxId path retires"
     >:: test_unknown_quoted_txid_path_located;
-    "txid decode law precise (E010)" >:: test_txid_decode_law_located;
-    "record-surface mint view precise (E2330)"
+    "txid decode law retires" >:: test_txid_decode_law_located;
+    "record-surface mint view retires"
     >:: test_record_surface_mint_view_refuses_located;
-    "SignedBy under minting refused (PC-LOWER gate kept)"
+    "SignedBy under minting retires"
     >:: test_signedby_under_minting_stays_sanctioned;
-    "undeclared legacy mint posture admits"
+    "undeclared legacy mint posture retires"
     >:: test_undeclared_legacy_mint_posture_unchanged;
-    "declared minting legacy spelling admits (evidenced flip)"
+    "declared minting legacy spelling retires (evidenced flip)"
     >:: test_declared_minting_legacy_spelling_compiles;
-    "declared spending legacy mints refused (hole stays closed)"
+    "declared spending legacy mints retires"
     >:: test_declared_spending_legacy_mints_refused ]
 
 let () = run_test_tt_main suite

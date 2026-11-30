@@ -1,0 +1,29 @@
+{
+ "unit": "CU-213-cardano-masterpiece",
+ "corpus_row": "CC-0213",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard",
+ "artifact_sha256": "d556b820d191ab4e460f15b7f38cdcffe4934c63efcc02ac90d2d3a610704622",
+ "oracle": {
+  "repo": "HarmonicLabs/the-cardano-masterpiece",
+  "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab",
+  "path": "src/masterpiece.pebble",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md c752827b. init pins genesis UTxO spend + exact 86-unit mint + nursery/root output datums (masterpiece.pebble:103-161)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-empty-mint",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (no 86-unit mint, masterpiece.pebble:113-117); artifact accepts (AuthoritySpent zero-txid input present, nothing else checked)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d3231332d612d3030303030303030303030303030303030303039, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+  },
+  {
+   "name": "reject-wrong-mint-shape",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (1 unit under own policy is not the 86-unit genesis shape, :113-117); artifact accepts (mint shape unread)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0000000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #53535353535353535353535353535353535353535353535353535353], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d3231332d622d3030303030303030303030303030303030303130, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

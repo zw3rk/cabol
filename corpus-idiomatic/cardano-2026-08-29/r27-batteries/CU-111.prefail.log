@@ -1,0 +1,35 @@
+battery: /tmp/CU-111.prefail.json
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/simple_script.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; validate_script :54-108, validator with script param :113-116"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleSimpleScript
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-111.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row sig-realkey                                expect=accept default=reject o1=reject MISMATCH
+  why: source ACCEPTS RequireSignature tree with the listed key signed (:60-61 via validator :113-116); artifact rejects (56-zero placeholder key)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-111.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-111.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row after-time                                 expect=accept default=reject o1=reject MISMATCH
+  why: source ACCEPTS RequireAfter tree with the lower bound past the stamp (:93-101); artifact rejects (no time fence, zero key)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-111.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-111.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row no-sig                                     expect=reject default=reject o1=reject OK
+  why: source REJECTS unsigned RequireSignature tree (:60-61); artifact rejects
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row sig-realkey mismatch (default=reject o1=reject)
+  - row after-time mismatch (default=reject o1=reject)

@@ -1,0 +1,35 @@
+{
+ "unit": "CU-227-scalus-starter-hello-cardano",
+ "corpus_row": "CC-0227",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-227.head.pascard",
+ "artifact_sha256": "1bfb640762bcf39fad76161a48dd848dc4352e567188bda9a589d70676ff81b7",
+ "oracle": {
+  "repo": "scalus3/scalus-starter",
+  "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420",
+  "path": "src/main/scala/starter/MintingPolicy.scala",
+  "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w3-r1 senior review (source read in full 124 lines, sha-verified at review time): 4 rules - singleton mint entry, token-name match, mint-only deadline upper fence 1893456000000, admin sig"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-mint-after-deadline",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (mint amount>0 with validity upper past mintDeadline 1893456000000); artifact accepts (no upper-bound view, MintsExactlyOne+SignedBy pass)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #746f6b656e31, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1893456000001], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+  },
+  {
+   "name": "reject-mint-wrong-name",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (entry name differs from configured tokenName); artifact accepts (entry name unread)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #77726f6e67, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1893455999999], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+  },
+  {
+   "name": "accept-burn-valid",
+   "expect": "accept",
+   "why": "PROBE fail-closed: source ACCEPTS negative-amount burn at any time; artifact rejects (MintsExactlyOne pins quantity +1, disclosed liveness loss)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #746f6b656e31, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1893456000001], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

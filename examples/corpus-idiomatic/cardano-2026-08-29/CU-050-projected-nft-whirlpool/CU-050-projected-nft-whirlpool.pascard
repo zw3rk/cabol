@@ -32,9 +32,10 @@
    Context.Validity.StartsAtOrAfter(Datum.for_how_long) - the source's
    <= is inclusive, so StartsAtOrAfter (PAS-10). for_how_long is an
    absolute slot number that the locking transaction stored in the
-   datum (hololocker.ak:33-39,174); it is read here as an opaque
-   Integer in slots, no unit conversion (no PosixTime type,
-   PAS-15(10)).
+   datum. For_how_long (hololocker.ak:33-39,174); it is read here as
+   an opaque
+   Integer in slots, no unit conversion (POSIX times spell as Integer
+   milliseconds on this surface, PAS-15(10)).
 
    Dropped legs, every one below the surface: the Owner NFT arm - a
    redeemer-indexed input scan plus quantity_of == 1
@@ -56,28 +57,27 @@
    blake2b_256(bytearray.push(base, counter)) token names, and the
    mint-to-output-datum receipt checks (hololocker.ak:203-247,
    364-435) - has no blake2b or cbor form (PAS-13) and no loops
-   (PAS-15(6)/(7)). minimum_lock_time = 300000 (hololocker.ak:75) and
-   the empty ada_policy/ada_token_name constants (hololocker.ak:77-79)
-   are recorded here, not instantiated: the dropped legs are their
-   only uses (CU-048 precedent).
+   (PAS-15(6)/(7)). minimum_lock_time = 300000 (hololocker.ak:75).
+   Ada_policy ada_token_name (hololocker.ak:77-79), recorded here
+   empty, not instantiated: the dropped legs are their only uses
+   (CU-048 precedent).
 
-   Datum ABI: State { owner: Owner, status: Status }
-   (hololocker.ak:18-24) flattens to one record (variant payloads are
-   PAS-15(3)); it keeps owner spelled as the surface's PaymentKeyHash
-   (the source PKH(ByteArray) key hash; no ByteArray or sum field
-   type, PAS-15(10) - the CU-041/CU-048 nominal coarsening) and hoists
+   Datum ABI. State with owner and status (hololocker.ak:18-24), flattens to
+   one record (variant payloads are PAS-15(3)); it keeps owner spelled as the
+   surface's PaymentKeyHash (the source PKH(ByteArray) key hash; no ByteArray
+   or sum field type, PAS-15(10) - the CU-041/CU-048 nominal coarsening) and
    the Unlocking payload field for_how_long (hololocker.ak:33-39) to a
-   top-level Integer; status and out_ref are dropped - status has no
-   form the artifact could branch on (no if/else, PAS-15(5)) and
-   out_ref is an OutputReference with no form. Against the byte-exact
-   source wire schema (variant constructors at both fields) no datum
-   decodes, so the acceptance relation is stated on the artifact's
+   top-level Integer; - status has no form the artifact could branch on (no
+   if/else, PAS-15(5)) and out_ref is an OutputReference with no form. Against
+   the byte-exact source wire schema (variant constructors at both fields) no
+   datum decodes, so the acceptance relation is stated on the artifact's
    re-spelled ABI (CU-048 wording).
 
-   Redeemer: the source Redeem is a record { partial_withdraw: Bool,
+   Source Redeem declares { partial_withdraw: Bool,
    nft_input_owner: Option<OutputReference>, new_receipt_owner:
-   Option<AssetName> } (hololocker.ak:59-64), not an enum, so there is
-   no constructor order to preserve (PAS-18 does not apply); its only
+   Option<AssetName> } (hololocker.ak:59-64); the redeemer is a record,
+   not an enum, so there is no constructor order to preserve (PAS-18
+   does not apply); its only
    policy use - the partial/full-withdraw output-shape selection -
    sits inside the dropped Locked arm and the Unlocking arm ignores
    it, so the redeemer stays unconstrained with no case dispatch
@@ -101,6 +101,33 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-050-projected-nft-whirlpool
     (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27, battery group B4): the unit ships no
+    artifact. The r2 form above kept only the Unlocking+PKH conjuncts
+    (owner signature plus claim fence) with the status discrimination
+    dropped, which is fail-OPEN on the Locked reading: a Locked-state
+    spend carrying a signature and a satisfied fence but no Unlocking
+    outputs, no conservation evidence and no finite-upper expectation is
+    accepted by the artifact and rejected by the source (value-proven at
+    default and -O1: r27 battery CU-050.prefail.json rows
+    reject-locked-noshapes and reject-locked-openupper on the remapped
+    datum ABI, and row accept-source-shaped-unlocking proves the
+    fail-closed on true source wire data). The NFT/Receipt owner modes
+    are likewise
+    unrepresentable (their evidence is neither demanded nor replaced).
+    The guard cannot be restored on the locked surface (the Locked
+    output-shape and ADA/native-asset conservation checks --
+    find_outputs_offset, check_partial/full_withdraw_outputs -- have no
+    input/output/value form, and no upper-bound Validity predicate is
+    evidenced), so the unit refuses instead of shipping the fail-open:
+    the honest guard below spells the source Locked output-shape and
+    conservation check (hololocker.ak:163-187,252-358), but that check
+    has no surface predicate, so `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located unknown-predicate
+    diagnostic and no artifact is written (the output operands are
+    unwritable -- no output scan exists -- so the datum fence value and
+    the redeemer stand in as shape placeholders; the refusal is the
+    unknown predicate itself, independent of the operands). The
+    Unlocking+PKH conjuncts stay as written behind the refusal.
 *)
 program ProjectedNftWhirlpool;
 uses PlutusV3;
@@ -124,6 +151,7 @@ begin
   D :=
     SpendScript.Datum as State;
 
+  require(LockedOutputsValid(ctx.TxInfo, D.for_how_long, ctx.Redeemer));
   require(SignedBy(ctx.TxInfo, D.owner));
   require(StartsAtOrAfter(ctx.TxInfo.Validity, D.for_how_long));
   accept

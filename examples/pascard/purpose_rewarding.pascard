@@ -1,0 +1,16 @@
+# purpose_rewarding.pascard — locked-surface reward gate (Plutus V3 Rewarding purpose).
+program RewardGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('72727272727272727272727272727272727272727272727272727272');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(RewardCredIs(ctx.ScriptInfo, target));
+  require(WithdrawsAtLeast(ctx.TxInfo, target, 2000000));
+  accept
+end.

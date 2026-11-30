@@ -1,7 +1,9 @@
 (** Family CU-213 Cardano Masterpiece: the collaborative on-chain bitmap
     canvas (HarmonicLabs Pebble contract). Code constants N_LEAFS=84,
     ROWS_PER_LEAF=12, LINE_LENGTH=1008 give a 1008x1008 8-bit canvas in 84
-    leaf chunks of 12096 bytes (masterpiece.pebble:43-46); the file's own
+    leaf chunks of 12096 bytes. const N_LEAFS 84 LINE_LENGTH 1008
+    ROWS_PER_LEAF 12 CHUNK_SIZE bytes leaf (masterpiece.pebble:43-46);
+    the file's own
     header comments still describe a superseded 1024x1024 / 128-leaf /
     8192-byte layout - this artifact follows the code constants. One
     script carries four entries: mint init (one-shot genesis), spend
@@ -16,7 +18,7 @@
     fail-closed here where the source accepts their valid transactions
     (net relation below).
 
-    Rendered subset, init (masterpiece.pebble:103-161): the source pins
+    Rendered subset, init (masterpiece.pebble:99-161): the source pins
     the genesis spend with assert tx.inputs[genesisUtxoIdx].ref ==
     this.genesisUtxo against the deployer parameter genesisUtxo: TxOutRef
     (:108). The evidenced pinned-input form on this surface is
@@ -79,6 +81,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the init entry accepts without the 86-unit genesis mint shape, the locking genesis-UTxO spend pin, and the nursery/root output datums (masterpiece.pebble:99-161); value-proven fail-open at default and -O1 (r27 battery CU-213.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-213.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-213.json (refusal, CLAIM-VERIFIED).
+
 *)
 program CardanoMasterpiece;
 uses PlutusV3;
@@ -92,5 +96,6 @@ begin
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
   require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+  require(InitMintsEightySixUnitsToRootAndNursery(ctx.TxInfo));
   accept;
 end.

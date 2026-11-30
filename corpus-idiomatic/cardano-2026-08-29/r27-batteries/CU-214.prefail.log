@@ -1,0 +1,39 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-214.prefail.json
+unit: CU-214-reward-governance-votes  corpus-row: CC-0214
+oracle: {"repo": "HarmonicLabs/reward-gov-votes", "commit": "84b7c677d4c7e31f06b0f7010519b2c656addcb2", "path": "src/index.pebble", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 6871382b. recoverExpired needs strict past-expiry fence + exactly one output + owner-credential output (index.pebble:18-24)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: RewardGovernanceVotes
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-214.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x31 (post-opt x28, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-recover-two-outputs                 expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (outputs.length() 2 !== 1, index.pebble:22); artifact accepts (output count unread, StartsAfter+SignedBy pass)
+  default exit=0 tail: ({cpu: 7752808 | mem: 36510})
+  o1 exit=0 tail: ({cpu: 49049844 | mem: 193375})
+row reject-recover-wrong-owner                 expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (single output pays non-owner credential, index.pebble:23); artifact accepts (output address unread)
+  default exit=0 tail: ({cpu: 7752808 | mem: 36510})
+  o1 exit=0 tail: ({cpu: 49049844 | mem: 193375})
+row reject-recover-open-bound-at-expiry        expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open (one-tick class): source rejects (raw bound 500 > expiry 500 is false, index.pebble:21); artifact accepts (effective bound 501 > 500)
+  default exit=0 tail: ({cpu: 7918016 | mem: 36912})
+  o1 exit=0 tail: ({cpu: 49263052 | mem: 194077})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-recover-two-outputs mismatch (default=accept o1=accept)
+  - row reject-recover-wrong-owner mismatch (default=accept o1=accept)
+  - row reject-recover-open-bound-at-expiry mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

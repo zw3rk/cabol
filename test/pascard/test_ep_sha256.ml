@@ -27,26 +27,28 @@
    + sha256_literal_battery[_o1] — the locked R2 literal hashlock
      accepts the "secret" preimage and rejects other/empty/Constr/int
      redeemers (default, -O1).
-   + sha256_twin_agrees[_o1] — the older-route twin (the verbatim
-     gen6-style [Context.Redeemer.Sha256] program) admits on the live
-     older route and runs the expected table next to the locked
-     literal battery (default, -O1).
-   + sha256_const_fail_closed — a 56-zero const digest in a
-     Go/Nope case compiles fail-closed on both routes (the Go arm
-     never accepts; Nope accepts). A flat const require is refused on
-     the older route (PASC-P5-E022) — the teaching walk needs a
-     hex-decodable digest.
+   + sha256_twin_retired — the older-route twin (the verbatim
+     gen6-style [Context.Redeemer.Sha256] program) is retired
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact, at default
+     and -O1); the locked literal keeps the whole battery plus the
+     envelope rows against the expected table (default, -O1).
+   + sha256_const_retired — the older-route const twin is retired
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact, at default
+     and -O1); the locked 56-zero const digest in a Go/Nope case
+     keeps the fail-closed rows (the Go arm never accepts; Nope
+     accepts) plus the envelope rows (default, -O1).
    + sha256_datum_loosening — a Bytes28 datum digest compiles
-     fail-closed on the locked route while the older route refuses the
-     same shape (PASC-P5-E022, pinned)
+     fail-closed on the locked route while the same older-route
+     shape is retired (located 1:1 PASC-SURFACE-RETIRED, no
+     artifact, at default and -O1)
      (the cap-4 mint spending-gate precedent: the loosening was
      one-directional, no accepted program changes verdict).
    + sha256_or_terminal — an or-left sha256 leg stays fail-closed: a
      mismatching preimage with a satisfied right branch still rejects,
      while a satisfied right branch with a mismatching left accepts.
    − sha256_refusals — located checker refusals (E008 on locked, E005
-     on quoted key slots; the older route's E022 pins for odd-hex,
-     flat-const and datum digests kept), no artifact.
+     on quoted key slots; the older-route odd-hex and flat-const
+     digests are retired), no artifact.
 *)
 
 open OUnit2
@@ -114,9 +116,43 @@ let compile_cli ~label ~opt src =
         uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
 
-(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
-   with it — the literal/const twins admit and keep the batteries,
-   the datum/odd-hex/flat-const twins keep precise E022 refusals. *)
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact (including no .uplc.map), and the single
+   located 1:1 [PASC-SURFACE-RETIRED] naming the locked form. *)
+(* Lane 88 r22: the older route is retired — every older-surface
+   source refuses this way at default and -O1. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_sha256_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_sha256_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      assert_bool (label ^ ": no .uplc.map artifact")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
 let assert_cli_refuses ~label ~code ?message src =
@@ -537,16 +573,15 @@ let test_sha256_literal_battery_o1 _ =
   let uplc = compile_cli ~label:"locked literal -O1" ~opt:"1" locked_literal_src in
   run_battery ~label:"locked-O1" uplc
 
-(* + older-route twin agrees (default and -O1): the verbatim
-   gen6-style twin admits on the live older route and runs the expected
-   table next to the locked literal. *)
+(* + older-route twin retired (default and -O1): the verbatim
+   gen6-style twin refuses with located 1:1 PASC-SURFACE-RETIRED and
+   no artifact; the locked literal keeps the whole battery plus the
+   envelope rows against the expected table. *)
 let test_sha256_twin_agrees _ =
-  let twin = compile_cli ~label:"twin literal" ~opt:"" twin_literal_src in
-  run_battery ~label:"twin-default" twin;
-  run_envelope_battery ~label:"twin-default" ~base:(spending_ctx ()) twin;
-  let twin1 = compile_cli ~label:"twin literal -O1" ~opt:"1" twin_literal_src in
-  run_battery ~label:"twin-O1" twin1;
-  run_envelope_battery ~label:"twin-O1" ~base:(spending_ctx ()) twin1;
+  (* Lane 88 r22: the older-route twin retires at default and -O1;
+     the locked side keeps the whole battery. *)
+  assert_cli_retired ~label:"twin/default" ~opt:"" twin_literal_src;
+  assert_cli_retired ~label:"twin/-O1" ~opt:"1" twin_literal_src;
   let uplc = compile_cli ~label:"locked literal" ~opt:"" locked_literal_src in
   run_battery ~label:"locked-default" uplc;
   run_envelope_battery ~label:"locked-default" ~base:(spending_ctx ()) uplc;
@@ -554,23 +589,22 @@ let test_sha256_twin_agrees _ =
   run_battery ~label:"locked-O1" uplc1;
   run_envelope_battery ~label:"locked-O1" ~base:(spending_ctx ()) uplc1
 
-(* + const-digest fail-closed on both routes: the 56-zero const is
-   28 raw bytes, so the Go arm never accepts (the arm gate rejects a
-   payload, unBData faults on an empty Constr); the Nope arm accepts.
-   Non-Constr redeemers reject. The older-route const twin admits on
-   the live older route and must agree (default and -O1). *)
+(* + const-digest fail-closed on locked, retired on the older
+   route: the 56-zero const is 28 raw bytes, so the Go arm never
+   accepts (the arm gate rejects a payload, unBData faults on an
+   empty Constr); the Nope arm accepts. Non-Constr redeemers reject.
+   The older-route const twin retires at default and -O1. *)
 let test_sha256_const_fail_closed _ =
-  let twin = compile_cli ~label:"twin const" ~opt:"" twin_const_src in
-  let twin1 = compile_cli ~label:"twin const -O1" ~opt:"1" twin_const_src in
+  (* Lane 88 r22: the older-route const twin retires at default and
+     -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked
+     const case keeps the fail-closed rows. *)
+  assert_cli_retired ~label:"twin const/default" ~opt:"" twin_const_src;
+  assert_cli_retired ~label:"twin const/-O1" ~opt:"1" twin_const_src;
   let locked = compile_cli ~label:"locked const" ~opt:"" locked_const_src in
   let locked1 = compile_cli ~label:"locked const -O1" ~opt:"1" locked_const_src in
   List.iter
     (fun (name, redeemer, want) ->
       let arg = arg_of_data (spending_ctx ~redeemer ()) in
-      assert_verdict ("twin-const/" ^ name) want
-        (evaluate ("twin-const/" ^ name) twin arg);
-      assert_verdict ("twin-const-O1/" ^ name) want
-        (evaluate ("twin-const-O1/" ^ name) twin1 arg);
       assert_verdict ("locked-const/" ^ name) want
         (evaluate ("locked-const/" ^ name) locked arg);
       assert_verdict ("locked-const-O1/" ^ name) want
@@ -586,15 +620,14 @@ let test_sha256_const_fail_closed _ =
     ];
   (* Lane 88 r12 (BL-1/B2): envelope rows on the Nope accept shape. *)
   let nope_base = spending_ctx ~redeemer:(U.Constr (Z.of_int 1, [])) () in
-  run_envelope_battery ~label:"twin-const" ~base:nope_base twin;
-  run_envelope_battery ~label:"twin-const-O1" ~base:nope_base twin1;
   run_envelope_battery ~label:"locked-const" ~base:nope_base locked;
   run_envelope_battery ~label:"locked-const-O1" ~base:nope_base locked1
 
 (* + datum-digest loosening: the locked route compiles the Bytes28
-   datum digest fail-closed (nothing accepts); the older route refuses
-   the same shape at compile time (PASC-P5-E022) — only the FC06 named
-   fragment reads datum digests there. *)
+   datum digest fail-closed (nothing accepts); the same older-route
+   shape is retired (located 1:1 PASC-SURFACE-RETIRED, no artifact,
+   at default and -O1) — only the FC06 named fragment read datum
+   digests there. *)
 let test_sha256_datum_loosening _ =
   let uplc = compile_cli ~label:"locked datum" ~opt:"" locked_datum_src in
   let uplc1 = compile_cli ~label:"locked datum -O1" ~opt:"1" locked_datum_src in
@@ -612,7 +645,11 @@ let test_sha256_datum_loosening _ =
       ("other", U.B other_bytes);
       ("empty", U.B empty_bytes);
     ];
-  assert_cli_refuses ~label:"older datum digest refused" ~code:"PASC-P5-E022"
+  (* Lane 88 r22: the older-route datum shape retires at default
+     and -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact). *)
+  assert_cli_retired ~label:"older datum digest retired" ~opt:""
+    twin_datum_src;
+  assert_cli_retired ~label:"older datum digest retired -O1" ~opt:"1"
     twin_datum_src
 
 (* + or-left composes (B1): a mismatching sha256 with a satisfied right
@@ -761,27 +798,33 @@ let test_sha256_refusals _ =
   assert_cli_refuses ~label:"quoted beneficiary" ~code:"PASC-P5-E005"
     ~message:"PaymentKeyHash"
     (neg_shell "ValuePaidToAtLeast(ctx.TxInfo, 'abc', 1)");
-  assert_cli_refuses ~label:"older odd-hex digest refused"
-    ~code:"PASC-P5-E022" twin_odd_hex_src;
-  assert_cli_refuses ~label:"older flat const digest refused"
-    ~code:"PASC-P5-E022" twin_flat_const_src
+  (* Lane 88 r22: the older-route digests retire at default and
+     -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact). *)
+  assert_cli_retired ~label:"older odd-hex digest retired" ~opt:""
+    twin_odd_hex_src;
+  assert_cli_retired ~label:"older odd-hex digest retired -O1" ~opt:"1"
+    twin_odd_hex_src;
+  assert_cli_retired ~label:"older flat const digest retired" ~opt:""
+    twin_flat_const_src;
+  assert_cli_retired ~label:"older flat const digest retired -O1" ~opt:"1"
+    twin_flat_const_src
 
 let suite =
   "ep-sha256"
   >::: [
          "locked literal battery accepts secret, rejects rest" >:: test_sha256_literal_battery;
          "locked literal battery agrees at -O1" >:: test_sha256_literal_battery_o1;
-         "older-route twin agrees with locked battery (default, -O1)"
+         "older-route twin retired, locked battery holds (default, -O1)"
          >:: test_sha256_twin_agrees;
-         "const digest fail-closed on twin and locked (default, -O1)"
+         "const digest retired on twin, fail-closed on locked (default, -O1)"
          >:: test_sha256_const_fail_closed;
-         "datum digest fail-closed on locked, refused on older"
+         "datum digest fail-closed on locked, retired on older"
          >:: test_sha256_datum_loosening;
          "or-left sha256 runs the right branch on mismatch"
          >:: test_sha256_or_terminal;
          "not/if/reverse-or over the sha256 leg (B1)"
          >:: test_sha256_connectives;
-         "checker refusals (E008/E005 locked, older E022 kept)"
+         "checker refusals (E008/E005 locked, older retired)"
          >:: test_sha256_refusals;
        ]
 

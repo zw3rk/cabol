@@ -1,0 +1,16 @@
+{
+ "unit": "CU-174-marlowe-example-escrow-with-collateral",
+ "corpus_row": "CC-0174",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.pascard",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml",
+  "note": "sha256 4d704e58 verified; deposit/choice/timeout legs yaml:38-149"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SellerPostsTenAdaCollateralDeposit'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (deposit arms accept with no deposit, every arm drops its timeout fence, payouts AtLeast-vs-exact); exact-amount/into-account/timeout legs inexpressible; located refusal, no artifact ships"
+}

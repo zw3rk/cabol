@@ -1,0 +1,16 @@
+{
+ "unit": "CU-159-cardano-open-oracle-protocol",
+ "corpus_row": "CC-0159",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.pascard",
+ "oracle": {
+  "repo": "mlabs-haskell/cardano-open-oracle-protocol",
+  "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf",
+  "path": "coop-plutus/src/Coop/Plutus.hs",
+  "note": "fetched at pinned commit 2026-11-24; FsV spending delegates to FsMp mint/burn gates: submitter sig, time, mint currency, auth inputs (Coop/Plutus.hs:39-138); CertV spending with AA-token/cert gates (396-530)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'FsVSpendAuthorisedByFsMp'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accept admits unsigned/early/auth-less spends); Fs basket gates inexpressible; located refusal, no artifact ships"
+}

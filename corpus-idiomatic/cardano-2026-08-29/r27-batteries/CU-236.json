@@ -1,0 +1,66 @@
+{
+ "unit": "CU-236-pyscc-prototype-example",
+ "corpus_row": "CC-0236",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.pascard",
+ "oracle": {
+  "repo": "OpShin/pyscc",
+  "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246",
+  "path": "examples/real_sc.py",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 117a7bbd. validator(datum, redeemer, context) = any(datum.pubkeyhash == s.value ...) (real_sc.py:13-14); CancelDatum CONSTR_ID 0 one bytes field; False return is on-chain failure",
+  "fetched_blob_sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-pubkeyhash-signed",
+   "expect": "accept",
+   "why": "source accepts: any(datum.pubkeyhash == s.value for s in signatories) is True (real_sc.py:13-14); artifact accepts: SignedBy(D.pubkeyhash)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-pubkeyhash-signed-extra-signer",
+   "expect": "accept",
+   "why": "source accepts: any() needs one match only; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #57575757575757575757575757575757575757575757575757575757, B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d3233362d7365636f6e642d303030303030303030303030303030303500, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source returns False (no match) = on-chain script failure; artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #57575757575757575757575757575757575757575757575757575757], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-missing-signature",
+   "expect": "reject",
+   "why": "source returns False over empty signatories; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: Constr 0 [] undecodable as one-field CancelDatum (real_sc.py:4-6); artifact rejects: typed Datum cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 []]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: 3-arg spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "claim": "PARTIAL",
+ "reason": "single signer gate rendered exactly; source any()-match is signatory membership; datum bytes field carried as PaymentKeyHash (acceptance-unchanged, header + LIMITATIONS); redeemer unconstrained on both sides",
+ "disclosure": "PARTIAL per controller ruling (lane l88 r32, review r31 N3): original does not compile at the pinned commit; verdicts derived from its source text. "
+}

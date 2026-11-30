@@ -17,10 +17,10 @@
      (the substrate contract; the old private copy silently accepted
      [Some ""] for empty input).
    R reg_M26_canonical_hex_call_site — the triple-copy shape is gone
-     (census: v2_teaching.ml has no local decoder at all; the core and
-     canonical_v2 define [hex_bytes] only as the alias to
-     [Cabol_common.Hex.decode]) and the original valid-hex repro keeps
-     passing on the locked constructor. *)
+     (lane 88 r22 DO(2): v2_teaching.ml and canonical_v2.ml are deleted;
+     census: the surviving sealed core defines [hex_bytes] only as the
+     alias to [Cabol_common.Hex.decode]) and the original valid-hex
+     repro keeps passing on the locked constructor. *)
 
 open OUnit2
 
@@ -114,22 +114,15 @@ let test_m26_neg_empty_and_odd_length_refuse _ =
   refuses_pkh_hex ~label:"short key" "2bb80"
 
 let test_reg_M26_canonical_hex_call_site _ =
-  (* Census: the private 0x-based decoder implementation is gone from all
-     three files; v2_teaching.ml has no local decoder at all, and the core
-     + canonical_v2 define [hex_bytes] only as the canonical alias. *)
-  let teaching = read_dep "PASCARD_M26_TEACHING_SRC" in
+  (* Census (lane 88 r22 DO(2)): v2_teaching.ml and canonical_v2.ml are
+     deleted, so the triple-copy shape is gone entirely; the surviving
+     sealed teaching core still defines [hex_bytes] only as the canonical
+     alias, with no private 0x-based decoder implementation. *)
   let core = read_dep "PASCARD_M26_CORE_SRC" in
-  let canonical = read_dep "PASCARD_M26_CANONICAL_SRC" in
   assert_bool "private 0x-based decoder implementation is gone"
-    (not (contains ~sub:"int_of_string (\"0x\"" (teaching ^ core ^ canonical)));
-  List.iter
-    (fun (name, text) ->
-      assert_bool
-        (Printf.sprintf "%s defines hex_bytes as the canonical decoder" name)
-        (contains ~sub:"let hex_bytes = Cabol_common.Hex.decode" text))
-    [ ("v2_teaching.ml", teaching);
-      ("v2_teaching_core.ml", core);
-      ("canonical_v2.ml", canonical) ];
+    (not (contains ~sub:"int_of_string (\"0x\"" core));
+  assert_bool "sealed core defines hex_bytes as the canonical decoder"
+    (contains ~sub:"let hex_bytes = Cabol_common.Hex.decode" core);
   (* Original repro kept passing: valid hex decodes on locked. *)
   assert_bool "valid key repro compiles" (compiles (pkh_source key56))
 

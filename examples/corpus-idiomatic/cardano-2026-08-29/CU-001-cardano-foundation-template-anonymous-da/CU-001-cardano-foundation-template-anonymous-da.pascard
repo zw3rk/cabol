@@ -23,23 +23,39 @@
     list.any(extra_signatories, fn(pkh) { blake2b_256(concat(pkh, nonce))
     == committed_id }) has no evidenced blake2b or byte-concat form
     (PAS-13 names blake2b as a gap; only Context.Redeemer.Sha256 is
-    evidenced), no function literals (PAS-15(7)) and no equality/general
-    operators beyond the evidenced comparison (PAS-15(11)); no fixed pkh
+    evidenced), no function literals (PAS-15(7)); equality itself ships
+    (= over key hashes, bytes and Integers — CU-022/CU-058 precedent)
+    and is not the blocker here: the leg fails on the missing blake2b,
+    byte-concat and value forms above. No fixed pkh
     exists to feed SignedBy — anonymity is the design, nothing binds the
     committer on-chain — so no datum-field or const signer approximation is
     possible (PAS-08; PAS-21(3) forbids invented key hashes). The redeemer
     is a bare ByteArray nonce, not a constructor, so no redeemer ABI exists
     to preserve (PAS-18 untriggered) and no case dispatch is written.
     The expressible subset is the spending program shell alone; its bare
-    accept fails OPEN where the source spend validator rejects a reveal
+    accept failed OPEN (retired form) where the source spend validator rejects a reveal
     that lacks the marker UTxO or a preimage-knowing signer — net
     acceptance relation vs the source spend entry: strictly weaker (it
     accepts a superset) — and the source minting entry is not rendered at
     all. This is a recorded deviation, not a silence (PAS-19). The FC04
     mint-shaped approximation MintsExactlyOne is evidenced only under the
     minting purpose and would render the other leg under the wrong purpose,
-    so it is not reused here. The purpose clause pins spending, playing the
-    role the source else(_) { fail } plays for every other purpose.
+    so it is not reused here. RECORDED GAP (lane 88 r27): the unit ships
+    no artifact. The r22 form kept the spending shell with a bare accept,
+    which is fail-OPEN: a reveal with no marker UTxO, or with no
+    preimage-knowing signatory, is accepted by the artifact and rejected
+    by the source (value-proven on source-shaped data at default and -O1,
+    r27 battery CU-001.prefail). The guard cannot be restored on the
+    locked surface, so the unit refuses instead of shipping the fail-open:
+    the honest reveal guard below spells the source's blake2b preimage
+    check, but blake2b has no surface predicate, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written (the
+    committed-id operand is unwritable — no input-value accessor exists —
+    so the redeemer stands in as a shape placeholder; the refusal is the
+    unknown predicate itself, independent of the operands). The purpose
+    clause pins spending, playing the role the source else(_) { fail }
+    plays for every other purpose.
 
     unit-id: CU-001-cardano-foundation-template-anonymous-da
     corpus-row: CC-0001
@@ -70,6 +86,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(Blake2bOf(ctx.TxInfo, ctx.Redeemer, ctx.Redeemer));
   accept
 end.

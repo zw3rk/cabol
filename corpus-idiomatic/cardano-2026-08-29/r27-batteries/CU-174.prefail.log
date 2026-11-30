@@ -1,0 +1,37 @@
+battery: /tmp/CU-174.prefail.json
+unit: CU-174-marlowe-example-escrow-with-collateral  corpus-row: CC-0174
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml", "note": "sha256 verified 4d704e58 vs SOURCE.md; deposit/choice/timeout legs yaml:38-149"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleEscrowWithCollateral
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-174.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x91 (post-opt x40, pre-opt x51); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 20 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-seller-collateral-valid             expect=accept default=accept o1=accept OK
+  why: source accepts: seller posts 10000000 collateral into SellerRoleToken inside fence 1929587625000 (yaml:40-49); artifact arm0 accepts (seller sig)
+row reject-seller-collateral-past-fence        expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects past timeout 1929587625000 (timeout_continuation close takes over, Semantics.hs:620-630); artifact arm0 has no fence and accepts
+  default exit=0 tail: ({cpu: 8135290 | mem: 39363})
+  o1 exit=0 tail: ({cpu: 39780455 | mem: 158979})
+row reject-close-past-all-fences               expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects EverythingIsAlright past fences 2024195625000/2055731625000 (yaml:73-81, :111-118); artifact arm3 (buyer sig + 50M to seller) accepts
+  default exit=0 tail: ({cpu: 17610723 | mem: 76971})
+  o1 exit=0 tail: ({cpu: 62170133 | mem: 250489})
+row reject-seller-arm-nosig                    expect=reject default=reject o1=reject OK
+  why: source rejects: seller-owned deposit without seller role (yaml:42-44); artifact rejects: SignedBy(seller) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-seller-collateral-past-fence mismatch (default=accept o1=accept)
+  - row reject-close-past-all-fences mismatch (default=accept o1=accept)

@@ -1,0 +1,39 @@
+battery: /tmp/CU-107.prefail.json
+unit: CU-107-opshin-example-nft-marketplace-validator  corpus-row: CC-0107
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/nft_marketplace_validator.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; has_valid_payment :14-26, Buy :41-42, Cancel :43-45"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleNftMarketplaceValidator
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-107.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x44 (post-opt x29, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row buy-overpay                                expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS overpaid Buy (equals_data fails :20); artifact ACCEPTS the floor -- fail-open (artifact-shaped Constr-0 redeemer; source redeemer is int 0)
+  default exit=0 tail: ({cpu: 14932439 | mem: 64553})
+  o1 exit=0 tail: ({cpu: 55846956 | mem: 222562})
+row buy-exact-nolink                           expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS exact-payment Buy without the inline datum data-equal to the spent out-ref (:22-24); artifact ACCEPTS -- fail-open
+  default exit=0 tail: ({cpu: 14932439 | mem: 64553})
+  o1 exit=0 tail: ({cpu: 55846956 | mem: 222562})
+row buy-exact-linked                           expect=accept default=accept o1=accept OK
+  why: source ACCEPTS exact payment with inline datum equal to own out-ref (:14-26); artifact accepts
+row cancel-signed                              expect=accept default=accept o1=accept OK
+  why: source ACCEPTS cancel-key-signed Cancel (:43-45); artifact accepts
+row cancel-unsigned                            expect=reject default=reject o1=reject OK
+  why: source REJECTS unsigned Cancel (:44-45); artifact rejects
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row buy-overpay mismatch (default=accept o1=accept)
+  - row buy-exact-nolink mismatch (default=accept o1=accept)

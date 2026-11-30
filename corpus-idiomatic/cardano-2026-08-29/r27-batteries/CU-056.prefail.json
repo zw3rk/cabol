@@ -1,0 +1,41 @@
+{
+ "unit": "CU-056-cardano-swaps",
+ "corpus_row": "CC-0056",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-056.head.pascard",
+ "artifact_sha256": "b050e75e7e9d27136692c46f58f63370b8cc40ed0e3d2bdaf913b873b08ae2b5",
+ "oracle": {
+  "repo": "fallen-icarus/cardano-swaps",
+  "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9",
+  "path": "aiken/validators/two_way_swap.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD 2026-11-24 (SpendWithMint staking+beacon-mint :21-41, SpendWithStake staking+beacon-stake :43-64, TakeAsset1/2 valid_swap :67-196) + LIMITATIONS.md pascard quotes (two_way_swap.ak:20-196, utils.ak)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-spendwithmint-no-evidence",
+   "expect": "reject",
+   "why": "source REJECTS SpendWithMint without staking-credential approval + beacon minting execution (two_way_swap.ak:21-41, HEAD 2026-11-24; LIMITATIONS quotes); artifact accepts \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-takeasset1-no-outputs",
+   "expect": "reject",
+   "why": "source REJECTS TakeAsset1 without beacon/price/output evidence (utils.valid_swap, two_way_swap.ak:67-132); artifact accepts \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-takeasset2-no-outputs",
+   "expect": "reject",
+   "why": "source REJECTS TakeAsset2 without valid_swap evidence (two_way_swap.ak:133-196); artifact accepts \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-spendwithstake-approved",
+   "expect": "accept",
+   "why": "source accepts SpendWithStake with staking approval + beacon staking execution (two_way_swap.ak:43-64); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open arms (source rejects rows the artifact accepts)"
+}

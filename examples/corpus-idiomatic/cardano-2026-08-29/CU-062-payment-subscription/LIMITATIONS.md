@@ -24,24 +24,48 @@ Lane uncertainties for the reviewer: Subject choice (minting entry) follows CU-0
 
 ## pascard
 
-- Subject: spend arm rendered only; mint arm (InitSubscripton validation.ak:96-211, TerminateSubscription :214-220) unmapped — one file is one single-purpose program (PAS-01/PAS-17; CU-092/CU-113 disclosure).
-- All four spend branches fail closed via SignedBy(56-zero nobody placeholder) — the source has no signers (authorization is token possession); net relation strictly stronger; the whole subscription lifecycle is unreachable (liveness loss; PAS-19(b), CU-103 mechanism).
-- Unsubscribe's expressible fence (original_subscription_end <= lower-bound time; StartsAtOrAfter family, validation.ak:551-553) deliberately not rendered — alone it would admit unauthenticated post-end extraction of the payment UTxO's remaining fee value.
-- Unsubscribe's after-end-or-inactive vs penalty fork is an if/else (validation.ak:555) — PAS-15(5) gap; the penalty-output regime (script-address output, value >= penalty_fee) unexpressible.
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22 four-arm
+  fail-closed body was vacuous: it rejected every source-shaped spend,
+  including the source-accepted Extend and MerchantWithdraw flows the
+  r27 battery CU-062.prefail names (value-proven on source-shaped data at
+  default and -O1).
+- All four spend branches (Extend/MerchantWithdraw/Unsubscribe/
+  SubscriberWithdraw, payment-multi-validator.ak:48-144) turn on
+  reference-token possession (subscriber user token, service-owner token,
+  payment token, service token quantity == 1) plus index-addressed
+  input/output continuation checks — no token-membership predicate exists
+  (PAS-15(12)), no index-addressed access (PAS-15(6)/(8)), no
+  value-composition folds (PAS-15(11)/(12)).
+- Honest guard: require(SubscriptionTokensHeld(ctx.TxInfo, ctx.Redeemer))
+  spells the shared token-possession core every spend branch demands
+  (validation.ak). SubscriptionTokensHeld has no surface predicate, so
+  check/compile refuse located [PASC-EP-E008] naming it (the redeemer
+  stands in as the shape placeholder — it carries the source's
+  input/output indices; no key is fabricated, PAS-21(3)).
+- The Unsubscribe StartsAtOrAfter fence stays unrendered with the refusal
+  (it authenticates nothing alone — recorded decision, unchanged).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact
+  ships); the recorded cost is the subscription lifecycle's liveness.
+  Review sets the posture (PAS-19).
+
+- Subject: spend arm rendered only; mint arm (InitSubscripton payment-multi-validator/validation.ak:96-211, TerminateSubscription :214-220) unmapped — one file is one single-purpose program (PAS-01/PAS-17; CU-092/CU-113 disclosure).
+- All four spend branches fail closed via SignedBy(56-zero nobody placeholder) — the source has no signers (authorization is token possession); net relation strictly stronger; the whole subscription lifecycle is unreachable (liveness loss; PAS-19(b), CU-103 mechanism). [CAP:MINT]
+- Unsubscribe's expressible fence (original_subscription_end <= lower-bound time; StartsAtOrAfter family current_time tx_time_lowerbound, payment-multi-validator/validation.ak:551-553) deliberately not rendered — alone it would admit unauthenticated post-end extraction of the payment UTxO's remaining fee value.
+- Unsubscribe's after-end-or-inactive vs penalty fork is an if/else (payment-multi-validator/validation.ak:555) — PAS-15(5) gap; the penalty-output regime (script-address output, value >= penalty_fee) unexpressible.
 - Validator parameters service_policy_id/account_policy_id dropped — no parameterized-validator form and no PolicyId/ByteArray datum carrier (PAS-21(3), PAS-15(10)); not fabricated as literals.
-- Datum PaymentValidatorDatum variants Payment/Penalty with payloads undeclarable (PAS-15(3)); datum record not declared (CU-103 no-landing-place wording); AssetName fields and installments List<Installment> have no type (PAS-15(9)/(10)); missing/malformed-datum rejection (validator :54) not carried.
-- Redeemer payloads (input/output indices, additional_intervals, installments_withdrawn) dropped — no constructor-payload form (PAS-15(3), PAS-13).
-- All token-possession legs (subscriber user token, service-owner token, payment token, service token quantity == 1) inexpressible — no token-membership predicate (PAS-15(12)).
-- Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans.
-- Mint/burn value inspections (mint == one "subscription" token validation.ak:199-200; exact -1 burn :214-220) inexpressible — MintsExactlyOne/AuthoritySpent deliberately not reused (would fabricate or twist; PAS-11; CU-092/CU-103 wording); no negative-quantity form. — R4MV (2026-10-13): the exact-quantity form landed (Context.Tx.MintsAssetExactly(symbol, token, quantity), PAS-27 — any sign, the exact -1 burn included, quoted-hex token spelling); the row's standing blockers are the mint arm's purpose split (PAS-01: the mint arm is a second program) and the spend branches' token-possession legs (PAS-15(12)), so the artifact's fail-closed posture is unchanged.
-- Init's subscription_start >= validity-upper-bound fence unexpressible — no upper-bound validity comparator evidenced on this surface (PAS-10); payment_tokenname const "subscription" (validation.ak:22) has no AssetName carrier.
-- Source Penalty-datum arms (Extend validation.ak:310, Unsubscribe :602 return False) have no datum-variant dispatch to mirror; their rejection is subsumed by the fail-closed posture.
-- Source constructor spelling InitSubscripton (sic, types.ak:57) preserved in citations, not corrected.
+- Datum PaymentValidatorDatum variants Payment/Penalty with payloads undeclarable (PAS-15(3)); datum record not declared (CU-103 no-landing-place wording); AssetName fields and installments List<Installment> have no type (PAS-15(9)/(10)); missing/malformed-datum rejection (validator :54) not carried. [CAP:DATUM-NESTED] [CAP:DATUM-LIST]
+- Redeemer payloads (input/output indices, additional_intervals, installments_withdrawn): fields bind via constr (CU-022 precedent); the operands stay unread — installment counting needs arithmetic [CAP:ARITH], index and interval uses need input enumeration [CAP:INPUT-ENUM] (PAS-15(3), PAS-13).
+- All token-possession legs (subscriber user token, service-owner token, payment token, service token quantity == 1) inexpressible — no token-membership predicate (PAS-15(12)) [CAP:MINT].
+- Index-addressed input/reference-input/output access, value-composition folds (calculate_service_fee_in_value payment-multi-validator/validation.ak:50-93), fee/installment arithmetic (utils.ak:3-103) and datum-equality checks inexpressible — PAS-15(6)/(8)/(11)/(12); PAS-12 bars manual output scans. [CAP:INPUT-ENUM] [CAP:REF-INPUT] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM] [CAP:ARITH] [CAP:LOOPS]
+- Mint/burn value inspections (mint == one "subscription" token payment-multi-validator/validation.ak:199-200; exact -1 burn :214-220) inexpressible — MintsExactlyOne/AuthoritySpent deliberately not reused (would fabricate or twist; PAS-11; CU-092/CU-103 wording); no negative-quantity form. — R4MV (2026-10-13): the exact-quantity form landed (Context.Tx.MintsAssetExactly(symbol, token, quantity), PAS-27 — any sign, the exact -1 burn included, quoted-hex token spelling); the row's standing blockers are the mint arm's purpose split (PAS-01: the mint arm is a second program) and the spend branches' token-possession legs (PAS-15(12)), so the artifact's fail-closed posture is unchanged.
+- Init’s subscription_start >= validity-upper-bound fence stays unrendered against the datum start (PAS-10). The payment_tokenname const is “subscription” (payment-multi-validator/validation.ak:22). It stays outside the evidenced AssetName carrier register [CAP:MINT]
+- Source Penalty-datum arms Extend and Unsubscribe return False have no datum-variant dispatch to mirror. source arms (payment-multi-validator/validation.ak:310), Unsubscribe :602 return False has no datum-variant dispatch either; their rejection is subsumed by the fail-closed posture. [CAP:DATUM-NESTED]
+- Source constructor spelling InitSubscripton (sic). InitSubscripton (sic, types.ak:57), preserved in citations, not corrected.
 - Parse gate (dune exec pascard -- parse) not run — barred for this lane (no parsers/compilers); the controller verifies.
 
 Lane uncertainties for the reviewer: License: Apache-2.0 recorded verbatim per the W7 work order; the snapshot's .corpus-provenance.json records license_files: [] (empty), so this is the user-ruling promotion the ask discloses — not independently verified from the repository. Subject choice: the mint arm held the surface's one renderable guard (Init's exact-one mint, CU-092 MintsExactlyOne style), but under the W4 posture law (PAS-19(b), CU-103) Init's remaining conjuncts force fail-closed there too, so I chose the spend arm as the row-subject (lifecycle, datum carrier, 4 of 6 redeemers); the controller should reconcile with sibling-language lanes per PAS-20. Unsubscribe is a judgment call: a reviewer could prefer rendering the StartsAtOrAfter fence alone (PAS-19(a) with residual fail-open, CU-157 HarvestRewards style); I took PAS-19(b) because the fence authenticates nothing. Parse gate not run (barred for this lane).
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 4-arm constr dispatch. Verdict battery pairs-3.json CU-062 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 152 (`DIM SubscriptionInputs AS Integer = Ctx.Inputs`); the gap needs a source guard per the line-1 comment.

@@ -233,8 +233,10 @@ stderr and still exits 0 with a byte-identical artifact, on every
 compiling path. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
-- PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
-- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
+- PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params;
+  any name, layout, letter case, `(* … *)` comments, or a trailing `;` after
+  `accept`; a leading `{$…}` switch line stays R1).
+- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main ACCEPT END VALIDATOR END CONTRACT` (no purpose on the `VALIDATOR` header, no `CONTEXT` read; an unused `CONTEXT` declaration or `PARAMETER` bindings keep the shape). A `SPENDING` purpose with `ACCEPT` is not R1: it lowers the full purpose-gated route.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 
@@ -244,6 +246,38 @@ every transaction (no purpose declared)` at the `PROCEDURE DIVISION`
 header, and likewise warns for any purpose-agnostic script whose
 artifact accepts every well-formed transaction (decided by artifact
 semantics, not syntax); purposeful scripts stay silent.
+R1 always-accept warning (user decision 2026-11-23, ADDENDUM 13(6)):
+every R1 `compile` and `check`, at every `-O` level, carries one located
+compile warning `[PASC-W001]` (PasCard; each language owns its code)
+`this script accepts every transaction (no purpose declared)`, located at
+the validator/purpose header. The warning goes to stderr, the exit stays 0,
+and the artifact is unchanged byte-for-byte. Real compiler output (exit 0,
+artifact `(program 1.1.0 (lam _ctx (con unit ())))`):
+
+```
+always_accept.pascard:1:9: warning: [PASC-W001] this script accepts every transaction (no purpose declared)
+warning: [BE-UPLC-STRUCT-W] summary: MissingErrorHandler x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+stamp=[RESIDUAL-SC] ok
+```
+
+R2 bare (`params` without cast) DOES warn: it carries one located
+`[PASC-W001]` on every `compile` (all `-O` levels) and `check`, exit
+stays 0 (since r28). Entry-cast programs and every refused shape
+(`reject`-alone, multi-statement or empty bodies, `vars`, `plutus v2`,
+retired surfaces) carry no `[PASC-W001]`.
+ADDENDUM 13(6): every R1 script keeps compiling, with a located compile
+warning naming the code and the sentence `this script accepts every
+transaction (no purpose declared)`. The warning goes to stderr as a
+warning (exit 0, artifact unchanged byte-for-byte) and is printed by
+`compile`, `check` and every `-O` level. AdaBasic reports
+`ABAS-W2406` at the `VALIDATOR` header, e.g.
+`always_accept.abas:3:1: warning: [ABAS-W2406] this script accepts every transaction (no purpose declared)`.
+Scripts that declare a purpose, read the context, guard/reject
+(`REJECT`, `REQUIRE`, a guarded R2), or evaluate a partial pure
+expression (`Divide`/`Mod` over a non-literal divisor) stay silent; an
+R2 (`ANY CONTEXT`) script whose body accepts unconditionally warns
+like R1.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
@@ -377,20 +411,34 @@ name the route; all refusals are located `file:line:col` diagnostics):
   O3 is a no-op by the D2 rule, changes output at `-O1`). The locked
   surface (`uses PlutusV3;`, `plutus v3;`,
   `params ctx: PlutusV3.ScriptContext;` with checked `as` casts, as in
-  `test/family/locked_fc01/family_vesting_claim.pascard`) is the
-  forward form. The older-route retirement is DISARMED (Fable review r9
-  BL-1, lane 88 r10): canonical v2 and menhir script-record/narrowing
-  compile again until every older-route capability has a locked twin
-  with preserved verdicts (re-arm reinstates the located 1:1
-  `[PASC-SURFACE-RETIRED]` refusal, naming the locked form with no
-  artifact, for sources that parse on a retired older route). A source
-  that is neither valid locked nor parses on an older route —
+  `test/family/locked_fc01/family_vesting_claim.pascard`) is the ONLY
+  forward form since lane 88 r22 deleted the older-route cluster
+  (`canonical_v2`, `surface_bridge`, `surface_resolve`, `recovery_vault`,
+  `v2_teaching`, Menhir script-record/narrowing; commit `608edcfb2`).
+  Lane 88 r26 removed the retired host-IR units from the installed
+  `cabol.pascard` library itself (Menhir chain, Ast/Lower, Pretty, host
+  eval/codec, Bound_coll, Assign, Script_record, Datum_bound); they live
+  on in the test-only `pascard_legacy_regression` library, which is not
+  installed — nothing installed parses or lowers an older-surface
+  program.
+  Every source that is not the locked surface — canonical v2, menhir,
+  teaching, legacy line DSL — refuses on `compile`/`check`/`parse` with
+  ONE located diagnostic naming the locked form, exit 1, and no artifact
+  (14-cell injected-fault matrix `T/l88-pascard/r22/faults.md`: every
+  older fault refuses 1:1; locked faults fail located `PASC-EP-E001`):
+
+  ```
+  /tmp/old.pascard:1:1: error: [PASC-SURFACE-RETIRED] older PasCard surface is not supported; write the locked surface instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry casts - see examples/pascard/README.md for the supported shape
+  ```
+
+  A source that is neither valid locked nor parses on an older route —
   unlexable bytes, nongoal exclusions (`PASC-E24xx`), and any other
   lex/parse/resolve failure — refuses with its precise located
   lex/parse diagnostic (code, `file:line:col`) instead; the retired
   diagnostic never masks it. The
-  legacy line-DSL surface refuses with `[PASC-CLI-LEGACY-RETIRE]`
-  (archived samples under `examples/pascard/legacy/` are not compiled).
+  legacy line-DSL surface refuses with `[PASC-SURFACE-RETIRED]`
+  (archived samples under `examples/pascard/legacy/` — 41 files, excluded
+  from the sweep per scope — are not compiled).
   `--unchecked` on a retired route refuses first (`[PASC-CHECK-ROUTE]
   route ...` names the retired route), so the classes cannot be turned
   off there.
@@ -436,11 +484,24 @@ name the route; all refusals are located `file:line:col` diagnostics):
   and accepts what `compile` accepts — `check` never passes a program
   `compile` refuses under the same flags (closed `lode/DEBT.md`
   `DEBT-ABAS-LD-A2-RESIDUAL` row 7, lane l99 r9). Legacy is retired
-- AdaBasic older routes (lane l96: FAM-1 flip armed): narrowing
-  (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`), `WITH` record, legs
-  and bare `PROGRAM` sources refuse on every route with the located
-  `[ABAS-SURFACE-RETIRED]` diagnostic naming the forward model
-  (`examples/adabasic/identity/vesting_fc01.abas`). A parameterized
+- AdaBasic older routes (lanes l99 r19-r22 retired the older routes;
+  r25, ADDENDUM 15: the release surface is the `adabasic` executable
+  only — the AdaBasic OCaml library is internal and unsupported):
+  narrowing (`PLUTUS V3` / `CONTEXT ... AS SCRIPTCONTEXT`) and `WITH`
+  record sources refuse with the located
+  `[ABAS-SURFACE-RETIRED]` diagnostic naming the narrowing surface and
+  the forward model
+  (`examples/adabasic/identity/vesting_fc01.abas`); legs, teaching and
+  bare `PROGRAM` sources refuse with `[ABAS-CLI-LEGACY-RETIRE]` on the
+  CLI (`[ABAS-SURFACE-RETIRED]` through the installed facade, where
+  the older PROGRAM surface is named generically and pointed at the
+  forward form). Lane r19 removed the narrowing/record/legs compilers;
+  lane r22 removed the retired-route compile entries behind the retired
+  `Surface` arm (the cardano-policy lowering, the FC03 count/signer
+  lowering and the teaching `Basic_ir` compile/eval entries); the
+  teaching builders stay as internal test-support and the CLI never
+  compiles an older source through them. No env var,
+  flag or test hook re-enables an older route. A parameterized
   no-`CONTEXT` `SPENDING` body no lowering route owns refuses bare
   `check`/`compile` identically: a catalog-named body the envelope
   admits (FC01 `Claim`, FC03 `Authorize`, FC05 `Claim`/`Cancel`,
@@ -502,16 +563,43 @@ open-bound `StartsAtOrAfter` (6), integer datum reads + comparisons
 (7), `OutputDatum` continuation reads (8), `RewardCredIs` (9),
 redeemer-field reads (10), raw `Bytes` datum fields (11a),
 explicit-preimage `Sha256Of` (11b). Boolean connectives compose legs
-(`and`/`or`/`not`/`if`-`then`-`else`): a false leg runs the other
-branch, while malformed shapes, overflow and duplicate mint/authority
-entries stay located rejects. Key slots (`SignedBy` signer,
+(`and`/`or`/`not`/`if`-`then`-`else`): a leg whose validity bound is
+absent is simply false on the path that reads it — a transaction with
+no validity start does not abort the program, so `A or
+StartsAtOrAfter(...)` with `A` true accepts and `not
+StartsAtOrAfter(...)` accepts too (lane 88 r33; symmetric for the
+upper-bound fences with no validity end) — while malformed shapes (a
+non-interval range, a degenerate NegInf upper bound, unknown extended
+tags), overflow and duplicate mint/authority entries stay located
+rejects. Key slots (`SignedBy` signer,
 `ValuePaidToAtLeast` beneficiary, `RewardCredIs` credential) take a
 `PaymentKeyHash('<56 hex digits>')` const, a declared key constant, a
 `PaymentKeyHash` parameter, or a typed bytes read (datum field,
 redeemer field, the whole redeemer); a quoted string is refused with
 located `[PASC-P5-E005]` naming `PaymentKeyHash('<56 hex digits>')`.
 Raw `Bytes` reads carry no 28-byte gate — a short read is leg-false at
-value level (fail-closed), never a forgery vector. A program that uses
+value level (fail-closed), never a forgery vector. The authority-txid
+slot (`AuthoritySpent` second operand; user decision 2026-11-23,
+ADDENDUM 12 (8)) is an allow-list by origin: only a quoted 64-hex
+literal (decoded to 32 bytes; upper/mixed case accepted) compiles — at
+runtime the baked bytes are compared against the ledger inputs. A
+32-byte declared constant or parameter (ADDENDUM 12 (8) origin (ii))
+has no PasCard spelling today: the only byte constant is
+`PaymentKeyHash('<56 hex digits>')`. Any other compile-time-known byte
+value — a quoted literal of another width, a 64-character non-hex
+string, a 28-byte key const — refuses located `[PASC-EP-E015]`, through
+direct requires, routine substitution, `if` branches, `case` arms and
+`not`/`and`/`or`, at default and `-O1`. Ledger reads, script
+parameters, integers, unbound names and calls keep the existing
+`[PASC-EP-E008]` (the lowering bakes static bytes only). Real compiler
+output (exit 1, no artifact):
+
+```
+authority_txid_short.pascard:10:38: error: [PASC-EP-E015] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters after unescaping
+authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must be exactly 64 hexadecimal characters (32 bytes): declared constant 'ben' holds 28 bytes (a PaymentKeyHash key), not a 32-byte TxId
+```
+
+A program that uses
 a purpose-gated leg without a purpose cast is a located compile
 error (`PASC-EP-E008`): any purpose cast satisfies the requirement. The
 ADDENDUM 6(3) legs (`MintsExactlyOne`, `AuthoritySpent`, `RewardCredIs`,
@@ -576,7 +664,19 @@ older route's `PASC-E2502`).
   comparisons, the `IN Ctx.Signers` element, `Ctx.Script.Ref.Id` as
   `TxId`) are documented in `examples/adabasic/README.md` ("`Ctx` value
   views and their positions"); every other position is a located
-  check-time refusal on `check` and `compile` alike.
+  check-time refusal on `check` and `compile` alike. The `TxId` slot
+  rule (only a 64-hex literal, a `TxId`-typed declared constant, or a
+  ledger-context value; `ABAS-E2317` fires only where the slot operand
+  resolves to compile-time-known bytes — known bytes through a
+  pass-through helper parameter or a `DIM` keep the nominal-`TxId`-type
+  refusals `ABAS-E2206` / `E2228` / `E2245`; no `PARAMETER AS TxId`
+  reaches a slot) is documented in `examples/adabasic/README.md`
+  ("``TxId`` slot rule"). The policy/token-name width rule (policy is 28
+  bytes, token names at most 32 bytes; `ABAS-E2318` refuses
+  compile-time-known values of other widths at check time, located, with
+  no artifact; right-width known values, ledger reads and quoted
+  literals are unchanged) is documented in
+  `examples/adabasic/README.md` ("Policy / token-name width rule").
 - Karda locked route: honours (same D2 note). Narrowing, constr-case,
   script-argument, vector, canonical are retired (lane 90 r19): they
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
@@ -2670,7 +2770,7 @@ invocation must have the same directory. `Invocation.cwd` returns `None` for
 profiles without outputs; D1 preserves the captured caller directory in that
 case. `Driver_d1.Entry.cwd` always returns the absolute process directory used
 by D2. Source and file inputs stay absolute; output arguments are relative leaves.
-The installed OCaml source client must be rebuilt for this API change.
+The PasCard OCaml library is internal and unsupported — use the `pascard` executable; there is no supported installed OCaml client to rebuild for this API change.
 
 The descriptor records each output policy as `private-route-output-leaf-cwd`.
 This changes output-profile identities. Receipt authorization rejects the

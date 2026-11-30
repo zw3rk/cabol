@@ -1,0 +1,16 @@
+{
+ "unit": "CU-125-hydra-on-chain-scripts",
+ "corpus_row": "CC-0125",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard",
+ "oracle": {
+  "repo": "cardano-scaling/hydra",
+  "commit": "59737ae56946d1acb57e3c1aa536e1ff3395285d",
+  "path": "hydra-plutus/validators/deposit.ak",
+  "note": "spend Claim(before_deadline upper<=dl :170-175 + head Increment redeemer claims own ref :85-139)/Recover(n)(after_deadline lower>dl :177-182 + only own deposit spent :160-168 + hash of first-n outputs matches commits :184-199); datum presence required (:65); else fail (:80-82)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DepositClaimedByHeadIncrementBeforeDeadline'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accept admits late/boundless/unclaimed deposits and multi-recoveries the source rejects); located refusal, no artifact ships"
+}

@@ -1,0 +1,47 @@
+{
+ "unit": "CU-010-cardano-foundation-template-constant-pro",
+ "corpus_row": "CC-0010",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.pascard",
+ "artifact_sha256": "fdd4e135a9af4b217aaee86e2542c37715b25e2b95ff50b477e43faef57310e6",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala",
+  "note": "spend Deposit/Redeem/Swap with datum-arithmetic + reserve binding (AmmValidator.scala:87-124)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-deposit-valid",
+   "expect": "accept",
+   "why": "source accepts: positive amounts, ratio kept, datum updated to newDatum, reserves bound (AmmValidator.scala:126-152,113-123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #7430, I 1000), (B #7431, I 1000)])], Constr 1 [Constr 0 [I 1000, I 1000, I 100]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 1000, I 100]]]]))"
+  },
+  {
+   "name": "reject-swap-draining",
+   "expect": "reject",
+   "why": "PROBE fail-open: swap draining the pool; source rejects (slippage/invariant AmmValidator.scala:203-204, reserve binding 116-123); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 1000, I 100]]]]))"
+  },
+  {
+   "name": "reject-deposit-zero",
+   "expect": "reject",
+   "why": "PROBE fail-open: zero-amount deposit; source rejects (amounts must be positive, AmmValidator.scala:133); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 1000, I 100]]]]))"
+  },
+  {
+   "name": "reject-redeem-over-supply",
+   "expect": "reject",
+   "why": "PROBE fail-open: redeem lp exceeding supply; source rejects (AmmValidator.scala:164-165); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, I 1000, I 100]]]]))"
+  },
+  {
+   "name": "reject-malformed-datum-tag",
+   "expect": "reject",
+   "why": "source rejects: datum getOrFail pool-missing (AmmValidator.scala:100); to[AmmDatum] rejects the datum; artifact rejects: record decode fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 1 [I 1000, I 1000, I 100]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

@@ -1,0 +1,44 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-146.json
+unit: CU-146-plutus-apps-use-case-ping-pong  corpus-row: CC-0146
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCasePingPong
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.pascard
+params: none (no script parameters beyond ctx)
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x28 (post-opt x25, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x101 (post-opt x50, pre-opt x51); rerun with --verbose for the full list
+row acc-stop-from-pinged                     expect=accept default=accept o1=accept OK
+  why: original=accept (transition (_, Stop) -> Just (mempty, Stopped/mempty) (PingPong.hs:91); final, isZero, mempty constraints (OnChain mkValidator)); artifact=accept
+row acc-stop-from-pinged-signed-ranged       expect=accept default=accept o1=accept OK
+  why: original=accept (no signer/time constraint in the transition (PingPong.hs:91)); artifact=accept
+row FAILCLOSED-stop-from-ponged              expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (Stop valid from any state (PingPong.hs:91); probe datum cast spells Pinged only); artifact=reject
+row FAILCLOSED-pong-from-pinged-continued    expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept ((Pinged, Pong) -> Ponged with continued value (PingPong.hs:92) + SM output check; dropped arm); artifact=reject
+row rej-ping-from-pinged                     expect=reject default=reject o1=reject OK
+  why: original=reject ((Pinged, Ping) -> Nothing (PingPong.hs:94)); artifact=reject
+row rej-stop-malformed-datum                 expect=reject default=reject o1=reject OK
+  why: original=reject (datum Constr 5 [] fails PingPongState unsafeFromData (V2 wrapper)); artifact=reject
+row rej-stop-nodatum                         expect=reject default=reject o1=reject OK
+  why: original=reject (no datum: the V2 typed wrapper cannot decode a state); artifact=reject
+row rej-redeemer-constr3                     expect=reject default=reject o1=reject OK
+  why: original=reject (Input data is Ping, Pong, Stop (PingPong.hs:62)); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (spending validator only (mkTypedValidator)); artifact=reject
+
+rows_tested=9 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED PARTIAL

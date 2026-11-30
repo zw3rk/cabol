@@ -18,6 +18,13 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: 1) VALIDATE SIGNATURE OF <WS-item> USING TX-INFO on a MINTING (non-spending) tagged LINKAGE: the qualified spelling is LOCK:48-51-anchored and attested at CU-205:169-170 on a spending LINKAGE; the unqualified WS-subject form at CU-147:171 is also spending. The minting-LINKAGE checker route for this shape is unexercised by any artifact I read — flagged for the senior review. 2) VALUE x"<56 hex>" into PIC X(28) in WORKING-STORAGE: attested verbatim at CU-205:96-103 (the same admin hash), low risk. 3) value-of-mint-asset lifts its name operand to Data and does an exact map lookup (src/cps/transform.ml:2676-2688); padding behavior for names shorter than 32 bytes is disclosed as fail-closed but not executed. 4) INSPECT TALLYING of a SELECT UTXO-REFERENCE-bound ref over OCCURS DYNAMIC inputs rests on CU-201:137-141; DEPLOYMENT.md GAP-H8 recorded a pre-locked tally mismatch (taken as attested per CU-092's banner). Parse/compile NOT run by this lane (interlock: controller verifies).
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (single-token mint of another name passes NFT1); located refusal, no artifact ships
+- Honest guard MintedEqualsExactlyOneUnitOfPolicyNameAsset: NFT1 demands minted == AssetClass(mph,name),1; MintsExactlyOne does not pin the name and policy identity is inexpressible (PAS-15(12)). [CAP:MINT]
+- Admin signature leg (NFT5 index.tsx:194) stays expressible; the name/policy legs trip the refusal.
+- Battery refs: CU-203.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-203.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
 - Minted asset identity unpinned: source demands exactly 1 unit of AssetClass(own policy, utf8(name)) (index.tsx:181-188); MintsExactlyOne() is the expressible subset (PAS-15(12) Value ops; PAS-11 forbids invented mint accessors) — the artifact is strictly weaker on this leg at matched instantiation.
 - TX_ID/utxoIdx are runtime-injected with no literal in the source (index.tsx:170-172); translated as disclosed instantiation placeholders: inline 64-zero txid and index 0 (PAS-21(3)); as written the artifact accepts nothing (vacuously stronger subset).

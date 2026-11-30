@@ -1,0 +1,54 @@
+{
+ "unit": "CU-232-purus-example-contracts",
+ "corpus_row": "CC-0232",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.pascard",
+ "oracle": {
+  "repo": "mlabs-haskell/purus",
+  "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692",
+  "path": "tests/purus/passing/CoreFn/Validator/Validator.purs",
+  "note": "original on disk at the pinned commit (review r30 spot/B/orig, sha256 == SOURCE.md); oracle from SOURCE.md + header + w6-r1 senior review (source read in full 54 lines, sha-verified at review time): whole policy is validateIfSignedBy membership leg (purs:42-48), pkh = encodeUtf8 woop (purs:50-53), datum/redeemer ignored (purs:43)",
+  "fetched_blob_sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-owner-signed",
+   "expect": "accept",
+   "why": "source accepts: anyList (equalsPKH pkh) signatories with pkh signed (Validator.purs:42-53); artifact accepts: SignedBy(owner); keys correspond (artifact 56-zero placeholder vs source woop-bytes stand-in, header + LIMITATIONS)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-owner-signed-datum-present",
+   "expect": "accept",
+   "why": "source accepts: datum and redeemer are _ _ ignored (Validator.purs:43); artifact accepts: no Datum binding, datum ignored",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d3233322d7365636f6e642d303030303030303030303030303030303600, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [I 7]]]]))"
+  },
+  {
+   "name": "reject-missing-signature",
+   "expect": "reject",
+   "why": "source rejects: anyList over empty signatories is False (Validator.purs:42-48); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: equalsPKH fails for every signatory (Validator.purs:39-40); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #57575757575757575757575757575757575757575757575757575757], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: 3-positional-BuiltinData spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+  },
+  {
+   "name": "reject-reward-purpose",
+   "expect": "reject",
+   "why": "source rejects: spending validator applied at rewarding purpose fails; artifact rejects: RewardingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d3233322d7265776172642d3030303030303030303030303030303037, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "single membership predicate rendered exactly; placeholder key is instantiation correspondence, not policy change (source ignores datum so relocation would change policy); every path guarded, no leg dropped",
+ "superseded_by": "r31-batteries/CU-232.json (lane 88 r31 review-r30 N4: same 6 args; accept-row why labels state the source rejection honestly; oracle note cites the on-disk original)"
+}

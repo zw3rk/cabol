@@ -1,0 +1,110 @@
+(** CU-117 vesting + permissioned oracle (cardano-apexpool
+    opshin-smart-contract-examples, opshin spending validator
+    "validator", vesting_oracle_fee/vesting/contract.py:51-95) under the
+    locked PasCard surface, route-register shell 2 of style-guide PAS-17
+    (params before purpose, no era clause; CU-112/CU-204/CU-041
+    precedent). Source policy: spending validator over datum
+    VestingParams [source: PubKeyHash, beneficiary: PubKeyHash,
+    fee_address: bytes, fee: int, deadline: POSIXTime, limit: int]
+    (contract.py:4-22) with redeemer ClaimRedeemer/RefundRedeemer
+    (CONSTR_ID 0/1, contract.py:39-48) kept in source constructor order
+    as (Claim, Refund) so wire positions 0/1 keep their own policies
+    (PAS-18).
+
+    Expressed. Claim arm expressible-subset faithful, in source trace
+    order: SignedBy(beneficiary) (contract.py:61-63); the deadline fence
+    contains(make_from(deadline), tx_info.valid_range)
+    (contract.py:64-66) is INCLUSIVE per the by-helper rule (PAS-16:
+    opshin make_from builds a closed lower bound at the deadline and
+    contains requires the whole validity range at or after it, F >= d)
+    — spelled StartsAtOrAfter, the CU-112 r1-ACCEPT precedent for this
+    exact helper; and the fee leg (contract.py:70-78, the ff/fp output
+    scan: an output whose payment credential hash equals fee_address
+    carrying lovelace >= fee) becomes
+    ValuePaidToAtLeast(fee_address, fee), the FC05:19 form (PAS-12),
+    which keeps the source's at-least semantics and its output-scan
+    intent (fee address found AND fee covered in one guard). Refund arm:
+    SignedBy(source) (contract.py:92-93), exactly the source relation.
+
+    Capability gap (recorded, not silenced). The permissioned-oracle leg
+    (contract.py:82-91, dc): the source scans tx_info.reference_inputs
+    for a non-script output carrying SomeOutputDatum whose PublishParams
+    info exceeds datum.limit. This surface has no reference-input or
+    other-input access, no loops or collection iteration (PAS-15(6)),
+    and no Option/SomeOutputDatum handling (PAS-15(8)); PublishParams
+    (contract.py:25-36) is therefore not declared. The leg is dropped.
+    The datum limit field is kept unread in source field order
+    (CU-041 precedent) to preserve the datum shape.
+
+    Net acceptance relation against the source: strictly weaker on
+    Claim — this artifact accepts a beneficiary-signed, deadline-passed,
+    fee-paid claim with no oracle reference input satisfying
+    info > limit, which the source rejects; Refund is exactly the source
+    relation; a redeemer outside the two declared constructors matches
+    no case branch and rejects, as the source assert False
+    (contract.py:94-95).
+
+    fee_address is the source bytes payment-credential hash typed
+    PaymentKeyHash (the only evidenced hash field type, PAS-04): a
+    script-hash fee credential is outside this typing, a recorded
+    narrowing. deadline keeps the source POSIX-time integer in an
+    Integer field (no PosixTime type, PAS-15(10); no unit conversion);
+    fee and limit keep the source ints. The assert message strings are
+    dropped (no reject-with-message form, PAS-15(4); a failed require
+    aborts). The opshin.ledger.interval import is library plumbing, not
+    policy, and is not translated. No key hash is invented: source,
+    beneficiary, and fee_address stay datum-configured fields.
+
+    unit-id: CU-117-vesting-permissioned-oracle
+    corpus-row: CC-0117
+    source-repo: cardano-apexpool/opshin-smart-contract-examples
+    source-commit: 686fa1a8fa2bb895400044f5a03e1df07d7022ce
+    source-path: vesting_oracle_fee/vesting/contract.py
+    source-sha256: d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-117-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program VestingPermissionedOracle;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingParams = record
+    source: PaymentKeyHash;
+    beneficiary: PaymentKeyHash;
+    fee_address: PaymentKeyHash;
+    fee: Integer;
+    deadline: Integer;
+    limit: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingParams;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingParams;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.fee_address, D.fee));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.source));
+      accept;
+  end;
+end.

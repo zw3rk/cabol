@@ -1,0 +1,16 @@
+# purpose_certifying.pascard — locked-surface certifying gate (Plutus V3 Certifying purpose).
+program GovCert;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('63636363636363636363636363636363636363636363636363636363');
+var
+  Si: PlutusV3.CertifyingScript;
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+  require(CertKindIs(ctx.TxInfo, 0));
+  require(CertCredIs(ctx.TxInfo, target));
+  accept
+end.

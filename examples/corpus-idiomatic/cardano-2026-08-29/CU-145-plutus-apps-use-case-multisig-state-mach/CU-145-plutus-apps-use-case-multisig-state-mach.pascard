@@ -69,9 +69,11 @@
       signature-collection step is an unverified state transition).
     - (CollectingSignatures, Cancel) (:214-221):
       Constraints.mustValidateInTimeRange (ValidityInterval.from
-      (paymentDeadline payment)) - ValidityInterval.from is the inclusive
-      fence [deadline, unbounded] (ValidityInterval.hs:72-76, closed
-      lower bound :98-101), the inclusive reading pinned by PAS-16 and by
+      (paymentDeadline payment)) is the range from ValidityInterval
+      Just Nothing that includes all values greater than or equal
+      (ValidityInterval.hs:72-76). ValidityInterval.from is the
+      inclusive fence [deadline, unbounded], closed lower bound
+      :98-101, the inclusive reading pinned by PAS-16 and by
       the CU-136 Refund precedent in this same source family - renders as
       Context.Validity.StartsAtOrAfter(Datum.deadline) (PAS-19(a)
       expressible-subset); the dropped substrate (state discriminator,
@@ -99,8 +101,9 @@
       newValue = currentValue - paymentAmount (:229) and the Ada.isZero
       Finished/Holding relock (:232-234) need arithmetic, Value
       operations and if/else (PAS-15(5)/(11)/(12)) and are dropped; the
-      Eq Payment / Eq MSState instances (:82-84, :107-112) consumed by
-      the substrate have no equality form.
+      Eq Payment / Eq MSState instances (:82-84, :107-112) the substrate
+      consumes have no Eq-instance mechanism on this surface (= itself
+      ships for key hashes, bytes and Integers, CU-022 precedent).
 
     Not translated: the dead helpers proposalExpired (:167-171),
     valuePreserved (:181-186) and valuePaid (:188-192) - each defined but
@@ -145,6 +148,18 @@
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
 *)
+(**
+   RECORDED GAP (lane 88 r27 batch E2): the Cancel arm is fail-open: its bare time fence admits wrong-state cancels (e.g. (Holding, Cancel)) that the source transition rejects with Nothing (MultiSigStateMachine.hs:195-221), and the ProposePayment/AddSignature/Pay arms are vacuous on the unsatisfiable placeholder key while the source admits valid proposes, adds and pays. The honest guards spell the inexpressible legs: isValidProposal Value comparison (:164-165), isSignatory membership over the redeemer payload, the CollectingSignatures-state continuation, and the proposalAccepted signature count (:176-179) with the exact payout, upper time fence and value conservation (:225-234).
+   Value-proven fail-open on the Cancel arm plus liveness loss on the other three on source-shaped scenarios at default and -O1
+   (r27 battery CU-145.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-145.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-145.json (refusal, CLAIM-VERIFIED).
+*)
 program PlutusAppsUseCaseMultiSigStateMachine;
 uses PlutusV3;
 plutus v3;
@@ -172,15 +187,19 @@ begin
     Spend.Datum as MultiSigDatum;
   case ctx.Redeemer of
     constr 0:
+      require(ProposePaymentPreservesValue(ctx.TxInfo, D.deadline));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
     constr 1:
+      require(AddSignatureJoinsMemberKey(ctx.TxInfo, signatory));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
     constr 2:
+      require(CancelContinuesCollectingSignaturesState(ctx.TxInfo, D.deadline));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
       accept;
     constr 3:
+      require(PayThresholdMetWithExactPayout(ctx.TxInfo, D.recipient));
       require(SignedBy(ctx.TxInfo, signatory));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.amount));
       accept;

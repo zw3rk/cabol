@@ -441,7 +441,7 @@ carrying an era clause down the FC07-shaped path, so a hybrid is unparseable.
    `type AuctionAction = (Bid, Withdraw, Settle);` / `begin`.
 2. **Params-before-purpose, no era clause** — `program N;` / `params Context` /
    `purpose spending` / optional `const` or `type` declarations / `begin … end.`
-   DO (CU-019 `.pascard:37-44` with the typed `const owner`; CU-029
+   DO (CU-019 `.pascard:52-60` with the typed `const owner`; CU-029
    `.pascard:39-45`, CU-041 `.pascard:42-50`, CU-112 `.pascard:45-52` with the
    datum record).
 3. **Era+purpose-first (FC07-exact) with single-line record, typed params,
@@ -528,7 +528,7 @@ unit told two policy stories (pilot-t17 §4b, thread (b)).
    configuration to output-datum configuration"; CU-032 `SimpleWalletDatum`,
    CU-148 `PubKeyDatum`). Where datum relocation would change the policy, the
    disclosed-placeholder alternative is the typed 56-zero const: DO (CU-019
-   `.pascard:40`) `const owner: PaymentKeyHash =
+   `.pascard:57`) `const owner: PaymentKeyHash =
    "00000000000000000000000000000000000000000000000000000000";` with the
    header stating it is an instantiation placeholder, not a source value.
    DON'T: invent a key hash, or leave the parameter an undeclared free
@@ -1267,6 +1267,45 @@ the purpose line dropped) refuse `PASC-E2330` at the leg; a short
 source TxId (`AuthoritySpent("abc123", 0)`) refuses `PASC-P5-E010` at
 the literal — both recorded, never written around.
 
+### PAS-11 (amended — locked EP txid allow-list; lane 88 r21, user decision 2026-11-23 ADDENDUM 12 (8))
+
+On the locked EP surface the `AuthoritySpent` TxId slot
+(`src/pascard/ep_check.ml:2056`, `decode_authority_txid :808`) is an
+allow-list by origin: only a quoted 64-hex literal (decoded to 32
+bytes; upper/mixed case accepted) compiles — at runtime the baked
+bytes are compared against the ledger inputs. A 32-byte declared
+constant or parameter (ADDENDUM 12 (8) origin (ii)) has no PasCard
+spelling today: the only byte constant is the 28-byte
+`PaymentKeyHash('<56 hex digits>')`, and the r21 32-byte-const
+accepting arm was unreachable, so lane 88 r23 deleted it (no behaviour
+change). Any other compile-time-known byte value — a quoted literal of
+another width, a 64-character non-hex string, a 28-byte
+`PaymentKeyHash` key const — refuses located `PASC-EP-E015` (wording
+modelled on Karda's KARD-E2823; the width count is post-''-unescaping),
+through direct requires, routine substitution, `if` branches, `case`
+arms and `not`/`and`/`or`, at default and `-O1`: a dead check can no
+longer compile. Ledger reads (origin (iii)), script parameters,
+integers, unbound names and calls keep the existing `PASC-EP-E008`
+(the lowering bakes static bytes only).
+
+**DO** — spell the pinned input with the source's 32-byte TxId as 64
+hex (`require(AuthoritySpent(ctx.TxInfo, '<64-hex>', 0));`); a short
+source TxId stays refused (CU-201 `'abc123'`), never padded. A 64-hex
+literal that carries an escaped quote (`''`) counts post-unescaping:
+62 hex digits plus `''` reads as 63 characters.
+
+**DON'T** — pad or fabricate the TxId to satisfy the decode, and never
+read a short literal as raw bytes: the pre-r21 raw passthrough is gone from
+the installed library (lane 88 r26 moved the retired dispatch, txid handling
+included, to the test-only pascard_legacy_regression library).
+
+Real compiler output (exit 1, no artifact):
+
+```
+authority_txid_short.pascard:10:38: error: [PASC-EP-E015] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes), got 6 characters after unescaping
+authority_txid_keyconst.pascard:12:38: error: [PASC-EP-E015] authority TxId must be exactly 64 hexadecimal characters (32 bytes): declared constant 'ben' holds 28 bytes (a PaymentKeyHash key), not a 32-byte TxId
+```
+
 residual-closure R3 wave-2 lane XP (2026-10-08), reviewed ACCEPT, merged; PAS-25 as drafted, with the reviewer's application-time correction folded into the applied text: kind spellings resolve case-insensitively (both sides lowercased, `gov_boundary.ml:125-131`), so the "exact spellings" claims state the case-insensitive law.
 
 ### PAS-25 — Governance boundaries: certifying, voting, proposing (sanctioned forms; kind spellings resolve case-insensitively)
@@ -1682,4 +1721,4 @@ PAS-04's evidenced `PaymentKeyHash` spelling names the source-ecosystem field ty
 
 **DO** — round-5 minting-case signer legs: CU-053 compiles. Round 6: all three arms keep their expressed legs but are closed via the nobody signature — the origin/node state-output legs (origin-node datum/value structure, covering-node order, validated node outputs/inputs, merged datum, burn-exactly-one) are inexpressible in case arms (PAS-30 DON'T; PAS-15(6)/(12)) — so every mint REJECTs including source-valid ones.
 
-**DON'T** — still refused with the reason named: CU-201 (placeholder TxId, PAS-11), CU-170/172/174/175/182/205 (value predicates in case arms, PAS-22 DON'T), and datum-digest arms (e.g. CU-022/024/141/142). The round-4 entries for flat signer-plus-validity pairs (CU-041/042/050/154/164/208/211) and signer legs under a minting purpose (CU-053) are admitted since round 5 — field spelling is not a new leg, and PAS-11 amended keeps minting SignedBy sanctioned. (Round-1 P6 had listed CU-021 as stay-refused for an undeclared preimage; it declares `secret` 56-zero and is shape-identical to CU-057, so the faithful (3)+(4) composition compiles it — recorded as an anticipated finding, and its vectors sit in the DO rows above.)
+**DON'T** — still refused with the reason named: CU-201 (placeholder TxId, PAS-11), CU-170/172/174/175/182/205 (value predicates in case arms, PAS-22 DON'T), and unspellable datum shapes (e.g. CU-024/141/142 — CU-022's digest arm compiles, lane 88 r26; its state rows are partial, not refused). The round-4 entries for flat signer-plus-validity pairs (CU-041/042/050/154/164/208/211) and signer legs under a minting purpose (CU-053) are admitted since round 5 — field spelling is not a new leg, and PAS-11 amended keeps minting SignedBy sanctioned. (Round-1 P6 had listed CU-021 as stay-refused for an undeclared preimage; it declares `secret` 56-zero and is shape-identical to CU-057, so the faithful (3)+(4) composition compiles it — recorded as an anticipated finding, and its vectors sit in the DO rows above.)

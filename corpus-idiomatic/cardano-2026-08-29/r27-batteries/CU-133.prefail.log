@@ -1,0 +1,37 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-133.prefail.json
+unit: CU-133-plutus-cardano-samples  corpus-row: CC-133
+oracle: {"repo": "ernius/plutus-cardano-samples", "commit": "3b5476e45725578622889114e1b36d9a6cf56535", "path": "src/MathBounty.hs", "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus header quotes (validateSolution x*x==y MathBounty.hs:60-62; emulator target 4 solution 2 :188-204)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusCardanoSamplesMathBounty
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-133.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-correct-solution                    expect=accept default=accept o1=accept OK
+  why: source accepts: 2*2 == target 4 (MathBounty.hs:60-62; emulator solution 2 :188-204)
+row reject-wrong-solution-3                    expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: 3*3=9 != 4 (MathBounty.hs:60-62); artifact accepts (gap: no arithmetic)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-wrong-solution-0                    expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: 0*0=0 != 4; artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-wrong-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: spending validator never fires at minting; artifact rejects: SpendingScript cast fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-wrong-solution-3 mismatch (default=accept o1=accept)
+  - row reject-wrong-solution-0 mismatch (default=accept o1=accept)

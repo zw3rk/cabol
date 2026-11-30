@@ -1,0 +1,110 @@
+(**
+   unit-id: CU-046-sundaeswap-yield-farming-v2-freezer
+   corpus-row: CC-0046
+   source-repo: https://github.com/SundaeSwap-finance/sundae-yield-v2
+   source-commit: 2c17e3005eab4a81a70cc91946f0339e38959eb4
+   source-path: contracts/freezer/validators/freezer.ak
+   source-sha256: 572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d
+   license: unknown
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0046-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-046 SundaeSwap yield farming v2 freezer (contracts/freezer/
+   validators/freezer.ak) under the locked PasCard surface, spending
+   purpose, shell 2 of style-guide PAS-17 (params before purpose, no era
+   clause; the CU-157 yield-farming sibling shape: datum record + signature
+   guard, no redeemer dispatch - the CU-144 unused-redeemer precedent).
+   The pinned file holds exactly one validator, can_unlock(datum: StakeDatum,
+   _r: Void, ctx) (freezer.ak:21-33), whose whole policy is the delegation
+   multisig.satisfied(datum.owner, ctx.transaction.extra_signatories,
+   ctx.transaction.validity_range) (freezer.ak:27-31): the datum-supplied
+   sundae/multisig MultisigScript owner (freezer.ak:7, :9-12) evaluated
+   against the transaction's extra signatories and validity range. The
+   spending purpose is pinned in-file by the row's own test scaffold
+   (ScriptContext(tx, transaction.Spend(out_ref)), freezer.ak:66). One
+   purpose, preserved, never swapped.
+
+   Datum ABI: StakeDatum {owner: MultisigScript, data: Data} (freezer.ak:
+   9-12). The surface has no constructor-payload variant form to carry a
+   MultisigScript tree (PAS-15(3)) and no recursion or loops to evaluate
+   one (PAS-15(6)/(7)); per the CU-145/CU-157 nominal-coarsening precedent
+   the owner is declared as the tree's Signature leaf, owner: PaymentKeyHash,
+   which keeps the source's datum-supplied per-stake owner choice. The
+   data field is never read on-chain ("NOTE: Unused", freezer.ak:14) and
+   Data has no declarable field type (PAS-15(10)), so the record keeps the
+   consumed subset only (the CU-032/CU-107 convention) and nothing is
+   fabricated for it; the Delegation record (program: String, pool_ident:
+   ByteArray, weight: Int, freezer.ak:15-19) is declared-but-unused intended
+   payload for that field - dropped with it.
+
+   Expressible subset. multisig.satisfied's Signature leaf is key-hash
+   membership in the transaction signatories, and Aiken extra_signatories
+   is the ledger signatories field, so the leaf spells exactly
+   require Context.Tx.SignedBy(Datum.owner) (PAS-08). The pinned repo's
+   own off-chain mirror types/multisig.go:12-19 lists the variant set the
+   freezer walks (Signature/AllOf/AnyOf/AtLeast/Before/After, no withdrawal
+   leg - consistent with the 3-argument satisfied call, freezer.ak:27-31);
+   the corpus's same-library SundaeSwap copy grounds the recursion and the
+   Before/After time arms (closed lower bound demands lo >= t, open lo > t,
+   non-finite is False; aicone lib/sundae/multisig.ak:21-63, :52-59 - cited
+   for ABI facts only, off the pinned path and hash). AllOf/AnyOf/AtLeast
+   composition and the Before/After fence legs have no carrier here; a
+   composite tree is never a 28-byte key hash, so such datums reject at the
+   typed datum binding - fail-closed, not silent. The FC03 const-set
+   threshold form is barred: it would fabricate signatory key hashes and
+   invent a tree shape the source leaves to the datum producer (A7/
+   PAS-21(3); the CU-144 reasoning). No redeemer dispatch: the source
+   redeemer is Void and never read (freezer.ak:24), so the artifact leaves
+   the redeemer unconstrained. The source pins no key hash, deadline, or
+   amount literal - none is added; the validator proper states no validity
+   fence of its own (the fences live inside datum-supplied trees), so none
+   is invented (PAS-10). The commented-out test scaffold and its
+   compiler-bug TODO (freezer.ak:35-69) are not on-chain policy and are
+   not translated.
+
+   Net acceptance relation against the source: on the Signature-leaf datum
+   class the relation is equal - the datum-supplied key must be a
+   transaction extra signatory, the same field and membership the source
+   demands. On every configuration the surface cannot carry (AllOf/AnyOf/
+   AtLeast composites, Before/After-fenced owners) the artifact is strictly
+   stronger: those datums reject at the typed datum binding, a disclosed
+   liveness loss for composite-owner stakes; no transaction is accepted
+   that the source's Signature policy would reject, so no class is
+   loosened.
+
+   License: the corpus record for this row is empty; the work order pins
+   license: unknown and the value is recorded exactly as given (W7
+   user-ruling promotion, disclosed in the lane record).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-046-sundaeswap-yield-farming-v2-freezer
+    (pinned pluc, default and -O1).
+*)
+program SundaeswapYieldFarmingV2Freezer;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  StakeDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: StakeDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as StakeDatum;
+
+  require(SignedBy(ctx.TxInfo, D.owner));
+  accept
+end.

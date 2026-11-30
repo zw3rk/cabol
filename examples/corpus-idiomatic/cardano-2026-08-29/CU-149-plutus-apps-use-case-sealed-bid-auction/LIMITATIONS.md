@@ -75,22 +75,27 @@ Lane uncertainties for the reviewer: 1) Redemer encoding: the logical AuctionInp
 Lane uncertainties for the reviewer: (1) The AuctionStateV1 field choice — single `sealedBids` mirroring the initial Ongoing [] payload (:127-128) — is a disposition call following the CU-135/CU-123 sibling pattern; no artifact attests a fieldless constrType, so an empty record was avoided as unattested form; a reviewer may prefer a different minimal carrier. (2) The reveal-vs-payout fences overlap only at the single closed range [apPayoutTime, apPayoutTime]; the artifact states this and the fail-closed posture does not depend on the edge (no state check is verifiable even there). (3) Syntax route NOT run — the ask prohibits running parsers/compilers; verification is the controller's, per A6 accepted-pending-route (the style guide's verification note records the route rejects locked forms at this base commit). (4) The unit directory also holds sibling-lane .pascard/.abas artifacts; I wrote only the .karda.
 
 ## pascard
+- Lane l88 r27 (batch E2, verified centrally):
+- RECORDED GAP: Fail-open (guard-free PlaceBid arm admits duplicate/late bids); sealed-bid hash + state + value gates inexpressible; located refusal, no artifact ships
+- Honest guards per arm: PlaceBidRegistersFreshSealedBid (fresh-bidder guard + lessThan (endTime-1) fence, :178-187), RevealBidMatchesCommitmentAndLocksValue (sealBid hash match + value lock, :190-200), PayoutReleasesAssetToOwnerAndCloses (asset + close, :202-240); the kept time/pay legs are the expressible conjuncts.
+- Datum flattened (state discriminant, sealed-bid list with hash commitments, bid-value accounting dropped); redeemer PlaceBid/RevealBid/Payout as Constr 0/1/2.
+- Battery refs: CU-149.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-149.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- AuctionState sum (Ongoing [SealedBid] / AwaitingPayout / Finished, SealedBidAuction.hs:117-121) flattened to one record - no variant datums on this surface (PAS-15(3)); state discrimination unrepresentable.
-- [SealedBid] hash+bidder state list (:93-97) unrepresentable - no list field types (PAS-15(9)).
-- Sealed-bid hash sha2_256(packInteger n) with sign byte (:142-154) unrepresentable - no byte-string datum field or hash-of-integer construct (PAS-04/PAS-13).
+- AuctionState sum (Ongoing [SealedBid] / AwaitingPayout / Finished, SealedBidAuction.hs:117-121) flattened to one record - no variant datums on this surface (PAS-15(3)); state discrimination unrepresentable. [CAP:DATUM-NESTED]
+- [SealedBid] hash+bidder state list (:93-97) unrepresentable - no list field types (PAS-15(9)). [CAP:DATUM-LIST]
+- Sealed-bid hash sha2_256(packInteger n) with sign byte (:142-154) unrepresentable - no byte-string datum field or hash-of-integer construct (PAS-04/PAS-13). [CAP:HASH-BLAKE] [CAP:DATUM-BARE]
 - PlaceBid branch is bare accept (documented fail-open, PAS-19(c), CU-005 Bid precedent).
-- Per-bidder uniqueness (:179) dropped - list membership/distinctness inexpressible (PAS-15(6)).
-- Bid-window upper fence lessThan (apEndTime - 1) (:180) dropped - no upper-bound Validity predicate evidenced (PAS-10); the +-1 arithmetic unevidenced (PAS-15(11)).
-- Reveal sealed-hash membership (:191,:216) dropped - requires the redeemer-revealed integer, which has no payload binding on this surface (PAS-13).
+- Per-bidder uniqueness (:179) dropped - list membership/distinctness inexpressible (PAS-15(6)). [CAP:LOOPS]
+- Bid-window upper fence lessThan (apEndTime - 1) (:180) dropped - the EndsBefore view ships over per-instance literals (CU-136 precedent) with the computed bound (apEndTime-1) unaddressable [CAP:ARITH] (PAS-10 noted for the fence form); the +-1 arithmetic stays below the evidenced subset.
+- Reveal sealed-hash membership (:191,:216) dropped - the redeemer-revealed integer binds via constr (CU-022 precedent); the membership use needs list traversal over the datum-carried bids [CAP:LOOPS] [CAP:DATUM-LIST] (PAS-13 noted for the payload ride).
 - Re-reveal gate revealed > highest (:214-215) dropped - strict > unevidenced (PAS-15(11)) plus the PAS-13 payload gap.
 - RevealBid StartsAtOrAfter(end_time) over-requires the AwaitingPayout re-reveal arm whose source range lessThan (1 + apPayoutTime) (:217) is upper-bounded only - flattening deviation, fail-closed there.
-- Re-reveal payback (:219) weakened from exact payment to ValuePaidToAtLeast on old-state datum fields; vacuous on a first reveal under the 0/owner sentinel (no if/else, PAS-15(5)).
-- Reveal lovelace relocks into the state value (:197,:223) dropped - value arithmetic/relock inexpressible (PAS-15(12)).
+- Re-reveal payback (:219) weakened from exact payment to ValuePaidToAtLeast on old-state datum fields; the if-expression ships, so the sentinel split is expressible and the arm keeps a single straight-line payout (vacuous on a first reveal under the 0/owner sentinel); exactness needs value comparison [CAP:VALUE-SUM] (PAS-15(5) noted).
+- Reveal lovelace relocks into the state value (:197,:223) dropped - value arithmetic/relock inexpressible (PAS-15(12)). [CAP:VALUE-SUM] [CAP:ARITH]
 - Re-reveal upper fence lessThan (1 + apPayoutTime) (:217) dropped (PAS-10).
-- apAsset (Value, :83) unrepresentable (PAS-15(12)) - dropped from the datum; the owner asset payout (:204) and winner asset payout (:231) legs fail open.
+- apAsset (Value, :83) unrepresentable (PAS-15(12)) - dropped from the datum; the owner asset payout (:204) and winner asset payout (:231) legs failed open (retired form).
 - Payout owner payment (:230) weakened exact-to-AtLeast; vacuous on the no-reveal payout under the 0 sentinel.
-- State-machine continuing-output datum/value relock and state-UTxO authentication (mkValidator :250-252; no thread token, :245) inexpressible - the flat datum ABI is advisory; no branch verifies a transition against the recorded sealed-bid list.
+- State-machine continuing-output datum/value relock and state-UTxO authentication (mkValidator :250-252; no thread token, :245) inexpressible - the flat datum ABI is advisory; no branch verifies a transition against the recorded sealed-bid list [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
 - Source Addresses (apOwner :82, sealedBidBidder :96, revealedBidBidder :109) mapped to PaymentKeyHash - recorded nominal coarsening (CU-012 precedent).
 - POSIXTime -> Integer (:84-85) per PAS-15(10).
 - AuctionParams relocate from compile-time validator parameters to datum fields (PAS-21(3)) - instance/trust-model change.

@@ -1,0 +1,130 @@
+(**
+   Plinth-Plutarch comparison certifying / vote delegation (seungheonoh/
+   plinth-plutarch-comparison src/Certifying/Contracts/Certifying.hs,
+   the Plutarch half of the comparison; the Plinth twin src/Certifying/
+   Contracts/CertifyingPlinth.hs is a recorded variant, not translated -
+   it is cited only to corroborate the certificate wire indices and sits
+   outside the row-pinned hash, in-session sha256
+   aa4f39ee8e070ad857a40148bb35b882835b38fc41cbd2c9838cfaa4f6c89b25)
+   under the locked PasCard surface, clauseless route-register shell
+   (PAS-17(1)), certifying purpose.
+
+   Source policy. mkCertifyingValidator (Certifying.hs:83-90) takes the
+   sunset integer in its redeemer-slot first argument (expirationData,
+   pasInt at :85; the repo's own driver applies the script as
+   [expiration, ctx], test/Certifying/Test/Certifying.hs:156) plus the
+   script context, narrows scriptInfo to PCertifyingScript _ cert (any
+   other ScriptInfo perrors, :88-90) and hands the certificate carried
+   there (pforgetData (pdata cert), :89) with the txInfo to
+   pcertifyingValidator (:59-77): the certificate is decomposed with
+   pasConstr into (index, fields) (:61-63) and pcheck'd (bool to unit,
+   failure aborts, :23-24) over the index - 0 accepts outright (:66);
+   1, the deregistration class (twin: TxCertUnRegStaking,
+   CertifyingPlinth.hs:61-62), requires the tx validity range to lie
+   entirely after the expiration (pisEntirelyAfter, :30-40: a finite
+   inclusive lower bound t requires t > expiration and a finite
+   exclusive bound t requires t >= expiration (:38); a -inf lower bound
+   fails (:39, the driver's always-range unregister negative,
+   test/Certifying/Test/Certifying.hs:145-147); a +inf lower bound
+   passes vacuously (:40); the upper bound is unread, :33); 2 and 3,
+   the delegation classes (twin: TxCertDelegStaking / TxCertRegDeleg,
+   CertifyingPlinth.hs:63-66), require the certificate's second field
+   to be a vote delegation to the abstain DRep (pisDelegateToAbstain,
+   :42-53: field constr index 1 (:47-48) whose head DRep payload is
+   constr index 1 (:49-51); twin: DelegVote DRepAlwaysAbstain :48-50,
+   so a DelegStakeVote DRepAlwaysAbstain delegation fails, the driver
+   negative at :140-143); every other index fails (default False,
+   :77; pool/committee/resign negatives, driver :201-204+).
+
+   Mapping: every leg is below the expressive subset. This surface has
+   no certifying purpose clause (gap 13 - only spending/minting are
+   exercised, PAS-03/PAS-15(13)) and no certifying script-info view:
+   the only evidenced `as` downcast is the locked fixture's
+   SpendingScript (PAS-05), so the certificate - the policy's selector,
+   ledger-authenticated scriptInfo data, not submitter input - has no
+   surface accessor, and re-casting its index dispatch as a redeemer
+   enum would invert the trust model (the submitter would choose the
+   accept-outright class) and is not taken. The expiration is redeemer
+   payload with no carrier (no constructor-payload binding, no integer
+   redeemer predicate - the CU-164 redeemer gap); datum relocation (the
+   PAS-21(3) default) is not taken - a certifying validator consumes no
+   datum, the surface's datum binding is a spending-context notion, and
+   a caller-supplied record buys no enforceable check over the
+   caller-supplied redeemer integer it replaces; no expiration literal
+   is invented (A7/PAS-21(3)). Nor is a uniform placeholder time guard
+   rendered: without certificate observability it would also gate the
+   source's accept-outright registration class (:66), changing the
+   policy - the recorded-not-rendered reasoning of this unit's adabasic
+   sibling. For the record, the source's own time-fence helper is the
+   strict StartsAfter family (PAS-16): its finite arms are closed
+   t -> t > expiration and open t -> t >= expiration (Certifying.hs:38,
+   twin :44), i.e. the effective lower bound strictly above the
+   threshold under this surface's open-bound normalization; its -inf
+   arm already fails (:39); its +inf arm passes vacuously (:40) where
+   the surface guard rejects non-finite bounds - a recorded fail-closed
+   subclass on the degenerate empty-interval arm. No redeemer enum is
+   declared: the source dispatches no redeemer constructor (the
+   redeemer is a bare integer, :85), so PAS-18 raises no wire position
+   to protect. The artifact is datum-blind: the source consumes the
+   context only through scriptInfo and txInfo (:86-89) and reads no
+   spend datum. pcheck, the pasConstr decomposition, phoistAcyclic and
+   punsafeCoerce are host machinery, not policy (A7).
+
+   Posture (PAS-19): fail-closed, rung (b), on the W5 governance
+   convention (the CU-143 sibling, applied by the same-repo CU-162).
+   Bare accept is barred: a fail-open certifying artifact would admit
+   pre-sunset deregistrations and re-delegations away from abstain -
+   to an arbitrary DRep or no-confidence (classes 2/3, twin :63-66) -
+   authorizing unverified on-chain governance state transitions the
+   source rejects, and would accept the unlisted certificate classes
+   and non-certifying contexts the source fails (:77, :90). No leg is
+   spellable, so the single accepting path fails closed on the
+   PAS-21(3)/CU-144 instantiation placeholder: signatory below is a
+   56-zero placeholder, not a value taken from the source (the source
+   fixes no key hash), and no real key satisfies its signature - every
+   transaction rejects.
+
+   Net acceptance relation against the source: strictly stronger - the
+   artifact rejects every transaction and accepts nothing the source
+   accepts (a disclosed liveness loss: the source's accepting legs -
+   class-0 registrations, deregistrations entirely after the sunset,
+   and abstain delegations - are all rejected; the unit's adabasic
+   sibling states the same empty-acceptance relation).
+
+   unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
+   corpus-row: CC-0166
+   source-repo: seungheonoh/plinth-plutarch-comparison
+   source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+   source-path: src/Certifying/Contracts/Certifying.hs
+   source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
+   license: BSD-3-Clause (per the 2026-09-23 user license promotion recorded in the CC-0166 row; the pinned snapshot carries no license text - the cabal declares BSD-3-Clause)
+   purpose: certifying (the source matches PCertifyingScript and perrors on every other ScriptInfo, Certifying.hs:88-90; this surface has no certifying purpose clause - gap 13 - so the clauseless shell carries the purpose in this header only, never swapped to spending)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-0166-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2d.json CU-166-plinth-plutarch-comparison-certifying-vo
+    (pinned pluc, default and -O1).
+*)
+program PlinthPlutarchComparisonCertifyingVo;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  signatory: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, signatory));
+  accept
+end.

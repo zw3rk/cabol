@@ -1,0 +1,16 @@
+{
+ "unit": "CU-143-plutus-apps-use-case-governance",
+ "corpus_row": "CC-143",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs",
+  "note": "transition arms MintTokens/ProposeChange/AddVote/FinishVoting/Check catch-all (Governance.hs:184-208); machine rejects unlisted inputs S6; verified at pinned commit this session"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintTokensMintVotingTokensToHolders'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (corpus form rejects every source-accepted transition); transition legs inexpressible; located refusal, no artifact ships"
+}

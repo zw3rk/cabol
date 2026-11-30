@@ -27,13 +27,40 @@ Lane uncertainties for the reviewer: Route conformance NOT verified: the ask for
 
 
 ## pascard
+- Lane l88 r27 CORRECTION (overturns the C4 partial above, verified centrally): the C4 battery used the unit's remapped datum, not source-shaped data. B4's source-shaped battery proves both mandatory gap clauses at default and -O1: fail-open on the remapped ABI (Locked-reading rows) and fail-closed on true source wire data (source-accepted PKH-Unlocking rejected via datum cast).
+- Lane l88 r27 (batch B4, verified centrally):
+- RECORDED GAP (lane 88 r27, B4): the unit ships no artifact. The r2
+  form kept only the Unlocking+PKH conjuncts (owner signature plus claim
+  fence) with the status discrimination dropped, which is fail-OPEN on
+  the Locked reading: a Locked-state spend with a signature and a
+  satisfied fence but no Unlocking outputs, no conservation evidence and
+  no finite-upper expectation is accepted by the artifact and rejected by
+  the source (value-proven on source-shaped data at default and -O1, r27
+  battery CU-050.prefail.json rows reject-locked-noshapes and
+  reject-locked-openupper). The Unlocking+PKH conjuncts match the source
+  (prefail rows accept-unlocking-pkh / reject-early / reject-nosig); the
+  NFT/Receipt owner modes are unrepresentable and their evidence is
+  neither demanded nor replaced.
+- Honest guard: require(LockedOutputsValid(ctx.TxInfo, D.for_how_long,
+  ctx.Redeemer)) after the datum cast spells the source Locked
+  output-shape and conservation check (find_outputs_offset plus
+  check_partial/full_withdraw_outputs, hololocker.ak:163-187,252-358).
+  LockedOutputsValid has no surface predicate, so check/compile refuse
+  located [PASC-EP-E008] naming it (line 152 col 11; the output operands
+  are unwritable — no output scan exists — so the datum fence value and
+  the redeemer stand in as shape placeholders; the refusal is the unknown
+  predicate itself, independent of the operands).
+- All other dropped legs stay dropped as recorded (Owner NFT/Receipt
+  arms, mint validator, minimum_lock_time and ada constants —
+  PAS-15(3)/(5)/(6)/(7)/(8)/(10)/(12), PAS-11, PAS-13); no key or quantity
+  literal is fabricated (PAS-21(3)).
 
-- Mint validator (hololocker.ak:203-247) unmapped: a minting purpose would be a second program, which no fixture allows (CU-016 precedent); artifact keeps purpose spending.
-- Owner NFT arm dropped (:119-132): redeemer-indexed input scan plus quantity_of == 1 has no input/value access (PAS-15(6)/(8)/(12)).
-- Owner Receipt arm dropped (:134-157): own payment-credential inspection and mint burn(-1)/mint(+1) reads have no credential/mint/value access (PAS-15(6)/(12), PAS-11).
-- Locked arm dropped entirely (:163-187): finite-upper-bound expectation (no upper-bound Validity predicate evidenced on this surface), Unlocking-datum construction `upper + minimum_lock_time` (arithmetic, PAS-15(11)), find_outputs_offset recursion (PAS-15(6)/(7)), partial/full-withdraw output-shape/ADA-conservation/address checks (:252-358, PAS-15(12)).
-- Datum State{owner,status} flattened to State{owner,for_how_long}: Status variants and out_ref unrepresentable (PAS-15(3)/(8)/(10)); no byte-exact source datum decodes; acceptance relation stated on the artifact's re-spelled ABI.
-- owner field spelled PaymentKeyHash (source PKH(ByteArray)); no ByteArray field type (PAS-15(10)) - nominal coarsening per CU-041/CU-048.
+- Mint validator (hololocker.ak:203-247) unmapped: a minting purpose is a second program, which no fixture allows (CU-016 precedent); artifact keeps purpose spending. [CAP:MINT]
+- Owner NFT arm dropped (:119-132): redeemer-indexed input scan plus quantity_of == 1 has no input/value access (PAS-15(6)/(8)/(12)). [CAP:INPUT-ENUM] [CAP:VALUE-SUM]
+- Owner Receipt arm dropped (:134-157): own payment-credential inspection and mint burn(-1)/mint(+1) reads have no credential/mint/value access (PAS-15(6)/(12), PAS-11). [CAP:MINT] [CAP:VALUE-SUM]
+- Locked arm dropped entirely (:163-187): finite-upper-bound expectation (EndsBefore upper-bound view ships per CU-136 precedent; uninstantiated on this dropped arm); Unlocking-datum construction `upper + minimum_lock_time` (arithmetic, PAS-15(11)), find_outputs_offset recursion (PAS-15(6)/(7)), partial/full-withdraw output-shape/ADA-conservation/address checks (:252-358, PAS-15(12)) [CAP:ARITH] [CAP:LOOPS] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM]
+- Datum State{owner,status} flattened to State{owner,for_how_long}: Status variants and out_ref unrepresentable (PAS-15(3)/(8)/(10)); no byte-exact source datum decodes; acceptance relation stated on the artifact's re-spelled ABI. [CAP:DATUM-NESTED]
+- owner field spelled PaymentKeyHash (source PKH(ByteArray)); ByteArray stays outside the evidenced field-type register (PAS-15(10)) - nominal coarsening per CU-041/CU-048.
 - Redeem record redeemer (:59-64) has no enum form on this surface; its only policy use (partial/full withdraw selection) sits inside the dropped Locked arm, so the redeemer is unconstrained with no case dispatch (CU-041 precedent); PAS-18 constructor-order preservation does not apply (record, not enum).
 - minimum_lock_time=300000 and empty ada_policy/ada_token_name consts (:75-79) recorded in the header, not instantiated (their only uses are dropped legs; CU-048 precedent).
 - Net acceptance relation vs source (on the re-spelled ABI): matches the source's Unlocking+PKH arm; on the Locked reading neither weaker nor stronger (strictly stronger on time, strictly weaker on every dropped output-shape/conservation conjunct); NFT/Receipt owner evidence neither demanded nor replaced; mint leg unmapped entirely.
@@ -43,7 +70,6 @@ Lane uncertainties for the reviewer: Route conformance NOT verified: the ask for
 Lane uncertainties for the reviewer: 1) Receipt-arm `policy` is pattern-bound in the arm itself - `expect ScriptCredential(policy) = payc` (hololocker.ak:137), the same expect-binding mechanism as :88 `Spend(own_out_ref)`, :121 `Some(nft_input_owner)`, :166 `Finite(upper)`, :193 `Finite(lower)` - so its uses at :142/:150 are in scope and the pinned source has no unbound-`policy` defect (W3 r1 correction: an earlier revision of this record wrongly claimed the pinned source does not compile as-is). The W3 row flags the repo Historical/superseded (model reference); the arm is a dropped leg, so this has no bearing on the expressed subset. 2) Surface semantics of StartsAtOrAfter on a non-finite lower bound are not spelled in the style guide; the source separately expects Finite(lower) (:193) - folded into the predicate reading, disclosed in the header. The source compares against the raw `lower` bound value (hololocker.ak:191-195, `is_inclusive` unread); under the effective-bound reading of `StartsAtOrAfter` (open b -> b+1, PAS-16 convention) the artifact's fence is one tick weaker on open lower bounds and exact on closed bounds - aligning with this unit's cabol (LIMITATIONS.md:19) and cardalog (LIMITATIONS.md:84) records. 3) Parse gate NOT run: the ask forbids running parsers/compilers (controller verifies); the shell-2 record + unconstrained-redeemer shape follows the accepted CU-041/CU-048 artifact pattern exactly. 4) The flat ABI cannot encode Locked vs Unlocking, so the time fence over-requires the Locked reading - inherent to flattening, disclosed in the header.
 
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.owner) + StartsAtOrAfter(datum.for_how_long). Verdict battery pairs-2.json CU-050-projected-nft-whirlpool agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
-
 ## adabasic
 
 - Minting endpoint mint (hololocker.ak:203-247, MintRedeemer :66-69, blake2b_256 token-name derivation :420-435, mint-to-output-datum checks :364-416) not rendered — MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm; recorded capability gap.

@@ -24,16 +24,22 @@ Lane uncertainties for the reviewer: Parser not run (lane-forbidden): locked for
 
 
 ## pascard
+- Lane l88 r27 (batch B2, verified centrally):
+- RECORDED GAP: Fail-open (owner-signed drains/duplicate-delegates accepted); located refusal, no artifact ships
+- Transfer arm keeps owner-sig and adds TransferRotatesOwnerInSingleContinuingOutput: exactly-one continuing UTxO, owner rotated, delegates+value unchanged (identity.ak:62-81).
+- Add arm adds AddAppendsDelegateWithExpiryInSingleContinuingOutput: duplicates, self-delegation, and valid_before anchoring (identity.ak:86-96) stay unenforced on the kept arm [CAP:OUTPUT-SCAN] [CAP:LOOPS].
+- Remove arm adds RemoveDropsDelegateInSingleContinuingOutput: length-delta -1 (identity.ak:100-108).
+- Battery refs: CU-013.prefail.json (fail-open/vacuous proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-013.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
 
-- delegates: List<Delegate> of {key, expires} pairs (identity.ak:20-28) has no surface carrier (no list-of-T, PAS-15(9); no nested records) — datum record keeps owner only, so this artifact's datum ABI is one field vs the source's two
-- Exactly-one-continuing-output check (identity.ak:57-63) dropped: no output scan or own-address accessor (PAS-12, PAS-15(6)) — the state cell can be consumed without re-creation
+- delegates: List<Delegate> of {key, expires} pairs (identity.ak:20-28) has no surface carrier (no list-of-T, PAS-15(9); no nested records) — datum record keeps owner only, so this artifact's datum ABI is one field vs the source's two [CAP:DATUM-LIST] [CAP:DATUM-NESTED]
+- Exactly-one-continuing-output check (identity.ak:57-63) dropped: no output scan or own-address accessor (PAS-12, PAS-15(6)) — the state cell can be consumed without re-creation [CAP:OUTPUT-SCAN]
 - Continuing-output inline-datum decode into new_state (identity.ak:64-68) dropped (same scan gap, PAS-15(8)): all output-state legs are unverifiable
-- Value conservation input_value == output_value on all three arms (identity.ak:80,95,107) dropped: no value equality (PAS-15(12)) — the cell's value can move
-- TransferOwner legs new_state.owner == new_owner and delegates-unchanged (identity.ak:78-79) dropped: no output-datum read, no list equality, no redeemer payload binding (PAS-13) — owner can rotate to any key
-- AddDelegate legs owner-unchanged / no-duplicate / present-in-new / length+1 / delegate != owner (identity.ak:89-93) dropped: iteration (PAS-15(6)) and length arithmetic (PAS-15(11)) unexpressible, redeemer payload unbindable (PAS-13)
-- AddDelegate valid_before(validity_range, expires) fence (identity.ak:94) dropped: no Ends* predicate is evidenced in any fixture/example (grep-verified; CU-022 precedent) and expires is a redeemer payload (PAS-13) — delegates can be anchored at any time
-- RemoveDelegate membership / length-1 legs (identity.ak:104-106) dropped (same list gaps) — the unrepresented delegate set can be stripped arbitrarily
-- has_delegate helper using list.any (identity.ak:36-38) unmapped: no function declarations (PAS-15(7))
+- Value conservation input_value == output_value on all three arms (identity.ak:80,95,107) dropped: no value equality (PAS-15(12)) — the cell's value can move [CAP:VALUE-SUM]
+- TransferOwner legs new_state.owner == new_owner and delegates-unchanged (identity.ak:78-79) dropped: new_owner binds via constr (CU-022 precedent) and owner equality ships (=); output-datum read [CAP:OUTPUT-SCAN] and datum-list comparison [CAP:DATUM-LIST] carry neither leg — owner can rotate to any key.
+- AddDelegate legs owner-unchanged / no-duplicate / present-in-new / length+1 / delegate != owner (identity.ak:86-93) dropped: iteration [CAP:LOOPS] and length arithmetic [CAP:ARITH] are the missing legs; delegate/expiry payloads bind via constr (CU-022 precedent) with uses needing output-datum traversal [CAP:OUTPUT-SCAN] (PAS-13 noted for the payload ride).
+- AddDelegate valid_before(validity_range, expires) fence (identity.ak:94) dropped: the EndsBefore view ships over per-instance literals (CU-136 precedent); expires rides the redeemer payload, binding via constr, with the fence comparison needing an upper-bound endpoint read outside the evidenced forms — delegates can be anchored at any time.
+- RemoveDelegate membership / length-1 legs (identity.ak:100-106) dropped (same list gaps) — the unrepresented delegate set can be stripped arbitrarily
+- fn has_delegate(delegates, key) (identity.ak:36-38) is unmapped: no function declarations (PAS-15(7)). It uses list.any over delegates.
 - Two Aiken test blocks (identity.ak:116-202) out of scope: no test form on this surface
 - VerificationKeyHash coarsened to PaymentKeyHash — the surface's only key-hash type (CU-029/CU-022 precedent)
 - Source inline-datum requirement (expect InlineDatum, identity.ak:54) not distinguishable on this surface: the typed Datum binding carries whatever datum the route provides (inline or hash)
@@ -41,7 +47,6 @@ Lane uncertainties for the reviewer: Parser not run (lane-forbidden): locked for
 
 Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecentralize derives from the unit slug per PAS-14; the source validator is named identity, so a reviewer could prefer CardanoFoundationTemplateIdentity — controller reconciles cross-language naming. Lane id written verbatim as the ask pins (w3-cu-0013-pascard); PAS-21(2) spells wave-<unit-slug>-pascard — CU-039 had the same tension and followed its ask. Parse gate NOT run (ask/L-4 forbids parsers and builds): shell 2 is the accepted CU-029/CU-022 shape, expected to parse per the style-guide parse-gate note; the controller verifies. Posture is PAS-19(a) expressible-subset with net relation 'weaker'; whether the bare owner signature justifies rung (a) over (b) fail-closed is the senior reviewer's call (CU-039 precedent supports (a)). I rejected a 'set of PaymentKeyHash max N' delegates approximation: it fabricates a set ABI without expiries and invents a bound.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 3-arm constr dispatch. Verdict battery pairs-3.json CU-013 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
-
 ## adabasic
 
 - Continuing-output discovery (list.filter by address, list.length == 1, list.head; identity.ak:57-63) inexpressible — no transaction-output access on the locked surface (ABA-08); dropped, not approximated.

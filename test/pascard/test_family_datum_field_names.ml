@@ -46,36 +46,44 @@ let compile_ok label src =
             (List.map Cabol_backend.Diagnostic.to_string
                out.Cabol_backend.Compile.diagnostics))
 
-(* r10 item 4: [src] parses on no route, so the product route reports
-   the precise located diagnostic (code + line + col) — never retired. *)
-let assert_precise_refusal ~label ~code ~line ~col src =
+(* Lane 88 r22: [src] is not the locked surface, so the product route
+   retires it with the single located retirement diagnostic and no
+   artifact. *)
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let retire_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_product_retires ~label src =
   let out = Cabol_pascard.Pascard.compile_source src in
-  assert_equal ~msg:(label ^ ": no artifacts") None
+  assert_equal ~msg:(label ^ ": retired source produces no artifact") None
     out.Cabol_backend.Compile.artifacts;
-  let diags = out.Cabol_backend.Compile.diagnostics in
-  let matching =
+  let errors =
     List.filter
       (fun (d : Cabol_backend.Diagnostic.t) ->
-        String.equal d.Cabol_backend.Diagnostic.code code)
-      diags
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      out.Cabol_backend.Compile.diagnostics
   in
-  (match matching with
-  | [] ->
-      assert_failure
-        (label ^ ": missing " ^ code ^ " among "
-        ^ String.concat "; "
-            (List.map Cabol_backend.Diagnostic.to_string diags))
-  | _ -> ());
-  List.iter
-    (fun (d : Cabol_backend.Diagnostic.t) ->
-      match d.Cabol_backend.Diagnostic.primary with
-      | None -> assert_failure (label ^ ": diagnostic unlocated")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": line") line
-            loc.Cabol_backend.Diagnostic.line_start;
-          assert_equal ~msg:(label ^ ": column") col
-            loc.Cabol_backend.Diagnostic.col_start)
-    matching
+  assert_equal ~msg:(label ^ ": exactly one Error diagnostic")
+    ~printer:string_of_int 1 (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) retire_code
+    d.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": the retirement message")
+    ~printer:(fun s -> s) retire_message
+    d.Cabol_backend.Diagnostic.message;
+  match d.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retire diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": primary col start")
+        ~printer:string_of_int 1 loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": primary col end") ~printer:string_of_int
+        2 loc.Cabol_backend.Diagnostic.col_end
 
 module Pv3 = Cabol_common.Plutus_v3
 
@@ -150,9 +158,9 @@ let cancel ?(datum = vault_datum ()) outputs signers lower =
   vault_ctx ~redeemer:cancel_redeemer ~datum
     ~signatories:signers ~validity_lower:lower ~outputs
 
-(* Retirement disarmed (lane 88 r10): tests 0-1 feed the inline
-   older-route source, which admits and executes the frozen 0/1/2/3 ABI
-   (also pinned by the locked vault eval in test 2). *)
+(* Lane 88 r22: tests 0-1 feed the inline older-route source, which
+   retires at the product route (the frozen 0/1/2/3 ABI is pinned by the
+   locked vault eval in test 2). *)
 
 let accept artifact label data =
   match Eval.evaluate_validator_with_data artifact data with
@@ -195,29 +203,20 @@ end.
 |}
     claim_signer paid_beneficiary
 
-(* Retirement disarmed: the inline dispatch source admits and the
-   index-1 Claim-signer fix executes — Claim SignedBy(Datum.custodian)
-   reads index 1, not the beneficiary index 0. *)
-let test_claim_signed_by_custodian_reads_index_1 _ =
+(* Lane 88 r22: the inline older-route dispatch source is not the
+   locked surface, so the product route retires it with the single
+   retirement diagnostic and no artifact. The frozen 0/1/2/3 ABI itself
+   is pinned by the locked vault eval below. *)
+let test_inline_dispatch_retires_at_product_route _ =
   let src = fc05_dispatch ~claim_signer:"custodian" ~paid_beneficiary:"beneficiary" in
-  let compiled = compile_ok "inline custodian-claim dispatch" src in
-  assert_equal ~msg:"inline dispatch residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  accept compiled "older claim custodian signer (index 1)"
-    (claim [ (ben28, 40) ] [ cust28 ] 1000);
-  reject compiled "older claim beneficiary is not the Claim signer"
-    (claim [ (ben28, 40) ] [ ben28 ] 1000);
-  accept compiled "older cancel custodian signer"
-    (cancel [ (other28, 0) ] [ cust28 ] 0);
-  reject compiled "older cancel beneficiary is not the Cancel signer"
-    (cancel [ (other28, 0) ] [ ben28 ] 0)
+  assert_product_retires ~label:"inline custodian-claim dispatch retires" src
 
-let test_unknown_fc05_datum_field_located _ =
+let test_unknown_fc05_datum_field_retires _ =
   let src = fc05_dispatch ~claim_signer:"owner" ~paid_beneficiary:"beneficiary" in
-  (* r10 item 4: the undeclared [owner] field parses nowhere (E023 at
-     13:39) → precise at the product route, not retired. *)
-  assert_precise_refusal ~label:"unknown Datum.owner precise" ~code:"PASC-P5-E023"
-    ~line:13 ~col:39 src
+  (* Lane 88 r22: the undeclared [owner] field no longer reaches the
+     precise E023 refusal — every non-locked source retires up front
+     with the single retirement diagnostic. *)
+  assert_product_retires ~label:"unknown Datum.owner retires" src
 
 let test_vault_pascard_still_binds_frozen_abi _ =
   let src = read_file (Filename.concat fc05_cell "vault.pascard") in
@@ -242,10 +241,10 @@ let test_fc06_port_still_compiles _ =
 
 let suite =
   "family-datum-field-names" >:::
-  [ "claim SignedBy(Datum.custodian) inline source reads index 1"
-    >:: test_claim_signed_by_custodian_reads_index_1;
-    "unknown FC05 Datum field inline source stays precise"
-    >:: test_unknown_fc05_datum_field_located;
+  [ "inline older-route dispatch source retires at the product route"
+    >:: test_inline_dispatch_retires_at_product_route;
+    "unknown FC05 Datum field inline source retires at the product route"
+    >:: test_unknown_fc05_datum_field_retires;
     "vault.pascard still binds frozen 0/1/2/3 ABI"
     >:: test_vault_pascard_still_binds_frozen_abi;
     "FC06 port still compiles" >:: test_fc06_port_still_compiles ]

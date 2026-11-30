@@ -1,0 +1,160 @@
+(**
+   unit-id: CU-055-cardano-options
+   corpus-row: CC-0055
+   source-repo: fallen-icarus/cardano-options
+   source-commit: b69127fd6db0bc48d49aa1f7ab278fc4095b68a8
+   source-path: aiken/validators/cardano-options.ak
+   source-sha256: 0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab
+   license: Apache-2.0
+   purpose: spending/minting/staking
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0055-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Cardano Options (fallen-icarus) beacon-based options protocol, Aiken,
+   under the locked PasCard surface, spending purpose, shell 2 of
+   style-guide PAS-17 (params before purpose, no era clause; the
+   CU-048/CU-052 shape) with the FC05 case dispatch. The pinned file
+   defines FOUR validators: options_script (cardano-options.ak:33-226,
+   spending - the payment credential for all options addresses,
+   :27-29), address_observer_script (:238-293, staking Publish and
+   WithdrawFrom executions, :244, :277-280), active_beacon_script
+   (:316-521, minting, :481-484) and proposal_beacon_script (:541-654,
+   minting or staking, :608-612). Row subject: this single-artifact
+   lane (I-6 rules out the FC01/FC05 role-named sibling split, PAS-01)
+   renders options_script - the hub whose hash the other three
+   validators take as a hard-coded parameter (:238, :316, :541) and the
+   file's namesake primary validator; the beacon and observer
+   validators are the disclosed dropped subjects (the CU-051
+   dual-purpose wording): their substantive bodies delegate to helper
+   modules outside the pinned path (update.valid_address_update
+   :283-289, purchase_execute_or_close_expired.
+   valid_purchase_execute_or_close_expired :487-497,
+   propose.proposal_beacons_destination_check :615-622) and their
+   in-file legs are burn-only folds (:510-517, :635-642) and
+   register-only Publish checks (:241-247, :645-651) whose execution
+   purposes are unexercised on this surface (PAS-15(13)).
+
+   Source policy of the rendered subject, per redeemer (OptionsRedeemer,
+   redeemers.ak:4-20): CloseOrUpdateProposal (:36-81) demands the
+   writer's approval - the spent input's own staking credential must
+   approve, a key credential via extra_signatories membership or a
+   script credential via a withdrawals-dict entry
+   (utils.staking_credential_approves, utils.ak:60-77), read back from
+   the spent input's address (:46-52) - and, only when the input value
+   carries proposal-beacon tokens (:69-79), that the proposal beacon
+   script ran with CreateCloseOrUpdateProposals
+   (utils.script_executed_with_redeemer, utils.ak:126-141).
+   PurchaseContract (:83-109) and ExecuteContract (:111-144) demand the
+   active beacon script's mint-execution redeemer equal
+   PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id) with the
+   policy id read from the datum (:93-99, :129-135) - a dict.get over
+   the transaction redeemer map keyed by Mint(active_beacon_policy_id)
+   (:107, :142). CloseExpiredContract (:146-186) repeats the writer
+   approval (:171-175) and the active-beacon redeemer demand behind a
+   tokens-present guard (:177-184). UpdatePaymentAddress (:188-223)
+   repeats the writer approval (:209-213) and demands the address-update
+   observer script ran as a staking execution
+   (utils.observer_script_executed, utils.ak:145-150), its hash read
+   from the Active datum (:204-207). Every leg first re-derives the
+   datum variant from the spent output - ProposalDatum or ActiveDatum or
+   error (:56-59, :93-97, :129-133, :163-167, :204-207; the two-variant
+   OptionsDatum, datums.ak:12-76).
+
+   Expressed subset: the redeemer ABI only. All five branches carry no
+   policy - every conjunct of every leg sits below the surface - so each
+   branch is a recorded fail-open accept (the CU-005 dead-branch
+   pattern, per CU-052). Dropped legs, each below the surface: the
+   spent-input address/staking-credential read (no input scan or
+   lookup, PAS-15(6)/(8); no Address/StakeCredential form, PAS-15(10));
+   the staking_credential_approves disjunction itself -
+   extra_signatories list membership on a runtime-read credential vs a
+   withdrawals-dict probe (no withdrawal vocabulary, PAS-15(6)/(7);
+   SignedBy binds datum fields or consts only, PAS-08; the
+   None->True arm has no Option form, PAS-15(8)); the redeemer-map
+   lookups for OTHER scripts' executions (PAS-11 forbids invented
+   mint/withdrawal accessors and OwnPolicyId; PAS-13 bounds redeemer
+   predicates to this validator's own redeemer); the tokens-present
+   guards (value-membership scans, PAS-15(12), PAS-11); and the
+   datum-variant re-derivation (data variants with payloads are
+   PAS-15(3)).
+
+   Datum ABI: no datum record is declared. OptionsDatum is a two-variant
+   type - ProposalDatum (datums.ak:14-41) and ActiveDatum
+   (datums.ak:45-75) - whose only shared fields (0:
+   proposal_beacon_policy_id, 1: active_beacon_policy_id) are
+   PolicyId-typed, a field type with no surface form (PAS-15(10)), so a
+   CU-048-style flattening would fabricate a record shape neither
+   source variant has; the spending validator's own legs consume no
+   datum field beyond the variant test and the policy-id/
+   observer-hash reads, and the Int fields (offer_quantity,
+   contract_deposit, the desired_terms_index and deposit_increase
+   redeemer payloads, expiration as PosixTime coarsening to Integer)
+   are recorded here, not declared - no expressible leg reads them.
+
+   Redeemer ABI preserved in source declaration order (PAS-18,
+   redeemers.ak:4-20): CloseOrUpdateProposal = Constr 0, PurchaseContract
+   = Constr 1, ExecuteContract = Constr 2, CloseExpiredContract = Constr
+   3, UpdatePaymentAddress = Constr 4; the payloads (desired_terms_index:
+   Int; new_address: Address + deposit_increase: Int) have no payload
+   form (PAS-15(3)) and the constructors stay bare (the CU-047
+   wording).
+
+   Parameters: options_script itself takes none beyond the
+   datum/redeemer/ctx trio (cardano-options.ak:33). The sibling
+   validators' parameters - proxy_hash, options_script_hash,
+   address_observer_script_hash, active_beacon_id (:238, :316, :541) -
+   belong to the dropped subjects; recorded, not relocated or
+   instantiated - no script-hash or policy-id literal is fabricated
+   (the CU-048 precedent).
+
+   Net acceptance relation vs the source options_script, on the
+   artifact's re-spelled redeemer ABI: strictly weaker on every path -
+   all five branches accept unconditionally, so each source reject (an
+   unapproved writer, a missing or mis-redeemed beacon execution, an
+   absent observer withdrawal, a non-Proposal/non-Active datum) becomes
+   an accept here, and no compensating strengthening exists on this
+   surface. The trace/error strings ("Writer did not approve", "UTxO is
+   not a Proposal UTxO", "UTxO is not an Active UTxO", ...) are dropped:
+   a failed require aborts silently and no reject channel exists
+   (PAS-07). The source states no validity-interval constraint in this
+   validator and none is added; the protocol's expiration, premium,
+   strike-price and deposit policy lives in the out-of-scope helper
+   modules and the dropped mint subject, not in any leg rendered here.
+   Modules the pinned file imports that this unit's pinned source-path
+   does not pin (proposal_validation, purchase_execute_or_close_expired
+   _validation, address_update_validation, utils, data/core, data/
+   datums, data/redeemers) are off-surface; sibling files of the pinned
+   snapshot are cited for ABI facts only (redeemers.ak:4-48,
+   datums.ak:12-76, utils.ak:60-77,126-150).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoOptions;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
+    constr 3:
+      accept;
+    constr 4:
+      accept;
+  end;
+end.

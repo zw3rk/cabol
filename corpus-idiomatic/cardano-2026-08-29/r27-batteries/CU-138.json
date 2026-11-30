@@ -1,0 +1,16 @@
+{
+ "unit": "CU-138-plutus-apps-use-case-escrow",
+ "corpus_row": "CC-138",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs",
+  "note": "Redeem deadline-after + meetsTarget (Escrow.hs:211-212); Refund (deadline-1)-before + txSignedBy (Escrow.hs:214-215); verified at pinned commit this session"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'RedeemMeetsAllTargetsBeforeDeadline'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (late redeem accepts on payment alone); deadline/target legs inexpressible; located refusal, no artifact ships"
+}

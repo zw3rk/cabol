@@ -60,7 +60,7 @@
    as necessary conditions. The datum record
    preserves the source field names and Constr order [beneficiary,
    startTimestamp, duration, amount]; timestamps stay POSIX Integer
-   fields (no PosixTime on this surface). The PDJust datum envelope
+   fields (the surface PosixTime spelling, PAS-15(10)). The PDJust datum envelope
    and the PSpendingScript narrowing become, on this surface, the
    Datum binding and the purpose spending clause; the PDNothing and
    non-Spending legs fail at that binding. The punsafeCoerce data
@@ -89,6 +89,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed nobody-signer posture rejects every transaction, including every source-accepted vested release. The guard cannot be
+    restored on the locked surface (no own-input lookup or value scans (gaps 6/12), no release-equality form (gap 11)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (declared == linear-vested releaseAmount + beneficiary balance equation, Vesting.hs:205-243), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-164.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-164.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program PlinthPlutarchComparisonVestingSpend;
 uses PlutusV3;
@@ -116,6 +125,7 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   D :=
     Spend.Datum as VestingDatum;
+  require(ReleasedAmountEqualsVestingSchedule(ctx.TxInfo));
   require(SignedBy(ctx.TxInfo, D.beneficiary));
   require(StartsAfter(ctx.TxInfo.Validity, D.startTimestamp));
   require(SignedBy(ctx.TxInfo, nobody));

@@ -43,6 +43,9 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-031: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-031.prefail value-proves the r22 fail-open (1 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (68:44), no artifact. R27 battery CU-031.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): the owner spelled `owner: PaymentKeyHash` compiles; `pascard parse` and `pascard check` exit 0 (params [ctx, owner]). R32 battery r32-batteries/CU-031.json verifies 7/7 Withdraw-shaped rows (acc-withdraw-owner-signed-nodatum, acc-withdraw-owner-signed-anydatum, rej-withdraw-unsigned, rej-withdraw-wrong-signer, rej-executetx-no-intent, rej-redeemer-tag2, rej-mint-purpose-twin) plus the FAILCLOSED (FAILCLOSED-executetx-source-accept) source-accept ExecuteTx row at default and -O1 with the pinned pluc (Withdraw exact on owner-signed/nodatum/anydatum shapes; unsigned, wrong-signer, tag-2-redeemer, and mint-purpose twins reject; the source-accepted full-valid ExecuteTx claim rejects fail-closed). The r27 refusal and fail-open history stay recorded above (superseded).
+
 ## R4-P2 CU-031-cardano-foundation-template-simple-walle provenance (lane R4P2L, 2026-10-13)
 
 - LIMITATIONS.md cardalog section only: the funds_owner/1 bullet sharpened to name the landed

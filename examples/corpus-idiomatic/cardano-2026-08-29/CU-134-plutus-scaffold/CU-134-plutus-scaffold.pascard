@@ -76,6 +76,15 @@ Family CU-134 plutus scaffold: mlabs-haskell/the-plutus-scaffold's
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-134.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-134.prefail (gap proof vs the current compiling form) and
+    CU-134.json (refusal, CLAIM-VERIFIED).
 *)
 program PlutusScaffold;
 uses PlutusV3;
@@ -88,6 +97,7 @@ var
 begin
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintConsumesAnchorUtxo(ctx.TxInfo));
   require(MintsExactlyOne(ctx.TxInfo));
   accept;
 end.

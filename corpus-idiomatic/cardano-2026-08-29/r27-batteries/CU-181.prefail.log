@@ -1,0 +1,37 @@
+battery: /tmp/CU-181.prefail.json
+unit: CU-181-marlowe-example  corpus-row: CC-0181
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs", "note": "sha256 verified 3b510887 vs SOURCE.md; reverseConvertible = zcb both short put (:94-117), grounded via ZeroCouponBond.hs:60-68 and Options.hs:88-155"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleReverseConvertible
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-181.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x84 (post-opt x45, pre-opt x39); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 18 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-issue-deposit-valid                 expect=accept default=accept o1=accept OK
+  why: source accepts: investor issue application with onward payout within fixing fence (ZeroCouponBond.hs:60-68; Options.hs:148-155 depositAndPay); artifact arm0 accepts (investor sig + >= issuePrice to bondProvider)
+row reject-face-deposit-no-amount              expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects face application with no EQUAL strike deposit into investor account (ZeroCouponBond.hs:62-68; Semantics.hs:684-694); artifact arm1 (bondProvider sig only) accepts
+  default exit=0 tail: ({cpu: 8203623 | mem: 39464})
+  o1 exit=0 tail: ({cpu: 42437417 | mem: 169241})
+row reject-exercise-past-settlement            expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects exercise past the settlement fence (upper-bound fences dropped, header gap 1); artifact arm2 (optionCounterparty sig + StartsAtOrAfter(maturity)) accepts
+  default exit=0 tail: ({cpu: 10629554 | mem: 50459})
+  o1 exit=0 tail: ({cpu: 57938035 | mem: 231456})
+row reject-issue-arm-wrongparty                expect=reject default=reject o1=reject OK
+  why: source rejects: investor-owned issue leg authorized by bondProvider (Options.hs:148-155); artifact rejects: SignedBy(investor) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-face-deposit-no-amount mismatch (default=accept o1=accept)
+  - row reject-exercise-past-settlement mismatch (default=accept o1=accept)

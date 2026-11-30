@@ -59,7 +59,7 @@ class CensusTests(unittest.TestCase):
     def test_audit(self):
         result = self.run_cli("--audit")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("inventory=159", result.stdout)
+        self.assertIn("inventory=165", result.stdout)
 
     def test_source_ids_are_stable(self):
         # B1 (lane-99 r33): census source ids are assigned once and never
@@ -438,22 +438,22 @@ class CensusTests(unittest.TestCase):
         self.assertNotIn("vector_rows", manifest)
         self.assertLess(len(law.MANIFEST.read_bytes()), 180000)
         # The census grows by about 16 lines for each source row in this
-        # one-value-per-line layout. It currently owns 159 source rows. The guard is
+        # one-value-per-line layout. It currently owns 165 source rows. The guard is
         # here to stop the census bloating, not to freeze legitimate corpus
         # growth, so it tracks the corpus with margin rather than being removed.
-        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3800)
+        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3900)
 
     def test_inventory_attacks(self):
         manifest = law.load_manifest()
         tracked = law.tracked_files()
         src = law.source_rows(manifest, tracked)
         live = law.live_inventory_counts(manifest, src)
-        self.assertEqual(live["source_total"], 159)
+        self.assertEqual(live["source_total"], 165)
         self.assertEqual(live["implementation_total"], 40)
         self.assertEqual(live["frontend_by_language"], {
-            "PasCard": 15, "AdaBasic": 20, "Karda": 15, "CardaLog": 15,
+            "PasCard": 21, "AdaBasic": 20, "Karda": 15, "CardaLog": 15,
         })
-        self.assertEqual(live["frontend_total"], 65)
+        self.assertEqual(live["frontend_total"], 71)
         self.assertEqual(live["showcase_by_language"], {
             "PasCard": 45, "AdaBasic": 17, "Karda": 7, "CardaLog": 17,
         })
@@ -461,7 +461,7 @@ class CensusTests(unittest.TestCase):
         stale_cache["inventory_assertion"]["source_total"] = 999
         with self.assertRaisesRegex(ValueError, "INVENTORY-ASSERTION"):
             law.check_inventory_assertion(stale_cache, src)
-        self.assertIn("total source rows: 159", law.report_text(stale_cache))
+        self.assertIn("total source rows: 165", law.report_text(stale_cache))
         self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"

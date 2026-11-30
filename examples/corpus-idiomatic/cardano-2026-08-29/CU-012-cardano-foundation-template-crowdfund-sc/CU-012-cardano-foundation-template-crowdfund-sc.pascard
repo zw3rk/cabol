@@ -4,7 +4,7 @@
    source-repo: cardano-foundation/cardano-templates
    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
    source-path: crowdfund/fullstack/scalus/Crowdfunding.scala
-   source-sha256: b5e1b0d12b8be1038a7445418383b46651c89c9d18d5155b1
+   source-sha256: b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
@@ -32,7 +32,8 @@
    locked PasCard surface, spending purpose, shell 2 of style-guide
    PAS-17 (CU-011 sibling shape; CU-008 Scalus shape). The source is
    multi-script: one validator compiling a spend entry (the
-   Donate/Withdraw/Reclaim campaign state machine) together with a
+   Donate/Withdraw/Reclaim campaign state machine,
+   Crowdfunding.scala:90-124) together with a
    campaign-NFT mint entry (Crowdfunding.scala:674), plus a separate
    campaign-id-parameterized donation-token minting policy
    (Crowdfunding.scala:153); this single-file artifact keeps the spend
@@ -72,11 +73,14 @@
    list ordering/distinctness (PAS-15(6)/(7)/(11)) - none expressible;
    the mint-quantity legs are not approximated with MintsExactlyOne(),
    which would forbid source-legal co-minting under other policies
-   (silent tightening). The Donate before-deadline fence is the
-   upper-bound mirror isEntirelyBefore (:377) - no upper-bound helper
-   is evidenced (PAS-10) - and Reclaim's goal-not-reached gate needs <
-   (:524), for which only >= is evidenced (PAS-15(11)); both are
-   recorded capability gaps. Net acceptance relation against the
+   (silent tightening). The Donate before-deadline fence
+   isEntirelyBefore (:377) has an upper-bound spelling on this surface
+   (EndsBefore, CU-136); the Donate branch stays a bare accept on its
+   other dropped legs (redeemer amount, output-index datum equality,
+   lovelace, mint quantity), so the fence is not instantiated.
+   Reclaim's goal-not-reached gate needs strict totalSum < goal (:524)
+   while the surface comparison covers >= and = (CU-022/CU-058), so the
+   strict-less leg is dropped; both are recorded capability gaps. Net acceptance relation against the
    source: weaker on every campaign-UTxO branch (Create, Donate,
    Withdraw, Reclaim - fail-open on the dropped legs; each kept
    require is a conjunct of the source's own branch condition),
@@ -112,8 +116,9 @@
    host-language code, A7). One program per file (PAS-01) and one
    artifact per lane; a minting-purpose rendering cannot share this
    file.
-*)
 
+    RECORDED GAP (lane 88 r27 batch B2): the Create arm accepts though the source fails Create on spend, the Donate arm is guard-free, and Withdraw/Reclaim drop the recipient-payment, donation-index, and NFT checks; value-proven fail-open at default and -O1 (r27 battery CU-012.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-012.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-012.json (refusal, CLAIM-VERIFIED).
+*)
 program CardanoFoundationTemplateCrowdfundScal;
 uses PlutusV3;
 plutus v3;
@@ -137,16 +142,20 @@ begin
     Spend.Datum as CampaignDatum;
   case ctx.Redeemer of
     constr 0:
+      require(CreateSpendHasNoAcceptingPath(ctx.TxInfo));
       accept;
     constr 1:
+      require(DonateUpdatesCampaignDatumBeforeDeadline(ctx.TxInfo, R.deadline));
       accept;
     constr 2:
       require(StartsAfter(ctx.TxInfo.Validity, R.deadline));
       require(R.totalSum >= R.goal);
       require(SignedBy(ctx.TxInfo, R.recipient));
+      require(WithdrawPaysRecipientAndConsumesDonations(ctx.TxInfo, R.recipient));
       accept;
     constr 3:
       require(StartsAfter(ctx.TxInfo.Validity, R.deadline));
+      require(ReclaimReturnsDonationsAfterFailedGoal(ctx.TxInfo, R.deadline));
       accept;
   end;
 end.

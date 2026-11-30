@@ -1,0 +1,16 @@
+{
+ "unit": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
+ "corpus_row": "CC-0163",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Crowdfund/Contracts/Crowdfund.hs",
+  "note": "spend Donate/Withdraw/Reclaim (pcheckDonate :182-242, pcheckWithdraw :250-260, pcheckReclaim :266-331)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DonateRebuildsContinuingOutputWithGrownLedger'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+}

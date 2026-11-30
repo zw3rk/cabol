@@ -1,0 +1,138 @@
+{
+ "unit": "CU-022-cardano-foundation-template-htlc-scalus",
+ "corpus_row": "CC-0022",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "htlc/fullstack/scalus/HtlcValidator.scala",
+  "note": "r31 rebuild in the ORIGINAL wire shape: datum Config = Constr 0 [committer, receiver, image, timeout] (HtlcValidator.scala:33-36 at the pinned commit), redeemer Timeout = Constr 0 [] / Reveal = Constr 1 [preimage]; base 9 rows carried from the r27 battery (original-shaped); 6 strict-shape rows from the review code-read probes (cu022_shape.tsv: FromDataMacros.scala at scalus v0.18.2, lines cited per row) \u2014 source-accept/artifact-reject rows stated as such (review r30 B3b); oracle blob equals SOURCE.md (checker-enforced)",
+  "fetched_blob_sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-timeout-at-bound",
+   "expect": "accept",
+   "why": "source accepts: 1000<=from(1000), committer sig (HtlcValidator.scala:56-60)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #43434343434343434343434343434343434343434343434343434343], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "reject-timeout-early",
+   "expect": "reject",
+   "why": "source rejects: from(999)<1000 InvalidCommitterTimePoint",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #43434343434343434343434343434343434343434343434343434343], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-timeout-nosig",
+   "expect": "reject",
+   "why": "source rejects: UnsignedCommitterTransaction",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-reveal-late",
+   "expect": "reject",
+   "why": "source rejects: validTo(1001)>1000 InvalidReceiverTimePoint; unit EndsBefore rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1001], Constr 0 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #7365637265742d707265696d6167652d31], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-reveal-nosig",
+   "expect": "reject",
+   "why": "source rejects: UnsignedReceiverTransaction (fence ok)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #7365637265742d707265696d6167652d31], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-reveal-badhash",
+   "expect": "reject",
+   "why": "source rejects: InvalidReceiverPreimage; unit Sha256Of rejects (fence ok)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #77726f6e672d707265696d616765], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-reveal-unbounded",
+   "expect": "reject",
+   "why": "source rejects: finiteOrFail ValidRangeMustBeBound; unit infinite-upper fails closed",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #7365637265742d707265696d6167652d31], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-minting-purpose",
+   "expect": "reject",
+   "why": "source rejects: MustBeSpending; unit Spending cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #43434343434343434343434343434343434343434343434343434343], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-bad-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: Action decode fails on Constr 5; unit case matches no arm",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #43434343434343434343434343434343434343434343434343434343], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-datum-tag1-timeout",
+   "expect": "reject",
+   "why": "SOURCE ACCEPTS (FromDataMacros.scala:54-60 snd only, tag unread \u2014 review cu022_shape.tsv row datum-tag1-timeout: source accept, artifact reject); artifact rejects (exact-arity Constr-0 decode). Decided strict-shape boundary (review r30 B3b).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-datum-5field-timeout",
+   "expect": "reject",
+   "why": "SOURCE ACCEPTS (FromDataMacros.scala:91-100 head/tail per field, trailing unread \u2014 cu022_shape.tsv datum-5field-timeout); artifact rejects. Decided strict-shape boundary.",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000, I 0]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-redeemer-timeout-payload",
+   "expect": "reject",
+   "why": "SOURCE ACCEPTS Timeout caseFields isEmpty (FromDataMacros.scala:166-171) \u2014 Timeout ignores args (cu022_shape.tsv redeemer-timeout-payload-I); artifact rejects (exact-arity case). Decided strict-shape boundary.",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 7], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-redeemer-reveal-extra",
+   "expect": "reject",
+   "why": "SOURCE ACCEPTS (FromDataMacros.scala:91-100 trailing unread and sha3_256(pre)==image, receiver signs, window inside timeout \u2014 cu022_shape.tsv redeemer-reveal-extra-sha3img); artifact rejects (exact-arity case; hash family also differs). Decided strict-shape boundary.",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #7365637265742d707265696d616765, I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-redeemer-reveal-nofield",
+   "expect": "reject",
+   "why": "source rejects: Reveal head of [] fails (cu022_shape.tsv redeemer-reveal-nofield); artifact rejects (arm needs the preimage field)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-redeemer-tag5",
+   "expect": "reject",
+   "why": "source rejects: Invalid tag (FromDataMacros.scala:191-192); artifact case has no arm 5",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "Stated subset: Timeout/Commit + Reveal/Claim legs exact vs source HtlcValidator.scala:56-66 on well-formed rows (Config Constr 0 4-field, Timeout Constr 0 [], Reveal Constr 1 [preimage]). DISCLOSED DIFFERENCES: sha3_256 vs Sha256 hash family; closed-upper-at-timeout one-tick stricter; open-lower one-tick looser (LD-A3); degenerate timeout<=0 corner; decided strict-shape boundary \u2014 the source's derived readers ignore the datum tag and trailing fields and Timeout ignores redeemer args, so tag-1/trailing-field datums, payload Timeouts and extra-field Reveals are accepted by the source and rejected here (rows reject-datum-tag1-timeout, reject-datum-5field-timeout, reject-redeemer-timeout-payload, reject-redeemer-reveal-extra). See unit header + LIMITATIONS.md pascard section (lane l88 r31).",
+ "reason": "commit/reveal legs exact on original-shaped rows; hash family, tick corners and strict-shape boundary disclosed"
+}

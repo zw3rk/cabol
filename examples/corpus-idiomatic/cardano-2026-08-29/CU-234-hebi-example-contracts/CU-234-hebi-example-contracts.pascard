@@ -47,8 +47,9 @@
    Recorded capability gap, not silenced: check_single_utxo_spent
    (marketplace.py:39-48, called at :61) demands exactly one spent
    input at the script's own address (count == 1, :48); this needs
-   input enumeration and counting plus own-input resolution
-   (resolve_spent_utxo, marketplace.py:59, defined hebi/prelude.py:60-62
+   input enumeration and counting plus own-input resolution.
+   resolve_spent_utxo tx_info inputs purpose own_utxo
+   (marketplace.py:59, defined hebi/prelude.py:60-62
    - needed only for that check), and no loops, collection iteration,
    or own-input predicate is evidenced (PAS-15(6)); the identical
    condition is recorded in CU-105 and CU-094. The source applies this
@@ -76,6 +77,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): both arms accept source-rejects - the exactly-one-own-address-input guard (marketplace.py:39-48) is dropped on Buy (constr 0) and Unlist (constr 1); value-proven fail-open at default and -O1 (r27 battery CU-234.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-234.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-234.json (refusal, CLAIM-VERIFIED).
+
 *)
 program HebiExampleContracts;
 uses PlutusV3;
@@ -101,9 +104,11 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(ValuePaidToAtLeast(ctx.TxInfo, D.vendor, D.price));
+      require(BuySpendsExactlyOneOwnInput(ctx.TxInfo));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.owner));
+      require(UnlistSpendsExactlyOneOwnInput(ctx.TxInfo));
       accept;
   end;
 end.

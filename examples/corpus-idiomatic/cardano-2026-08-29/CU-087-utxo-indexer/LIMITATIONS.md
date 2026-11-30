@@ -21,23 +21,50 @@ Lane uncertainties for the reviewer: Parse not run: the ask forbids parsers/buil
 
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends with
+  overspent index pairs and spends with a missing paired output, both rejected
+  by the fail arm (multi-utxo-indexer.ak:36, :39). The consumer is built on
+  one_to_one_no_redeemer — value-proven by r27 battery CU-087.prefail
+  (reject rows mismatch at -O1: retired form accepted, consumer rejects).
+- Every leg is inexpressible: the per-input walk with positional list.at [CAP:LOOPS] [CAP:INPUT-ENUM]
+  lookups has no loop or collection access (PAS-15(6),(8)); the
+  payment-credential/Script-hash equality reads address internals beyond
+  the evidenced comparison (= and >=, CU-022/CU-058, with the shipped
+  SpendingScript cast); ScriptPurpose inspection with
+  Spend filtering has no surface; index arithmetic and ==/&& chains sit
+  outside the operator surface (PAS-15(11)); the helpers' indices list,
+  script-hash parameters and callbacks have no declarable form (PAS-15(7),
+  PAS-04, PAS-15(9)).
+- Honest guard: require(IndexPairsOrdered(ctx.TxInfo, ctx.Redeemer))
+  spells the pairing discipline — indices strictly ascending against the
+  previously processed pair with matching credential and callback
+  (multi-utxo-indexer.ak:25-54; with-redeemer twin :68-132).
+  IndexPairsOrdered has no surface predicate, so check/compile refuse
+  located [PASC-EP-E008] naming it (the indices list and script hashes are
+  parameters, none fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer spending validator built on these helpers. The
+  recorded cost is the pairing check's liveness. Review sets the posture
+  (PAS-19).
 
 - No library/module form (PAS-15(1)): the two helper functions cannot ship as callables; rendered as one entry program, modular structure dropped.
-- No function declarations or higher-order values (PAS-15(7)): validation_logic and the spend_redeemer_coercer/stake_credential_extractor callbacks are undeclarable; their per-pair policy legs dropped.
-- No loops, collection iteration, or tx inputs/outputs/redeemers accessor (PAS-15(6)): the per-input walk and list.at positional lookups (source :26-53, :101-129) dropped.
-- No address/credential read or equality (only >= comparison evidenced, PAS-15(11)): payment_credential == Script(spending_script_hash) (:34) and stake-credential equality (:91, :115-116) dropped.
-- No ScriptPurpose inspection: the Spend(_)-only redeemer filter (:87) dropped.
+- No function declarations or higher-order values (PAS-15(7)): validation_logic and the spend_redeemer_coercer/stake_credential_extractor callbacks are undeclarable; their per-pair policy legs dropped. [CAP:LOOPS]
+- No loops, collection iteration, or tx inputs/outputs/redeemers accessor (PAS-15(6)): the per-input walk and list.at positional lookups (source :26-53, :101-129) dropped. [CAP:LOOPS] [CAP:INPUT-ENUM]
+- Address/credential reads stay outside the evidenced forms (comparison covers >= and =, CU-022/CU-058, with the shipped SpendingScript cast): payment_credential == Script(spending_script_hash) (:34) and stake-credential equality (:91, :115-116) read address internals beyond those forms, dropped.
+- ScriptPurpose inspection stays outside the surface: the Spend(_)-only redeemer filter (:87) dropped.
 - No Option/Some partial lookups (PAS-15(8)): expect Some(x) = list.at(i) (:39, :113-114) dropped.
-- No arithmetic/equality/boolean operator surface (PAS-15(11)): i+1, ==, && ascending-index discipline (:38, :112) dropped.
-- Generic Pairs<Int,Int> index-plan parameter and generic type parameter a undeclarable (PAS-15(9), PAS-04); source declares no datum/redeemer, so PAS-21(3) relocation has nothing to relocate.
-- Posture: bare accept fails OPEN where both helpers reject; net acceptance strictly weaker (strict superset) vs any consumer spending validator; no acceptance relation vs the module itself; review sets posture (PAS-19).
+- No arithmetic/equality/boolean operator surface (PAS-15(11)): i+1, ==, && ascending-index discipline (:38, :112) dropped. [CAP:ARITH]
+- Generic Pairs<Int,Int> index-plan parameter and generic type parameter a undeclarable (PAS-15(9), PAS-04); source declares no datum/redeemer, so PAS-21(3) relocation has nothing to relocate. [CAP:DATUM-ABSENT]
+- Posture of the retired form (retired form): bare accept failed OPEN where both helpers reject; net acceptance strictly weaker (strict superset) vs any consumer spending validator; no acceptance relation vs the module itself; review sets posture (PAS-19).
 - All five source abort messages dropped — no reject channel exists (PAS-15(4)).
 - Parse gate not run by this lane (forbidden); controller owns parse verification.
-- No semantic-equivalence claim made or testable; fidelity limited to purpose preservation and documented policy.
+- Fidelity for this unit is purpose preservation plus documented policy; semantic equivalence is out of scope for this record.
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids builds/parsers; the controller owns `dune exec pascard -- parse`; the shell-4 clause order is byte-identical to parse-verified precedents CU-084:48-54 and CU-086:51-57. Purpose attribution: the module declares no validator; `purpose: spending` follows the helpers' documented use ("performing spending validation", Spend-redeemer traversal) and the CU-084/CU-086 precedent; the AdaBasic sibling artifact (landed mid-task, same subject and precedent) confirms PAS-20 cross-language consistency so far. A reviewer could instead read the row as contract-free under PAS-20, but the helpers' spending role is the module's only on-chain content. Reviewer queued; final posture (documented fail-open vs another rung) is the senior review's call per PAS-19.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-087-utxo-indexer agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 32 of the .abas. Needs source guard per line-1 comment.

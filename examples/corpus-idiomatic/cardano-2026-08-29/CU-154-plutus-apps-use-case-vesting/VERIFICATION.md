@@ -39,9 +39,11 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseVesting | params: [Context] | body: [require; require; require; accept]
+- diagnostic: name: PlutusAppsUseCaseVesting | params: [ctx, tranche1Date, tranche2Date, owner] | body: [require-cardano; require-cardano; require-cardano; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-154-plutus-apps-use-case-vesting: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-154.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects). Disclosure: Stated subset: post-deadline full-release owner-claim path, exact vs source Vesting.hs:130-150 (remainingExpected 0 after both tranche dates, owner-signed). Fail-closed timing narrowing per CU-022 precedent: the early/partial-release path (continuing-value conservation remainingActual >= remainingExpected) is dropped, so source-admitted early full-cover spends are rejected (row reject-owner-early-narrowing). Validator params (tranches, owner) relocated to the spent datum (no value invented); tranche amounts uncompared (no arithmetic/Value form). See unit header + LIMITATIONS.md pascard section (lane l88 r27). SUPERSEDED by the r31 rebuild below (relocated-datum artifact shape).
+- lane l88 r31 (PARTIAL, ADDENDUM 16, review r30 B1): r31 battery r31-batteries/CU-154.json verifies 11/11 rows at default and -O1 (4 accepts + 7 rejects), every row built in the original's wire shape (datum () = Constr 0 [], redeemer () = Constr 0 []) with instance dates 1000/2000 and owner from the deployment sidecar (r31-batteries/CU-154.params.json; compared tranche amounts 100 ADA each). Disclosure: gates exact in the fully-vested region; the value leg is a fail-closed time-gate approximation (row reject-partial-value-covered); any-redeemer difference disclosed (V2 decoder). See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 ## R1 K4 provenance
 

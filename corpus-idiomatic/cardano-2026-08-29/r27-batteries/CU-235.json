@@ -1,0 +1,53 @@
+{
+ "unit": "CU-235-imperator-proof-of-concept-contracts",
+ "corpus_row": "CC-0235",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.pascard",
+ "oracle": {
+  "repo": "OpShin/imperator",
+  "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2",
+  "path": "examples/validator/validator.pluto",
+  "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w7-r2 senior review (source read+sha-verified at review time): gift signature gate, datum-carried key, fold-count >= 1 is membership, sibling validator.imp main(pkh, _, ctx)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-beneficiary-signed",
+   "expect": "accept",
+   "why": "source accepts: datum key found among tx_sigs, valid_sigs >= 1 (compiled Pluto IR of validator.imp main); artifact accepts: SignedBy(D.beneficiary)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "accept-beneficiary-signed-extra-signer",
+   "expect": "accept",
+   "why": "source accepts: fold counts >= 1 regardless of extra entries; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242, B #57575757575757575757575757575757575757575757575757575757], Map [], Map [], B #45352d3233352d7365636f6e642d303030303030303030303030303030303400, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: valid_sigs = 0, errors beneficiary sig missing; artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #57575757575757575757575757575757575757575757575757575757], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-missing-signature",
+   "expect": "reject",
+   "why": "source rejects: empty UnListData walk, count 0; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: Constr 1 undecodable as datum key-hash (UnConstrData plumbing fails); artifact rejects: typed Datum cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: 3-arg spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "single signer gate rendered exactly; fold-count >= 1 is membership, same predicate as SignedBy; datum carrier record vs bare key-hash (corresponding encodings); no source leg dropped",
+ "superseded_by": "r30-batteries/CU-235.json (lane 88 r30 RECORDED-GAP refusal battery; this r27 FAITHFUL battery covered the artifact datum shape only)"
+}

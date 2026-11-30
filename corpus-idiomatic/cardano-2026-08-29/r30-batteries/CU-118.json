@@ -1,0 +1,19 @@
+{
+ "unit": "CU-118-smart-contracts-for-ai-inference-payments",
+ "corpus_row": "CC-0118",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.pascard",
+ "oracle": {
+  "repo": "unboundedmarket/Smart-Contracts-for-AI",
+  "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0",
+  "path": "onchain/contract.py",
+  "fetched_blob_sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017",
+  "note": "fetched at pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md); 8-field SubscriptionDatum with Time/Token/Bool fields (contract.py:44-52)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DatumHasEightFields'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "disclosure": "unit header + LIMITATIONS.md pascard section",
+ "reason": "wire-shape-wrong retired artifact (rejects every source-shaped datum, accepts datums the source rejects); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-118.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

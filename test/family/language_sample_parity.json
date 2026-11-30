@@ -135,10 +135,11 @@
    "language_version": "0.1.0-rc1",
    "source_discovery": {
     "extension": ".pascard",
-    "recursive_count": 48,
-    "public_top_level_count": 7,
+    "recursive_count": 54,
+    "public_top_level_count": 13,
     "make_target": "examples-pascard",
     "human_sources": [
+     "examples/pascard/always_accept.pascard",
      "examples/pascard/canonical_claim_v2.pascard",
      "examples/pascard/canonical_recovery_vault.pascard",
      "examples/pascard/canonical_threshold_v2.pascard",
@@ -183,13 +184,18 @@
      "examples/pascard/legacy/wirth_case_of.pascard",
      "examples/pascard/legacy/wirth_minting_scalar.pascard",
      "examples/pascard/legacy/wirth_variant_portfolio.pascard",
+     "examples/pascard/purpose_certifying.pascard",
+     "examples/pascard/purpose_minting.pascard",
+     "examples/pascard/purpose_proposing.pascard",
+     "examples/pascard/purpose_rewarding.pascard",
+     "examples/pascard/purpose_voting.pascard",
      "examples/pascard/shared_paid_to.pascard",
      "examples/pascard/shared_signer.pascard",
      "examples/pascard/shared_signer_count.pascard",
      "examples/pascard/shared_valid_from.pascard"
     ],
     "supplemental_family_count": 12,
-    "total_language_source_count": 60,
+    "total_language_source_count": 66,
     "supplemental_family_sources": [
      "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
      "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
@@ -289,8 +295,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 48095,
-      "sha256": "bdd6ecb5130428ce9cd22de69330715c98635b7bdcf14562d91e5a80a74a4850"
+      "length": 49070,
+      "sha256": "7bf93c86817a3f0b56a834355493b8542cff3b028e3a3e686e01a8363629e289"
      },
      "version_command": {
       "argv": [
@@ -343,7 +349,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "CPS optimizations: 16 substitutions\nCPS optimizations: 28 substitutions\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x208 (post-opt x104, pre-opt x104); rerun with --verbose for the full list\n"
+       "value": "CPS optimizations: 15 substitutions\nCPS optimizations: 26 substitutions\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x208 (post-opt x104, pre-opt x104); rerun with --verbose for the full list\n"
       },
       "expected_files": [
        "{artifact}"
@@ -351,8 +357,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 140093,
-      "sha256": "4059c7c232b0cd3081971c33cf3b354a0d23be6ff755e1374ca94b0644b48dde"
+      "length": 142012,
+      "sha256": "d4fa5df2e21b364d620e13fe87c3dc0e4683e24ebadd2ea183e3f07baea48c4f"
      },
      "version_command": {
       "argv": [
@@ -1212,7 +1218,7 @@
       "examples/pascard/canonical_recovery_vault.pascard"
      ],
      "test_only_paths": [
-      "test/pascard/test_recovery_vault.ml"
+      "test/pascard/test_ep_int_dispatch.ml"
      ],
      "selector": "compile",
      "language_version": "0.1.0-rc1 / default-v1 parser route",
@@ -1328,7 +1334,7 @@
       },
       {
        "command": "make test-pascard",
-       "path": "test/pascard/test_recovery_vault.ml"
+       "path": "test/pascard/test_ep_int_dispatch.ml"
       }
      ]
     }

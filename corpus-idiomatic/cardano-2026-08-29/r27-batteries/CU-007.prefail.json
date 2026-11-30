@@ -1,0 +1,47 @@
+{
+ "unit": "CU-007-cardano-foundation-template-bet-aiken",
+ "corpus_row": "CC-0007",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.pascard",
+ "artifact_sha256": "79153431805c5ae22fa9a5f52f45a0f6bfb20d066d72c37b49cfa110a7d22a12",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "bet/onchain/aiken/validators/bet.ak",
+  "note": "spend JOIN/ANNOUNCE_WINNER (bet.ak:79-146); mint CREATE unmapped (disclosed)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-announce-valid",
+   "expect": "accept",
+   "why": "source accepts: joined bet, oracle-signed, late, single NoDatum payout to winner (bet.ak:125-145)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #626574, I 1)])], Constr 1 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 500]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 500]]]]))"
+  },
+  {
+   "name": "reject-announce-diverted-unpaid",
+   "expect": "reject",
+   "why": "PROBE fail-open: oracle-signed late settlement with no payout output; source rejects (expects exactly one payout to winner, bet.ak:130-131,139); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 500]]]]))"
+  },
+  {
+   "name": "accept-join-valid",
+   "expect": "accept",
+   "why": "PROBE fail-closed: source accepts a valid JOIN (matched stake, doubled pot, continuing output, in time, bet.ak:79-118); artifact Join arm requires the nobody key and rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #626574, I 1)])], Constr 1 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 500]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #32323232323232323232323232323232323232323232323232323232], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 500]]]]))"
+  },
+  {
+   "name": "reject-announce-early",
+   "expect": "reject",
+   "why": "source rejects: valid_after fence (bet.ak:143); artifact rejects: StartsAfter fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 500]]]]))"
+  },
+  {
+   "name": "reject-announce-unsigned",
+   "expect": "reject",
+   "why": "source rejects: oracle sig required (bet.ak:140); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 500]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

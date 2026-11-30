@@ -25,25 +25,56 @@ Lane uncertainties for the reviewer: Redeemer shape is an artifact instantiation
 
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends with
+  no list-policy mint and spends minting under a foreign policy only, both
+  rejected by the spend-side tokens check (linked-list.ak:1197) —
+  value-proven by
+  r27 battery CU-088.prefail (reject rows mismatch at -O1: retired form accepted,
+  consumer rejects).
+- Every leg is inexpressible: mint inspection (is_only_mint_under_policy, [CAP:MINT] [CAP:VALUE-SUM] [CAP:LOOPS] [CAP:INPUT-ENUM]
+  !(assets.tokens(tx_mint, policy) |> dict.is_empty) :1197) needs Value
+  operations with invented accessors barred (PAS-11, PAS-15(12)); the input
+  scanners' list.foldr walks, take/drop and dict reads need loops and
+  collection access (PAS-15(6)) with no transaction accessor; asset-name,
+  address/key equality, byte-array ordering, take/drop/length/concat, and
+  negation sit outside the operator surface (the '=' comparison form ships,
+  CU-058 precedent, but the credential/hash vocabulary and byte-string
+  operators feeding it are absent here [CAP:HASH-BLAKE] [CAP:CONCAT],
+  PAS-15(11)); credential/Script-hash equality reads address internals no
+  form reaches; the generic Element/linked types and callbacks are
+  undeclarable (PAS-04, PAS-15(3)/(7)/(8)/(10)).
+- Honest guard: require(ListPolicyMintOrBurn(ctx.TxInfo, ctx.Redeemer))
+  spells the spend-side gate — some mint/burn exists under the list policy
+  (spend_for_adding_or_removing_an_element, linked-list.ak:1193-1197; the
+  structural proof lives in the paired minting policy). ListPolicyMintOrBurn
+  has no surface predicate, so check/compile refuse located [PASC-EP-E008]
+  naming it (policy id, root key and prefixes are parameters, none
+  fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer spend script or minting policy built on these helpers.
+  The recorded cost is the structural check's liveness. Review sets the
+  posture (PAS-19).
 
-- PAS-15(1): no library/module form — 13 exported helpers plus internal scanners render as one bare-accept entry program; helper boundaries unrepresentable (CU-085 subject choice, PAS-20).
-- PAS-15(7): helper functions and all higher-order callbacks (root_validator, additional_validations, ElementEval/RootEval/NodeEval reader aliases, the six *Validation callback types) inexpressible.
-- PAS-04/PAS-15(3)/(10): generic Element<root_data,node_data>/ElementData Root-Node variants and GenericElement aliases undeclarable; no datum record declared (payload generic, link Option — no expressible scalar field).
-- PAS-15(8): Link = Option<NodeKey> successor pointers inexpressible; the link-preservation/splice discipline of every structural operation renders nowhere.
-- PAS-15(6): scanners' list.foldr walks, take/drop, dict reads and the exact-one/exact-two authentic-input claims inexpressible; no evidenced accessor exposes tx inputs/outputs/mint value.
+- PAS-15(1): without a library/module form — 13 exported helpers plus internal scanners render as one bare-accept entry program; helper boundaries unrepresentable (CU-085 subject choice, PAS-20).
+- PAS-15(7): helper functions and all higher-order callbacks (root_validator, additional_validations, ElementEval/RootEval/NodeEval reader aliases, the six *Validation callback types) stay unwritten.
+- PAS-04/PAS-15(3)/(10): generic Element<root_data,node_data>/ElementData Root-Node variants and GenericElement aliases undeclarable; no datum record declared (payload generic, link Option — no expressible scalar field). [CAP:DATUM-NESTED]
+- PAS-15(8): Link = Option<NodeKey> successor pointers inexpressible; the link-preservation/splice discipline of every structural operation renders nowhere. [CAP:DATUM-NESTED]
+- PAS-15(6): scanners' list.foldr walks, take/drop, dict reads and the exact-one/exact-two authentic-input claims inexpressible; no evidenced accessor exposes tx inputs/outputs/mint value [CAP:LOOPS] [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN] [CAP:VALUE-SUM].
 - PAS-15(12)+PAS-11: mint inspection (is_only_mint_under_policy quantities +1/-1) and the spend-gate non-empty-mint check (assets.tokens |> dict.is_empty) inexpressible; invented mint accessors barred.
 - PAS-15(11): equality on asset names/addresses/data, byte-array ordering in key_fits_between, bytearray.take/drop/length/concat, and negation outside the operator surface (only >= evidenced).
-- Address{payment_credential} destructuring, Credential/Script-hash equality, and builtin.un_map_data/un_b_data/i_data decoders have no evidenced surface form.
+- Address{payment_credential} destructuring, Credential/Script-hash equality, and builtin.un_map_data/un_b_data/i_data decoders stay outside the evidenced surface forms.
 - init's nonce_validated one-time-authorization parameter has no expressible form and no datum-field landing place; not fabricated (A7).
 - No policy id, root key, node prefix, or namespace-disjointness literals exist in the source (all parameters) — none fabricated; PAS-21(3) relocation has no landing place.
 - Posture: bare accept, documented fail-open (PAS-19(c)) — strictly weaker (strict superset) vs any consumer spend script/minting policy; neither stronger nor weaker vs the module itself; recorded deviation, not a silence.
-- Purpose: no purpose clause written (clauseless shell 1, CU-085 rationale); header token spending/minting discloses the source's spend/mint split — no purpose swap.
+- Purpose: the artifact carries a clauseless shell 1 (CU-085 rationale); header token spending/minting discloses the source's spend/mint split — purpose swap never.
 - singular_utxo_indexer dependency (:102) is CU-087's unit, outside the pinned source path — not translated here.
 - Parse gate not run (lane-forbidden); shell 1 is route-register per PAS-17(1) and expected to parse — controller verifies.
 
 Lane uncertainties for the reviewer: Purpose token: I recorded 'spending/minting' (census-established combined token, CU-061 precedent) with CU-085's clauseless-library treatment, because the module's exports span both consumer purposes by its own design; a reviewer could prefer CU-085's plain 'none' or CU-084's 'spending' (its two spend-side helpers) — the header states the full rationale. CU-085/CU-087 are same-wave W4 siblings (reviewer queued), not accepted prior-wave artifacts; where this artifact goes beyond accepted W1/pilot precedent (CU-084/086/061) it follows CU-085's written rationale, which itself cites the accepted units. Parse gate not run (lanes are forbidden to run parsers; controller verifies): shell 1 is a route-register shell expected to parse per the style guide's parse-gate note.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-088-linked-list agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 34 of the .abas. Needs source guard per line-1 comment.

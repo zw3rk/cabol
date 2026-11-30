@@ -18,18 +18,25 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: No parser/build/parse was run - the ask forbids it; the controller verifies, and locked-surface forms are expected to diagnose pending-route anyway (style guide A6). Deliberate, banner-flagged divergence: siblings CU-169/CU-171 left the payout delivery legs keyed fail-closed claiming no probe reads a non-own output; I verified sum-output-value-at-address exists in the CALL table (transform.ml:3623 dispatch, 1544-1562 guard) and took the CBL-28(a) expressed route (CU-170/CU-132 precedent), recording the datum-pin/split/>= residues as gaps. The unit's two delivery stories need review reconciliation. All Semantics.hs/Types.hs/Run.hs/transform.ml cites were read at the pin this session. As shipped (VALUE SPACES placeholders) every arm rejects except the stage-1 timeout close, which is decision-exact.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (deposit arms accept with no deposit, every arm drops its timeout fence); located refusal, no artifact ships
+- Deposit honest guard SellerPostsTenAdaCollateralDeposit. The seller role deposit (escrow-with-collateral.yaml:42-44); no deposit-amount spelling.
+- Price/collateral honest guards BuyerPostsFiftyAdaPriceDeposit and BuyerPostsTenAdaCollateralDeposit; dispute/mediation honest guards DisputePaysTenAdaFromEachAccountToMediator, ConfirmClosesRefundingEachAccountBalance / AlrightClosesRefundingEachAccountBalance, ProblemReportTransfersFiftyAdaToBuyerAccount (yaml legs): exact-amount and into-account legs inexpressible. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
+- Timeout fences dropped on every arm (past-timeout continuation close takes over, Semantics.hs:620-630; yaml:73-81, :111-118); no timeout-continuation spelling.
+- Battery refs: CU-174.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-174.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Five per-state timeout fences (yaml:140-148) are upper-bound requirements; only lower-bound validity views are evidenced, so every arm is fail-open in time.
+- Five per-state timeout fences (yaml:140-148) are upper-bound requirements with a shipped spelling (EndsBefore, CU-136); the arms stay dropped on state-threading and amount legs, so the fences are not instantiated and every arm is fail-open in time.
 - No state threading or continuation-datum form: arms fire in any order, repeatedly, and without prior deposits; deposit amounts are fail-open (no value-received-by-script accessor).
 - Payout-timing deviation: Marlowe close payouts via the payout validator and driver Withdraws (yaml:306, yaml:318) are untranslated (single program, PAS-01); at-least payments are demanded in the input-applying tx.
 - Marlowe's redeemer is a dynamic input list; the seven-constructor enum is an artifact-side ABI (disclosed per PAS-18).
 - Trust-model change: role-token possession replaced by tx signatures of datum-named key hashes (PAS-21(3) relocation; no key literals invented).
-- collateralForfeit 20000000 is the spelled-out sum of the two 10000000 dispute party-pays (PAS-15(11): no arithmetic operators).
+- collateralForfeit 20000000 is the spelled-out sum of the two 10000000 dispute party-pays (PAS-15(11): no arithmetic operators). [CAP:ARITH]
 - Only headline payout floors are demanded; the collateral refunds at the EverythingIsAlright/ConfirmProblem closes are not demanded (disclosed).
 
 Lane uncertainties for the reviewer: Source hash verified: shasum -a 256 on the pinned YAML equals 4d704e58...809fe exactly. W6 sibling CU-170's in-flight pascard was consulted for family consistency but is not accepted precedent; every form here is grounded in accepted artifacts (CU-112, CU-139, CU-142, CU-205) and the style guide. Reconciliation point for the controller: CU-169 carried never-read amount/deadline datum fields, while this artifact follows the CU-142 no-zero-consumption-fields rule (minimal 3-key datum). A reviewer could prefer demanding the collateral refunds at EverythingIsAlright/ConfirmProblem in addition to the price headline floor; only headline floors are demanded, disclosed in the header. Parse gate not run (lane law L-4): the file is route-register shell 2 and expected to parse, but mechanical verification belongs to the controller.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(seller), SignedBy(buyer); 7-arm constr dispatch. Verdict battery pairs-6.json CU-174 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 36 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 121 ("initialized DIM has no checked lowering for this shape").

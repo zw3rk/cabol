@@ -62,6 +62,20 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus Swap arm is fail-open (lovelace-only
+    proceeds floor for a multi-asset to_receive, drops the
+    one-script-input and token-unlocked conditions, swap.ak:41-54; a
+    token-unpaid double-satisfaction Swap the source rejects is accepted,
+    value-proven by r27 battery CU-097.prefail), so the unit refuses instead
+    of shipping the weakened Swap: the arm keeps its corpus
+    ValuePaidToAtLeast floor and appends the honest gate
+    require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide,
+    D.to_receive)) spelling the source's single-input plus token-unlocked
+    check. The faithful Cancel arm is untouched. `pascard parse` stays exit
+    0; `pascard check` and `pascard compile` (default and -O1) refuse with
+    the located [PASC-EP-E008] unknown-predicate diagnostic (107:15) and no
+    artifact is written. Batteries: CU-097.prefail (fail-open proof) and
+    CU-097 (refusal).
 *)
 program MeshSwap;
 uses PlutusV3;
@@ -90,6 +104,7 @@ begin
       accept;
     constr 1:
       require(ValuePaidToAtLeast(ctx.TxInfo, D.initiator, D.to_receive));
+      require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide, D.to_receive));
       accept;
   end;
 end.

@@ -1,0 +1,35 @@
+{
+ "unit": "CU-170-marlowe-example-escrow",
+ "corpus_row": "CC-0170",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-170-marlowe-example-escrow/CU-170-marlowe-example-escrow.pascard",
+ "artifact_sha256": "ec3c1e4b758fd00f2da59da2d0ad1e069b8d2877fb9c2e533a33090d4de1c7fd",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/escrow.yaml",
+  "note": "spend 7-arm escrow (50M buyer deposit, seller/mediator/buyer payouts, 4 timeout fences)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-paySeller-without-deposit",
+   "expect": "reject",
+   "why": "PROBE fail-open: source pays the seller only after the buyer deposit; artifact arm 1 accepts with no deposit state. The buyer deposit into seller account (escrow.yaml:44-50).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  },
+  {
+   "name": "accept-mediate-unfunded",
+   "expect": "reject",
+   "why": "PROBE fail-open: source mediator payment needs funded complaint state; artifact arm 5 accepts on mediator sig + payment. Source mediator pay choice claim (escrow.yaml:103-118).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  },
+  {
+   "name": "reject-deposit-unsigned",
+   "expect": "reject",
+   "why": "both reject an unsigned deposit (source: buyer role-token presentation; artifact: buyer sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+}

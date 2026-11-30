@@ -1,0 +1,58 @@
+{
+ "unit": "CU-089-validity-range-handling",
+ "corpus_row": "CC-0089",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/validity-range-normalization.ak",
+  "note": "total pure classifier: destructures bounds, returns ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange values for every input, aborts for none; sha256 matches SOURCE.md",
+  "fetched_blob_sha256": "6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-closed-range",
+   "expect": "accept",
+   "why": "source returns ClosedRange{1000,1999} (a value, not a rejection); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-from-neg-inf",
+   "expect": "accept",
+   "why": "source returns FromNegInf{upper:4999}; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 0 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-to-pos-inf",
+   "expect": "accept",
+   "why": "source returns ToPosInf{lower:100}; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-always",
+   "expect": "accept",
+   "why": "source returns Always; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-invalid-range-value",
+   "expect": "accept",
+   "why": "source returns InvalidRange VALUE (phase-1 rejects later per source comment); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "unit header + LIMITATIONS.md pascard section: source is a total classifier defining no acceptance/rejection (returns NormalizedTimeRange values; phase-1 rejects invalid ranges per the source comment); artifact preserves totality (unit where source returns values); battery covers the 5 validity shapes, all accept; malformed-context rejection is out-of-domain strictness, not a source verdict",
+ "reason": "total-module exception (granted lane 88 r27, documented here): the source defines no rejection so no reject rows exist; 5/5 shape rows accept at default and -O1, preserving the source's totality"
+}

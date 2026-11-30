@@ -1,0 +1,41 @@
+{
+ "unit": "CU-205-donation",
+ "corpus_row": "CC-0205",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard",
+ "artifact_sha256": "a8cbd67e5c7a64485fb39f25aea80aecccbd9ef13acb0f415ec1be5e81f1e4cc",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "donation/contracts/donation.hl",
+  "note": "sha256 verified 51c0f129 vs SOURCE.md; getDonationAmt/SPLIT=90/minAda DN1..DN5 donation.hl:39-74"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-spend-valid",
+   "expect": "accept",
+   "why": "source accepts: admin-signed spend with merchant head == 9000000 and donor head == 1000000 = max(minAda, 10M*10/100) (donation.hl:39-65 DN1..DN3); artifact arm0 accepts (admin sig + donor >= minAda)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10000000]]]]))"
+  },
+  {
+   "name": "reject-spend-wrong-split",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects 5M/5M split (DN2/DN3 exact head equality donation.hl:64-65); artifact arm0 accepts (donor 5M >= minAda)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10000000]]]]))"
+  },
+  {
+   "name": "reject-spend-no-merchant",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects spend with no merchant output (DN2 head-of-empty donation.hl:61-64); artifact arm0 accepts (merchant leg dropped)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10000000]]]]))"
+  },
+  {
+   "name": "reject-spend-noadmin",
+   "expect": "reject",
+   "why": "source rejects: spend without admin signature (DN1 donation.hl:63); artifact rejects: SignedBy(admin) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10000000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

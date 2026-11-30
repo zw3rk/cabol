@@ -26,7 +26,8 @@
     lookups (PAS-15(12); PAS-11 forbids invented mint accessors, and
     the evidenced MintsExactlyOne/AuthoritySpent would fabricate
     conditions the source never states - the CU-104/CU-113 precedent)
-    plus integer equality (only >= is evidenced, PAS-15(11)).
+    plus integer equality (`=` is evidenced per CU-022/CU-058 precedent;
+    the retired wording claimed only >= (retired form, superseded r32)).
     find_own_output (:51-56, :73) is an output scan with early return
     and a partial lookup (PAS-15(6)/(7)/(8)); it carries the
     NoScriptHash check on the continuing output (:99-100), the
@@ -97,6 +98,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus body is a bare accept on all three
+    arms, fail-open -- every source-rejected pool operation passes
+    (pool_validator.py:98-128 own-output, datum-equality, math and
+    mint-tally legs), so the unit refuses instead of shipping the guardless
+    case: all three arms keep their shape and append the honest gate
+    require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer)) spelling the
+    source's continuing-output plus datum-preservation core (:71, :82-96);
+    the redeemer stands in as a shape placeholder and no key is fabricated
+    (PAS-21(3)). `pascard parse` stays exit 0; `pascard check` and `pascard
+    compile` (default and -O1) refuse with the located [PASC-EP-E008]
+    unknown-predicate diagnostic (127:15, first of the three arm gates) and
+    no artifact is written. Batteries: CU-110.prefail (fail-open proof) and
+    CU-110 (refusal).
 *)
 program OpshinExamplePoolValidator;
 uses PlutusV3;
@@ -111,10 +125,13 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 1:
+      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 2:
+      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
       accept;
   end;
 end.

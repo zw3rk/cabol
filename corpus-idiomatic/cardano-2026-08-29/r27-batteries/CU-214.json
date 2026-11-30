@@ -1,0 +1,16 @@
+{
+ "unit": "CU-214-reward-governance-votes",
+ "corpus_row": "CC-0214",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.pascard",
+ "oracle": {
+  "repo": "HarmonicLabs/reward-gov-votes",
+  "commit": "84b7c677d4c7e31f06b0f7010519b2c656addcb2",
+  "path": "src/index.pebble",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 6871382b. recoverExpired needs strict past-expiry fence + exactly one output + owner-credential output (index.pebble:18-24)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'RecoverPaysSoleOutputToOwner'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open recoverExpired arm (no output-count or owner-output guards, one-tick fence class); located refusal, no artifact ships"
+}

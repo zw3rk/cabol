@@ -31,7 +31,8 @@
     not a value taken from the source; instantiation moves admin
     selection from deployment-parameter configuration to artifact-level
     placeholder configuration (the CU-019/CU-051 disclosure). The
-    minting purpose has no datum; none is declared. The redeemer is
+    minting arm declares no datum, matching the source (which binds the
+    redeemer to _ and never inspects it); none is declared. The redeemer is
     unused, so no redeemer declaration or dispatch is emitted and
     acceptance is identical for every redeemer value (the
     CU-019/CU-020/CU-201 posture). The source's error strings are
@@ -64,6 +65,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the mint entry keeps its expressible legs plus the deadline upper fence spelled as the strict EndsBefore fence against literal 1893456000000 (:90-92), a value-proven fail-closed narrowing (r27 EndsBefore tick probe, CLAIM-VERIFIED) - but still accepts source-rejects: the token-name match (:81-94) is unread; the burn path additionally rejects source-accepts (disclosed liveness loss); value-proven fail-open at default and -O1 (r27 battery CU-227.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-227.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-227.json (refusal, CLAIM-VERIFIED).
+
 *)
 program ScalusStarterHelloCardano;
 uses PlutusV3;
@@ -82,5 +85,7 @@ begin
     ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
   require(SignedBy(ctx.TxInfo, admin));
+  require(EndsBefore(ctx.TxInfo, 1893456000000));
+  require(MintEntryMatchesConfiguredName(ctx.TxInfo));
   accept;
 end.

@@ -1,0 +1,59 @@
+{
+ "unit": "CU-123-plinth-template-auction",
+ "corpus_row": "CC-0123",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.pascard",
+ "artifact_sha256": "7b2c589aead30e398e040c0c2ac789e89014e6eb649fcb0d21c298c6438b8336",
+ "oracle": {
+  "repo": "IntersectMBO/plinth-template",
+  "commit": "af68a89b968f5978758047f6da855ba57553f447",
+  "path": "template/src/AuctionValidator.hs",
+  "note": "spend NewBid(sufficientBid :132-136 + validBidTime :137 + refundsPreviousHighestBid :139-150 + correctOutput :156-184)/Payout(validPayoutTime :185-186 + sellerGetsHighestBid exact :188-199 + highestBidderGetsAsset :201-214)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-payout-exact-valid",
+   "expect": "accept",
+   "why": "source accepts: payout at end (lower 1000 closed), seller paid exactly 6000000 (:188-199), winner gets asset (:201-214)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 6000000, I 1000]]]]))"
+  },
+  {
+   "name": "accept-payout-exact-second-bidder",
+   "expect": "accept",
+   "why": "source accepts: exact seller payment plus asset to winner, extra signatory harmless (:185-214)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 6000000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-newbid-bare",
+   "expect": "reject",
+   "why": "PROBE fail-open: bare NewBid on empty tx; source rejects (sufficientBid :132-136, validBidTime :137, refund :139-150, correctOutput :156-184); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 6000000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-payout-overpaid",
+   "expect": "reject",
+   "why": "PROBE fail-open: seller paid 6000001 (> highest bid); source rejects (exact lovelace equality :195); artifact accepts (at-least)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 6000001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 6000000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-payout-early",
+   "expect": "reject",
+   "why": "source rejects: payout before end (validPayoutTime :185-186); artifact rejects: StartsAtOrAfter fails (lower 500 < 1000)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 6000000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-payout-underpaid",
+   "expect": "reject",
+   "why": "source rejects: seller paid less than highest bid (:195); artifact rejects: ValuePaidToAtLeast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 6000000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: redeemer outside AuctionRedeemer (fromBuiltinData fails :98-100); artifact rejects: no arm matches Constr 3",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, I 6000000, I 1000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

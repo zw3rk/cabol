@@ -1,0 +1,253 @@
+(**
+   unit-id: CU-181-marlowe-example
+   corpus-row: CC-0181
+   source-repo: https://github.com/marlowe-lang/marlowe-cardano
+   source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+   source-path: marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs
+   source-sha256: 3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0181-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Marlowe example structured products (the reverse convertible) under
+   the locked PasCard surface, shell 2 of style-guide PAS-17 (params
+   before purpose, no era clause; the CU-169 datum-record arrangement,
+   the CU-176 redeemer dispatch). Subject choice (PAS-20): the pinned
+   file is a parameterized Marlowe DSL library module, not a concrete
+   contract instance - it defines two top-level combinators,
+   reverseConvertible (StructuredProducts.hs:94-117, a zero-coupon
+   bond `both` a short European put) and the variant
+   barrierReverseConvertible (:120-175, the same bond `both` a short
+   DownAndIn barrier put). This single-artifact lane renders the
+   module's primary export reverseConvertible - the function the
+   variant's own documentation calls "similar to" - fully expanded
+   in-session through the same-repo pinned-commit helpers it delegates
+   to (read for grounding, outside the row-pinned hash):
+   zeroCouponBond' (ZeroCouponBond.hs:60-68) and option / exercise /
+   depositAndPay (Options.hs:88-97, :118-132, :148-155).
+   barrierReverseConvertible is the disclosed dropped sibling subject
+   (the CU-055/CU-056 dropped-alternative wording): its delta is the
+   barrier wrapper - foldl over the observationDates list
+   (Options.hs:342) of DownAndIn knock-in Whens, initially Close
+   (:351), each observation a choice gated by the oracle ValueGT test
+   (:362) or the manual "Barrier Breach" choice owned by the issuer
+   role (:366), fenced at its own observation date - a variable-length
+   list of per-date events and per-date fences with no flat-enum
+   carrier on this surface (the [Timeout] parameter; PAS-15(9) lists).
+
+   Source-semantics grounding (same-repo sibling reads, in-session,
+   outside the row-pinned hash): marlowe
+   src/Language/Marlowe/Core/V1/Semantics.hs:684-694 - a Deposit case
+   matches only an IDeposit with an EQUAL account, party, token and
+   amount (exact, not at-least); Semantics.hs:620-630 - a When arm is
+   appliable only while the interval end is strictly before its
+   timeout (:623), and a When-with-no-cases continuation takes over
+   once timeout <= interval start, an INCLUSIVE lower bound (:627), a
+   straddling interval an ambiguity error (:630); Semantics.hs:599-616
+   - a pay leg transfers exactly the stated amount capped by the
+   account balance (paidAmount = min balance amountToPay :607,
+   ReducePartialPay :612); Semantics.hs:695-704 - a Choice case
+   matches the choice id and inBounds; Transaction.hs:145-153 - party
+   payments are paid out directly to the party address (:145-146) and
+   role payments settle at a role-payout address carrying the
+   (rolesCurrency, role) datum (:147-153); Transaction.hs:167-171 -
+   each role-party input carries one role token.
+
+   The rendered composition, expanded through Common.hs `both` (:12-21),
+   transfer (:130-132), deposit (:105-112) and waitUntil (:61-68),
+   ZeroCouponBond.hs:60-68 and Options.hs:88-97 (European), :129/:132
+   (put exercise), :148-155 (depositAndPay): the investor deposits the
+   issue price in currency inside the fixing fence, which is paid
+   onward to the bond provider; the bond provider deposits the face
+   value (= the strike, the bond's discounted issue against its face)
+   into the INVESTOR'S account inside the maturity fence - the
+   collateral backing the short put (ZeroCouponBond.hs:38-40); the put
+   buyer (the OptionCounterparty role) chooses "Exercise Put" 0/1 - or
+   reports the price feed under the oracle instantiation: 0 / above
+   strike closes the leg, 1 / at-or-below strike opens the settlement
+   stage, where the counterparty deposits ratio units of the underlying
+   and the swap pays fire - the investor's account pays the
+   counterparty the strike and the counterparty pays the investor the
+   underlying - then Close.
+
+   Input ABI: Marlowe's redeemer is a dynamic input list, not a static
+   constructor enum, so this flat enum is an artifact-side ABI (the
+   CU-170 framing): the four input events the composed contract can
+   consume are declared in flat when-tree appearance order
+   InvestorIssueDeposit, ProviderFaceDeposit, CounterpartyExercise,
+   CounterpartyUnderlyingDeposit, preserving the arm order (PAS-18);
+   the contract declares no other input constructor (the composed
+   reverseConvertible has no Choice beyond the exercise one and no
+   INotify arms to protect).
+
+   Parameters and roles: all ten combinator parameters are instance
+   parameters; the source fixes no literals and none are invented. The
+   three parties - the investor parameter and the Role "BondProvider"
+   (:100) and Role "OptionCounterparty" (:111) literals - relocate to
+   datum PaymentKeyHash fields investor/bondProvider/optionCounterparty
+   in first-mention order (PAS-21(3)): authorization changes from
+   Marlowe role-token presentation (Transaction.hs:167-171) to the tx
+   signature of the datum-named party - a disclosed trust-model change,
+   incommensurable (neither subsumes the other; the CU-169 wording).
+   The amounts issuePrice/strike/ratio relocate to datum Integer fields
+   (each is read by a payout demand); maturity relocates to a datum
+   Integer field because the source gates the exercise stage from
+   below at it. fixing and settlement are upper-bound fences only and
+   are not carried as dead datum fields (the CU-171/CU-175
+   convention). The two Token identities (currency, underlying) have
+   no token-identity carrier on this surface and stay implicit (the
+   CU-169 token-pin precedent). The priceFeed Maybe ChoiceId parameter
+   has no oracle form (no value-of-choice accessor, PAS-13): the
+   artifact pins the Nothing instantiation - the manual "Exercise Put"
+   choice owned by the buyer role (Options.hs:129) - and the Just
+   instantiation's oracle-owned choice with its 0..100000000000 bounds
+   and ValueGT in-the-money test (Options.hs:132, :186-189) is a
+   recorded gap.
+
+   Time legs (PAS-16, the source helper decides): the put leg's
+   waitUntil-expiry gate (Options.hs:89 = When [] expiry,
+   Common.hs:68) is an INCLUSIVE lower bound, and the `both` merge
+   preserves it on every path - the face-deposit arm's continuation is
+   the un-split wait itself (Common.hs:10 both Close b = b), so the
+   CounterpartyExercise arm spells
+   Context.Validity.StartsAtOrAfter(Datum.maturity), the source's own
+   direction (Semantics.hs:627), weakening nothing the source allows.
+   The four upper-bound fences - fixing on the issue deposit, maturity
+   on the face deposit, settlement on the exercise choice and on the
+   underlying deposit (each arm appliable only while the interval end
+   is strictly before its timeout, Semantics.hs:623) - are dropped as
+   gaps: only effective-lower-bound views are evidenced on this
+   surface (StartsAfter / StartsAtOrAfter), and spelling either would
+   INVERT the fence direction, so every arm is fail-open in the upper
+   time direction and the timeout continuations (Close at each fence)
+   are unenforceable; the fence values are not carried as dead fields.
+
+   Expressed per arm - SignedBy of the input's owner, plus where the
+   source itself gates or pays, those: InvestorIssueDeposit
+   SignedBy(investor) + ValuePaidToAtLeast(bondProvider, issuePrice) -
+   the deposit-then-pay transfer realized as the onward payout in the
+   input-applying tx (the CU-169 LenderDeposit idiom).
+   ProviderFaceDeposit SignedBy(bondProvider) only - a pure deposit
+   arm: the source matches an EQUAL strike deposit into the investor's
+   account (ZeroCouponBond.hs:62-68; Semantics.hs:684-694 exact), and
+   this surface has no value-received-by-script accessor (PAS-12 bars
+   output scans), so the arm is fail-open on amount and into-account
+   (the CU-175 GuarantorDeposit precedent). CounterpartyExercise
+   SignedBy(optionCounterparty) + StartsAtOrAfter(maturity).
+   CounterpartyUnderlyingDeposit SignedBy(optionCounterparty) +
+   ValuePaidToAtLeast(optionCounterparty, strike) +
+   ValuePaidToAtLeast(investor, ratio) - the depositAndPay swap pays
+   realized in the deposit-applying tx (the CU-169 idiom); on
+   source-reachable states the investor account always covers the
+   strike, the face deposit preceding and balancing it exactly. The
+   at-least direction is kept even though the source transfers are
+   exact and balance-capped (Semantics.hs:607, :612) - a recorded
+   widening, never a silent tighten (PAS-12). A disclosed
+   payout-realization deviation: the two role-literal payees'
+   payments settle at the role-payout address for later withdrawal
+   (Transaction.hs:147-153), for which this single-program surface
+   has no second program (PAS-01) and no script-address accessor;
+   the artifact demands the payouts in the input-applying tx instead
+   (the investor parameter's party could be either kind).
+
+   Dropped as capability gaps, never silenced: (1) the four
+   upper-bound time fences (above). (2) The three deposit stages'
+   exact-amount and into-account legs (no value-received accessor).
+   (3) State threading has no form (no state discriminator or
+   continuation-datum check; PAS-15(3), PAS-12), so arms are fireable
+   in any order: the face deposit without the issue deposit, the
+   exercise without either bond deposit, and the underlying deposit
+   without the exercise choice - the source reaches each stage only
+   through its predecessor arm. (4) The exercise decision itself: the
+   choice value (0 closes, 1 exercises, Options.hs:129, :170) and the
+   oracle in-the-money branch (:132) have no carrier (no
+   value-of-choice accessor, PAS-13; no if/then/else, PAS-15(5)), so
+   the exercise arm is fail-open on the decision. (5) The two token
+   identities (above). (6) The priceFeed Just instantiation (above).
+   (7) Close-payout distribution through the Marlowe payout validator
+   is untranslated (no second program, PAS-01); both legs end in
+   Close (StructuredProducts.hs:106, ZeroCouponBond.hs:61-68), so no
+   continuation datum exists to carry. (8) The Marlowe state
+   machinery - account bookkeeping, the datum-carried
+   contract/state hash, merkleization - is the Marlowe compiler's
+   machinery, not translated; this datum record is a campaign
+   stand-in ABI [Constr 0 [investor, bondProvider, optionCounterparty,
+   issuePrice, strike, ratio, maturity]], not the Marlowe datum. (9)
+   The dropped barrierReverseConvertible sibling (subject choice
+   above).
+
+   Net acceptance relation against the source, on the artifact's
+   redeemer ABI (PAS-19): neither weaker nor stronger in general.
+   Weaker: every arm drops its upper-bound time fence; the deposit
+   arms drop the exact-amount and into-account legs; all arms drop
+   their state preconditions, so out-of-order, deposit-less and
+   post-timeout applications the source rejects are accepted here;
+   the exercise decision is unenforced (a 0 / out-of-the-money report
+   satisfies the exercise arm exactly as a 1 / in-the-money one); and
+   the token identities are uncarried, so a payout in any token
+   satisfies the payment demands. Stronger on the three paying arms:
+   the artifact demands the payout in the input-applying tx to the
+   party key at the stated amount at least, where the source settles
+   exact, balance-capped amounts at the role-payout address for later
+   withdrawal (Transaction.hs:147-153) - a source-built
+   role-settlement tx is rejected here; the StartsAtOrAfter(maturity)
+   gate alone weakens nothing the source allows (Semantics.hs:627).
+   Incommensurable (neither subsumes
+   the other): authorization is a datum-named key signature here,
+   Marlowe role-token presentation and choice ownership in the source
+   - a token-bearing tx without the party key's signature is rejected
+   here and accepted there; a signed tx without the token is accepted
+   here and rejected there.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program MarloweExampleReverseConvertible;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ReverseConvertibleDatum = record
+    investor: PaymentKeyHash;
+    bondProvider: PaymentKeyHash;
+    optionCounterparty: PaymentKeyHash;
+    issuePrice: Integer;
+    strike: Integer;
+    ratio: Integer;
+    maturity: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: ReverseConvertibleDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as ReverseConvertibleDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.investor));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.bondProvider, D.issuePrice));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.bondProvider));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.optionCounterparty));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.maturity));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.optionCounterparty));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.optionCounterparty, D.strike));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.investor, D.ratio));
+      accept;
+  end;
+end.

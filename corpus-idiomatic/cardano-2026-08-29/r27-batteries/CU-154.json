@@ -1,0 +1,55 @@
+{
+ "unit": "CU-154-plutus-apps-use-case-vesting",
+ "corpus_row": "CC-0154",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs",
+  "note": "fetched at pinned commit 2026-11-24; validate = valueLockedBy >= remainingExpected && owner-signed (Vesting.hs:130-150); tranche release via Interval.from containment (108-129)",
+  "fetched_blob_sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-owner-post-deadline",
+   "expect": "accept",
+   "why": "source accepts: both tranches available, remainingExpected 0, owner signed (Vesting.hs:130-150); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, I 100, I 2000, I 200, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "accept-owner-among-others-late",
+   "expect": "accept",
+   "why": "source accepts: owner among signatories, nothing unreleased; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #78787878787878787878787878787878787878787878787878787878, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, I 100, I 2000, I 200, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-owner-early-narrowing",
+   "expect": "reject",
+   "why": "DISCLOSED NARROWING: source ACCEPTS this early full-cover spend (lock 300 >= unreleased 300, owner signed); the stated subset fence excludes it (CU-022 precedent); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 300)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, I 100, I 2000, I 200, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-unsigned-late",
+   "expect": "reject",
+   "why": "source rejects: owner signature missing (:145); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, I 100, I 2000, I 200, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: UTxO without datum fails the typed () decode; artifact rejects (record decode)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-mint-purpose-twin",
+   "expect": "reject",
+   "why": "source validate is spending-only; artifact cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "Stated subset: post-deadline full-release owner-claim path, exact vs source Vesting.hs:130-150 (remainingExpected 0 after both tranche dates, owner-signed). Fail-closed timing narrowing per CU-022 precedent: the early/partial-release path (continuing-value conservation remainingActual >= remainingExpected) is dropped, so source-admitted early full-cover spends are rejected (row reject-owner-early-narrowing). Validator params (tranches, owner) relocated to the spent datum (no value invented); tranche amounts uncompared (no arithmetic/Value form). See unit header + LIMITATIONS.md pascard section (lane l88 r27).",
+ "reason": "post-deadline owner-claim path exact; early-release path dropped (fail-closed narrowing disclosed)",
+ "superseded_by": "r31-batteries/CU-154.json (lane 88 r31 review-r30 B1: rebuilt with the source parameters as PAS-26 typed script parameters and every row in the original wire shape; this r27 battery covered the relocated-datum artifact shape only and missed the value-covered partial row)"
+}

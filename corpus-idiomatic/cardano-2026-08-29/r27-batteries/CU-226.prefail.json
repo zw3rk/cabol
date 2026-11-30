@@ -1,0 +1,29 @@
+{
+ "unit": "CU-226-bifrost-bridge",
+ "corpus_row": "CC-0226",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.pascard",
+ "artifact_sha256": "036f1605b1f99f9d82f9f63751cfb5da82b296a0f465f96b704e60b5fb65e685",
+ "oracle": {
+  "repo": "FluidTokens/ft-bifrost-bridge",
+  "commit": "3a6f29eb7c3458a73b67df632d263d2be902760e",
+  "path": "onchain/validators/bitcoin/peg-in.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 68a46ce2. Close needs never-swept timeout + spi exclusion + PIR NFT burn + no-bridged-mint (:237-337); rendered entry is the spending cast of the withdraw handler"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-close-live-request",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (live request: timeout unmet, PIR input unburned, :262-324); artifact accepts (owner sig only)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #41414141414141414141414141414141414141414141414141414141], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #41414141414141414141414141414141414141414141414141414141]]]]))"
+  },
+  {
+   "name": "reject-close-with-bridged-mint",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (Close must mint no bridged token, spec CLR-11, :328-329); artifact accepts (mint unread)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #46464646464646464646464646464646464646464646464646464646, Map [(B #66425443, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #41414141414141414141414141414141414141414141414141414141], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #41414141414141414141414141414141414141414141414141414141]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

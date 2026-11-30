@@ -1,0 +1,59 @@
+{
+ "unit": "CU-114-steak-protocol",
+ "corpus_row": "CC-0114",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.pascard",
+ "artifact_sha256": "096486c0677f585df66685a780c57927e0ce14dbe2874172beb0684ace9d6785",
+ "oracle": {
+  "repo": "STEAKProtocol/STEAKProtocol",
+  "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d",
+  "path": "steak_protocol/onchain/stakechain/stakechain_v1.py",
+  "note": "spend UpgradeProtocol(owner-signed only, :538-541) + Register/Deregister/Update/Mine stake legs (:546-730); UpgradeProtocol is the only spending arm without linear state thread"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-upgrade-owner-signed",
+   "expect": "accept",
+   "why": "source accepts: genuine protocol state, owner-signed upgrade, no other check (stakechain_v1.py:538-541)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898]]]]))"
+  },
+  {
+   "name": "accept-upgrade-owner-signed-extra-sig",
+   "expect": "accept",
+   "why": "source accepts: owner-signed upgrade; extra signatory harmless (stakechain_v1.py:538-541)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898]]]]))"
+  },
+  {
+   "name": "reject-upgrade-forged-attacker-signed",
+   "expect": "reject",
+   "why": "PROBE fail-open: forged flattened datum naming the attacker key, attacker-signed; source rejects (state pins upgrade_approval via linear thread + whole-datum equalities :546-556, :343-:477); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb]]]]))"
+  },
+  {
+   "name": "reject-upgrade-unsigned",
+   "expect": "reject",
+   "why": "source rejects: owner signature missing (owner_signed_tx :144-145); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 6 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898]]]]))"
+  },
+  {
+   "name": "reject-register-degenerate",
+   "expect": "reject",
+   "why": "source rejects: RegisterStake on empty tx (no linear inputs, state equality fails :314-343); artifact rejects: fail-closed nobody arm",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898]]]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: unknown redeemer constructor (assert False :729-730); artifact rejects: no arm matches Constr 9",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: get_spending_purpose fails on minting (:543); artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

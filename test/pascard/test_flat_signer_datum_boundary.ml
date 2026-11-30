@@ -80,8 +80,8 @@ let reject artifact label data =
       assert_failure (label ^ " unsupported: " ^ message)
   | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
 
-(* Older-route spelling: admits (retirement disarmed). Every verdict
-   below runs on the locked twin and on this older spelling. *)
+(* Older-route spelling: retired at the product route (lane 88 r22).
+   Every verdict below runs on the locked twin. *)
 let retired_flat_signer_source =
   {|program FlatSigner;
 params Context
@@ -187,26 +187,42 @@ let test_wrong_kind_read_rejects _ =
   reject compiled "wrong-kind signer field"
     (ctx ~datum:wrong_kind_read_datum ~signatories:[ owner_key ])
 
-(* Retirement disarmed: the older-route spelling admits and keeps
-   the boundary verdicts of the locked twin. *)
+(* Lane 88 r22: the older-route spelling is not the locked surface,
+   so the product route retires it with the single located retirement
+   diagnostic and no artifact. The boundary verdicts live on the locked
+   twin above. *)
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let retire_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
 let test_older_route_retired _ =
-  let compiled = compile_ok "older flat signer" retired_flat_signer_source in
-  assert_equal ~msg:"older flat signer residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  accept compiled "older well-formed datum, signer present"
-    (ctx ~datum:good_datum ~signatories:[ owner_key ]);
-  reject compiled "older well-formed datum, wrong signer"
-    (ctx ~datum:good_datum ~signatories:[ other_key ]);
-  reject compiled "older wrong datum tag"
-    (ctx ~datum:wrong_tag_datum ~signatories:[ owner_key ]);
-  reject compiled "older missing deadline field"
-    (ctx ~datum:missing_field_datum ~signatories:[ owner_key ]);
-  reject compiled "older extra trailing field"
-    (ctx ~datum:extra_field_datum ~signatories:[ owner_key ]);
-  accept compiled "older wrong-kind unread deadline"
-    (ctx ~datum:wrong_kind_unread_datum ~signatories:[ owner_key ]);
-  reject compiled "older wrong-kind signer field"
-    (ctx ~datum:wrong_kind_read_datum ~signatories:[ owner_key ])
+  let out = compile retired_flat_signer_source in
+  assert_equal ~msg:"older flat signer produces no artifact" None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:"older flat signer: exactly one Error diagnostic"
+    ~printer:string_of_int 1 (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:"older flat signer: the retirement diagnostic"
+    ~printer:(fun s -> s) retire_code d.Diag.code;
+  assert_equal ~msg:"older flat signer: the retirement message"
+    ~printer:(fun s -> s) retire_message d.Diag.message;
+  match d.Diag.primary with
+  | None -> assert_failure "older flat signer: retire diagnostic unlocated"
+  | Some loc ->
+      assert_equal ~msg:"older flat signer: primary line"
+        ~printer:string_of_int 1 loc.Diag.line_start;
+      assert_equal ~msg:"older flat signer: primary col start"
+        ~printer:string_of_int 1 loc.Diag.col_start;
+      assert_equal ~msg:"older flat signer: primary col end"
+        ~printer:string_of_int 2 loc.Diag.col_end
 
 let suite =
   "flat-signer-datum-boundary"
@@ -219,7 +235,7 @@ let suite =
          "wrong-kind unread field accepts (case-path rule)"
          >:: test_wrong_kind_unread_accepts;
          "wrong-kind read field rejects" >:: test_wrong_kind_read_rejects;
-         "older route keeps the boundary verdicts"
+         "older route retires with the single retirement diagnostic"
          >:: test_older_route_retired ]
 
 let () = run_test_tt_main suite

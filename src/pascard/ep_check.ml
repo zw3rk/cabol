@@ -282,6 +282,7 @@ type checked = {
   script_params : checked_param list;
   ctx_at : span;
   r1 : bool;
+  header_at : span;
   schema : Ep_schema.t option;
   purpose_gate : (Ep_units.purpose * span * Ep_schema.gate) option;
   datum : datum_need option;
@@ -797,20 +798,34 @@ let decode_asset_bytes ~label (value : string) : (string, string) result =
         Error
           (Printf.sprintf "quoted %s must be hexadecimal" label)
 
-(* A 64-hex authority TxId decodes to 32 bytes; any other length
-   passes through raw. Mirrors the older route's
-   [normalize_source_txid]. *)
+(* ADDENDUM 12 (8), lane 88 r21: the authority-txid slot is an
+   allow-list by origin. A quoted 64-hex TxId decodes to 32 bytes;
+   any other quoted width — and a 64-character non-hex string — is a
+   located PASC-EP-E015 refusal (wording modelled on Karda's
+   KARD-E2823), never raw bytes, so a dead check can no longer
+   compile. The older route's [normalize_source_txid] raw passthrough
+   moved to the test-only `pascard_legacy_regression` library in the r26
+   dedicated deletion lane: no installed surface spelling reaches it
+   (non-locked sources refuse PASC-SURFACE-RETIRED, and the installed
+   library cannot parse or lower an older-surface program). *)
 let decode_authority_txid (value : string) : (string, string) result =
-  if String.length value <> 64 then Ok value
+  (* Lane 88 r23 (N4): [value] is the literal after '' unescaping, so the
+     count below is post-unescape — the message says so. *)
+  let len = String.length value in
+  if len <> 64 then
+    Error
+      (Printf.sprintf
+         "quoted authority TxId must be exactly 64 hexadecimal characters \
+          (32 bytes), got %d characters after unescaping"
+         len)
   else
     match Cabol_backend.Residual_line_dsl.decode_hex value with
-    | Some bytes -> Ok (Bytes.to_string bytes)
-    | None ->
+    | Some bytes when Bytes.length bytes = 32 -> Ok (Bytes.to_string bytes)
+    | _ ->
         Error
-          (Printf.sprintf
-             "the authority TxId %S is 64 characters but not hexadecimal: a \
-              64-character TxId is 64 hex characters (32 bytes)"
-             value)
+          "quoted authority TxId must be exactly 64 hexadecimal characters \
+           (32 bytes), got a 64-character string (after unescaping) that does \
+           not decode"
 
 (* Lane 88 r10 (twin 3): the threshold-count keys are declared
    PaymentKeyHash consts baked into the shared bounded walk at
@@ -940,7 +955,8 @@ let check_asset_operand scope name ~label a =
 
 (* Lane 88 r10 (twin 4): the mint bound is a finite non-negative
    integer literal or const (the older route's finite non-negative
-   bound law; datum/arithmetic bounds stay a twin gap). *)
+   bound law); bare datum paths refuse, while call-form arithmetic
+   bounds lower via Quantity_arith (twin 15b). *)
 let check_asset_bound scope name a symbol token =
   match eval_int_expr scope name a with
   | Error _ as e -> e
@@ -2042,15 +2058,26 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                       "the first operand reads the context")
             | _ -> failwith "arity checked above")
         | Ep_schema.Authority_spent { inputs_field; inputs_field_name } -> (
-            (* Capability 4: the authority leg reads the TxId as a
-               quoted literal and the index as an integer literal or
-               const, like the older route's authority leg (which
-               admits only literals and declared constants). A 64-hex
-               literal decodes to the 32-byte TxId; a 64-character
-               non-hex literal is refused; any other length passes
-               through raw — the same rule as the older route's
-               [normalize_source_txid]. The index must fit the backend
-               integer (the older route's finite-index rule). *)
+            (* Capability 4, lane 88 r21 (ADDENDUM 12 (8)): the
+               authority leg reads the TxId through an allow-list by
+               origin. Only a quoted 64-hex literal decodes to the
+               32-byte TxId the check compares against the ledger
+               inputs. A 32-byte declared constant or parameter
+               (ADDENDUM 12 (8) origin (ii)) has no PasCard spelling:
+               the only byte constant is the 28-byte PaymentKeyHash
+               (ep_parse.ml [hex_bytes] needs exactly 56 hex digits),
+               so every [O_const_bytes] that reaches the arm below is
+               a key const and refuses. Any other
+               compile-time-known byte value (a quoted literal of
+               another width or content, a 28-byte key const) is a
+               located PASC-EP-E015 refusal; ledger reads, params,
+               integers, unbound names and calls keep the existing
+               PASC-EP-E008 refusal (the lowering bakes static bytes
+               only). Routine arguments substitute before checking,
+               so a literal through a helper lands here as a literal;
+               [if] branches and [case] arms check through this same
+               arm. The index must fit the backend integer (the older
+               route's finite-index rule). *)
             match args with
             | [ a0; a1; a2 ] -> (
                 match a0 with
@@ -2062,47 +2089,84 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                     with
                     | Error _ as e -> e
                     | Ok () -> (
-                        match a1 with
-                        | Str { value; at = tx_at } -> (
-                            match decode_authority_txid value with
-                            | Error detail ->
-                                err "PASC-EP-E008" tx_at detail
-                            | Ok txid -> (
-                                match check_value_operand scope a2 with
-                                | Error _ as e -> e
-                                | Ok index_operand -> (
-                                    match index_operand with
-                                    | O_lit n | O_const_int n ->
-                                        if not (Z.fits_int n) then
-                                          err "PASC-EP-E008" (expr_at a2)
-                                            (Printf.sprintf
-                                               "'%s' needs an authority \
-                                                index that fits the backend \
-                                                integer"
-                                               name.text)
-                                        else
-                                          Ok
-                                            (E_authority
-                                               {
-                                                 txid;
-                                                 index = Z.to_int n;
-                                                 inputs_field;
-                                                 inputs_field_name;
-                                                 at;
-                                               })
-                                    | _ ->
-                                        err "PASC-EP-E008" (expr_at a2)
-                                          (Printf.sprintf
-                                             "'%s' needs an integer-literal \
-                                              authority index%s"
-                                             name.text
-                                             (operand_why index_operand)))))
-                        | _ ->
+                        let check_authority_index txid =
+                          match check_value_operand scope a2 with
+                          | Error _ as e -> e
+                          | Ok index_operand -> (
+                              match index_operand with
+                              | O_lit n | O_const_int n ->
+                                  if not (Z.fits_int n) then
+                                    err "PASC-EP-E008" (expr_at a2)
+                                      (Printf.sprintf
+                                         "'%s' needs an authority index that \
+                                          fits the backend integer"
+                                         name.text)
+                                  else
+                                    Ok
+                                      (E_authority
+                                         {
+                                           txid;
+                                           index = Z.to_int n;
+                                           inputs_field;
+                                           inputs_field_name;
+                                           at;
+                                         })
+                              | _ ->
+                                  err "PASC-EP-E008" (expr_at a2)
+                                    (Printf.sprintf
+                                       "'%s' needs an integer-literal \
+                                        authority index%s"
+                                       name.text
+                                       (operand_why index_operand)))
+                        in
+                        match check_value_operand scope a1 with
+                        | Error _ ->
+                            (* An unresolvable txid path — an unbound
+                               name, a const or param with selectors, a
+                               bad datum field, a call — names the
+                               quoted-literal law, as before: the slot
+                               admits no name that fails to resolve to
+                               a known byte value. *)
                             err "PASC-EP-E008" (expr_at a1)
                               (Printf.sprintf
                                  "'%s' needs a quoted authority TxId \
                                   literal (64 hex characters)"
-                                 name.text)))
+                                 name.text)
+                        | Ok operand -> (
+                            match operand with
+                            | O_bytes_lit value -> (
+                                match decode_authority_txid value with
+                                | Error detail ->
+                                    err "PASC-EP-E015" (expr_at a1) detail
+                                | Ok txid -> check_authority_index txid)
+                            (* Lane 88 r23 (B1): the r21 32-byte-const
+                               accepting arm was unreachable — consts are
+                               only 28-byte PaymentKeyHash or integers —
+                               so it is deleted; every [O_const_bytes]
+                               refuses below (no behaviour change). *)
+                            | O_const_bytes value ->
+                                let who =
+                                  match a1 with
+                                  | Path { root = croot; _ } ->
+                                      Printf.sprintf "declared constant '%s'"
+                                        croot.text
+                                  | _ -> "declared constant"
+                                in
+                                err "PASC-EP-E015" (expr_at a1)
+                                  (Printf.sprintf
+                                     "authority TxId must be exactly 64 \
+                                      hexadecimal characters (32 bytes): %s \
+                                      holds %d bytes%s, not a 32-byte TxId"
+                                     who (String.length value)
+                                     (if String.length value = 28 then
+                                        " (a PaymentKeyHash key)"
+                                      else ""))
+                            | _ ->
+                                err "PASC-EP-E008" (expr_at a1)
+                                  (Printf.sprintf
+                                     "'%s' needs a quoted authority TxId \
+                                      literal (64 hex characters)"
+                                     name.text))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
@@ -3110,6 +3174,7 @@ and check_r1 prog units infile consts : (checked, error) result =
             script_params = [];
             ctx_at = prog.plutus_span;
             r1 = true;
+            header_at = prog.name.at;
             schema = None;
             purpose_gate = None;
             datum = None;
@@ -3465,6 +3530,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                   script_params = params_out scope;
                   ctx_at = pname.at;
                   r1 = false;
+                  header_at = prog.name.at;
                   schema = Some scope.schema;
                   purpose_gate =
                     Some
@@ -3509,6 +3575,7 @@ and assemble prog scope (pname : ident) (policy : policy_stmt list) :
                     script_params = params_out scope;
                     ctx_at = pname.at;
                     r1 = false;
+                    header_at = prog.name.at;
                     schema = Some scope.schema;
                     purpose_gate =
                       Some (purpose, pspan, Ep_schema.gate_of_case case);
@@ -3532,6 +3599,7 @@ and assemble_r2 prog scope (pname : ident) (policy : policy_stmt list) :
           script_params = params_out scope;
           ctx_at = pname.at;
           r1 = false;
+          header_at = prog.name.at;
           schema = Some scope.schema;
           purpose_gate = None;
           datum = None;

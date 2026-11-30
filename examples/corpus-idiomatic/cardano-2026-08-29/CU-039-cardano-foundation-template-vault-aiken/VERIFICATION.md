@@ -43,6 +43,8 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-039: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-039.prefail value-proves the r22 form is vacuous (rejects the source-accepted owner-signed FINALIZE at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (71:44), no artifact. R27 battery CU-039.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## R4-P2 CU-039 provenance (lane R4P2L, 2026-10-13)
 
 - The cardalog artifact was re-expressed per CLG-28/SUB-PARAM-1: the

@@ -1,0 +1,36 @@
+battery: /tmp/CU-165.prefail.json
+unit: CU-165-plinth-plutarch-comparison-sundaeswap-nf  corpus-row: CC-0165
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Settings/Contracts/Settings.hs", "note": "mint settings NFT (exactly-one \"settings\" token + boot ref + settings output, Settings.hs:345-400)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthPlutarchComparisonSundaeswapNf
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-165.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x18 (post-opt x17, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-wrong-token-name                    expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source demands TokenName "settings" (pmintsExactlyOneToken, Settings.hs:345-387); a qty-1 mint of another name under the own policy with the boot ref spent passes the artifact and fails the source
+  default exit=0 tail: ({cpu: 10249306 | mem: 40519})
+  o1 exit=0 tail: ({cpu: 31318637 | mem: 124182})
+row accept-no-settings-output                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source demands paysToSettingsScript (Settings.hs:397-398); a "settings" mint with the boot ref spent but no script output passes the artifact and fails the source
+  default exit=0 tail: ({cpu: 10249306 | mem: 40519})
+  o1 exit=0 tail: ({cpu: 31318637 | mem: 124182})
+row reject-double-mint                         expect=reject default=reject o1=reject OK
+  why: both reject a qty-2 mint (source: token count leg; artifact: MintsExactlyOne)
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-wrong-token-name mismatch (default=accept o1=accept)
+  - row accept-no-settings-output mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

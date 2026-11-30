@@ -1,0 +1,40 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-056.prefail.json
+unit: CU-056-cardano-swaps  corpus-row: CC-0056
+oracle: {"repo": "fallen-icarus/cardano-swaps", "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9", "path": "aiken/validators/two_way_swap.ak", "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD 2026-11-24 (SpendWithMint staking+beacon-mint :21-41, SpendWithStake staking+beacon-stake :43-64, TakeAsset1/2 valid_swap :67-196) + LIMITATIONS.md pascard quotes (two_way_swap.ak:20-196, utils.ak)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoSwaps
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-056.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x34 (post-opt x30, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-spendwithmint-no-evidence           expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS SpendWithMint without staking-credential approval + beacon minting execution (two_way_swap.ak:21-41, HEAD 2026-11-24; LIMITATIONS quotes); artifact accepts — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 4847970 | mem: 23519})
+  o1 exit=0 tail: ({cpu: 29310329 | mem: 114805})
+row reject-takeasset1-no-outputs               expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS TakeAsset1 without beacon/price/output evidence (utils.valid_swap, two_way_swap.ak:67-132); artifact accepts — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 5144636 | mem: 24721})
+  o1 exit=0 tail: ({cpu: 30079093 | mem: 118009})
+row reject-takeasset2-no-outputs               expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS TakeAsset2 without valid_swap evidence (two_way_swap.ak:133-196); artifact accepts — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 5292969 | mem: 25322})
+  o1 exit=0 tail: ({cpu: 30463475 | mem: 119611})
+row accept-spendwithstake-approved             expect=accept default=accept o1=accept OK
+  why: source accepts SpendWithStake with staking approval + beacon staking execution (two_way_swap.ak:43-64); artifact accepts
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-spendwithmint-no-evidence mismatch (default=accept o1=accept)
+  - row reject-takeasset1-no-outputs mismatch (default=accept o1=accept)
+  - row reject-takeasset2-no-outputs mismatch (default=accept o1=accept)

@@ -1,0 +1,35 @@
+battery: /tmp/CU-088.prefail.json
+unit: CU-088-linked-list  corpus-row: CC-0088
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/linked-list.ak", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 987a6811. init mints exactly the root NFT (:519-560, is_only_mint_under_policy); deinit burns from linkless root (:575-609); insert/remove wire nodes with mint/burn + link splicing (:648-961); spend_for_adding_or_removing_an_element is 'some mint/burn exists under the list policy' (:1193-1197); scanners authenticate exactly one/two authentic inputs (:1552, :1627)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: LinkedList
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-088.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-list-mint-present                   expect=accept default=accept o1=accept OK
+  why: consumer-level: spend carries a mint under the list policy with authentic element inputs, so the spend-side gate passes (linked-list.ak:1193-1197 with the :1552/:1627 scanners); artifact accepts every spend
+row reject-no-list-mint                        expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: no mint/burn under the list policy fails the spend-side gate !(assets.tokens(tx_mint, policy) |> dict.is_empty) (linked-list.ak:1197); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-foreign-policy-mint                 expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: mint under a foreign policy only leaves tokens(list_policy) empty, so the spend-side gate fails (linked-list.ak:1197); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-no-list-mint mismatch (default=accept o1=accept)
+  - row reject-foreign-policy-mint mismatch (default=accept o1=accept)

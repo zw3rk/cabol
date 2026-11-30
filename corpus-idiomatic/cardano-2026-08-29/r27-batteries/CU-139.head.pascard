@@ -1,0 +1,81 @@
+(**
+   unit-id: CU-139-plutus-apps-use-case-simple-escrow
+   corpus-row: CC-0139
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs
+   source-sha256: 04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-139-pascard
+   reviewer: queued
+
+   plutus-apps use-case SimpleEscrow (currency-exchange escrow) under the
+   locked PasCard surface, spending purpose. One artifact dispatching on
+   the redeemer Action, whose source constructor order Redeem=0/Refund=1
+   is preserved (SimpleEscrow.hs:67-68), with operands read from the
+   Spending Just-datum [Constr 0 [payee, paying, expecting, deadline]]
+   (SimpleEscrow.hs:48-58, unstableMakeIsData field order kept). Redeem
+   keeps the expressible leg, valuePaidTo payee geq expecting
+   (SimpleEscrow.hs:116), spelled ValuePaidToAtLeast with the source's
+   at-least tolerance; the notLapsed leg, deadline after txInfoValidRange
+   (SimpleEscrow.hs:114), requires the whole validity range strictly
+   before the deadline (vendored plutus Interval.hs:430-431) and is an
+   upper-bound requirement for which no Validity predicate is evidenced
+   on this surface, so that leg is dropped and the Redeem residual is
+   fail-open in time (a recorded deviation, not a silence). Refund keeps
+   both source legs: txSignedBy payee (SimpleEscrow.hs:121) spelled
+   SignedBy(Datum.payee), and (deadline - 1) before txInfoValidRange
+   (SimpleEscrow.hs:123), which after closure normalization
+   (Interval.hs:425-426) requires the validity lower bound at or after
+   the deadline, spelled StartsAtOrAfter. The source Value-typed datum
+   fields paying and expecting are modeled as Integer amounts on this
+   surface (no Value type); paying is carried in datum position 1 for
+   ABI fidelity and, as in the source, the on-chain policy never reads
+   it. Net relation: the artifact is strictly weaker than the source —
+   Redeem loses the deadline upper bound, while Refund is neither weaker
+   nor stronger. The off-chain endpoints lock/redeem/refund
+   (SimpleEscrow.hs:130-182), the EscrowError/RedeemFailReason
+   scaffolding, and the traceIfFalse failure labels have no form on this
+   surface (no procedures-as-effects, no diagnostic channel) and are not
+   translated.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseSimpleEscrow;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowParams = record
+    payee: PaymentKeyHash;
+    paying: Integer;
+    expecting: Integer;
+    deadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowParams;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowParams;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.payee, D.expecting));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.payee));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+  end;
+end.

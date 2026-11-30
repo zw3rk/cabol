@@ -1,0 +1,17 @@
+{
+ "unit": "CU-212-pebble-two-party-escrow",
+ "corpus_row": "CC-0212",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.pascard",
+ "oracle": {
+  "repo": "HarmonicLabs/pebble",
+  "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
+  "path": "examples/two-party-escrow/src/index.pebble",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 01a193df. accept needs seller sig + upper-bound txLatest <= deadline + exactly-one-input + seller payment >= price with inline-datum pin (index.pebble:41-70)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'AcceptSpendsExactlyOneInput'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open accept arm (no exactly-one-input or payment-pin guards) plus one-tick fail-open refund arm; located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-212.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

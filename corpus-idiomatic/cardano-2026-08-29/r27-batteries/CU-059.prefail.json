@@ -1,0 +1,35 @@
+{
+ "unit": "CU-059-charli3-pull-oracle-contracts",
+ "corpus_row": "CC-0059",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-059.head.pascard",
+ "artifact_sha256": "2c517ad720499aa2ead467fdbbc7922a306f368d3b92fd82bf2061c7be64e343",
+ "oracle": {
+  "repo": "Charli3-Official/charli3-pull-oracle-contracts",
+  "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335",
+  "path": "validators/oracle.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD main 2026-11-24 (oracle_manager six arms oracle.ak:252-541: OdvAggregateMsg/AggState, OdvAggregate/RewardAccount, RedeemRewards/RewardAccount, ManageSettings/OracleSettings, ScaleDown x2) + LIMITATIONS.md pascard quotes"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-aggregate-msg",
+   "expect": "accept",
+   "why": "source accepts (OdvAggregateMsg, AggState) with expired price data + conserved value + account-UTxO spend (oracle.ak:252-264, HEAD main); artifact rejects (zero-key) \u2014 MISMATCH proves vacuous",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-manage-settings",
+   "expect": "accept",
+   "why": "source accepts (ManageSettings, OracleSettings) governance actions (oracle.ak:399-474); artifact rejects (zero-key) \u2014 MISMATCH proves vacuous",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-no-evidence",
+   "expect": "reject",
+   "why": "source rejects: node multisig + median + fee evidence missing (oracle.ak:266-397); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted oracle actions)"
+}

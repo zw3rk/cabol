@@ -1,0 +1,16 @@
+{
+ "unit": "CU-082-wingriders-parsing-comparison",
+ "corpus_row": "CC-0082",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard",
+ "oracle": {
+  "repo": "WingRiders/parsing-education",
+  "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f",
+  "path": "aiken/validators/pool.ak",
+  "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at master match SOURCE.md sha256 a3e4fc3d exactly. spend: datum/redeemer downcasts (:27-30), Evolve request scan (:62-71), per-request gates (:165-192), no-duplicate + at-least-one (:88-93), else fail (:34-36)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'RequestCompensationValid'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts empty/duplicated request sets the source rejects); per-request compensation gate inexpressible; located refusal, no artifact ships"
+}

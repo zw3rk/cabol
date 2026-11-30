@@ -22,28 +22,32 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: License recorded as GPL-3.0 exactly as the controller's row gives it (W7 user-ruling promotion; I did not independently verify the repo's license file — disclosure per the ask's caveat). The ADA-corner limitation rests on the probes treating empty policy+name as lovelace (transform.ml:2662-2666); if the route normalizes V2 ('','lovelace') datums that corner is void. The CU-213 citation in my banner is second-hand (taken from CU-110's accepted banner), not verified in-tree. No parse/compile was run — the ask forbids it; locked forms are expected to be route-rejected (A6). The ApplyPool arm-level fail-closed posture is my CBL-28(b) judgment call (without the walk, leg 7's mint==declared-delta tie lets the batcher mint arbitrary LP); a reviewer could instead prefer rendering its expressible legs before rejection — the banner records the full leg inventory either way.
 
 ## pascard
+- Lane l88 r27 (batch F1, verified centrally):
+- RECORDED GAP: Vacuous (fail-closed nobody rejects every source-shaped input, including licensed/priced swaps and batched applications the source accepts); located refusal, no artifact ships
+- ApplyPool honest guard BatcherOrdersConserveValueAndMintLiquidityDelta: output classification, batcher signature/license, NFT/factory quantities, LP mint delta, datum equalities, order fold (OnChain.hs:313-390) - loops, value lookups, arithmetic all below the surface
+- DirectSwap honest guard FeeAdjustedConstantProductBoundHoldsWithLicensedSwapper: pool value, NFT/factory/LP quantities, no-mint, fee-adjusted constant-product bound, datum continuity, license fence, batcher isolation (OnChain.hs:229-238) [CAP:VALUE-SUM] [CAP:MINT] [CAP:ARITH] [CAP:OUTPUT-SCAN]
+- Battery refs: CU-128.prefail.json (vacuous-reject proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-128.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED)
 
-- Whole DirectSwap policy inexpressible: value-length classification assertPoolValue (OnChainUtils.hs:29-43) needs Value algebra (PAS-15(12))
+- Whole DirectSwap policy inexpressible: value-length classification assertPoolValue (OnChainUtils.hs:29-43) needs Value algebra (PAS-15(12)) [CAP:VALUE-SUM]
 - Pool-NFT identity, factory-coin quantity 1, LP-unchanged checks: asset-class value lookups (PAS-15(12)); NFT/factory/license symbols are compile-time params left unconsumed (PAS-21(3))
 - Mint-empty check (OnChain.hs:234): no mints-nothing form evidenced; MintsExactlyOne/AuthoritySpent would fabricate conditions (PAS-11)
 - Fee-adjusted constant-product bound (checkSwap :207-227, feeDen=10000): multiplication/subtraction/max/if-then-else (PAS-15(5)/(11))
 - Output-datum continuity datum==outputPoolDatum (:190,:236): mustFindScriptDatum partial lookup (PAS-15(8)) + record equality (PAS-15(11))
 - License-deadline validity fence (:237,:384): the source `after (POSIXTime deadline) validTimeRange` holds when the deadline is strictly later than the end of the validity window (Plutus `Interval.after h (Interval _ t) = upperBound h > t`), so the whole window must end strictly before the license deadline (the license is not expired). The spelling is the strict upper fence `Context.Validity.EndsBefore(<deadline>)` (PAS-10, PAS-16; `EndsAtOrBefore` would be one tick fail-open, `StartsAfter` is the lower fence and reads the opposite way), but the operand needs input-by-index via redeemer payload, value lookup, byte decode — inexpressible; no deadline const fabricated
-- hasNoInputFromBatcher orderbook-V2 isolation (Utils.hs:76-86): list scan, inline-datum decode, bytes comparison (PAS-15(6)/(8)/(10)/(11))
+- hasNoInputFromBatcher orderbook-V2 isolation (ConstantProductPool/Utils.hs:76-86): list scan, inline-datum decode, bytes comparison (PAS-15(6)/(8)/(10)/(11))
 - Batcher signature (:334-336,:383): signer is a redeemer Address payload — PAS-13/PAS-08 bar carrying it; datum relocation barred as fabricating a field the source never reads (PAS-21(3))
 - LP-mint==liquidity-delta (:317,:326,:388) and untamperedDatum (:378-380): value lookup + arithmetic + output-datum read
 - applySuccess fold over user inputs/outputs (:341-376): loops/recursion (PAS-15(6)/(7)), OrderDatum decode with Address/Maybe/variant/TokenName/ByteString fields (PAS-15(3)/(8)/(10))
 - validateDeposit/validateWithdraw/validateOneSideDeposit (:441-698): proportional rebalance, ADA fee adjustments, divides, calSqrt Newton iteration, minimum floors, receiver+datum-hash gates — all arithmetic/Option/if-else gaps
-- PoolDatum Eq quirk recorded: hand-written Eq omits pdSwapFee (Types.hs:34-40) so DirectSwap's continuity leg does not pin the fee while ApplyPool's does; inexpressible either way
+- PoolDatum Eq quirk recorded: hand-written Eq omits pdSwapFee (ConstantProductPool/Types.hs:34-40) so DirectSwap's continuity leg does not pin the fee while ApplyPool's does; inexpressible either way [CAP:OUTPUT-SCAN]
 - Docstring numbering drift recorded: validateDirectSwap doc (:125-136) orders the ten demands differently than the implemented conjunction (:229-238); implemented conjunction taken as ground truth
 - Dead imports recorded as plumbing: fromJust (:15), calSqrt (:53), hasSwapperLicense (:56) never called in this file
-- Datum decode-rejects (unsafeFromBuiltinData, OnChain.hs:121-123) not carried — no datum binding declared; undeclared-redeemer rejection carried structurally by the exhaustive case
+- Datum unsafeFromBuiltinData (OnChain.hs:121-123). Decode-rejects not carried — no datum binding declared; undeclared-redeemer rejection carried structurally by the exhaustive case [CAP:DATUM-BARE]
 - Assert/error strings dropped (no reject channel, PAS-07); net acceptance relation vs source: strictly stronger — accepts nothing, disclosed total pool-liveness loss
 - Parse gate not run (forbidden by ask): controller owns parser verification
 
 Lane uncertainties for the reviewer: License: GPL-3.0 recorded exactly as the ask gives it and corroborated against the pinned checkout (LICENSE opens "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007"); CU-128 is a W7 user-ruling promotion row, disclosed here per the ask, with license reconciliation owned by the controller. Posture: I took fail-closed PAS-19(b) (branches authorize reserve movement and LP mint/burn), the review-endorsed accepted line (w4-r1 CU-103-pascard review class 3; W7 CU-114/CU-062 siblings) over same-wave CU-115/CU-110/CU-130 bare accepts — senior review adjudicates. Parse gate NOT run (ask forbids parsers/builds; controller verifies) — pure route-register shell-2 artifact, expected to parse. Program name MuesliswapPoolContracts is slug-derived per PAS-14 (CU-116 spelling).
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 2-arm constr dispatch. Verdict battery pairs-3.json CU-128 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 13 contexts.
-
 ## adabasic
 
 - Expressible shell only: SPENDING boundary + typed PoolDatum DIM + ApplyPool/DirectSwap SELECT CASE; every policy leg fails closed (ABA-22 rung b) -- this validator accepts nothing (net relation: strictly stronger than the source).

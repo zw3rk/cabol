@@ -1,0 +1,41 @@
+{
+ "unit": "CU-176-marlowe-example-cfd-with-oracle",
+ "corpus_row": "CC-0176",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.pascard",
+ "artifact_sha256": "e98dda7e7f1f25fff0d0d6339adfe1fdbf84374de70fa7baff2c29fdaad0f17a",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml",
+  "note": "sha256 verified b9d709dd vs SOURCE.md; 20M/30M margins, two oracle windows yaml:41-191"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-party-margin-valid",
+   "expect": "accept",
+   "why": "source accepts: party posts 20000000 into its role account (yaml:51-60); artifact arm0 accepts (party sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1645590800000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #70707070707070707070707070707070707070707070707070707070], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, B #71717171717171717171717171717171717171717171717171717171, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-party-margin-past-all-fences",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects margin deposits past every fence (contract closed via timeout continuations yaml:74,:87); artifact arm0 accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9999999999999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #70707070707070707070707070707070707070707070707070707070], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, B #71717171717171717171717171717171717171717171717171717171, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-cp-margin-no-deposit",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects counterparty application with no 30000000 deposit (exact-match Semantics.hs:684-697); artifact arm1 (counterparty sig only) accepts with empty inputs/outputs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1645590800000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #71717171717171717171717171717171717171717171717171717171], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, B #71717171717171717171717171717171717171717171717171717171, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-party-arm-oracle-sig",
+   "expect": "reject",
+   "why": "source rejects: party-owned deposit authorized by oracle role only (yaml:53-55); artifact rejects: SignedBy(party) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1645590800000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070, B #71717171717171717171717171717171717171717171717171717171, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

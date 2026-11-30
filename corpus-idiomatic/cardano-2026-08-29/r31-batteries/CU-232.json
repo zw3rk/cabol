@@ -1,0 +1,67 @@
+{
+ "unit": "CU-232-purus-example-contracts",
+ "corpus_row": "CC-0232",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.pascard",
+ "oracle": {
+  "repo": "mlabs-haskell/purus",
+  "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692",
+  "path": "tests/purus/passing/CoreFn/Validator/Validator.purs",
+  "note": "whole policy is the validateIfSignedBy membership leg (purs:42-48); pkh = encodeUtf8 woop (purs:50-53); datum/redeemer ignored (purs:43); original on disk at the pinned commit (review r30 spot/B/orig, sha256 == SOURCE.md); source owner is 4-byte woop (unsatisfiable on the ledger \u2014 r29 N6); accept rows are zero-signed (artifact side only) with the off-ledger difference disclosed \u2014 review r30 N4",
+  "fetched_blob_sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-owner-signed",
+   "expect": "accept",
+   "why": "artifact accepts: SignedBy(owner) matches the 56-zero placeholder signatory. SOURCE REJECTS this row: no woop-bytes (776f6f70) signatory present in signatories (Validator.purs:42-53) \u2014 off-ledger difference disclosed (r29 N6, review r30 N4); on realistic transactions both sides reject everything",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-owner-signed-datum-present",
+   "expect": "accept",
+   "why": "artifact accepts: datum ignored and SignedBy(owner) matches the 56-zero placeholder signatory. SOURCE REJECTS this row: datum/redeemer ignored (Validator.purs:43) but no woop-bytes signatory present \u2014 off-ledger difference disclosed (r29 N6, review r30 N4)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d3233322d7365636f6e642d303030303030303030303030303030303600, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [I 7]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "reject-missing-signature",
+   "expect": "reject",
+   "why": "source rejects: anyList over empty signatories is False (Validator.purs:42-48); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: equalsPKH fails for every signatory (Validator.purs:39-40); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #57575757575757575757575757575757575757575757575757575757], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: 3-positional-BuiltinData spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-reward-purpose",
+   "expect": "reject",
+   "why": "source rejects: spending validator applied at rewarding purpose fails; artifact rejects: RewardingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #45352d3233322d7265776172642d3030303030303030303030303030303037, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL, recomputed honestly (lane l88 r32 B3): the original accepts nothing on these rows (Validator.purs:42-53 demands a 4-byte woop signatory, unsatisfiable on the ledger); the FAITHFUL claim rests on all-reject agreement (4/4 original-reject rows matched at default and -O1). See unit header + LIMITATIONS.md pascard section.",
+ "reason": "single membership predicate rendered exactly; placeholder key is instantiation correspondence, not policy change (source ignores datum so relocation would change policy); every path guarded, no leg dropped",
+ "original_accepts_nothing": true
+}

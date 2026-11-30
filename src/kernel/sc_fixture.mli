@@ -49,7 +49,10 @@ type value_encoding =
       [~output_addrs] (address, lovelace) pairs for W6-003.
     - Optional [~signatories] (W6-001), [~validity_lower] (W6-002).
     - [~value_encoding]: teaching Constr vs Map ADA (DEF-002).
-    - TxInfo [fee] (field 3): still [I lovelace_have] for legacy walks. *)
+    - TxInfo [fee] (field 3): still [I lovelace_have] for legacy walks.
+    - Optional [~wdrl]: withdrawals Map (field 6); default empty. A
+      Rewarding ScriptInfo for credential C needs C as a map key to be
+      ledger-shaped. *)
 val to_script_context_data :
   ?output_lovelaces:int list ->
   ?input_lovelaces:int list ->
@@ -59,6 +62,7 @@ val to_script_context_data :
   ?value_encoding:value_encoding ->
   ?mint:Cabol_uplc.Uplc_ast.data ->
   ?input_refs:(string * int) list ->
+  ?wdrl:Cabol_uplc.Uplc_ast.data ->
   t ->
   Cabol_uplc.Uplc_ast.data
 val of_script_context_data : Cabol_uplc.Uplc_ast.data -> (t, string) result

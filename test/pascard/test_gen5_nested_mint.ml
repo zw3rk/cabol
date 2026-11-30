@@ -1,17 +1,18 @@
 (* GEN-5 — nested helper DAG and minting without an FC04 catalog
-   (retirement disarmed, lane 88 r10).
+   (Lane 88 r22).
 
    Locked routines are single-level: a [procedure] body holds requires
    and the main block calls it. Two-level [function Inner] /
    [function Outer] unfolding has no locked spelling — a call inside a
-   routine body is refused ([PASC-EP-E014]) — but the older route still
-   compiles the nested DAG, so its verdicts are pinned on the older
-   source below alongside the flattened locked requires. [purpose
-   minting] + [MintsExactlyOne] is a Minting residual (locked
-   MintingScript cast). Default spending + mint primitive compiles on
-   the locked surface but rejects at runtime; the older route refuses
-   it at compile time ([PASC-E2330]). GEN-4 single helper stays
-   enrolled as a procedure. *)
+   routine body is refused ([PASC-EP-E014]). [purpose minting] +
+   [MintsExactlyOne] is a Minting residual (locked MintingScript
+   cast). Default spending + mint primitive compiles under the locked
+   MintingScript gate but rejects at runtime. GEN-4 single helper stays
+   enrolled as a procedure.
+
+   The older-route spellings are retired: they fail at the product
+   route with located 1:1 [PASC-SURFACE-RETIRED] and no artifact
+   (pinned by the [test_older_*] cells). *)
 
 open OUnit2
 
@@ -276,14 +277,17 @@ let contains_ci haystack needle =
   in
   String.length n = 0 || loop 0
 
-(* Retirement disarmed (lane 88 r10): the older route is live, so
-   [assert_retired] is retired with it. Older-route programs that
-   compile get admission + verdict cells; the spending mint leg is
-   refused at compile time (PASC-E2330), as before the retirement.
+(* Lane 88 r22: [src] is an older-route program. It must refuse at the
+   product route with exactly the single located retirement diagnostic
+   and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
 
-   r10 item 4: [src] parses on no route, so the product route reports
-   the precise located diagnostic (code + line + col) — never retired. *)
-let assert_precise ~label ~code ~line ~col src =
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_retired ~label src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
@@ -292,21 +296,20 @@ let assert_precise ~label ~code ~line ~col src =
       (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
       out.Cabol_backend.Compile.diagnostics
   in
-  let matching =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code code)
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (matching <> []);
-  let d = List.hd matching in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Diag.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Diag.message;
   (match d.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start
-  | None -> assert_failure (label ^ ": no primary location"))
+      assert_equal ~msg:(label ^ ": line_start") 1 loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1 loc.Diag.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2 loc.Diag.col_end)
 
 let spending_data ?(signatories = []) ?(outputs = [ (pkh_ben, 40) ]) () =
   Fx.to_script_context_data ~signatories ~validity_lower:0 ~output_addrs:outputs
@@ -461,77 +464,29 @@ let test_mutual_recursive_helpers_fail_closes _ =
   assert_fail_closed ~label:"mutual recursive Outer/Inner"
     ~must_codes:[ "PASC-EP-E014" ] mutual_recursive_source
 
-(* Older-route nested helpers (retirement disarmed): admission + the
-   same verdicts as the locked twin (owner accepts; wrong and missing
-   signers reject). *)
+(* Lane 88 r22: the older-route nested helpers retire with located
+   1:1 PASC-SURFACE-RETIRED and no artifact. *)
 let test_older_nested_values _ =
-  let compiled =
-    compile_ok "older flattened nested SignedBy helpers" retired_nested_source
-  in
-  assert_equal ~msg:"older nested helper residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  let data ~signatories =
-    spending_data ~signatories ~outputs:[ (owner_pkh, 40) ] ()
-  in
-  accept compiled "Owner signer via flattened Outer->Inner"
-    (data ~signatories:[ owner_pkh ]);
-  reject compiled "wrong signer via flattened Outer->Inner"
-    (data ~signatories:[ pkh_ben ]);
-  reject compiled "missing signer via flattened Outer->Inner" (data ~signatories:[])
+  assert_retired ~label:"older nested helpers" retired_nested_source
 
-(* Older-route single helper: admission + verdicts mirroring the
-   locked GEN-4 twin. *)
+(* Lane 88 r22: the older-route single helper retires. *)
 let test_older_single_helper_values _ =
-  let compiled =
-    compile_ok "older GEN-4 single SignedBy procedure"
-      retired_single_helper_source
-  in
-  assert_equal ~msg:"older GEN-4 helper residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  let data ~signatories =
-    spending_data ~signatories ~outputs:[ (owner_pkh, 40) ] ()
-  in
-  accept compiled "Owner signer" (data ~signatories:[ owner_pkh ]);
-  reject compiled "wrong signer" (data ~signatories:[ pkh_ben ]);
-  reject compiled "missing signer" (data ~signatories:[])
+  assert_retired ~label:"older single helper" retired_single_helper_source
 
-(* Older-route purpose minting + MintsExactlyOne: admission + the
-   verdict matrix of the locked twin. *)
+(* Lane 88 r22: the older-route purpose minting retires. *)
 let test_older_minting_values _ =
-  let compiled =
-    compile_ok "older purpose minting + MintsExactlyOne" retired_minting_source
-  in
-  assert_equal ~msg:"older minting residual mode" (Some Arts.Residual)
-    compiled.Arts.residual_mode;
-  accept compiled "exactly one token of this policy"
-    (minting_data ~entries:[ (policy, [ ("tok", 1) ]) ] ());
-  accept compiled "unrelated extra policy is allowed"
-    (minting_data
-       ~entries:[ ("other", [ ("junk", 5) ]); (policy, [ ("tok", 1) ]) ]
-       ());
-  reject compiled "empty mint" (minting_data ~entries:[] ());
-  reject compiled "quantity two"
-    (minting_data ~entries:[ (policy, [ ("tok", 2) ]) ] ());
-  reject compiled "two token names"
-    (minting_data ~entries:[ (policy, [ ("tok", 1); ("two", 1) ]) ] ());
-  reject compiled "spending context is not a minting residual"
-    (spending_data ~signatories:[ owner_pkh ] ())
+  assert_retired ~label:"older purpose minting" retired_minting_source
 
-(* Older-route default spending + MintsExactlyOne: refused at compile
-   time (PASC-E2330), as before the retirement. *)
+(* Lane 88 r22: the older-route default spending mint mix retires. *)
 let test_older_spending_mint_refuses _ =
-  assert_fail_closed ~label:"older default spending + MintsExactlyOne"
-    ~must_codes:[ "PASC-E2330" ] retired_spending_mint_source
+  assert_retired ~label:"older default spending + MintsExactlyOne"
+    retired_spending_mint_source
 
 let test_older_recursive_retired _ =
-  (* r10 item 4: parses nowhere (unrestricted recursion) → E2405. *)
-  assert_precise ~label:"older recursive helper" ~code:"PASC-E2405" ~line:7
-    ~col:8 retired_recursive_source
+  assert_retired ~label:"older recursive helper" retired_recursive_source
 
 let test_older_mutual_retired _ =
-  (* r10 item 4: parses nowhere (recursive call) → precise E024. *)
-  assert_precise ~label:"older mutual helpers" ~code:"PASC-P5-E024" ~line:6
-    ~col:3 retired_mutual_source
+  assert_retired ~label:"older mutual helpers" retired_mutual_source
 
 let suite =
   "gen5-nested-mint"

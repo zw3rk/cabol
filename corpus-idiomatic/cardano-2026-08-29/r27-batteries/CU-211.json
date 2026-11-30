@@ -1,0 +1,16 @@
+{
+ "unit": "CU-211-pebble-linear-vesting",
+ "corpus_row": "CC-0211",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.pascard",
+ "oracle": {
+  "repo": "HarmonicLabs/pebble",
+  "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
+  "path": "examples/linear-vesting/src/index.pebble",
+  "note": "sha256 8e1eee76 verified; entitlement/continuation claim legs index.pebble:42-101"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ClaimAmountWithinVestedEntitlement'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed as compiled (rejects every source-shaped input incl. valid claims); amount/schedule/continuation legs inexpressible; located refusal, no artifact ships"
+}

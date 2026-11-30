@@ -1,0 +1,35 @@
+{
+ "unit": "CU-161-plinth-plutarch-comparison-smart-tokens-",
+ "corpus_row": "CC-0161",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.pascard",
+ "artifact_sha256": "04f83f45fc1199a64bf453c9103e9bc02c3dabed98a16152d955f313e34cf6d3",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/SmartTokens/Contracts/ProgrammableLogicBase.hs",
+  "note": "rewarding mkProgrammableLogicGlobal/mkProgrammableLogicBase (rewarding ScriptInfo constr 2 at :1125; withdrawal stake-cred check :1037-1058)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-base-withdrawal-present",
+   "expect": "accept",
+   "why": "PROBE vacuous: source base validator accepts when the stake credential appears in the withdrawals (mkProgrammableLogicBase withdraw-zero check ProgrammableLogicBase.hs:1037-1058); artifact rejects every tx (zero-key signer)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #61616161616161616161616161616161616161616161616161616161], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-transfer-delegation",
+   "expect": "accept",
+   "why": "PROBE vacuous: source TransferAct accepts proven transfers with contained outputs + rewarding invocation (:1125, :1368-1375); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #61616161616161616161616161616161616161616161616161616161], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-purpose-spend",
+   "expect": "reject",
+   "why": "source errors outside the rewarding context; artifact rejects (zero-key)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+}

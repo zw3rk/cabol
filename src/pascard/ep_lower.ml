@@ -1479,9 +1479,26 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     and share_fail ~fail ~top (k : C.term -> C.term) : C.term =
       if top then k fail
       else
-        let fk = D.fresh b "legfail" in
+        (* Lane 88 r34 (B7): the "shared_k_" stem enrolls the bound
+           continuation in the sweep/codegen sharing gate
+           (codegen_textual.ml: the profit test shares a multi-use
+           "shared_k_" continuation as one lambda instead of a
+           freshened copy per use). Without it every `or`-chained
+           validity leg duplicates the rest of the chain per use
+           site and compile time goes exponential.
+           The dummy unit parameter keeps the binding lazy-sound: a
+           0-arity TLetCont body would be evaluated eagerly at the
+           strict apply site, running a possibly-failing [fail] on
+           paths that never invoke it; the lambda takes effect only
+           when applied (r34 verdict probe: 120 accept->reject flips
+           without it). *)
+        let fk = D.fresh b "shared_k_legfail" in
+        let u = D.fresh b "shared_k_u" in
         C.TLetCont
-          (fk, [], fail, k (B.Cps_builder.cont_app (D.span_of b) fk []))
+          ( fk,
+            [ u ],
+            fail,
+            k (B.Cps_builder.cont_app (D.span_of b) fk [ D.unit_t b ]) )
 
     and with_bool ~cond ~ok ~fail ~top : C.term =
       match cond with
@@ -1513,38 +1530,56 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                         ~reject_absent:fail_absent ok)))
       | Chk.E_starts_after
           { deadline; range_field; range_name; interval; strict; at } ->
-          let fail_early =
-            if top then
-              rej at
-                (Printf.sprintf "pascard locked: %s starts %s the datum deadline"
-                   range_name
-                   (if strict then "not strictly after" else "before"))
-            else fail
-          in
-          D.proj_field_held b ~fields:ti_fields_var ~holders:ti_holders
-            ~index:range_field (fun range_d ->
-              D.with_effective_lower b ~range_d
-                ~range_tag:interval.Ep_schema.range_tag
-                ~bound_tag:interval.Ep_schema.bound_tag
-                ~finite_tag:interval.Ep_schema.finite_tag
-                ~closed_tag:interval.Ep_schema.closed_tag
+          (* Lane 88 r34 (B1): decode the deadline operand BEFORE the
+             bound test, the way the upper fences decode their bound
+             before the PosInf test: every read datum/redeemer field is
+             shape-checked on every path, so a malformed operand rejects
+             even when the lower bound is the absent NegInf endpoint.
+             Lane 88 r34 (B7): bind the leg-false continuation once — it
+             feeds both the absent-bound branch and the comparison's
+             reject branch, and splicing the raw enclosing continuation
+             twice made `or`-chained validity legs double the term (and
+             compile time) per leg. *)
+          share_fail ~fail ~top (fun fail' ->
+              let fail_early =
+                if top then
+                  rej at
+                    (Printf.sprintf
+                       "pascard locked: %s starts %s the datum deadline"
+                       range_name
+                       (if strict then "not strictly after" else "before"))
+                else fail'
+              in
+              with_int_operand ~operand:deadline ~at
                 ~reject_malformed:
                   (rej at
-                     (Printf.sprintf "pascard locked: malformed %s interval"
-                        range_name))
-                (fun eff ->
-                  with_int_operand ~operand:deadline ~at
-                    ~reject_malformed:
-                      (rej at
-                         "pascard locked: malformed vesting datum (want \
-                          Constr 0 [28-byte beneficiary; int deadline])")
-                    (fun ddl ->
-                      (* Capability 6: the strict leg compares the
-                         deadline strictly below the effective lower
-                         endpoint (the older route's PLt vs PLte). *)
-                      compare_vars b
-                        ~op:(if strict then Chk.Cmp_lt else Chk.Cmp_le)
-                        ~left:ddl ~right:eff ~reject:fail_early ok)))
+                     "pascard locked: malformed vesting datum (want \
+                      Constr 0 [28-byte beneficiary; int deadline])")
+                (fun ddl ->
+                  D.proj_field_held b ~fields:ti_fields_var
+                    ~holders:ti_holders ~index:range_field (fun range_d ->
+                      D.with_effective_lower b ~range_d
+                        ~range_tag:interval.Ep_schema.range_tag
+                        ~bound_tag:interval.Ep_schema.bound_tag
+                        ~finite_tag:interval.Ep_schema.finite_tag
+                        ~closed_tag:interval.Ep_schema.closed_tag
+                        ~reject_malformed:
+                          (rej at
+                             (Printf.sprintf
+                                "pascard locked: malformed %s interval"
+                                range_name))
+                        (* Lane 88 r33 (A): no lower endpoint (NegInf) is
+                           leg-false — the comparison against -inf is simply
+                           false — so `or`/`not` compose by the field's
+                           semantics instead of aborting the whole program. *)
+                        ~infinite:fail_early
+                        (fun eff ->
+                          (* Capability 6: the strict leg compares the
+                             deadline strictly below the effective lower
+                             endpoint (the older route's PLt vs PLte). *)
+                          compare_vars b
+                            ~op:(if strict then Chk.Cmp_lt else Chk.Cmp_le)
+                            ~left:ddl ~right:eff ~reject:fail_early ok))))
       | Chk.E_and { left; right; at = _ } ->
           with_bool ~cond:left
             ~ok:(with_bool ~cond:right ~ok ~fail ~top:false)

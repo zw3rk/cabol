@@ -1,0 +1,16 @@
+{
+ "unit": "CU-039-cardano-foundation-template-vault-aiken",
+ "corpus_row": "CC-039",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "vault/onchain/aiken/validators/vault.ak",
+  "note": "spend entry over WITHDRAW/FINALIZE/CANCEL; source needs owner, conservation, and the lock_time + waitTime cool-down (vault.ak:39-98); the unit as written accepts nothing; vacuity proven by CU-039.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "zero-placeholder owner gate accepts nothing while the source accepts owner-signed withdraw/finalize/cancel flows (owner/waitTime parameters and conservation inexpressible); located refusal, no artifact ships"
+}

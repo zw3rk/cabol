@@ -354,6 +354,8 @@ test-family-contract-coverage-audit: ## Audit the compact C32 family census
 test-family-contract-coverage-self-test: ## Run C32 semantic and structural self-tests
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --self-test
 	@timeout 300 python3 scripts/test/family/check_adabasic_corpus_records.py --check
+	@$(MAKE) --no-print-directory test-pascard-corpus-records
+	@$(MAKE) --no-print-directory test-pascard-gap-refusal
 	@timeout 300 python3 -m unittest -q scripts/test/family/test_family_contract_coverage.py
 	@timeout 120 python3 scripts/test/family/test_qualification_join.py
 	@timeout 120 python3 scripts/test/family/test_qualification_preview.py
@@ -619,7 +621,7 @@ test-ox-d04-installed-api: ## Compile and run an external client against install
 test-ox-d04-extractor-package: ## Check the preserved official-ledger extractor package (requires cabal)
 	@timeout 300 bash scripts/test/kernel/test_ox_d04_extractor_package.sh
 
-test-pascard: ## Run cabol.pascard Gate 3 (AST→lower→compile_from_cps + smoke)
+test-pascard: ## Run cabol.pascard Gate 3 (locked source→Ep_compile→backend + smoke)
 	@echo "Running PasCard smoke tests (test/pascard)..."
 	@OUNIT_RUNNER=sequential dune build -j 1 @test/pascard/runtest --force
 
@@ -674,6 +676,29 @@ check-pascard: pascard ## pascard check decided current-surface examples and fam
 # test/pascard/test_parse_route_ownership.ml.
 
 test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
+
+.PHONY: test-pascard-corpus-records
+test-pascard-corpus-records: ## Mechanically check every PasCard corpus record (B3a checker)
+	@timeout 900 python3 scripts/test/pascard/check_corpus_records.py
+
+.PHONY: test-pascard-checker-bite
+test-pascard-checker-bite: pascard ## 30-case checker bite regression (review r31 Q2, kept in tree)
+	@PASCARD_CLI="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 PASCARD_BIN="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 timeout 3600 python3 scripts/test/pascard/checker_bite_regression.py \
+	   "$(CURDIR)" scripts/test/pascard/checker_bite_evidence.tsv
+
+.PHONY: test-pascard-gap-refusal
+test-pascard-gap-refusal: pascard ## Every RECORDED-GAP unit must refuse `pascard compile` (r31 N1)
+	@PASCARD_BIN="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 timeout 280 python3 scripts/test/pascard/check_gap_refusal.py
+
+.PHONY: test-pascard-purpose-evidence
+test-pascard-purpose-evidence: ## Plutus V3 purpose accept/reject evidence via pinned pluc (ADDENDUM 12(4))
+	@echo "Running PasCard purpose evidence (test/pascard/test_purpose_evidence)..."
+	@PASCARD_PUBLIC_CLI="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" \
+	 PASCARD_WORKSPACE_ROOT="$(CURDIR)" \
+	 OUNIT_RUNNER=sequential dune exec -j 1 test/pascard/test_purpose_evidence.exe
 
 examples-adabasic: ## Compile every examples/adabasic/*.abas via adabasic CLI
 	@echo "Compiling examples/adabasic/..."

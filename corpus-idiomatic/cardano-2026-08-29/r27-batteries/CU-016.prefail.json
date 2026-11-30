@@ -1,0 +1,47 @@
+{
+ "unit": "CU-016-cardano-foundation-template-editable-nft",
+ "corpus_row": "CC-0016",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard",
+ "artifact_sha256": "27a73776f006c94865e23ebcafe38d2f9c604d6e630354e56596178bab1e60bb",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala",
+  "note": "spend Spend(user-token + continuation + datum rules)/Burn(burn both) (EditableNftValidator.scala:118-172)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-spend-valid",
+   "expect": "accept",
+   "why": "source accepts: user token present, ref NFT returned to script, tokenId kept (EditableNftValidator.scala:136-160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #757365722d746f6b, I 1), (B #7265662d746f6b, I 1)])], Constr 1 [Constr 0 [B #746f6b, B #6461746131, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #7265662d746f6b, I 1)])], Constr 1 [Constr 0 [B #746f6b, B #6461746131, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-spend-no-user-token",
+   "expect": "reject",
+   "why": "PROBE fail-open: edit with no user token in inputs; source rejects (MustPresentUserToken, EditableNftValidator.scala:141); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #7265662d746f6b, I 1)])], Constr 1 [Constr 0 [B #746f6b, B #6461746131, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #7265662d746f6b, I 1)])], Constr 1 [Constr 0 [B #746f6b, B #6461746131, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-spend-sealed-changed",
+   "expect": "reject",
+   "why": "PROBE fail-open: sealed NFT datum changed; source rejects (SealedNftImmutable, EditableNftValidator.scala:157); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #757365722d746f6b, I 1), (B #7265662d746f6b, I 1)])], Constr 1 [Constr 0 [B #746f6b, B #6461746132, Constr 1 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #7265662d746f6b, I 1)])], Constr 1 [Constr 0 [B #746f6b, B #6461746131, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-burn-noburn",
+   "expect": "reject",
+   "why": "PROBE fail-open: Burn redeemer with nothing burned; source rejects (MustBurnRefNft/MustBurnUserNft, EditableNftValidator.scala:167-170); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-burn-valid",
+   "expect": "accept",
+   "why": "source accepts: Burn with both NFTs burned qty -1 (EditableNftValidator.scala:162-171); artifact constr-1 bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #757365722d746f6b, I -1), (B #7265662d746f6b, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

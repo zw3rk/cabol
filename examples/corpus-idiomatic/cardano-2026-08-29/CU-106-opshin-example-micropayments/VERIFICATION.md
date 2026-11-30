@@ -42,6 +42,9 @@
 - diagnostic: name: OpshinExampleMicropayments | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-4.json CU-106: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): superseded — r27 battery CU-106.json on the pinned original (micropayments.py:85-107): 6/6 subset rows matched at default and -O1 on distinct-key datums only; the subset missed the same-key case the source rejects (B1), so the PARTIAL claim is withdrawn.
+- lane l88 r30 (RECORDED GAP): r30 refusal battery corpus-idiomatic/cardano-2026-08-29/r30-batteries/CU-106.json — `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown predicate 'KeysDiffer' and no artifact is written (CLAIM-VERIFIED RECORDED-GAP). Retired-form gap proof: r30 same-key wire probes corpus-idiomatic/cardano-2026-08-29/r30-batteries/cu106_samekey.r30.log (same-key TearDown accepted by the retired form, rejected by the source, both levels).
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): the TearDown arm spelled with `if D.alice = D.bob` and the `or` disjunction compiles; `pascard parse` and `pascard check` exit 0 (params [ctx]). R32 battery r32-batteries/CU-106.json verifies all 14 rows at default and -O1 with the pinned pluc (TearDown exact incl the same-key accept/reject pair; 3 FC rows where the source accepts and the artifact rejects; 1 DISCLOSED redeemer-extra-field row whose verdicts match; datum-wrong-arity and mint-purpose twins reject). The r27 PARTIAL-withdrawal and r30 refusal history stay recorded above (superseded).
 
 ## R1 C1 provenance
 

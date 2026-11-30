@@ -1,0 +1,37 @@
+battery: /tmp/CU-103.prefail.json
+unit: CU-103-opshin-example-liquidity-pool  corpus-row: CC-0103
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/liquidity_pool.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; PoolAction dispatch :623-643, check_swap :440-511, check_change_liquidity :348-437, check_upgrade :527-592"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleLiquidityPool
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-103.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x23, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 12 substitutions
+  CPS optimizations: 20 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row swap-shaped                                expect=accept default=reject o1=reject MISMATCH
+  why: source ACCEPTS the SwapAsset class when licensed and correctly priced (dispatch :626-641 into check_swap :440-511); row carries a well-formed SwapAsset-shaped redeemer standing in for that class (exact license/math satisfaction off-surface, disclosed); artifact rejects every well-formed redeemer
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-103.prefail/prog-default.uplc:61:135: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-103.prefail/prog-o1.uplc:352:189: Evaluation error: Encountered error term
+row upgrade-shaped                             expect=accept default=reject o1=reject MISMATCH
+  why: source ACCEPTS the PoolUpgrade class when tallied (dispatch :641 into check_upgrade :527-592); row carries a well-formed PoolUpgrade-shaped redeemer standing in for that class (tally legs off-surface, disclosed); artifact rejects every well-formed redeemer
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-103.prefail/prog-default.uplc:61:135: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-103.prefail/prog-o1.uplc:511:203: Evaluation error: Encountered error term
+row bad-redeemer                               expect=reject default=reject o1=reject OK
+  why: source REJECTS unknown redeemer (assert False :642-643); artifact rejects (no arm)
+row addliq-shaped                              expect=reject default=reject o1=reject OK
+  why: source REJECTS unfunded AddLiquidity-shaped operation (liquidity math unsatisfied :348-437); artifact rejects
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row swap-shaped mismatch (default=reject o1=reject)
+  - row upgrade-shaped mismatch (default=reject o1=reject)

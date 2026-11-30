@@ -22,9 +22,11 @@
                  reject.
 
    Only a FINITE upper bound is decodable. The infinite-upper-bound corner
-   is fail-closed BY THE FENCE: a PosInf upper bound (the default open-ended
-   transaction interval) and the degenerate NegInf both leave the fence
-   FALSE — the ordinary reject, never a wall-clock read, never a sentinel.
+   is leg-FALSE BY THE FENCE (lane 88 r33 (A)): a PosInf upper bound (the
+   default open-ended transaction interval) leaves the fence false through
+   the leg-false continuation — never a wall-clock read, never a sentinel —
+   so `or`/`not` compose by the field's semantics. The degenerate NegInf
+   upper bound still rejects.
 
    The closure boolean is honored with the kernel interval.ml
    effective-endpoint semantics the backend walk uses: a closed upper
@@ -275,8 +277,35 @@ let check_fence_operands ~records (body : (P.v2_predicate * S.span) list) :
 (* The CPS walk — the upper-bound mirror of validity_starts_core       *)
 (* ------------------------------------------------------------------ *)
 
-let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
+let rec ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
     ~success : C.term =
+  (* Lane 88 r34 (B7): [success] and [leg_false] each splice into two
+     verdict sites below (the open/closed endpoint branches and the
+     absent-bound branch). Bind each once so an enclosing chain (the
+     fence route's sequential requires, or an `or` of fences) is
+     referenced, not duplicated, at each site: splicing the raw
+     continuation twice doubled the term — and compile time — per
+     chained fence. A 0-arity continuation application is a pure jump,
+     so verdicts are unchanged. The "shared_k_" stem enrolls the
+     binding in the sweep/codegen sharing gate, so the two use sites
+     share one lambda instead of a freshened copy each. *)
+  let share t k =
+    (* Same "shared_k_" gate as ep_lower share_fail: without it the
+       two use sites below each get a freshened copy of the rest of
+       the chain and `or`-chained fences go exponential. The dummy
+       unit parameter keeps the binding lazy-sound (a 0-arity body
+       would run eagerly at the strict apply site). *)
+    let fk = Vp.fresh b "shared_k_vu" in
+    let u = Vp.fresh b "shared_k_u" in
+    C.TLetCont (fk, [ u ], t, k (C.TContApp (fk, [ Vp.unit_t b ])))
+  in
+  share leg_false (fun leg_false ->
+      share success (fun success ->
+          ends_upper_core_shared b ~strict ~context_var ~bound_term ~reject
+            ~leg_false ~success))
+
+and ends_upper_core_shared b ~strict ~context_var ~bound_term ~reject
+    ~leg_false ~success : C.term =
   (* [compare eff] against the fence bound, then success/leg_false:
      strict is [eff < bound], non-strict is [eff <= bound]. A missed
      fence runs [leg_false] (the B1 verdict site); malformed shapes
@@ -339,9 +368,12 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
                         ( C.PLt, [ Vp.v b closure_tag; Vp.i b 2 ], rng_k )))))))
   in
   (* UpperBound = Constr 0 [Extended, Closure]: decode both sides and
-     demand the Extended side be FINITE (tag 1). PosInf (2) — the infinite
-     upper bound — and the degenerate NegInf (0) both reject: the fence is
-     FALSE there, fail-closed, never wall-clock, never a sentinel. *)
+     demand the Extended side be FINITE (tag 1). Lane 88 r33 (A): a
+     PosInf (2) upper bound — the default open-ended transaction — is
+     leg-FALSE (the fence against +inf never holds), never wall-clock,
+     never a sentinel, so `or`/`not` compose by the field's semantics.
+     The degenerate NegInf (0) upper bound and unknown tags still
+     reject. *)
   let decode_bound upper_data =
     Vp.expect_constr b ~scrut:upper_data
       ~tag:P3.Interval.Bound.constr_tag ~reject (fun bound_fields ->
@@ -352,11 +384,24 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~leg_false
                 Vp.un_constr b ~scrut:ext_data (fun ext_tag ext_fields ->
                     let fin_k = Vp.fresh b "vu_fin" in
                     let finite = Vp.fresh b "vu_isfin" in
+                    let pos_k = Vp.fresh b "vu_pi" in
+                    let is_pos = Vp.fresh b "vu_piv" in
+                    let pos_inf_else_reject =
+                      Vp.lc b pos_k [ is_pos ]
+                        (C.TIf (Vp.v b is_pos, leg_false, reject))
+                        (C.TPrimApp
+                           ( C.PEq,
+                             [
+                               Vp.v b ext_tag;
+                               Vp.i b P3.Interval.Extended.pos_inf_tag;
+                             ],
+                             pos_k ))
+                    in
                     Vp.lc b fin_k [ finite ]
                       (C.TIf
                          ( Vp.v b finite,
                            decode_upper_value ~closure_data ext_fields,
-                           reject ))
+                           pos_inf_else_reject ))
                       (C.TPrimApp
                          ( C.PEq,
                            [

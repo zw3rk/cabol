@@ -1,0 +1,78 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-032.json
+unit: CU-032-cardano-foundation-template-simple-walle  corpus-row: CC-0032
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala", "note": "r34 B2 split into two neutralized deployments; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateSimpleWallet
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-032.params.json
+params sha256: 71a588fc2c62c999a968b75a67adede7af0c4b8d4d07a34e9f06b2d00c1d7cb6
+params body: {"params": [{"name": "owner", "data": "581c11111111111111111111111111111111111111111111111111111111"}, {"name": "o1", "data": "581c51515151515151515151515151515151515151515151515151515151"}, {"name": "o2", "data": "581c52525252525252525252525252525252525252525252525252525252"}, {"name": "o3", "data": "581c53535353535353535353535353535353535353535353535353535353"}, {"name": "required", "data": "04"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile o1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 75 substitutions
+  CPS optimizations: 225 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1408 (post-opt x704, pre-opt x704); rerun with --verbose for the full list
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-032-mof.params.json
+params sha256: f309fc5e474189c0f788e4b8b8486b5de53d67157cc8bb126b928b92bea4bac8
+params body: {"params": [{"name": "owner", "data": "581c00000000000000000000000000000000000000000000000000000000"}, {"name": "o1", "data": "581c11111111111111111111111111111111111111111111111111111111"}, {"name": "o2", "data": "581c22222222222222222222222222222222222222222222222222222222"}, {"name": "o3", "data": "581c33333333333333333333333333333333333333333333333333333333"}, {"name": "required", "data": "02"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile o1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 75 substitutions
+  CPS optimizations: 225 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1408 (post-opt x704, pre-opt x704); rerun with --verbose for the full list
+row acc-owner-signed-nodatum                 expect=accept default=accept o1=accept OK
+  why: original=accept (source: owner signature authorizes every spend (SimpleWalletTransactions.scala:10-12,35) // artifact: accepts); artifact=accept
+row acc-owner-among-signers                  expect=accept default=accept o1=accept OK
+  why: original=accept (source: owner signature present (:35) // artifact: accepts); artifact=accept
+row acc-owner-signed-any-redeemer            expect=accept default=accept o1=accept OK
+  why: original=accept (source: no redeemer on a pubkey wallet (:11-13) // artifact: accepts); artifact=accept
+row rej-unsigned                             expect=reject default=reject o1=reject OK
+  why: original=reject (source: no owner signature: pubkey spend not authorized (:10-11) // artifact: rejects); artifact=reject
+row rej-wrong-signer                         expect=reject default=reject o1=reject OK
+  why: original=reject (source: only the owner authorizes (:35) // artifact: rejects); artifact=reject
+row rej-attacker-datum                       expect=reject default=reject o1=reject OK
+  why: original=reject (source: r27 fail-open row: datum naming signer X, X signs; owner unsigned (:35) // artifact: rejects); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (source: wallet is a spend credential only // artifact: rejects); artifact=reject
+row rej-o1-o2-no-owner                       expect=reject default=reject o1=reject OK
+  why: original=reject (source: pubkey wallet: only the owner authorizes every spend (:35); o1+o2 sign, owner unsigned // artifact (required=4 kills the mof legs): rejects); artifact=reject
+row rej-o1-o2-o3-no-owner                    expect=reject default=reject o1=reject OK
+  why: original=reject (source: pubkey wallet: only the owner authorizes every spend (:35); o1+o2+o3 sign, owner unsigned // artifact (required=4): rejects); artifact=reject
+row mof-acc-2of3                             expect=accept default=accept o1=accept OK
+  why: original=accept (source: MOf(2, [A,B,C]) satisfied by A,B (:58-59) // artifact: accepts); artifact=accept
+row mof-acc-3of3                             expect=accept default=accept o1=accept OK
+  why: original=accept (source: MOf satisfied // artifact: accepts); artifact=accept
+row mof-acc-2of3-plus-foreign                expect=accept default=accept o1=accept OK
+  why: original=accept (source: MOf satisfied (B,C) // artifact: accepts); artifact=accept
+row mof-rej-1of3                             expect=reject default=reject o1=reject OK
+  why: original=reject (source: MOf(2) not met (:58-59) // artifact: rejects); artifact=reject
+row mof-rej-foreign                          expect=reject default=reject o1=reject OK
+  why: original=reject (source: no owner signs // artifact: rejects); artifact=reject
+row mof-rej-mint-twin                        expect=reject default=reject o1=reject OK
+  why: original=reject (source: spend credential only // artifact: rejects); artifact=reject
+row mof-rej-o1-only                          expect=reject default=reject o1=reject OK
+  why: original=reject (source: MOf(2, [o1,o2,o3]) needs two of three (:58-59); o1 alone (the owner-wallet key adds no MOf authority) // artifact (owner=nobody): rejects); artifact=reject
+row mof-disclosed-diff-nobody-signs          expect=accept default=accept o1=accept DISCLOSED-DIFF
+  why: original=reject (source: MOf(2, [o1,o2,o3]) with only the nobody key signing: 0 of 3, rejects (:58-59) // artifact: owner leg fires on the configured nobody key -- DISCLOSED residual; no deployment holds that key, whose preimage is unknown (see LIMITATIONS)); artifact=accept
+
+rows_tested=17 accepts_matched=6 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED PARTIAL

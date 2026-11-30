@@ -48,7 +48,8 @@
    have no surface accessors. The config rule list has no surface carrier
    (no list or map types, gaps 9/6); the merge-join and the predicate-list
    walks need loops or recursion (gaps 6/7); the bounds need <=, = and /=
-   while only >= is evidenced (gap 11), and the rational arm needs
+   while the '=' comparison form ships (CU-058 precedent) though the
+   bound operands stay out of its reach (gap 11), and the rational arm needs
    arithmetic (gap 11). The config stays a documented deploy-time
    parameter: datum relocation (the PAS-21(3) default) is not taken - an
    ordered list of typed predicate entries has no record spelling here and
@@ -85,6 +86,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-162-plinth-plutarch-comparison-guardrail-pro
     (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed placeholder-signer posture rejects every transaction, including every source-accepted governance action. The guard cannot be
+    restored on the locked surface (proposing purpose unexercised (gap 13), proposing-context narrowing inexpressible (PAS-05)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (PProposingScript gate + ParameterChange rule run, ConstitutionSorted.hs:246-265), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-162.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-162.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program PlinthPlutarchComparisonGuardrailPro;
 uses PlutusV3;
@@ -102,6 +112,7 @@ begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
+  require(ProposingScriptAuthorizesParameterChange(ctx.TxInfo));
   require(SignedBy(ctx.TxInfo, signatory));
   accept
 end.

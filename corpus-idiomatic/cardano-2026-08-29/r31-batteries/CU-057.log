@@ -1,0 +1,48 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-057.json
+unit: CU-057-fluidswaps  corpus-row: CC-0057
+oracle: {"repo": "https://github.com/FluidTokens/ft-cardano-fluidswaps-sc", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "path": "validators/swap.ak", "note": "r31 rebuild in the ORIGINAL wire shape: datum Option<Data> unread (swap.ak:20); redeemer Claim Constr 0 [preimage, signature] / Cancel Constr 1 []; instance deadline 1000, owner = sidecar 0x11*28; original re-fetched at the pin by review r30 (spot/B/orig), blob sha256 re-verified 2026-11-25", "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Fluidswaps
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-057.params.json
+params sha256: 703cd45486bac321d0ad607d27048910ca25e3538d80c5d24eb6f5ae22132597
+params body: {"params": [{"name": "deadline", "data": "1903e8"}, {"name": "owner", "data": "581c11111111111111111111111111111111111111111111111111111111"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x62 (post-opt x32, pre-opt x30); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 16 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-cancel-after                        expect=accept default=accept o1=accept OK
+  why: source accepts: Finite(1001) begin > deadline 1000 (validate_swap_expired, swap.ak:57-63) + owner in extra_signatories (swap.ak:47); artifact gates pass; datum unread both sides // original_verdict=accept (== lane expect)
+row accept-datum-ignored                       expect=accept default=accept o1=accept OK
+  why: source accepts: _datum never read (swap.ak:20); artifact accepts (datum unread) — the retired artifact datum shape now verifies // original_verdict=accept (== lane expect)
+row reject-cancel-at-deadline                  expect=reject default=reject o1=reject OK
+  why: source rejects: begin > deadline strict, 1000>1000 false; artifact StartsAfter rejects // original_verdict=reject (== lane expect)
+row reject-cancel-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: 999>1000 false; artifact rejects // original_verdict=reject (== lane expect)
+row reject-cancel-no-lower                     expect=reject default=reject o1=reject OK
+  why: source rejects: non-finite lower bound -> False (swap.ak:61); artifact rejects // original_verdict=reject (== lane expect)
+row reject-cancel-wrong-signer                 expect=reject default=reject o1=reject OK
+  why: source rejects: owner not in extra_signatories (swap.ak:47); artifact SignedBy rejects // original_verdict=reject (== lane expect)
+row reject-claim-any                           expect=reject default=reject o1=reject OK
+  why: source rejects: sha2_256(preimage) != hashed_password and no valid secp256k1 signature (swap.ak:26-44); artifact rejects (zero placeholder digest). DISCLOSED: the Claim leg is dead as instantiated — any source-accepted claim is rejected here (32-byte secret has no live form; external secp256k1 framing has no surface form) // original_verdict=reject (== lane expect)
+row reject-redeemer-tag2                       expect=reject default=reject o1=reject OK
+  why: source rejects: no third SwapRedeemer arm; artifact case dispatch has no arm 2 // original_verdict=reject (== lane expect)
+row reject-redeemer-int                        expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer not a Constr; artifact case dispatch rejects // original_verdict=reject (== lane expect)
+row reject-redeemer-cancel-extra-field         expect=reject default=reject o1=reject OK
+  why: source rejects: Cancel carries no fields (full expect arity); artifact rejects // original_verdict=reject (== lane expect)
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) fail on non-spend purpose (swap.ak:52-54); artifact SpendingScript cast fails // original_verdict=reject (== lane expect)
+rows_tested=11 accepts_matched=2 rejects_matched=9
+
+RESULT: CLAIM-VERIFIED PARTIAL

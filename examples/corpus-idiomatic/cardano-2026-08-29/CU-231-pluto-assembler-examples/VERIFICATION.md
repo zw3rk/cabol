@@ -21,6 +21,8 @@
 - diagnostic: name: PlutoAssemblerExamples | params: [Context] | body: [require-cardano; accept]
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-231-pluto-assembler-examples: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
+- lane l88 r27 (FAITHFUL, ADDENDUM 13(3)): superseded — r27 battery CU-231.json verified 6/6 rows at default and -O1 on the ARTIFACT's Constr-0 datum shape, not the source's bare key-hash wire shape, so the "on the pinned original" claim is withdrawn with the FAITHFUL classification.
+- lane l88 r30 (RECORDED GAP): r30 refusal battery corpus-idiomatic/cardano-2026-08-29/r30-batteries/CU-231.json — `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown predicate 'DatumIsBareKeyHash' and no artifact is written (CLAIM-VERIFIED RECORDED-GAP). Retired-form gap proof: r30 wire probes corpus-idiomatic/cardano-2026-08-29/r30-batteries/cu231_235_bare.r30.log (bare datum accepts per source / rejects on the retired form; Constr-0 datum rejects per source / accepts on the retired form, both levels).
 
 ## adabasic
 

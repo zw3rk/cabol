@@ -76,10 +76,10 @@
     - AddVote, only from voting == Just (Voting p oldMap) (:197): the same
       token payment (:200) plus mustValidateInTimeRange (Interval.lessThan
       (votingDeadline p - 1)) (:199, :201): the pinned lessThan s =
-      ValidityInterval Nothing (Just s) is the exclusive upper bound
-      [-inf, s) (plutus-tx-constraints/src/Ledger/Tx/Constraints/
-      ValidityInterval.hs:78-82, open upper bound via toUpperBound :103-105)
-      over deadline - 1 - an upper-bound fence plus arithmetic (PAS-15(11));
+      ValidityInterval Nothing (Just s) (ValidityInterval.hs:78-82), the
+      exclusive upper bound [-inf, s); open upper bound via toUpperBound
+      :103-105 over deadline - 1 - an upper-bound fence plus arithmetic
+      (PAS-15(11));
       no upper-bound Validity predicate exists on this surface (the recorded
       CU-135/CU-136/CU-138/CU-145 gap) and no Starts* spelling may stand in
       for an upper fence (the CU-145 ruling).
@@ -128,6 +128,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-143.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-143.prefail (gap proof vs the current compiling form) and
+    CU-143.json (refusal, CLAIM-VERIFIED).
 *)
 program PlutusAppsUseCaseGovernance;
 uses PlutusV3;
@@ -146,18 +155,23 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(MintTokensMintVotingTokensToHolders(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
     constr 1:
+      require(ProposeChangePaysVotingTokenToOwner(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
     constr 2:
+      require(AddVoteCastsVoteBeforeDeadline(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
     constr 3:
+      require(FinishVotingTalliesVotesToLaw(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
     constr 4:
+      require(NoCheckTransitionExists(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
   end;

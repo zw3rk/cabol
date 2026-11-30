@@ -8,8 +8,10 @@
     redeemer Action = Deposit(amount: Value) | Withdraw(amount: Value) is
     kept in source constructor order as the payload-less
     TransferAction = (Deposit, Withdraw) — Constr 0 / Constr 1 tag order
-    preserved (PAS-18); the Value payloads have no constructor-payload form
-    on this surface (PAS-15(3)), and the route decodes bare constructors at
+    preserved (PAS-18); payload fields bind for Bytes/Integer
+    (CU-022 precedent) but not for Value-typed fields — the located
+    [PASC-EP-E008] refuses `amount: Value` — and the route decodes bare
+    constructors at
     exact arity 0, so source-shaped payload-bearing redeemers (Constr 0/1
     with one Value field) are rejected at dispatch and never reach the
     signer gates. Expressed policy: Deposit requires the owner signature,
@@ -25,7 +27,7 @@
     if/then/else, own-input/output access, arithmetic and Value operations,
     reject statement). Net acceptance relation: neither weaker nor stronger
     (PAS-19) — the acceptance sets are disjoint on the redeemer wire shape:
-    the artifact accepts payload-less Constr 0 [] / Constr 1 [] spends of an
+    the retired form accepted payload-less Constr 0 [] / Constr 1 [] spends of an
     output carrying a well-formed Parties datum, signed by owner/recipient
     respectively, regardless of values, own-output counts, or datum
     preservation (all rejected by the source, first at redeemer decode),
@@ -71,10 +73,10 @@ begin
   D :=
     Spend.Datum as PartiesDatum;
   case ctx.Redeemer of
-    constr 0:
+    constr 0 (amount: Value):
       require(SignedBy(ctx.TxInfo, D.owner));
       accept;
-    constr 1:
+    constr 1 (amount: Value):
       require(SignedBy(ctx.TxInfo, D.recipient));
       accept;
   end;

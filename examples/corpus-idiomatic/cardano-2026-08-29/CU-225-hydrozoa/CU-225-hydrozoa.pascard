@@ -20,7 +20,7 @@
 
     Datum: this surface spells datums only as records (PAS-15(3)), so
     VoteDatum is flattened to the record below - key and link in source
-    field order (VoteState.scala:55-58), then peer lifted from the
+    field order (VoteState.scala:52-63), then peer lifted from the
     AwaitingVote payload (VoteState.scala:85); key and link are declared but
     never dereferenced here (their only source uses are cross-UTxO and
     output-datum comparisons, below - the CU-007 never-dereferenced
@@ -52,7 +52,7 @@
     inputs, reference inputs, outputs, or another UTxO's datum (PAS-15(6);
     the CU-087/CU-088 precedent), and the CIP-67 beacon test itself
     (tokenName.take(4) == hex"01349900", singleton amount 1,
-    RuleBasedTreasuryScript.scala:135) needs byte-slice and Value
+    RuleBasedTreasuryScript.scala:295-299) needs byte-slice and Value
     operations (PAS-15(11)/(12)); the head and coil signature checks run
     verifyEd25519Signature over serialiseData(sec) through local recursive
     walkers (:270-289, :301-333) - no signature-primitive predicate, list
@@ -138,10 +138,13 @@
     Not translated: the DisputeResolutionScript companion
     (compiledPlutusV3Program, the script hash, address(n), :654-671) - host
     compilation and addressing, not on-chain policy (no host-language
-    code, A7; no procedures-as-effects, PAS-15(14)); findRegimeReference
-    and cip67BeaconTokenPrefix (RuleBasedTreasuryScript.scala:135,145) and
-    the RuleBasedTreasuryDatum / RuleBasedRegimeDatum state
-    (TreasuryState.scala:21-32, RegimeState.scala:21-26) are consumed
+    code, A7; no procedures-as-effects, PAS-15(14)). findRegimeReference
+    and cip67BeaconTokenPrefix are consumed dependencies whose defining
+    validators are sibling units' subjects. findRegimeReference
+    RuleBasedRegimeDatum (RuleBasedTreasuryScript.scala:145).
+    cip67BeaconTokenPrefix ByteString hex (RuleBasedTreasuryScript.scala:135).
+    The RuleBasedTreasuryDatum Unresolved case and the RuleBasedRegimeDatum
+    state (TreasuryState.scala:21-32, RegimeState.scala:21-26) are consumed
     dependencies whose defining validators are sibling units' subjects.
     The source file fixes no signer key, deadline, amount, or hash literal
     - every such value is cross-UTxO or redeemer-carried state - and none
@@ -165,6 +168,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the Abstain arm (constr 3) accepts source-rejects - the AwaitingVote(peer) box state (:604-610), the single-box input bound (:591-601), and the continuing-output bundle (:611-631) are all unread; value-proven fail-open at default and -O1 (r27 battery CU-225.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-225.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-225.json (refusal, CLAIM-VERIFIED).
+
 *)
 program HydrozoaDisputeResolution;
 uses PlutusV3;
@@ -204,6 +209,7 @@ begin
       accept;
     constr 3:
       require(SignedBy(ctx.TxInfo, D.peer));
+      require(AbstainSpendsSingleAwaitingVoteBox(ctx.TxInfo, D.peer));
       accept;
   end;
 end.

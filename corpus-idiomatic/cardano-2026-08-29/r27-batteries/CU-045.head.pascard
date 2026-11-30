@@ -1,0 +1,174 @@
+(**
+    unit-id: CU-045-minswap-stableswap
+    corpus-row: CC-0045
+    source-repo: https://github.com/minswap/minswap-stableswap
+    source-commit: 0f093d57f158572437f7fb02b967672508867a19
+    source-path: validators/pool_validator.ak
+    source-sha256: 3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc
+    license: GPL-3.0-only
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0045-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-045 Minswap StableSwap: the parameterized stableswap pool
+    spending validator (validators/pool_validator.ak, validate_pool) under the
+    locked PasCard surface, spending purpose, shell 2 of style-guide PAS-17
+    (params before purpose, no era clause; the CU-128/CU-043 AMM-pool sibling
+    shape: const + action enum + case dispatch). The source is Minswap's
+    Curve-style stableswap pool: validator(params: PoolParams) is a
+    compile-time-parameterized validator (nft_asset, lp_asset, license_symbol,
+    admin_asset, maximum_deadline_range, assets, multiples, fee, admin_fee,
+    fee_denominator; lib/stableswap/types.ak:58-69) whose single entry expects
+    the Spending purpose (expect Spend(pool_ref), pool_validator.ak:27) and
+    dispatches three redeemers (types.ak:52-56): ApplyPool validates a
+    batcher-executed application of user orders - Exchange, Deposit, Withdraw,
+    WithdrawImbalance, WithdrawOneCoin - folded over the transaction's order
+    inputs/outputs with the stableswap invariant recomputed per step and the
+    LP mint/burn quantity pinned to the liquidity delta (:63-256, apply_orders
+    :454-616); WithdrawAdminFee pays out exactly the accumulated
+    value-over-balances surplus to the fee_to_index-th output under the admin
+    asset (:259-352); UpdateAmpOrStakeCredential rewrites only the datum amp
+    (or the pool output's stake credential) under the admin asset
+    (:355-452). Row-license caveat: this W7 row is a user-ruling promotion;
+    the license below is recorded exactly as the campaign row states it (the
+    pinned checkout itself is split - LICENSE.md is GPLv3 while aiken.toml:3
+    declares Apache-2.0 - recorded, not resolved).
+
+    Expressible subset. The purpose leg: the entry's expect Spend(pool_ref)
+    (:27) becomes the declared `purpose spending` clause - a non-spending
+    invocation never reaches a purpose-spending program (the CU-110/CU-112
+    reading). The redeemer dispatch becomes the three-arm case in source
+    constructor order (PAS-18); the source's own blueprint pins ApplyPool to
+    index 0, WithdrawAdminFee to 1 and UpdateAmpOrStakeCredential to 2
+    (plutus.json, stableswap/types/PoolRedeemer), and this surface's
+    consecutive-from-0 enum binding matches wire position exactly: no shift.
+    An undeclared redeemer matches no arm and rejects, the structural
+    counterpart of the Aiken exhaustive when.
+
+    The whole per-branch policy sits below the expressive subset. ApplyPool's
+    implemented conjunctions: exactly one pool output at the pool input's full
+    address (:95-102) and exactly one pool input at its payment credential
+    (:107-116) - address/credential equality (PAS-15(10)); inline-or-hash
+    datum resolution via must_find_script_datum (:118-122, utils.ak:382) -
+    Option/dict lookup (PAS-15(8)); pool NFT quantity 1 on both sides and
+    check_pool_value's min-ADA + NFT + stable-assets-only value shape
+    (:140-145, :1171-1189) - Value algebra (PAS-15(12)); amp and order_hash
+    continuity (:148-149) - record equality (PAS-15(11)); the license fence -
+    the license_idx-th input's single license_symbol token whose name decodes
+    big-endian to a deadline that must satisfy validity-end <= deadline <=
+    validity-start + maximum_deadline_range (:151-165, find_license_deadline
+    :1191-1198) - input-by-index through a redeemer payload (PAS-13,
+    PAS-15(6)), a value.tokens lookup (PAS-15(12)), bytearray_to_int
+    (utils.ak:36) and window arithmetic (PAS-15(11)); the user-input filter -
+    script-credential inputs hashed to the datum's order_hash (:166-178); the
+    unique-index and length gates (:199-209) - list scans (PAS-15(6)); and
+    apply_orders - the fold over user inputs/outputs decoding each OrderDatum
+    (receiver, batcher_fee, output_ada, receiver_datum_hash gates :487-514),
+    dispatching the OrderStep variant (:515-599) into the stableswap math
+    calculate_exchange :810-869, calculate_deposit :618-690,
+    validate_withdraw :742-808, validate_withdraw_imbalance :920-1043 and
+    calculate_withdraw_one_coin :1045-1092 over pool_utils.ak's
+    converging-loop invariant solvers get_d/get_d_mem/get_y/get_y_d
+    (pool_utils.ak:4-140) - functions and recursion (PAS-15(7)), loops and
+    folds (PAS-15(6)), variant constructor payloads (PAS-15(3)), Option
+    (PAS-15(8)) and every arithmetical step (PAS-15(11)); the final
+    computed-state equality and mint == LP-delta checks (:241-255) add Value
+    algebra on top. WithdrawAdminFee adds the single-script uniqueness demand
+    dict.size(redeemers) == 1 (:310) - no redeemers enumeration exists on
+    this surface - the unchanged-datum check (:317), the exact-surplus payout
+    to the fee_to_index-th output (:324-340) and the admin-asset quantity-1
+    gate on the admin_index-th input (:341-348). UpdateAmpOrStakeCredential
+    adds the payment-credential-only output match, stake credential free
+    (:374-382), the balances/total_liquidity/order_hash continuity while amp
+    is rewritten (:420-422), unchanged value balances (:441) and the same
+    admin gate (:447-448).
+
+    Datum ABI uncarried: PoolDatum [balances: List<Int>; total_liquidity, amp:
+    Int; order_hash: ValidatorHash] (types.ak:45-50) and OrderDatum [sender,
+    receiver: Address; receiver_datum_hash: Option<CustomDatumHash>;
+    step: OrderStep; batcher_fee, output_ada: Int] (types.ak:31-38) have no
+    declarable form - list, variant, Option, hash and address field types are
+    all below PAS-04/PAS-15(3)/(8)/(10) (evidenced field types are
+    PaymentKeyHash and Integer only) - and no field would be consumed by any
+    expressible guard (the only expressible guards consume no datum), so per
+    the CU-016/CU-110 convention no datum record is declared, and the
+    source's decode-reject of missing or malformed datums is not carried. The
+    compile-time PoolParams feed only inexpressible legs; nothing is
+    fabricated (PAS-21(3); the CU-110 fee_den precedent) - in particular no
+    license deadline, admin key or asset policy is invented as a const.
+
+    Redeemer ABI: exact wire match (0/1/2 above). The constructor payloads
+    input_indexes/license_index/admin_index/fee_to_index have no
+    constructor-payload form (PAS-15(3); PAS-13) - every index-driven
+    selection leg dies with them. The source pins no transaction signer at
+    all (authorization is token-gated: the batcher's license token for
+    ApplyPool, the admin asset for the two admin legs); assert/expect message
+    strings are dropped (no reject channel, PAS-07).
+
+    Posture: all three branches are load-bearing - ApplyPool authorizes
+    reserve movement with LP mint/burn, WithdrawAdminFee authorizes a
+    treasury payout, UpdateAmpOrStakeCredential authorizes parameter
+    rewrites - so documented fail-open (PAS-19(c)) is barred; each branch
+    fails closed per PAS-19(b) with the CU-106/CU-103 mechanism (the
+    review-endorsed accepted line, w4-r1 CU-103-pascard review class 3,
+    followed by the W7 CU-128/CU-043 siblings): it requires the signature of
+    the 56-zero const nobody (PAS-21(3) instantiation placeholder, not a
+    source value), which no real key satisfies.
+
+    Net acceptance relation against the source: strictly stronger. The
+    artifact accepts nothing - every well-formed redeemer lands on a
+    fail-closed branch or matches no branch - while the source accepts
+    correctly licensed, correctly priced swaps, deposits, withdrawals, admin
+    fee withdrawals and amp/stake-credential updates; source-rejected
+    transactions are rejected here too, so no class is loosened. The
+    disclosed cost is the pool's entire liveness, admin functions included.
+
+    Source quirks recorded, not repaired: (a) the ApplyPool license window is
+    deliberately narrow - the batcher's license must outlive the tx validity
+    upper bound but expire no later than validity start +
+    maximum_deadline_range (:162-165), bounding how far into the future a
+    license may be reused; (b) input_indexes are documented as reversed
+    indexes into user_inputs (:180-184), so multi-order application order -
+    which feeds the per-step fee accumulation - is batcher-chosen plumbing;
+    both it and the fold are inexpressible here; (c) flat Withdraw
+    (validate_withdraw :742-808) charges no trading fee - a proportional
+    burn, the Curve convention - while WithdrawImbalance and
+    WithdrawOneCoin do, and withdraw-one-coin's out_amount rounds down via an
+    explicit - 1 (:1082-1091); (d) the license record above follows the
+    campaign row verbatim; the checkout's own LICENSE.md/aiken.toml
+    disagreement is disclosed, not resolved.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program MinswapStableswap;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

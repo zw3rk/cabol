@@ -71,22 +71,29 @@ Lane uncertainties for the reviewer: Three judgment calls for the senior reviewe
 Lane uncertainties for the reviewer: Helios .head on an empty outputs_sent_to list was not pinned - no Helios library is in the corpus snapshot path; the leg is dropped, so no render depends on it. Value::lovelace(...) equality (donation.hl:58-59,64-65,69,73) is read as exact whole-Value equality (no tokens); also dropped-leg only. Whether the dead version constant (donation.hl:37) counts as a relocatable validator parameter or dead metadata: recorded, not relocated - reviewer may prefer relocation. DonationDatumV1 and its bare-integer/byte-array field spellings are the product datum library's implementation contract per the adjudicated module convention (CU-094/CU-105); this lane did not verify an installed module (out of scope). No parser/compiler route was run per the ask; verification is controller-owned.
 
 ## pascard
+- Lane l88 r27 (batch E4, verified centrally):
+- RECORDED GAP: Fail-open (wrong-split and merchant-less spends pass the AtLeast subset); located refusal, no artifact ships
+- Spend honest guard MerchantRemainderAndDonorExactHeadOutputs: DN2/DN3 exact head equality (donation.hl:64-65); the AtLeast subset admits wrong splits.
+- Refund honest guard RefundHeadOutputEqualsOrderAmountExactly: exact-amount leg inexpressible; head-of-empty merchant leg (donation.hl:61-64) inexpressible. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN] [CAP:LOOPS]
+- Admin signature leg DN1 (donation.hl:63) stays expressible.
+- Battery refs: CU-205.prefail.json (fail-open proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED) and CU-205.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact ships); the recorded cost is liveness only. Review sets the posture (PAS-19).
+- `pascard parse` stays exit 0 (route-sweep compatibility); `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown-predicate diagnostic and no artifact is written.
 
-- Split arithmetic dropped: getDonationAmt orderAmount*(100-SPLIT)/100 (donation.hl:40) inexpressible - no arithmetic operators (PAS-15(11)), no function declarations (PAS-15(7)).
+- Split arithmetic dropped: getDonationAmt orderAmount*(100-SPLIT)/100 (donation.hl:39-40) inexpressible - no arithmetic operators (PAS-15(11)), no function declarations (PAS-15(7)) [CAP:ARITH].
 - Conditional min-Ada floor (if/then/else, donation.hl:42-46) dropped as a branch (PAS-15(5)); its guaranteed consequence survives as the donor >= minAda lower bound.
-- Merchant exact-amount output leg (donation.hl:64) dropped - depends on the dropped arithmetic; no sound expressible lower bound exists for the merchant remainder.
-- Both exact-equality value checks (donation.hl:65,73) weakened to AtLeast lower bounds - no value-equality form on this surface; net acceptance relation strictly weaker (stated in header, PAS-19).
-- Head-of-outputs selection outputs_sent_to(pkh).head (donation.hl:60-61,70) dropped - no output enumeration or collection head (PAS-15(6)/(8)); AtLeast is recipient-level, not a first-output exact check.
+- Merchant exact-amount output leg (donation.hl:64) dropped - depends on the dropped arithmetic; no sound expressible lower bound exists for the merchant remainder. [CAP:ARITH] [CAP:OUTPUT-SCAN]
+- Both exact-equality value checks (donation.hl:65,73) weakened to AtLeast lower bounds - no value-equality form on this surface; net acceptance relation strictly weaker (stated in header, PAS-19). [CAP:VALUE-SUM]
+- TxOutput outputs_sent_to outputs (donation.hl:60-61,70). Head-of-outputs selection outputs_sent_to(pkh).head dropped - no output enumeration or collection head on this surface (PAS-15(6)/(8)); AtLeast is recipient-level, not a first-output exact check. [CAP:OUTPUT-SCAN] [CAP:LOOPS]
 - merchantPkh const (donation.hl:15) omitted - its only use is the dropped merchant leg (CU-011 goal precedent); the value remains recoverable from the pinned source at donation.hl:15.
-- Source consts SPLIT=90 (donation.hl:31) and version=2 (donation.hl:37) not carried - SPLIT feeds only the dropped arithmetic; version is never read in the source.
-- Datum ABI deviation: orderId and adaUsdPrce (ByteArray) fields dropped (no ByteArray field type, PAS-15(10); CU-005/CU-207 precedent) - record has 1 field where the source has 3.
+- Source SPLIT=90 Int (donation.hl:31), and const version (donation.hl:37). Not carried - SPLIT feeds only the dropped arithmetic; version is never read in the source.
+- Datum ABI deviation: orderId and adaUsdPrce (ByteArray) fields dropped (ByteArray stays outside the evidenced field-type register, PAS-15(10); CU-005/CU-207 precedent) - record has 1 field where the source has 3.
 - Trace labels DN1..DN5 (donation.hl:63-73) dropped - no trace form on this surface; a failed require aborts silently.
 
 Lane uncertainties for the reviewer: Parse not run: the work order forbids running parsers/compilers; the controller verifies. The artifact is route-register shell 2, which the style-guide parse-gate note expects to parse. Unknown whether the route's implicit Datum binding accepts the source's 3-field datum against this 1-field record (decode behavior recorded as unknown, CU-207 precedent); if it rejects, source-accepted transactions fail here and the net relation changes from strictly-weaker to incompatible. ValuePaidToAtLeast is assumed to bound total payments per recipient; under a single-output reading the donor/refund lower bounds still hold for every source-accepted transaction (donation == donationAmt >= minAda; refund == orderAmount).
 
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(admin); 2-arm constr dispatch. Verdict battery pairs-6.json CU-205 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 20 contexts.
-
 ## R4-P3 CC-0238 posture (2026-10-13, lane R4P3)
 
 Class derivation (strict callback-subject mesh, DESIGN-REVIEW.md SS1 method):

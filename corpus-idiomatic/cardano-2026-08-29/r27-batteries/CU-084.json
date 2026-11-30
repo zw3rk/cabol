@@ -1,0 +1,16 @@
+{
+ "unit": "CU-084-transaction-level-minting",
+ "corpus_row": "CC-0084",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/tx-level-minter.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md b586a84b. validate_mint (:27-45) demands the Mint-purpose redeemer pair plus callback; validate_mint_minimal (:50-56) demands a non-zero mint/burn under the policy: !(mint |> assets.tokens(mint_script_hash) |> dict.is_empty)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'OwnPolicyMintPresent'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts spends with empty/foreign mint the consumer helpers reject); mint-coupling gate inexpressible; located refusal, no artifact ships"
+}

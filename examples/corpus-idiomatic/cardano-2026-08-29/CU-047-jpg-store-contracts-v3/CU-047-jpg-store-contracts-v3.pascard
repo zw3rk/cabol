@@ -20,7 +20,7 @@
    payout, in order, to consecutive outputs, the blake2b_256 tag of
    the spent output reference landing only on the first checked
    output's datum (utils.ak:207), the rest carrying NoDatum
-   (utils.ak:247), and in the non-discount fee path the tag sitting on
+   (utils.ak:247), and in the non-discount fee path the datum_tag sitting on
    the marketplace output instead (ask.ak:46-55, utils.ak:198-280,
    ask.ak:80-84), with
    either a marketplace-authorizer signature skipping the fee check
@@ -46,9 +46,9 @@
    redeemer-offset output-list slicing (find_payout_outputs; collection
    iteration), the per-payout output address/datum/ADA-quantity checks
    and their sum (manual output scans, Value operations, arithmetic),
-   the authorizer-signature discount branch (no if/else, no disjunction;
-   adding a require would change, not translate, the policy), and the
-   fee formula. Buy is recorded fail-open; net acceptance relation
+   the authorizer-signature discount branch (the if-expression and
+   require-or disjunction forms ship; adding a require would change,
+   not translate, the policy), and the fee formula. Buy is recorded fail-open; net acceptance relation
    vs the source: neither weaker nor stronger — Buy accepts anything
    the redeemer names (strictly weaker on Buy), WithdrawOrUpdate
    rejects all source-shaped datums (fail-closed / strictly stronger
@@ -80,6 +80,14 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 C3): the unit ships no artifact. The corpus
+    form is FAIL-OPEN on Buy: the constr-0 arm is bare accept while the
+    source Buy arm demands the full payout-verification policy, so a Buy
+    with no payout outputs is accepted here and rejected by the source —
+    value-proven on source-shaped data at default and -O1 (r27 battery
+    CU-047.prefail). The honest Buy guard below spells the source's
+    payout leg, which has no surface predicate, so check/compile refuse
+    with the located unknown-predicate diagnostic and no artifact ships.
 *)
 program JpgStoreContractsV3;
 uses PlutusV3;
@@ -102,6 +110,7 @@ begin
     Spend.Datum as AskDatum;
   case ctx.Redeemer of
     constr 0:
+      require(JpgPayoutsVerified(ctx.TxInfo, ctx.Redeemer));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.owner));

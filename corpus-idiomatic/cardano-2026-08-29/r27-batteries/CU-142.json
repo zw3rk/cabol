@@ -1,0 +1,16 @@
+{
+ "unit": "CU-142-plutus-apps-use-case-game-state-machine",
+ "corpus_row": "CC-0142",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-142-plutus-apps-use-case-game-state-machine/CU-142-plutus-apps-use-case-game-state-machine.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs",
+  "note": "r26 recorded gap; r27 re-verifies the refusal"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*datum record holds values the legs cannot read",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "r26 recorded gap (review r23 B2 / r26 B2); r27 battery re-verifies the located refusal"
+}

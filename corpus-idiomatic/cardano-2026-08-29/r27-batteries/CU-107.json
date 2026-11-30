@@ -1,0 +1,16 @@
+{
+ "unit": "CU-107-opshin-example-nft-marketplace-validator",
+ "corpus_row": "CC-0107",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/nft_marketplace_validator.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; has_valid_payment :14-26, Buy :41-42, Cancel :43-45"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'BuyPaymentExactAndLinked'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "Buy arm fail-open (floor loosens equality, drops datum link); honest has_valid_payment gate inexpressible; located refusal, no artifact ships"
+}

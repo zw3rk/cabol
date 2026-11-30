@@ -1,0 +1,65 @@
+{
+ "unit": "CU-233-julc-java-examples",
+ "corpus_row": "CC-0233",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-233-julc-java-examples/CU-233-julc-java-examples.pascard",
+ "oracle": {
+  "repo": "bloxbean/julc",
+  "commit": "4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6",
+  "path": "julc-playground/src/main/resources/examples/VestingValidator.java",
+  "note": "original on disk at the pinned commit (review r30 spot/B/orig, sha256 == SOURCE.md); oracle from SOURCE.md + header + w6-r1 senior review (source read in full 17 lines): sole policy leg signedBy(getTxInfo, datum.beneficiary) (:11-16); isPastDeadline dead code (:7-9); beneficiary consumed as key-hash, deadline BigInteger position",
+  "fetched_blob_sha256": "8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-beneficiary-signed",
+   "expect": "accept",
+   "why": "source accepts: ContextsLib.signedBy(txInfo, datum.beneficiary()) admits (VestingValidator.java:11-16); artifact accepts: SignedBy(D.beneficiary)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-beneficiary-signed-past-deadline",
+   "expect": "accept",
+   "why": "source accepts: entrypoint states no validity-interval guard; deadline long past, signed (VestingValidator.java:11-16, isPastDeadline dead :7-9); artifact accepts: no time guard on either side",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 99999999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d3233332d6c6174652d3030303030303030303030303030303030380000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: signedBy walks signatories, no byte-string match (ContextsLib.java:107-117); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #57575757575757575757575757575757575757575757575757575757], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-missing-signature",
+   "expect": "reject",
+   "why": "source rejects: empty signatories, no match; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: constructor zero with one field undecodable as two-field datum (VestingValidator.java:5); artifact rejects: typed Datum cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: @SpendingValidator applied at minting purpose fails; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #, Map [(B #, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #45352d6d696e742d70726f62652d30303030303030303030303030303032, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "single signer gate rendered exactly; deadline unread on both sides (dead helper, no guard added per PAS-10); no source leg dropped, no leg added"
+}

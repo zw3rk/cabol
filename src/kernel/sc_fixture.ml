@@ -277,7 +277,7 @@ let data_teaching_signatories (pkhs : string list) : U.data =
 let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs () :
+    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs ?wdrl () :
     U.data =
   let empty_list = list [] in
   let empty_map = U.Map [] in
@@ -286,6 +286,12 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
     | None -> empty_map
     | Some (U.Map _ as value) -> value
     | Some _ -> invalid_arg "Sc_fixture: mint must be a Map"
+  in
+  let wdrl_field =
+    match wdrl with
+    | None -> empty_map
+    | Some (U.Map _ as value) -> value
+    | Some _ -> invalid_arg "Sc_fixture: wdrl must be a Map"
   in
   let lovelace_list outs_opt =
     match outs_opt with None | Some [] -> [ lovelace_have ] | Some xs -> xs
@@ -343,7 +349,7 @@ let data_txinfo_stub ~(lovelace_have : int) ?(token_amount : int option = None)
       (* 4 mint *)
       empty_list;
       (* 5 tx_certs *)
-      empty_map;
+      wdrl_field;
       (* 6 wdrl *)
       data_teaching_valid_range ~lower:validity_lower ();
       (* 7 valid_range — W6-002 *)
@@ -430,7 +436,7 @@ let project_input_lovelaces_from_ctx (ctx : U.data) : (int list, string) result
     with [lovelace_have]. Fee field remains [I lovelace_have]. *)
 let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
     ?(signatories : string list = []) ?(validity_lower : int = 0)
-    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs
+    ?(value_encoding : value_encoding = Map_ada) ?mint ?input_refs ?wdrl
     (fx : t) : U.data =
   match fx with
   | Spending s ->
@@ -438,7 +444,7 @@ let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
         [
           data_txinfo_stub ~lovelace_have:s.lovelace_have ?output_lovelaces
             ?input_lovelaces ?output_addrs ~signatories ~validity_lower
-            ~value_encoding ?mint ?input_refs ();
+            ~value_encoding ?mint ?input_refs ?wdrl ();
           i s.redeemer_int;
           data_script_info_spending ~tx_id:s.tx_id ~index:s.out_index
             ~beneficiary:s.datum_beneficiary ~deadline_ms:s.deadline_posix_ms;
@@ -449,7 +455,7 @@ let to_script_context_data ?output_lovelaces ?input_lovelaces ?output_addrs
           data_txinfo_stub ~lovelace_have:m.lovelace_have ?mint ?input_refs
             ?output_lovelaces
             ?input_lovelaces ?output_addrs ~signatories ~validity_lower
-            ~value_encoding ();
+            ~value_encoding ?wdrl ();
           i m.redeemer_int;
           data_script_info_minting ~currency_symbol:m.currency_symbol;
         ]

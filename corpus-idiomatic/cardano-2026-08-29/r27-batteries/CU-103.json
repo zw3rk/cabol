@@ -1,0 +1,16 @@
+{
+ "unit": "CU-103-opshin-example-liquidity-pool",
+ "corpus_row": "CC-0103",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/liquidity_pool.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; PoolAction dispatch :623-643, check_swap :440-511, check_change_liquidity :348-437, check_upgrade :527-592"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SwapPricedCorrectly'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (rejects every pool operation); license/math/tally legs inexpressible; located refusal, no artifact ships"
+}

@@ -4,13 +4,27 @@
     record/body shape, FC06 strict StartsAfter). The source main accepts
     beneficiary-signed transactions once the validity lower bound is
     after datum.lockUntil, and otherwise owner-signed transactions
-    before it. This surface has no conditional branch and no negation
-    or disjunction (PAS-15(5), PAS-15(11)), and the lane renders one
-    artifact, so the expressible subset translated here is the
-    beneficiary unlock arm — SignedBy(beneficiary) and a validity lower
-    bound strictly after lockUntil — and the owner-before-lock arm is
-    dropped fail-closed as a recorded capability gap, not a silence
-    (cf. CU-041's owner clawback). Strictness is grounded in the pinned
+    before it. RECORDED GAP (lane 88 r28; the r27 PARTIAL below is
+    superseded): the unit refuses at check time with a located
+    diagnostic and ships no artifact. Two gaps force this, and the
+    first is dispositive. First, the wire shape: Helios encodes a
+    multi-field struct Datum as a bare List, while the surface's datum
+    cast decodes Constr 0 only and has no list spelling — a decoding
+    artifact would accept Constr-0 datums the source rejects and reject
+    every source-shaped List datum (lane 88 r28 wire probes,
+    corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu208_wire.r28.log, both levels). Second, the
+    owner arm's not-after time condition: the surface has no before-form
+    and no negation (PAS-15(11)), so the honest StartsBefore guard below
+    trips the located unknown-predicate refusal. (Correction, lane 88
+    r28: the "no conditional branch" sentence of the r27 header was
+    wrong — the surface if/else does compile the branch structure, as
+    the r28 probe showed; it cannot save the unit because the wire
+    shape stays wrong either way.) The beneficiary unlock arm below —
+    SignedBy(beneficiary) and a validity lower bound strictly after
+    lockUntil — is the expressible subset; the owner-before-lock arm is
+    not dropped silently (cf. CU-041's owner clawback): its time guard
+    is spelled honestly and trips the refusal. Strictness is grounded
+    in the pinned
     HeliosLang compiler source (__helios__timerange__is_after): on a
     closed finite lower bound b it evaluates t < b (strictly beyond b);
     an open bound b evaluates t <= b, i.e. b+1 > t at the source's
@@ -19,11 +33,14 @@
     reduction PAS-16 pins for vodka valid_after, so StartsAfter, not
     StartsAtOrAfter (cf. CU-005/CU-041 precedents). lockUntil keeps the
     source's POSIX-milliseconds convention (validator.js seeds it from
-    Date.getTime()) in an Integer field (no PosixTime type on this
-    surface; no unit conversion). owner and beneficiary are the source
+    Date.getTime()) in an Integer field by the stale convention (the
+    retired wording denied a PosixTime type (retired form, superseded
+    r32); PosixTime is in the locked vocabulary); no unit conversion.
+    owner and beneficiary are the source
     PubKeyHash fields as PaymentKeyHash; owner is declared in source
-    field order to preserve the datum shape but is unread here — its
-    only use was the dropped before-lock arm. The source main takes no
+    field order to preserve the datum shape and is read by the owner
+    arm's SignedBy below (the arm's time guard trips the refusal first).
+    The source main takes no
     redeemer, so none is dispatched or constrained. The traceIfFalse
     helper and its two trace messages are dropped (no function
     declarations, no trace or I/O on this surface; a failed require
@@ -32,11 +49,13 @@
     (validator.js changeParam placeholders, empty key hashes) — not
     validator policy; nothing is fabricated for them and the policy is
     fully datum-parameterized. The source has no value, output, or mint
-    constraint; none is added. Net acceptance relation: strictly
-    stronger than the source (fail-closed) — every artifact-accepted
-    transaction is source-accepted, and every owner-signed-before-lock
-    transaction the source accepts is rejected here; review sets the
-    posture (PAS-19).
+    constraint; none is added. Net acceptance relation of the retired
+    r27 single-arm artifact: it was strictly stronger than the source
+    on Constr-0-decoded inputs (fail-closed there) but wire-wrong
+    overall — it accepted Constr-0 datums the source rejects and
+    rejected every source-shaped List datum (r28 wire probes above).
+    The current unit ships no artifact, so the net relation is
+    liveness-only; review sets the posture (PAS-19).
 
     unit-id: CU-208-helios-time-lock
     corpus-row: CC-0208
@@ -55,7 +74,17 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r28 batch R28-208): the r27 single-arm artifact
+    is retired — it decoded Constr 0 where Helios reads List (see the
+    RECORDED GAP paragraph above and the r28 wire probes). The body now
+    spells both arms' honest guards; the owner arm's StartsBefore trips
+    the located unknown-predicate refusal, so `pascard check` and
+    `pascard compile` (default and -O1) refuse and no artifact is
+    written. Battery refs: r28 wire probes cu208_wire.r28.log (gap proof
+    vs the retired form, both levels) and the r28 refusal battery
+    (refusal, rows [], CLAIM-VERIFIED).
+ *)
 program HeliosTimeLock;
 uses PlutusV3;
 plutus v3;
@@ -79,5 +108,7 @@ begin
     Spend.Datum as TimeLockDatum;
   require(SignedBy(ctx.TxInfo, D.beneficiary));
   require(StartsAfter(ctx.TxInfo.Validity, D.lockUntil));
+  require(StartsBefore(ctx.TxInfo.Validity, D.lockUntil));
+  require(SignedBy(ctx.TxInfo, D.owner));
   accept;
 end.

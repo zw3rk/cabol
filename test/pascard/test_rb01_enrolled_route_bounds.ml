@@ -18,18 +18,15 @@
      (locked ports: purpose line refused at parse, unknown script type
      refused at unit resolution; the locked surface states purpose
      through the ScriptInfo cast);
-   - installed and direct artifacts stay equal (locked ports take the
-     locked direct lowerer; the FC03 bounded cap has no locked form —
-     the threshold is structural and pinned by the s8 cells). *)
+   - installed and direct artifacts stay equal (all ten enrolled ports are
+     locked, so the direct lowerer is the locked direct lowerer; the FC03
+     bounded cap has no locked form — the threshold is structural and
+     pinned by the s8 cells). *)
 
 open OUnit2
 
 module P = Cabol_pascard.Pascard
-module V2 = Cabol_pascard.Canonical_v2
-module SR = Cabol_pascard.Script_record
 module Ep = Cabol_pascard.Ep_compile
-module Pas_lower = Cabol_pascard.Lower
-module Pas_ast = Cabol_pascard.Ast
 module Diag = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 module Eval = Cabol_backend.Eval_reference
@@ -146,55 +143,19 @@ let assert_artifact_identity ~label (shipped : Arts.t) (direct : Arts.t) =
   assert_equal ~msg:(label ^ ": source map identity")
     shipped.Arts.source_map_v3 (Option.map published direct.Arts.source_map_v3)
 
-let canonical_direct ~label ~output_file path =
+(* Lane 88 r22 pass-2: all ten enrolled ports are locked surface, so the
+   direct lowerer is the locked direct lowerer. The older-route walkers
+   (canonical_direct via Canonical_v2, fc07_direct via Script_record) went
+   with the retired route. *)
+let direct_lower ~label ~output_file path =
   let source = read_text path in
-  match V2.parse ~filename:path source with
-  | Error _ ->
-      assert_failure (label ^ ": canonical direct parse failed")
-  | Ok parsed -> (
-      let outcome =
-        V2.compile_typed ~filename:path ~output_file ~source parsed.V2.typed
-      in
-      match outcome.Compile.artifacts with
-      | Some artifacts -> artifacts
-      | None ->
-          assert_failure
-            (label ^ ": direct canonical lowerer produced no artifact: "
-            ^ String.concat "; "
-                (List.map Diag.to_string outcome.Compile.diagnostics)))
-
-let fc07_direct ~output_file path =
-  let source = read_text path in
-  let signer : Pas_lower.bound_operand =
-    Pas_lower.Op_datum_record
-      { field = "beneficiary"; index = 0;
-        record_shape =
-          { record_name = "GiftDatum"; constr_tag = 0; field_count = 1 };
-        subrange = None }
-  in
-  let outcome =
-    SR.compile_with_source_located
-      ~purpose:Cabol_kernel.Script_context.Spending
-      ~target:Pas_ast.Cardano_uplc_v3
-      ~redeemer:Pas_ast.Redeemer_ignored
-      ~gated:false ~signer ~validity:Pas_lower.Op_none
-      ~filename:path ~output_file ~source
-      ~plutus_primary:
-        { Diag.filename = path; line_start = 2; line_end = 2;
-          col_start = 1; col_end = 10 }
-      ()
-  in
-  match outcome.Compile.artifacts with
-  | Some artifacts -> artifacts
-  | None ->
-      assert_failure
-        ("FC07 direct script-record lowerer produced no artifact: "
-        ^ String.concat "; "
-            (List.map Diag.to_string outcome.Compile.diagnostics))
-
-let locked_direct ~label ~output_file:_ path =
-  let source = read_text path in
-  let outcome = Ep.compile_source ~filename:path source in
+  if not (Ep.is_locked_surface source) then
+    assert_failure (label ^ ": enrolled port is not locked surface");
+  (* Lane 88 r34: pass the installed CLI's --out through so the direct
+     map records the same output token (the locked compiler threads
+     output_file into the v3 map "file"; dropping it here compares the
+     CLI's out.uplc map against the filename-derived default). *)
+  let outcome = Ep.compile_source ~filename:path ~output_file source in
   match outcome.Compile.artifacts with
   | Some artifacts -> artifacts
   | None ->
@@ -203,15 +164,23 @@ let locked_direct ~label ~output_file:_ path =
         ^ String.concat "; "
             (List.map Diag.to_string outcome.Compile.diagnostics))
 
-(* Route-aware direct lowerer: locked enrolled ports (lane-88 b1 rewrites)
-   take the locked direct lowerer; the older routes keep their walkers.
-   FC07 has no old-route form left (its port is locked), so the FC07
-   script-record leg only serves pre-locked sources. *)
-let direct_lower ~label ~output_file path =
-  let source = read_text path in
-  if Ep.is_locked_surface source then locked_direct ~label ~output_file path
-  else if label = "FC07" then fc07_direct ~output_file path
-  else canonical_direct ~label ~output_file path
+(* Lane 88 r28 N3: the public compile profile prints every warning on
+   stderr on success (previously it dropped them, including PASC-W001).
+   Installed-route stderr is therefore warning-only lines; exit 0, empty
+   stdout, and byte-identical artifacts are unchanged. *)
+let assert_installed_stderr_warnings_only ~label stderr_text =
+  let lines =
+    String.split_on_char '\n' stderr_text
+    |> List.map String.trim
+    |> List.filter (fun line -> line <> "")
+  in
+  assert_bool (label ^ " installed stderr carries the N3 warnings")
+    (lines <> []);
+  List.iter
+    (fun line ->
+      assert_bool (label ^ " installed stderr line is a warning: " ^ line)
+        (String.starts_with ~prefix:"warning:" line))
+    lines
 
 let compile_installed_route (label, relative, _) =
   let path = abs relative in
@@ -242,7 +211,7 @@ let compile_installed_route (label, relative, _) =
       assert_equal ~msg:(label ^ " installed CLI: " ^ read_text stderr)
         ~printer:string_of_int 0 status;
       assert_equal ~msg:(label ^ " installed stdout") "" (read_text stdout);
-      assert_equal ~msg:(label ^ " installed stderr") "" (read_text stderr);
+      assert_installed_stderr_warnings_only ~label (read_text stderr);
       let direct = direct_lower ~label ~output_file:pretty path in
       let shipped =
         { direct with Arts.uplc_text = read_text pretty;
@@ -748,50 +717,22 @@ let replace_first source needle replacement =
           (String.length source - index - String.length needle)
 
 let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
+  (* Lane 88 r22 pass-2: the FC03 port is locked surface, so the older-route
+     `bounded N` author-cap legs (PASC-P5-E010 pins) went with the retired
+     route — the cap has no locked form. Locked FC03 expresses the 2-of-3
+     threshold structurally (a Boolean combination of SignedBy legs); the
+     threshold behavior itself is pinned by the s8 cells above, and here
+     the enrolled port must compile. *)
   let source = read_text (abs rel_fc03) in
-  if Ep.is_locked_surface source then (
-    (* Locked FC03 expresses the 2-of-3 threshold structurally (a Boolean
-       combination of SignedBy legs); there is no bounded-cap form, so the
-       author-cap mutation has no anchor. The threshold behavior itself is
-       pinned by the s8 cells above; here the enrolled port must compile. *)
-    let outcome = P.compile_source source in
-    assert_bool "locked FC03 compiles"
-      (outcome.Compile.artifacts <> None
-      && not
-           (List.exists
-              (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-              outcome.Compile.diagnostics)))
-  else (
-    let with_bound n =
-    replace_first source "Signatories in"
-      ("Signatories bounded " ^ string_of_int n ^ " in")
-  in
-  let refuse label source =
-    let outcome = P.compile_source source in
-    assert_equal ~msg:(label ^ ": no artifacts") None outcome.Compile.artifacts;
-    let errors =
-      List.filter
-        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-        outcome.Compile.diagnostics
-    in
-    assert_bool (label ^ ": one owned error") (errors <> []);
-    let diagnostic = List.hd errors in
-    assert_equal ~msg:label "PASC-P5-E010" diagnostic.Diag.code;
-    match diagnostic.Diag.primary with
-    | None -> assert_failure (label ^ ": primary span")
-    | Some loc ->
-        assert_bool (label ^ ": primary line") (loc.Diag.line_start >= 1)
-  in
-  (* N >= 1 is an author cap and compiles. N < 1 is PASC-P5-E010. *)
-  let nine = P.compile_source (with_bound 9) in
-  assert_bool "bounded 9 compiles"
-    (nine.Compile.artifacts <> None
+  if not (Ep.is_locked_surface source) then
+    assert_failure "FC03 port is not locked surface";
+  let outcome = P.compile_source source in
+  assert_bool "locked FC03 compiles"
+    (outcome.Compile.artifacts <> None
     && not
          (List.exists
             (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-            nine.Compile.diagnostics));
-  refuse "bounded 0" (with_bound 0);
-  refuse "bounded -1" (with_bound (-1)))
+            outcome.Compile.diagnostics))
 
 (* —— Source-purpose mutations: owned refusal, no artifact —— *)
 
@@ -818,57 +759,22 @@ let purpose_mutation (id, rel, _) =
     | Some loc ->
         assert_bool (label ^ ": primary line") (loc.Diag.line_start >= 1)
   in
-  if Ep.is_locked_surface source then (
-    (* Locked states its purpose through the ScriptInfo cast; a purpose
-       line is refused at parse (E002) and an unknown script type is
-       refused at unit resolution (E005). Minting ports cast to
-       MintingScript instead of SpendingScript. *)
-    assert_refused (id ^ "/purpose-line") (source ^ "\npurpose withdrawing\n");
-    let anchor =
-      if has_substring source "PlutusV3.SpendingScript" then
-        "PlutusV3.SpendingScript"
-      else "PlutusV3.MintingScript"
-    in
-    assert_refused (id ^ "/unknown-script")
-      (replace_first source anchor "PlutusV3.NoSuchScript"))
-  else
-    let mutated =
-      match id with
-    | "FC00" ->
-        (* Empty accept is GEN-7 purpose-generic. Keep a parse-level
-           refusal with an unknown purpose token. *)
-        replace_first source "params Context\n"
-          "params Context\npurpose not-a-purpose\n"
-    | "FC01-claim" ->
-        replace_first source "params Context\n"
-          "params Context\npurpose minting\n"
-    | "FC01-port" ->
-        replace_first source "params Context;\n"
-          "params Context\npurpose minting\n"
-    | "FC01-refund" ->
-        (* Signer-only teaching legs compose under a remaining purpose.
-           Keep a parse-level refusal with an unknown purpose token. *)
-        replace_first source "params Context\n"
-          "params Context\npurpose not-a-purpose\n"
-    | "FC02" ->
-        replace_first source "params Context\n"
-          "params Context\npurpose not-a-purpose\n"
-    | "FC03" ->
-        replace_first source "params Context\n"
-          "params Context\npurpose minting\n"
-    | "FC04" ->
-        replace_first source "purpose minting\n" "purpose rewarding\n"
-    | "FC05" ->
-        replace_first source "params Context\n"
-          "params Context\npurpose minting\n"
-    | "FC06" ->
-        replace_first source "params Context\n"
-          "params Context\npurpose minting\n"
-    | "FC07" ->
-        replace_first source "purpose spending\n" "purpose minting\n"
-    | _ -> assert_failure "unknown route"
+  (* Lane 88 r22 pass-2: every enrolled port is locked surface, so the
+     older-route purpose-mutation legs went with the retired route.
+     Locked states its purpose through the ScriptInfo cast; a purpose
+     line is refused at parse (E002) and an unknown script type is
+     refused at unit resolution (E005). Minting ports cast to
+     MintingScript instead of SpendingScript. *)
+  if not (Ep.is_locked_surface source) then
+    assert_failure (id ^ ": enrolled port is not locked surface");
+  assert_refused (id ^ "/purpose-line") (source ^ "\npurpose withdrawing\n");
+  let anchor =
+    if has_substring source "PlutusV3.SpendingScript" then
+      "PlutusV3.SpendingScript"
+    else "PlutusV3.MintingScript"
   in
-  assert_refused (id ^ " purpose mutation") mutated
+  assert_refused (id ^ "/unknown-script")
+    (replace_first source anchor "PlutusV3.NoSuchScript")
 
 let test_source_purpose_mutations _ = List.iter purpose_mutation enrolled_table
 

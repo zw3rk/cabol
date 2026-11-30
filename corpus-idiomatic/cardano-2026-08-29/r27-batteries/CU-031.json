@@ -1,0 +1,17 @@
+{
+ "unit": "CU-031-cardano-foundation-template-simple-walle",
+ "corpus_row": "CC-031",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-wallet/onchain/aiken/validators/funds.ak",
+  "note": "spend entry over Action (ExecuteTx arm); source ExecuteTx needs intent input, inline PaymentIntent, exact payment, marker burn, owner signature (funds.ak:34-70); fail-open proven by CU-031.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "ExecuteTx is fail-open: overpayments and intent-less/burn-less flows accepted where the source demands exact intent payment plus marker burn (intent selection, inline-datum read, burn inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-031.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

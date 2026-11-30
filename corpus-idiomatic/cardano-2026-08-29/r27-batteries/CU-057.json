@@ -1,0 +1,61 @@
+{
+ "unit": "CU-057-fluidswaps",
+ "corpus_row": "CC-0057",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard",
+ "oracle": {
+  "repo": "FluidTokens/ft-cardano-fluidswaps-sc",
+  "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56",
+  "path": "validators/swap.ak",
+  "note": "pinned commit unfetchable from GitHub (404 on raw + commit ref); logic confirmed against HEAD 2026-11-24 (claim preimage+ECDSA arms, validate_swap_expired strict begin>deeline) + LIMITATIONS.md pascard quotes (swap.ak:30-57,99-101) + aiken test validation() vectors r30: pinned commit fetches fine (HTTP 200, 3757 bytes, sha256 == SOURCE.md, r30/fetch/KEEPERS.md); the r27 404 does not reproduce.",
+  "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-cancel-valid",
+   "expect": "accept",
+   "why": "source accepts: begin 1001 > deadline 1000 (validate_swap_expired, swap.ak:49-57) and owner sig present (swap.ak:44-47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-cancel-at-deadline",
+   "expect": "reject",
+   "why": "source rejects: begin 1000 > deadline 1000 is False, strict (swap.ak:49-57); artifact strict StartsAfter matches",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-cancel-early",
+   "expect": "reject",
+   "why": "source rejects: begin 500 > deadline 1000 is False (swap.ak:49-57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-cancel-no-sig",
+   "expect": "reject",
+   "why": "source rejects: owner signature missing (swap.ak:44-47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-cancel-wrong-sig",
+   "expect": "reject",
+   "why": "source rejects: signer is not owner_ada_pubkey_hash (swap.ak:44-47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #78787878787878787878787878787878787878787878787878787878], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-claim-fail-closed-narrowing",
+   "expect": "reject",
+   "why": "DISCLOSED DIFFERENCE (not a verdict match): source accepts a Claim with valid preimage+ECDSA sig (swap.ak test validation()); artifact rejects every Claim \u2014 zero-placeholder digest unsatisfiable; fail-closed narrowing, see disclosure",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #313233343536373839], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: datum shape unusable (deadline not an Int); artifact as-cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "PARTIAL on the Cancel (refund) subset only; Claim path fail-closed as instantiated (zero-placeholder digest; ECDSA/keccak/framings unrendered) + open-bound one-tick corner ruled not-a-defect \u2014 see header + LIMITATIONS.md pascard section",
+ "reason": "Cancel verdicts match incl strict boundary; Claim-path source-accepts rejected by construction (fail-closed, disclosed), never fail-open",
+ "superseded_by": "r31-batteries/CU-057.json (lane 88 r31 review-r30 B1: rebuilt with deadline+owner as PAS-26 typed script parameters and every row in the original wire shape (datum unread); this r27 battery covered the relocated-datum artifact shape only)"
+}

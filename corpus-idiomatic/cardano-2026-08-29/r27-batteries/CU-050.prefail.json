@@ -1,0 +1,59 @@
+{
+ "unit": "CU-050-projected-nft-whirlpool",
+ "corpus_row": "CC-0050",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard",
+ "artifact_sha256": "e0dbfda6328611be9f855fe8705e6938361313e921989e35cb9e1ba6f92f8176",
+ "oracle": {
+  "repo": "PaimaStudios/projected-nft-whirlpool",
+  "commit": "53f8840c25350cbe7509e02e935e801d31ff762e",
+  "path": "cardano/validators/hololocker.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 matches SOURCE.md pin; spend hololocker.ak:85-197 (Locked 163-187, Unlocking 189-196), NFT arm 119-132, Receipt arm 134-157"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-unlocking-pkh",
+   "expect": "accept",
+   "why": "source accepts on the Unlocking+PKH reading: list.has(extra_signatories, signer) (hololocker.ak:113-115) and for_how_long <= lower, 1000 <= 1000 (hololocker.ak:189-196); artifact SignedBy + StartsAtOrAfter accept",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, I 1000]]]]))"
+  },
+  {
+   "name": "reject-early",
+   "expect": "reject",
+   "why": "source rejects: for_how_long 1000 <= lower 999 fails (hololocker.ak:195); artifact fence rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, I 1000]]]]))"
+  },
+  {
+   "name": "reject-nosig",
+   "expect": "reject",
+   "why": "source rejects: owner PKH arm demands the signer in extra_signatories (hololocker.ak:114); artifact SignedBy rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, I 1000]]]]))"
+  },
+  {
+   "name": "reject-locked-noshapes",
+   "expect": "reject",
+   "why": "source rejects on the Locked reading: no Unlocking-datum outputs at all, find_outputs_offset/output-shape and conservation checks (hololocker.ak:178-187,252-358) fail; the artifact cannot distinguish Locked from Unlocking (status dropped) and accepts on signature plus fence (FAIL-OPEN probe)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, I 1000]]]]))"
+  },
+  {
+   "name": "reject-locked-openupper",
+   "expect": "reject",
+   "why": "source rejects on the Locked reading: expect Finite(upper) fails on the positive-infinity upper bound (hololocker.ak:163-166); artifact accepts on signature plus fence (FAIL-OPEN probe)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050, I 1000]]]]))"
+  },
+  {
+   "name": "accept-source-shaped-unlocking",
+   "expect": "accept",
+   "why": "source accepts: byte-exact Unlocking datum with PKH owner, owner-signed, fence satisfied. Both expect (hololocker.ak:113-115,189-196); artifact State record expects Integer at field 1, hits the Unlocking Constr and errors (fail-closed on source wire schema)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], I 1000]]]]]))"
+  },
+  {
+   "name": "reject-minting-purpose",
+   "expect": "reject",
+   "why": "source rejects: expect Spend(own_out_ref) = purpose (hololocker.ak:88); artifact SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (Locked reading accepts without output evidence) and the re-spelled-ABI fail-closed leg"
+}

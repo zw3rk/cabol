@@ -1,0 +1,154 @@
+(**
+   unit-id: CU-160-wsc-programmable-token-proof-of-concept
+   corpus-row: CC-0160
+   source-repo: input-output-hk/wsc-poc
+   source-commit: 2e815a1c034b33d7e06123fe2422e004d395fd28
+   source-path: src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
+   source-sha256: 99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e
+   license: unknown
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0160-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-160 WSC programmable-token proof of concept (input-output-hk
+    wsc-poc, Plutarch/Haskell, module SmartTokens.Contracts.ProgrammableLogicBase)
+    under the locked PasCard surface, spending purpose, shell 2 of style-guide
+    PAS-17 (params before purpose, no era clause; the CU-052 CIP-113
+    programmable-tokens same-domain arrangement) with the FC05 case dispatch
+    and the CU-005 dead-branch accepts. The pinned module exports THREE
+    validators: the namesake base spend mkProgrammableLogicBase
+    (ProgrammableLogicBase.hs:793-821) and the two withdraw-zero stake
+    validators mkProgrammableLogicGlobal (:1283-1389) and mkProgrammableSeize
+    (:1405-1446). One program per file (PAS-01) plus the one-artifact lane
+    rule pin the artifact to the base spend - the module's own docstring
+    names it "Base spending validator for programmable-token UTxOs" (:754) -
+    and the stake validators' rewarding purpose is itself unexercised on
+    this surface (PAS-15(13)); their policies are preserved below in
+    narrative, never swapped in (the CU-083 withdraw-zero wording: the
+    withdrawal is the delegation target, not the subject).
+
+    Base-spend policy: redeemer BaseSpendRedeemer = SpendViaGlobal Integer |
+    SpendViaSeize Integer, constructor indices 0/1 (:786-791). The validator
+    reads the withdrawal map at TxInfo field 6 (:805-810), tag-dispatches the
+    claimed credential (branch 0 globalCred, branch 1 seizeCred, :818), takes
+    the withdrawal entry at the redeemer-witnessed index (:819), and demands
+    exactly one condition: the witnessed entry's credential equals the
+    claimed one - "programmable global/seize not invoked at the witnessed
+    index" (:820-821). Every spend of the shared programmable-token payment
+    script must thus run accompanied by the global (transfer) or seize stake
+    validator through the withdraw-zero pattern; the base "must not
+    independently authorize transfers or minting; it only enforces delegation
+    to one of those two validators" (:764-766), credential-exact so unrelated
+    withdrawals cannot satisfy it (:767).
+
+    Unrendered stake-validator policies (recorded, not swapped in):
+    mkProgrammableLogicGlobal TransferAct (:1297-1375) resolves the protocol
+    params reference input at the redeemer-supplied paramsRefIdx,
+    authenticated by the state-token currency symbol as first non-Ada policy
+    (phasCSH, :840-843), and decodes {directoryNodeCS, progLogicCred}
+    (:1304-1306); aggregates the non-Ada input value at progLogicCred
+    (pvalueFromCred, :374-519), each contributing input's owner witnessed -
+    pubkey credential by a transaction signatory (:440-447), script
+    credential by the withdrawal entry at the owner-witnessed index
+    (:448-472), fail-closed on unstaked or pointer-staked UTxOs (:425-431);
+    filters the aggregate to directory-registered policies, one proof per
+    policy (:947-1039): a positive proof demands node key == policy symbol,
+    covering currCS < nodeNext, node authenticated by the directory state
+    token (:1016-1017), and the node's transfer-logic script invoked at the
+    per-proof withdrawal index (:1009-1015); a negative proof demands a
+    covering interval nodeKey < currCS < nodeNext (:990-1006). Minted or
+    burned policies are classified per policy by MintProof = Member |
+    NonMember Integer (Member = 0, NonMember = 1, :1133-1140): a Member
+    counts toward the containment expectation, a NonMember must cite a
+    covering node whose interval strictly excludes the symbol (:1096-1116);
+    missing or extra proofs error (:1118, :1121). Expected output value =
+    validated programmable inputs union validated mint/burn delta via the
+    CIP-153 unionValue builtin (:1327-1366); the transaction must leave that
+    value contained - a lower bound, extra assets allowed (:555-596) - at
+    progLogicCred outputs (:1368-1373), and the script must be invoked as a
+    rewarding script (:1374). SeizeAct routed to the global errors (:1388-1389).
+    mkProgrammableSeize (:1405-1446) resolves the same params, the directory
+    node at directoryNodeIdx (:1425-1432), and demands the node's
+    issuer-logic script invoked at issuerWdrlIdx (:1440-1443) plus
+    state-token validity (:1444); it walks EVERY transaction input
+    (:1663-1668), pairs each base-credential input with the next continuing
+    output, requires address, datum and reference script preserved exactly
+    (:1598-1601), allows only the seized policy's balance to change and
+    returns its signed delta (pvalueEqualsDeltaCurrencySymbol :1832-1948;
+    the one tolerated non-seized difference is an Ada top-up, :1881-1888; a
+    seize may not drag along unrelated programmable UTxOs - non-contamination,
+    :1857-1868, 1909-1913), and requires the remaining programmable outputs
+    to contain the delta union the minted seized tokens (:1639-1645, :1686).
+    The mini-ledger model itself: all programmable tokens live at the shared
+    base credential (:1691-1756).
+
+    Expressed subset: the base spend's redeemer ABI only.
+    type BaseSpendRedeemer = (SpendViaGlobal, SpendViaSeize) follows the
+    source declaration order, which makeIsDataIndexed freezes at 0/1 (:791,
+    PAS-18); the Integer index payloads are dropped (variant payloads,
+    PAS-15(3)) and both branches carry no policy - the delegation condition
+    sits below the surface - so each branch is a recorded fail-open accept
+    (the CU-005 dead-branch pattern). Dropped legs, each below the surface:
+    the withdrawal-map read and index-drop lookup (no withdrawals vocabulary
+    in any evidenced accessor; collection access PAS-15(6), partial lookups
+    PAS-15(8) - the CU-083 same-pattern finding); the credential tag
+    dispatch and equality (Credential is a nominal ledger type outside the
+    evidenced field types, PAS-15(10); only >= is evidenced, PAS-15(11);
+    constructor-tag Case is PAS-15(3)); and for the stake validators
+    additionally the params/directory datum decodes (PAS-15(6)/(8)), the
+    Value aggregation, union, scale and lower-bound containment checks
+    (PAS-15(12)), the sorted value/delta comparator walks (PAS-15(11)), and
+    every helper function and fixpoint (PAS-15(7)).
+
+    Validator parameters globalCred, seizeCred (base) and protocolParamsCS
+    (global, seize) have no form on this surface (PAS-21(3)); they are
+    recorded here, not relocated or instantiated - no credential or
+    policy-id literal is fabricated (A7; the CU-047/CU-048 precedent). The
+    base spend takes no datum (:793: globalCred, seizeCred, ctx only), so
+    none is declared. The source states no fixed signer set, validity
+    interval, deadline, amount, or hash literal - none is added (A7).
+    Host-side helpers absoluteToRelativeInputIdxs and the two mkSeizeAct*
+    redeemer constructors (:1186-1237) are Haskell-level witness builders,
+    not on-chain validators - off-surface (A7). Performance-only code - the
+    unrolled signer check (:95-113), the pcondsAll conjunction folding
+    (:125-132), the sorted-merge/union fast paths (:207-325), and the
+    retained benchmark baseline pisScriptInvokedEntries that "no validator
+    calls this any more" (:339-358) - carries no policy and is not
+    translated.
+
+    Posture: documented fail-open on both branches (PAS-19(c), the
+    CU-052/CU-083 posture) - a recorded deviation, not a silence; no reject
+    channel exists (PAS-15(4)). Net acceptance relation vs the source, on
+    the artifact's re-spelled redeemer ABI: strictly weaker on every path -
+    each source reject (the claimed stake validator absent from the
+    withdrawal entry at the witnessed index) becomes an accept here, and no
+    compensating strengthening exists on this surface; against the module as
+    a whole the artifact additionally renders none of the TransferAct /
+    SeizeAct mini-ledger invariants (rewarding purpose, PAS-15(13)), which
+    no spending program on this surface can reach.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program WscProgrammableTokenProofOfConcept;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+  end;
+end.

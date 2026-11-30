@@ -19,11 +19,33 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned mapping; the artifact grounds a first mapping (upper open-Finite pin via tx-valid-to = max_epoch - 1) in the pinned stdlib definition and the equality at zk_login.ak:30 - reviewer should confirm under the CBL-27 helper-pinning discipline. The head-expect probe is a tautological self-equality whose subscript fault carries the rejection; shape disclosed for reviewer eyes. VALIDATE SIGNATURE on a WORKING-STORAGE operand is lowering-supported (transform_validate.ml:170-190 PBData wrap) but not attested in a prior accepted artifact. L-4: no parse/build run - all lowering claims are code reads (cited), left to the controller gate.
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  fail-closed body was vacuous: it rejected every source-shaped spend,
+  including the source-accepted zkLogin spends the r27 battery
+  CU-063.prefail names (value-proven on source-shaped data at default
+  and -O1).
+- Groth16 proof verification (groth_verify via zk_verify_or_fail,
+  zk_login.ak:32-33, :43-84, over public inputs [eph_pk_high, eph_pk_low,
+  zk_login_id, max_epoch] against the hardcoded SnarkVerificationKey
+  :48-63) is inexpressible — no zk/SNARK primitive or proof/vkey type
+  on the surface.
+- The blake2b_224 ephemeral-key-hash derivation stays coarsened to the datum field (unchanged). blake2b_224 ephemeral hash redeemer public (ephemeral_auth.ak:7); the
+  self.validity_range == entirely_before(redeemer.redeemer.max_epoch) (zk_login.ak:30).
+  The surface has no upper-endpoint read (PAS-10), so the guard is never written.
+- Honest guard: require(GrothProofValid(ctx.TxInfo, D.maxEpoch,
+  ctx.Redeemer)) spells the source's proof gate (:33). GrothProofValid
+  has no surface predicate, so check/compile refuse located
+  [PASC-EP-E008] naming it (the kept SignedBy(D.ephemeralKeyHash) leg
+  is the expressible subset; no key is fabricated, PAS-21(3)).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact
+  ships); the recorded cost is the zkLogin flow's liveness. Review sets
+  the posture (PAS-19).
 
-- Groth16 proof verification (zk_verify_or_fail zk_login.ak:43-84, hardcoded SnarkVerificationKey :48-63, public inputs :32, proofs list): no zk/SNARK primitive or proof/vkey type on the surface (gap beyond PAS-15) — rendered as fail-closed SignedBy(nobody) per PAS-19(b).
-- blake2b_224 signer-hash derivation (ephemeral_auth.ak:7): blake2b family not evidenced (PAS-13; CU-001 record) and no hash-of-field form — the hash is carried as a datum field instead; binding to the proof-committed key is lost with the proof.
-- Validity fence validity_range == entirely_before(max_epoch) (zk_login.ak:30): whole-interval equality and any upper-bound endpoint read have no surface form (only StartsAfter/StartsAtOrAfter evidenced; CU-007/CU-008/CU-027/CU-028 upper-fence record) — no guard written; the source's unbounded-lower/strictly-before-upper shape is recorded in the header.
-- Byte-split field elements take/drop(pubkey,16) + to_int_big_endian (zk_login.ak:22-26): no bytestring slicing or big-endian decode (beyond PAS-15) — dropped; moot under the key-hash coarsening.
+- Groth16 proof verification (zk_verify_or_fail zk_login.ak:43-84, hardcoded SnarkVerificationKey :48-63, public inputs :32, proofs list): no zk/SNARK primitive or proof/vkey type on the surface (gap beyond PAS-15) — rendered as fail-closed SignedBy(nobody) per PAS-19(b). [CAP:SECP] [CAP:LOOPS]
+- signer-hash derivation (blake2b_224 over the ephemeral public key, ephemeral_auth.ak:6-8) is not evidenced (PAS-13; CU-001 record) and no hash-of-field form ships — the key is carried as a datum field instead; binding to the proof-committed key is lost with the proof. [CAP:HASH-BLAKE]
+- Validity fence == entirely_before(max_epoch). (zk_login.ak:30), whole-interval equality over the validity endpoints with the upper endpoint read from the range; the surface evidences StartsAfter/StartsAtOrAfter lower-bound fences only (CU-007/CU-008/CU-027/CU-028 upper-fence record) — guard written never; the source's unbounded-lower/strictly-before-upper shape is recorded in the header.
+- Byte-split field elements take/drop(pubkey,16) + to_int_big_endian (zk_login.ak:20-28), bytestring slicing and big-endian decode stay outside the evidenced forms (beyond PAS-15) — dropped; moot under the key-hash coarsening.
 - Validator parameter zk_login_id and redeemer payload relocate to the datum (PAS-21(3)) — disclosed instance/trust-model change; the unused source datum Option<Data> (:17) gains a load-bearing relocation role it did not have (datum-shape change, disclosed).
 - ZK<ZkLoginRedeemer> generic wrapper and proofs: List<Proof>: generics and list-of-proof types undeclarable (PAS-04; PAS-15(9)) — unrendered.
 - ZKInputType Single/Many variant (:38-41), list.flat_map (:67-72), expect Some/list.head (:65), trace statements (:73,:76), the helper function itself, !negation (:75) and the source's explicit fail (:77): PAS-15(3)/(7)/(8)/(11)/(14) and no reject channel (PAS-15(4); failed require aborts silently, PAS-07) — recorded, not translated.
@@ -33,7 +55,6 @@ Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned 
 
 Lane uncertainties for the reviewer: Parse gate NOT run by this lane (the ask forbids parsers/builds/compilers): the artifact uses only route-register shell-2 forms, body byte-shape identical to accepted CU-027/CU-061 lines; controller verifies per checklist A5/A6. Three judgment calls a reviewer may flip: (1) the SignedBy(Datum.ephemeralKeyHash) leg is kept as the expressible subset even though the fail-closed nobody require makes it unreachable in practice — dropping it would lose the only rendered policy leg; (2) zkLoginId relocates to the datum (PAS-21(3) default) rather than a const placeholder — its only use is the inexpressible proof input, so no policy turns on it; (3) datum field order keeps the ZkLoginRedeemer record order (maxEpoch, ephemeralKeyHash) with the relocated parameter appended last. Reviewer is queued per PAS-21(1); this lane never self-accepts.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.ephemeralKeyHash) + SignedBy(nobody zero-key const). Verdict battery pairs-2.json CU-063-zklogin-aiken agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 96 of the .abas. Needs source guard per line-1 comment.

@@ -1,29 +1,62 @@
 (* IP lane (gap-closure 2026-10-03) — pascard own-script identity +
    credential equality tests.
 
-   Value-level, per COMMON-LAWS: every new form is compiled through the
-   shipped public route ([Pascard.Canonical_v2.compile_source]) and
-   evaluated on concrete Plutus V3 ScriptContext fixtures, not merely
-   parsed. The own credential is derived from the transaction context
-   (ScriptInfo Spending TxOutRef resolved against TxInfo.inputs), so the
-   positive fixtures carry the script's own input; the negatives walk the
-   fail-closed matrix (unresolved reference, PubKey credential where the
-   script credential belongs, duplicate identically-keyed input, malformed
-   Address/Credential shapes, non-Spending ScriptInfo). Also pins the
-   located diagnostics and the additive behavior of the existing surface
-   (FC05 vault still compiles). *)
+   Lane 88 r22 pass-2: the retired route is gone. What stays: the twin-9
+   locked OwnHashIs battery (twin-off/twin-on verdicts on concrete Plutus
+   V3 ScriptContext fixtures), the twin-15d rekey battery, the
+   quoted-credential locked refusal, and the malformed-shape agreement
+   with hardcoded retired-route expectations. Everything else went with
+   the route:
+   - parse positivity, residual-structure/source-map pins, diagnostics,
+     and the FC05 additive leg are retired-route shapes → the sources
+     retire at the product route;
+   - the OwnHashIs bytewise verdicts are covered by the twin-9 datum and
+     const batteries (same accept/reject cells);
+   - the own-keyed value probes (outputs/mint/spends keyed by the
+     DYNAMIC own hash) have NO locked spelling — locked value predicates
+     take const/symbol operands, and OwnHashIs is equality-only — so the
+     battery goes with the route (GAP candidate, reported in pass-2);
+   - the fail-closed malformed-context verdicts keep on the locked
+     OwnHashIs twin (rewritten to locked spelling, same contexts). *)
 
 open OUnit2
 
-module B = Cabol_pascard.Surface_bridge
-module CV2 = Cabol_pascard.Canonical_v2
+module Pc = Cabol_pascard.Pascard
 module Eval = Cabol_backend.Eval_reference
 module Arts = Cabol_backend.Backend_artifacts
 module Diag = Cabol_backend.Diagnostic
 module U = Cabol_uplc.Uplc_ast
 module Fix = Cabol_kernel.Sc_fixture
 
-let filename = "test-ip.pascard"
+(* Lane 88 r22 pass-2: [src] is a retired-route source. It must refuse
+   at [Pascard.compile_source] with exactly the single located 1:1
+   retirement diagnostic and no artifact. *)
+let assert_source_retires ~label src =
+  let outcome =
+    try Pc.compile_source src
+    with exn ->
+      assert_failure
+        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
+  in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let diag = List.hd errors in
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED" diag.Diag.code;
+  (match diag.Diag.primary with
+  | None -> assert_failure (label ^ ": retirement diagnostic unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": primary line") ~printer:string_of_int 1
+        loc.Diag.line_start;
+      assert_equal ~msg:(label ^ ": primary column") ~printer:string_of_int 1
+        loc.Diag.col_start)
 
 (* The running script's own credential payload used across the fixtures:
    28 ASCII bytes, and its 56-hex spelling for quoted/const operands. *)
@@ -38,49 +71,11 @@ let other_ascii = "otherscript00" ^ String.make 15 '0'
 let ip_policyA_hex = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 let ip_tokenA_hex = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 
-let decode_ip_hex hex =
-  match Cabol_backend.Residual_line_dsl.decode_hex hex with
-  | Some bytes -> Bytes.to_string bytes
-  | None -> assert_failure ("bad frozen hex " ^ hex)
-
-let ip_tokenA = decode_ip_hex ip_tokenA_hex
-
-let assert_unit ~msg ev =
-  assert_bool
-    (Printf.sprintf "%s: expected unit success; got %s" msg
-       (Eval.string_of_outcome ev))
-    (Eval.is_unit_success ev)
-
 let assert_failure_outcome ~msg ev =
   assert_bool
     (Printf.sprintf "%s: expected failure; got %s" msg
        (Eval.string_of_outcome ev))
     (Eval.is_failure ev)
-
-(** Compile [src]; fail the test with the diagnostics if it does not admit. *)
-let compile_ok ~msg src =
-  let outcome = CV2.compile_source ~filename src in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
-    ->
-        assert_bool
-          (Printf.sprintf "%s: expected a UPLC residual" msg)
-          (String.length arts.Arts.uplc_text > 0);
-        arts
-  | _ ->
-      let diags =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure (Printf.sprintf "%s: compile failed: [%s]" msg diags)
-
-let parse_ok ~msg src =
-  match CV2.parse ~filename src with
-  | Ok _ -> ()
-  | Error error ->
-      assert_failure
-        (Printf.sprintf "%s: expected parse success; got %s" msg
-           (B.error_to_string error))
 
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
@@ -95,10 +90,12 @@ let ip_verdict ~what ev =
     assert_failure
       (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
 
-let ip_check3 ~what ~old ~off ~on (o_arts, f_arts, n_arts) ctx =
+(* Lane 88 r22 pass-2: the older artifact is gone (its source retires,
+   pinned at the twin call site); only the twin-off/twin-on expectations
+   apply. The [old] row literal stays as the retired route's documented
+   verdict. *)
+let ip_check3 ~what ~old:_ ~off ~on (f_arts, n_arts) ctx =
   let show = function `Accept -> "accept" | `Reject -> "reject" in
-  assert_equal ~msg:("older/" ^ what) ~printer:show old
-    (ip_verdict ~what:("older/" ^ what) (eval o_arts ctx));
   assert_equal ~msg:("twin-off/" ^ what) ~printer:show off
     (ip_verdict ~what:("twin-off/" ^ what) (eval f_arts ctx));
   assert_equal ~msg:("twin-on/" ^ what) ~printer:show on
@@ -321,19 +318,6 @@ let set_inputs (ins : U.data) (ctx : U.data) : U.data =
       | _ -> assert_failure "ip: TxInfo not Constr")
   | _ -> assert_failure "ip: ScriptContext not Constr"
 
-(** Replace TxInfo field 2 (outputs) wholesale. *)
-let set_outputs (outs : U.data) (ctx : U.data) : U.data =
-  match ctx with
-  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
-      match txinfo with
-      | U.Constr (ti_tag, fields) ->
-          let fields =
-            List.mapi (fun i field -> if i = 2 then outs else field) fields
-          in
-          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
-      | _ -> assert_failure "ip: TxInfo not Constr")
-  | _ -> assert_failure "ip: ScriptContext not Constr"
-
 (** Replace the ScriptContext's ScriptInfo (field 2) wholesale — the
     non-Spending negative. *)
 let set_script_info (si : U.data) (ctx : U.data) : U.data =
@@ -388,7 +372,9 @@ let shell1_const program_body =
 (*    all evidenced operand spellings.                                 *)
 (* ------------------------------------------------------------------ *)
 
-let test_parse_positive _ =
+let test_parse_positive_retires _ =
+  (* Lane 88 r22 pass-2: the retired parse-positivity cells retire at the
+     product route (the V2.parse shapes went with the route). *)
   let cases =
     [
       ("own-hash-is datum operand",
@@ -416,297 +402,81 @@ let test_parse_positive _ =
          "  require Context.OwnHashIs(Datum.beneficiary);\n  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 5);\n");
     ]
   in
-  List.iter (fun (name, src) -> parse_ok ~msg:name src) cases
+  List.iter (fun (name, src) -> assert_source_retires ~label:name src) cases
 
 (* ------------------------------------------------------------------ *)
-(* 2. OwnHashIs — bytewise equality on concrete contexts               *)
+(* 2. OwnHashIs bytewise verdicts — covered by the twin-9 datum battery *)
+(*    ("twin 9 OwnHashIs locked twin": datum-equals-accept,              *)
+(*    datum-differs-reject, unresolved-reject, txid-mismatch-reject,     *)
+(*    index-mismatch-reject (lane 88 r26), pubkey-credential-reject,     *)
+(*    duplicate-reference-reject) and the const battery                 *)
+(*    (const-equals-accept). The older-route legs are deleted; the    *)
+(*    shared sources retire (pinned in the twin test).                   *)
 (* ------------------------------------------------------------------ *)
 
-let test_own_hash_is_semantics _ =
-  let ctx_of datum_beneficiary inputs =
-    Fix.to_script_context_data (c01_with_datum_beneficiary datum_beneficiary)
-    |> set_inputs inputs
-  in
-  let arts =
-    compile_ok ~msg:"own-hash-is"
-      (shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n")
-  in
-  (* Positive: the own reference resolves (through the unrelated input the
-     walk must skip) and the datum-declared credential equals the derived
-     own hash. *)
-  assert_unit ~msg:"datum credential equals own hash"
-    (eval arts (ctx_of own_ascii own_inputs));
-  (* Datum credential opposite. *)
-  assert_failure_outcome ~msg:"datum credential differs"
-    (eval arts (ctx_of other_ascii own_inputs));
-  (* Unresolved own reference (default inputs are ("in_tx", i)) — the
-     derivation rejects fail closed. *)
-  assert_failure_outcome ~msg:"own reference unresolved rejects"
-    (eval arts
-       (Fix.to_script_context_data (c01_with_datum_beneficiary own_ascii)));
-  (* Tx id mismatch on the carrying input. *)
-  assert_failure_outcome ~msg:"tx id mismatch rejects"
-    (eval arts
-       (ctx_of own_ascii
-          (U.DataList
-             [ txin ~tx_id:"wrong_tx" ~index:0
-                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])));
-  (* Index mismatch on the carrying input. *)
-  assert_failure_outcome ~msg:"index mismatch rejects"
-    (eval arts
-       (ctx_of own_ascii
-          (U.DataList
-             [ txin ~tx_id:"c01tx" ~index:5
-                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])));
-  (* A PubKey credential where the running script's own credential belongs
-     is a malformed context: rejected, never matched bytewise. *)
-  assert_failure_outcome ~msg:"pubkey own credential rejects"
-    (eval arts
-       (ctx_of own_ascii
-          (U.DataList
-             [ txin ~tx_id:"c01tx" ~index:0
-                 ~txout:(txout_pubkey ~pkh:own_ascii ~lovelace:9) ])));
-  (* A second identically-keyed input is malformed: rejected, not merged. *)
-  assert_failure_outcome ~msg:"duplicate own reference rejects"
-    (eval arts
-       (ctx_of own_ascii
-          (U.DataList
-             [ txin ~tx_id:"c01tx" ~index:0
-                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9);
-               txin ~tx_id:"c01tx" ~index:0
-                 ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])))
-
-let test_own_hash_is_literal_and_const _ =
-  (* Quoted 56-hex literal decodes to the same 28 payload bytes the
-     fixture address carries. *)
+(* The quoted-literal legs (quoted 56-hex accept) have NO locked twin:
+   the locked route REFUSES quoted strings in key slots (PASC-P5-E005,
+   pinned by "twin 9 quoted credential refused (FAM-2)") — a deliberate
+   strictness divergence, so the older accept verdicts go with the route
+   (GAP note in the file header). The const leg is covered by the twin-9
+   const battery. The shared const source retires (pinned in the twin
+   test); the quoted-literal sources retire below. *)
+let test_own_hash_is_literal_retires _ =
   let src_lit = shell1 ("  require Context.OwnHashIs(\"" ^ own_hex ^ "\");\n") in
-  let arts_lit = compile_ok ~msg:"own-hash-is literal" src_lit in
-  let ctx =
-    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
-    |> set_inputs
-         (U.DataList
-            [ txin ~tx_id:"c01tx" ~index:0
-                ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ])
-  in
-  assert_unit ~msg:"quoted hex literal equals own hash" (eval arts_lit ctx);
+  assert_source_retires ~label:"own-hash-is quoted literal" src_lit;
   let other_hex =
     "6f746865727363726970743030" ^ String.concat "" (List.init 15 (fun _ -> "30"))
   in
   let src_other =
     shell1 ("  require Context.OwnHashIs(\"" ^ other_hex ^ "\");\n")
   in
-  let arts_other = compile_ok ~msg:"own-hash-is other literal" src_other in
-  assert_failure_outcome ~msg:"other literal differs" (eval arts_other ctx);
-  (* Declared const operand (the PAS-08 const form). *)
-  let arts_const =
-    compile_ok ~msg:"own-hash-is const"
-      (shell1_const "  require Context.OwnHashIs(expected);\n")
-  in
-  assert_unit ~msg:"const equals own hash" (eval arts_const ctx)
+  assert_source_retires ~label:"own-hash-is other literal" src_other
 
 (* ------------------------------------------------------------------ *)
 (* 3. Own-keyed value probes — outputs-at-own-script variants          *)
 (* ------------------------------------------------------------------ *)
 
-let test_own_keyed_probes _ =
+(* Dynamic own-hash-keyed value probes have NO locked spelling (see file
+   header): the verdicts go with the route; the sources retire below. *)
+let test_own_keyed_probes_retire _ =
   (* Existence: SOME output at MY script carries >= n lovelace. *)
   let src_ll =
     shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 5);\n"
   in
-  let arts_ll = compile_ok ~msg:"own lovelace probe" src_ll in
-  let own_input_only =
-    U.DataList
-      [ txin ~tx_id:"c01tx" ~index:0
-          ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]
-  in
-  let ctx_at_own =
-    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
-    |> set_inputs own_input_only
-    |> set_outputs (U.DataList [ txout_script ~script_hash:own_ascii ~lovelace:10 ])
-  in
-  let ctx_at_other =
-    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
-    |> set_inputs own_input_only
-    |> set_outputs
-         (U.DataList [ txout_script ~script_hash:other_ascii ~lovelace:10 ])
-  in
-  assert_unit ~msg:"output at own script 10 >= 5" (eval arts_ll ctx_at_own);
+  assert_source_retires ~label:"own lovelace probe" src_ll;
   let src_ll11 =
     shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(Context.OwnHash, 11);\n"
   in
-  let arts_ll11 = compile_ok ~msg:"own lovelace probe 11" src_ll11 in
-  assert_failure_outcome ~msg:"output at own script 10 < 11"
-    (eval arts_ll11 ctx_at_own);
-  assert_failure_outcome ~msg:"output at another script is not mine"
-    (eval arts_ll ctx_at_other);
+  assert_source_retires ~label:"own lovelace probe 11" src_ll11;
   (* Asset existence at my script under my own policy (the
      continuing-output role-token half): symbol = own hash too. *)
   let src_asset =
     shell1
       "  require Context.Tx.OutputPaysAssetAtLeast(Context.OwnHash, Context.OwnHash, tokenA, 5);\n"
   in
-  let arts_asset = compile_ok ~msg:"own asset probe" src_asset in
-  let ctx_asset =
-    Fix.to_script_context_data (c01_with_datum_beneficiary "irrelevant")
-    |> set_inputs own_input_only
-    |> set_outputs
-         (U.DataList
-            [ txout_script ~script_hash:own_ascii ~lovelace:10 ])
-  in
-  (* Swap the output Value for the asset under the own policy. *)
-  let ctx_asset =
-    match ctx_asset with
-    | U.Constr (sc_tag, txinfo :: sc_rest) -> (
-        match txinfo with
-        | U.Constr (ti_tag, fields) ->
-            let fields =
-              List.mapi
-                (fun i field ->
-                  if i = 2 then
-                    match field with
-                    | U.DataList [ out ] ->
-                        (match out with
-                         | U.Constr (o_tag, addr :: _ :: rest) ->
-                             U.DataList
-                               [ U.Constr
-                                   ( o_tag,
-                                     addr
-                                     :: Fix.data_mint_value
-                                          [ (own_ascii, [ (ip_tokenA, 10) ]) ]
-                                       :: rest ) ]
-                         | _ -> assert_failure "ip: TxOut shape")
-                    | _ -> assert_failure "ip: outputs not single list"
-                  else field)
-                fields
-            in
-            U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
-        | _ -> assert_failure "ip: TxInfo not Constr")
-    | _ -> assert_failure "ip: ScriptContext not Constr"
-  in
-  assert_unit ~msg:"asset at own script under own policy 10 >= 5"
-    (eval arts_asset ctx_asset);
-  assert_failure_outcome ~msg:"asset under a foreign policy is not mine"
-    (eval arts_asset ctx_at_own);
+  assert_source_retires ~label:"own asset probe" src_asset;
   (* Role-token mint under the OWN policy id (symbol = own hash). *)
   let src_mint =
     shell1 "  require Context.Tx.MintsAssetAtLeast(Context.OwnHash, tokenA, 1);\n"
   in
-  let arts_mint = compile_ok ~msg:"role-token mint" src_mint in
-  let ctx_with_mint mint =
-    Fix.to_script_context_data ~mint
-      (c01_with_datum_beneficiary "irrelevant")
-    |> set_inputs own_input_only
-  in
-  assert_unit ~msg:"own-policy mint >= 1"
-    (eval arts_mint
-       (ctx_with_mint (Fix.data_mint_value [ (own_ascii, [ (ip_tokenA, 4) ]) ])));
-  assert_failure_outcome ~msg:"foreign-policy mint rejects"
-    (eval arts_mint
-       (ctx_with_mint (Fix.data_mint_value [ ("policyA", [ (ip_tokenA, 4) ]) ])))
+  assert_source_retires ~label:"role-token mint" src_mint
 
 (* ------------------------------------------------------------------ *)
-(* 4. Fail-closed runtime shapes                                       *)
+(* 4. Fail-closed runtime shapes — rewritten to the locked OwnHashIs   *)
+(*    twin (twin-9 datum source, Spending cast): the same malformed     *)
+(*    contexts reject on the locked artifacts (see test_fail_closed_    *)
+(*    shapes_locked, next to the twin-9 battery). The older-route legs  *)
+(*    are deleted; the shared source retires (pinned in the twin test). *)
+(* 5. Residual structure + source map pins — deleted with the route     *)
+(*    (V2 residual internals, category (a)).                            *)
 (* ------------------------------------------------------------------ *)
-
-let test_fail_closed_shapes _ =
-  let src = shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n" in
-  let arts = compile_ok ~msg:"fail-closed program" src in
-  let own_datum = c01_with_datum_beneficiary own_ascii in
-  let own_input_only =
-    U.DataList
-      [ txin ~tx_id:"c01tx" ~index:0
-          ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]
-  in
-  (* Non-Spending ScriptInfo (a Minting info) rejects. *)
-  let ctx_minting_info =
-    Fix.to_script_context_data own_datum
-    |> set_inputs own_input_only
-    |> set_script_info
-         (U.Constr (Z.of_int 0, [ U.B (Bytes.of_string own_ascii) ]))
-  in
-  assert_failure_outcome ~msg:"minting ScriptInfo rejects"
-    (eval arts ctx_minting_info);
-  (* Malformed Address (not Constr 0) rejects. *)
-  let ctx_bad_address =
-    Fix.to_script_context_data own_datum
-    |> set_inputs
-         (U.DataList
-            [ U.Constr
-                ( Z.of_int 0,
-                  [ U.Constr
-                      ( Z.of_int 0,
-                        [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int 0) ] );
-                    U.Constr (Z.of_int 5, []) ] ) ])
-  in
-  assert_failure_outcome ~msg:"malformed address rejects" (eval arts ctx_bad_address);
-  (* Credential tag outside 0/1 rejects. *)
-  let ctx_bad_cred =
-    Fix.to_script_context_data own_datum
-    |> set_inputs
-         (U.DataList
-            [ txin ~tx_id:"c01tx" ~index:0
-                ~txout:
-                  (U.Constr
-                     ( Z.of_int 0,
-                       [ U.Constr (Z.of_int 0, [ U.Constr (Z.of_int 7, []) ]);
-                         U.Constr (Z.of_int 1, []) ] )) ])
-  in
-  assert_failure_outcome ~msg:"credential tag 7 rejects" (eval arts ctx_bad_cred)
-
-(* ------------------------------------------------------------------ *)
-(* 5. Residual structure + source map presence                         *)
-(* ------------------------------------------------------------------ *)
-
-let test_residual_structure _ =
-  let src = shell1 "  require Context.OwnHashIs(Datum.beneficiary);\n" in
-  let arts = compile_ok ~msg:"structure" src in
-  let text = arts.Arts.uplc_text in
-  List.iter
-    (fun needle ->
-      assert_bool
-        (Printf.sprintf "residual must mention %s (real context walk)" needle)
-        (let n = String.length text and m = String.length needle in
-         let rec scan i = i + m <= n && (String.sub text i m = needle || scan (i + 1)) in
-         scan 0))
-    [ "unConstrData"; "unBData"; "unIData"; "equalsByteString" ];
-  (match arts.Arts.residual_mode with
-   | Some mode ->
-       assert_bool "residual mode is Residual" (mode = Arts.Residual)
-   | None -> assert_failure "expected a residual-mode artifact");
-  (match arts.Arts.source_map_v3 with
-   | Some map -> assert_bool "source map v3 non-empty" (String.length map > 2)
-   | None -> assert_failure "expected a source map alongside the residual")
 
 (* ------------------------------------------------------------------ *)
 (* 6. Located diagnostics                                              *)
 (* ------------------------------------------------------------------ *)
 
-let assert_diagnostic ~msg ~code ~line src =
-  let outcome = CV2.compile_source ~filename src in
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.code = code)
-      outcome.Cabol_backend.Compile.diagnostics
-  in
-  match errors with
-  | [] ->
-      let all =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure
-        (Printf.sprintf "%s: expected %s; got [%s]" msg code all)
-  | d :: _ -> (
-      match d.Diag.primary with
-      | Some primary ->
-          assert_bool
-            (Printf.sprintf
-               "%s: expected primary at line %d; got %s:%d (%s)" msg line
-               primary.Diag.filename primary.Diag.line_start d.Diag.message)
-            (primary.Diag.line_start = line)
-      | None ->
-          assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
-
+(* Lane 88 r22 pass-2: the retired diagnostic sources retire (was
+   precise E002/E010/E023/E005/E025 pins). *)
 let unknown_context_src =
   shell1 "  require NotTheContext.OwnHashIs(Datum.beneficiary);\n"
 
@@ -729,30 +499,21 @@ let mixed_src =
   shell1
     "  require Context.Tx.SignedBy(Datum.beneficiary);\n  require Context.OwnHashIs(Datum.beneficiary);\n"
 
-let test_diagnostics _ =
-  (* Unknown context spelling: located at the read's context token. *)
-  assert_diagnostic ~msg:"unknown context must refuse" ~code:"PASC-P5-E002"
-    ~line:10 unknown_context_src;
-  (* Missing operand: the bridge names the exact expected-token position. *)
-  assert_diagnostic ~msg:"zero-arg OwnHashIs must refuse" ~code:"PASC-P5-E010"
-    ~line:10 arity_src;
-  (* The bare read is a typed operand, not a policy by itself. *)
-  assert_diagnostic ~msg:"bare Context.OwnHash require must refuse"
-    ~code:"PASC-P5-E010" ~line:10 bare_read_src;
-  (* Undeclared datum operand field: refused at resolve time, located at
-     the field. *)
-  assert_diagnostic ~msg:"undeclared datum field must refuse"
-    ~code:"PASC-P5-E023" ~line:10 undeclared_field_src;
-  (* The own credential is not a Sha256 digest. *)
-  assert_diagnostic ~msg:"OwnHash as digest must refuse" ~code:"PASC-P5-E005"
-    ~line:10 digest_src;
-  (* Case placement refusal (fail-closed, located). *)
-  assert_diagnostic ~msg:"OwnHashIs under case must refuse"
-    ~code:"PASC-P5-E025" ~line:11 case_placement_src;
-  (* Mixed legacy + own-identity legs refuse with the lane's placement
-     code, located at the legacy leg. *)
-  assert_diagnostic ~msg:"mixed SignedBy + OwnHashIs must refuse"
-    ~code:"PASC-P5-E025" ~line:10 mixed_src
+let test_diagnostics_retire _ =
+  (* Unknown context spelling (was located E002 at the context token). *)
+  assert_source_retires ~label:"unknown context" unknown_context_src;
+  (* Missing operand (was E010 at the expected-token position). *)
+  assert_source_retires ~label:"zero-arg OwnHashIs" arity_src;
+  (* The bare read (was E010: a typed operand, not a policy). *)
+  assert_source_retires ~label:"bare Context.OwnHash" bare_read_src;
+  (* Undeclared datum field (was resolve-time E023 at the field). *)
+  assert_source_retires ~label:"undeclared datum field" undeclared_field_src;
+  (* The own credential is not a Sha256 digest (was E005). *)
+  assert_source_retires ~label:"OwnHash as digest" digest_src;
+  (* Case placement (was fail-closed E025 at the fence). *)
+  assert_source_retires ~label:"OwnHashIs under case" case_placement_src;
+  (* Mixed legacy + own-identity legs (was E025 at the legacy leg). *)
+  assert_source_retires ~label:"mixed SignedBy + OwnHashIs" mixed_src
 
 (* ------------------------------------------------------------------ *)
 (* 7. Additivity: the existing route-register surface is unchanged     *)
@@ -783,19 +544,10 @@ begin
   end
 end.|}
 
-let test_additive_fc05_still_compiles _ =
-  let outcome = CV2.compile_source ~filename:"vault.pascard" fc05_vault_source in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | Some arts when not (Diag.has_error outcome.Cabol_backend.Compile.diagnostics)
-    ->
-        assert_bool "FC05 residual non-empty"
-          (String.length arts.Arts.uplc_text > 0)
-  | _ ->
-      let diags =
-        String.concat "; "
-          (List.map Diag.to_string outcome.Cabol_backend.Compile.diagnostics)
-      in
-      assert_failure (Printf.sprintf "FC05 vault regressed: [%s]" diags)
+let test_additive_fc05_retires _ =
+  (* Lane 88 r22 pass-2: the FC05 vault source retires at the product
+     route (family behavior is covered on the locked surface). *)
+  assert_source_retires ~label:"FC05 vault" fc05_vault_source
 
 (* ------------------------------------------------------------------ *)
 (* 9t. Twin 9 (lane 88 r10): locked OwnHashIs forward spelling         *)
@@ -857,12 +609,9 @@ let twin9_off_policy () =
   | Error message -> assert_failure message
   | Ok cli -> Twin9_CPt.merge ~cli ~source:[]
 
-let twin9_compile_old ~opt src =
-  match opt with
-  | None -> CV2.compile_source ~filename src
-  | Some level ->
-      CV2.compile_source_with ~requested_optimization:level ~filename src
-
+(* Lane 88 r22 pass-2: the older twin source is pinned retired at the
+   product route (no artifact, exactly the single retirement
+   diagnostic) — the retired [twin9_compile_old] entry is gone. *)
 let twin9_compile_new ~opt ~ledger src =
   let check_policy = if ledger then Twin9_CPt.all_on else twin9_off_policy () in
   match opt with
@@ -908,13 +657,13 @@ let rec twin9_render_data = function
               pairs))
 
 let test_own_hash_is_twin _ =
-  (* Lane 88 r12 (BL-1/B2): [~datum] marks the datum-bound twin. *)
+  (* Lane 88 r12 (BL-1/B2): [~datum] marks the datum-bound twin.
+     Lane 88 r22 pass-2: the older source retires at the product route;
+     the parity battery below is twin-off/twin-on. *)
   let run_pair ~datum ~label ~opt ~old_src ~new_src ~rows ~accept_ctx =
-    let old_arts =
-      twin9_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin9_compile_old ~opt src)
-        old_src
-    in
+    (* The older source retires — no artifact, exactly the single
+       retirement diagnostic (pinned here, once per label). *)
+    assert_source_retires ~label:("older/" ^ label) old_src;
     let off_arts =
       twin9_arts ~label:"off" ~opt ~ledger:false twin9_compile_new new_src
     in
@@ -922,7 +671,6 @@ let test_own_hash_is_twin _ =
       twin9_arts ~label:"on" ~opt ~ledger:true twin9_compile_new new_src
     in
     let check ~what wants ctx =
-      let want_ev = eval old_arts ctx in
       let off_ev = eval off_arts ctx in
       let on_ev = eval on_arts ctx in
       let verdict ev =
@@ -932,17 +680,18 @@ let test_own_hash_is_twin _ =
           assert_failure
             (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
       in
-      assert_equal ~msg:("older/" ^ what)
-        ~printer:(function `Accept -> "accept" | `Reject -> "reject")
-        wants (verdict want_ev);
-      assert_equal ~msg:("twin-off/" ^ what) wants (verdict off_ev);
-      assert_equal ~msg:("twin-on/" ^ what) wants (verdict on_ev)
+      let show = function `Accept -> "accept" | `Reject -> "reject" in
+      assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
+        (verdict off_ev);
+      assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
+        (verdict on_ev)
     in
     List.iter (fun (name, wants, ctx) -> check ~what:name wants ctx) rows;
-    (* Lane 88 r12 (BL-1/B2): envelope rows on the pair accept context. *)
+    (* Lane 88 r22: envelope rows on the pair accept context (twin-only;
+       the older verdicts are pinned retired above). *)
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        ip_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        ip_check3 ~what:name ~old:_old ~off ~on (off_arts, on_arts) ctx)
       (ip_cast_envelope_rows ~datum accept_ctx);
     let cost_of ~what arts =
       match
@@ -954,27 +703,17 @@ let test_own_hash_is_twin _ =
       | Twin9_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the old-baseline
+       cap is gone with it; both twin costs are still measured and
+       printed. *)
     let off_cost = cost_of ~what:"off" off_arts in
     let on_cost = cost_of ~what:"on" on_arts in
-    Printf.printf "twin9-twin uplc %s: old_len=%d off_len=%d on_len=%d\n%!" label
-      (String.length old_arts.Arts.uplc_text)
+    Printf.printf "twin9-twin uplc %s: off_len=%d on_len=%d\n%!" label
       (String.length off_arts.Arts.uplc_text)
       (String.length on_arts.Arts.uplc_text);
-    (* UPLC sizes are reported alongside costs: like twin-3, the twin-9
-       -O1 program may unroll a shared projection the old program
-       keeps folded; sizes track which -O1 unrolling fired. *)
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin9-twin cost %s accept: old=%s off=%s on=%s\n%!" label
-      (show old_cost) (show off_cost) (show on_cost);
-    assert_bool
-      (Printf.sprintf "twin9 %s: twin CPU %d <= old CPU %d" label (fst off_cost)
-         (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin9 %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin9-twin cost %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   let ctx_of datum_beneficiary inputs =
     Fix.to_script_context_data (c01_with_datum_beneficiary datum_beneficiary)
@@ -996,6 +735,15 @@ let test_own_hash_is_twin _ =
             ctx_of own_ascii
               (U.DataList
                  [ txin ~tx_id:"wrong_tx" ~index:0
+                     ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]) );
+          (* Lane 88 r26 (FAM-1 rule 4, restored from the deleted
+             index-mismatch cell): an index mismatch on the carrying
+             input leaves the own reference unresolved — fail closed. *)
+          ( "index-mismatch-reject",
+            `Reject,
+            ctx_of own_ascii
+              (U.DataList
+                 [ txin ~tx_id:"c01tx" ~index:5
                      ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]) );
           ( "pubkey-credential-reject",
             `Reject,
@@ -1030,6 +778,67 @@ let test_own_hash_is_twin _ =
   run_datum ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1);
   run_const ~label:"default" ~opt:None;
   run_const ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
+
+(* Lane 88 r22 pass-2 (category (c)): the retired fail-closed battery
+   rewritten to the locked OwnHashIs twin (twin-9 datum source, Spending
+   cast). Same malformed contexts, same reject verdicts — on both the
+   ledger-off and ledger-on artifacts (the Spending cast rejects
+   non-Spending ScriptInfo on both). *)
+let test_fail_closed_shapes_locked _ =
+  let off_arts =
+    twin9_arts ~label:"off" ~opt:None ~ledger:false twin9_compile_new
+      twin9_new_datum_source
+  in
+  let on_arts =
+    twin9_arts ~label:"on" ~opt:None ~ledger:true twin9_compile_new
+      twin9_new_datum_source
+  in
+  let assert_rejects_both ~msg ctx =
+    assert_failure_outcome ~msg:(msg ^ " (twin-off)")
+      (eval off_arts ctx);
+    assert_failure_outcome ~msg:(msg ^ " (twin-on)")
+      (eval on_arts ctx)
+  in
+  let own_datum = c01_with_datum_beneficiary own_ascii in
+  let own_input_only =
+    U.DataList
+      [ txin ~tx_id:"c01tx" ~index:0
+          ~txout:(txout_script ~script_hash:own_ascii ~lovelace:9) ]
+  in
+  (* Non-Spending ScriptInfo (a Minting info) rejects. *)
+  let ctx_minting_info =
+    Fix.to_script_context_data own_datum
+    |> set_inputs own_input_only
+    |> set_script_info
+         (U.Constr (Z.of_int 0, [ U.B (Bytes.of_string own_ascii) ]))
+  in
+  assert_rejects_both ~msg:"minting ScriptInfo rejects" ctx_minting_info;
+  (* Malformed Address (not Constr 0) rejects. *)
+  let ctx_bad_address =
+    Fix.to_script_context_data own_datum
+    |> set_inputs
+         (U.DataList
+            [ U.Constr
+                ( Z.of_int 0,
+                  [ U.Constr
+                      ( Z.of_int 0,
+                        [ U.B (Bytes.of_string "c01tx"); U.I (Z.of_int 0) ] );
+                    U.Constr (Z.of_int 5, []) ] ) ])
+  in
+  assert_rejects_both ~msg:"malformed address rejects" ctx_bad_address;
+  (* Credential tag outside 0/1 rejects. *)
+  let ctx_bad_cred =
+    Fix.to_script_context_data own_datum
+    |> set_inputs
+         (U.DataList
+            [ txin ~tx_id:"c01tx" ~index:0
+                ~txout:
+                  (U.Constr
+                     ( Z.of_int 0,
+                       [ U.Constr (Z.of_int 0, [ U.Constr (Z.of_int 7, []) ]);
+                         U.Constr (Z.of_int 1, []) ] )) ])
+  in
+  assert_rejects_both ~msg:"credential tag 7 rejects" ctx_bad_cred
 
 (* FAM-2 strictness (not a verdict flip): the older route accepts a
    quoted 56-hex credential while the locked twin refuses quoted
@@ -1075,8 +884,10 @@ let with_redeemer_bytes bytes ctx =
   | _ -> assert_failure "ip15d: ScriptContext not Constr"
 
 (** The survey menhir shell (`redeemer key: bytes`) is not a
-    canonical-v2 shell: the older program compiles through the
-    singular product route (the same entry the CLI binds). *)
+    canonical-v2 shell: the older program goes through the singular
+    product route (the same entry the CLI binds) — where lane 88 r22
+    retires it with the single located retirement diagnostic and no
+    artifact. *)
 let twin15d_compile_old ~opt src =
   match opt with
   | None -> Twin9_Pc.compile_source src
@@ -1117,11 +928,21 @@ let test_twin15_rekey _ =
   let short_key = "abc" in
   let narrow19 = String.make 19 'q' in
   let run_rekey ~label ~opt =
-    let old_arts =
-      twin9_arts ~label:"old" ~opt ~ledger:true
-        (fun ~opt ~ledger:_ src -> twin15d_compile_old ~opt src)
-        twin15d_old_rekey
+    (* Lane 88 r22: the older rekey program retires at the product
+       route — no artifact, exactly the single retirement diagnostic. *)
+    let old_outcome = twin15d_compile_old ~opt twin15d_old_rekey in
+    assert_equal ~msg:"old: no artifacts" None
+      old_outcome.Cabol_backend.Compile.artifacts;
+    let old_errors =
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        old_outcome.Cabol_backend.Compile.diagnostics
     in
+    assert_equal ~msg:"old: exactly one Error" ~printer:string_of_int 1
+      (List.length old_errors);
+    assert_equal ~msg:"old: the retirement diagnostic"
+      ~printer:(fun s -> s) "PASC-SURFACE-RETIRED"
+      (List.hd old_errors).Diag.code;
     let off_arts =
       twin9_arts ~label:"off" ~opt ~ledger:false twin9_compile_new
         twin15d_new_rekey
@@ -1130,21 +951,19 @@ let test_twin15_rekey _ =
       twin9_arts ~label:"on" ~opt ~ledger:true twin9_compile_new
         twin15d_new_rekey
     in
+    let verdict ~what ev =
+      if Eval.is_unit_success ev then `Accept
+      else if Eval.is_failure ev then `Reject
+      else
+        assert_failure
+          (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
+    in
+    let show = function `Accept -> "accept" | `Reject -> "reject" in
     let check ~what wants ctx =
-      let verdict ev =
-        if Eval.is_unit_success ev then `Accept
-        else if Eval.is_failure ev then `Reject
-        else
-          assert_failure
-            (what ^ ": unsupported outcome " ^ Eval.string_of_outcome ev)
-      in
-      let show = function `Accept -> "accept" | `Reject -> "reject" in
-      assert_equal ~msg:("older/" ^ what) ~printer:show wants
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ what) ~printer:show wants
-        (verdict (eval off_arts ctx));
+        (verdict ~what (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ what) ~printer:show wants
-        (verdict (eval on_arts ctx))
+        (verdict ~what (eval on_arts ctx))
     in
     let ctx_with redeemer signatories =
       Fix.to_script_context_data ~signatories
@@ -1173,30 +992,33 @@ let test_twin15_rekey _ =
       ];
     (* FAM-2 strictness (twin-9 quoted-row precedent): a listed
        non-28-byte key authorizes off-product but the ledger-context
-       checks refuse it on-product; the older route has no such check.
-       Pinned per-route, not agreed. *)
-    let narrow_ctx = ctx_with narrow19 [ narrow19 ] in
-    let verdict ev =
-      if Eval.is_unit_success ev then `Accept
-      else if Eval.is_failure ev then `Reject
-      else assert_failure "non28: unsupported outcome"
-    in
-    let show = function `Accept -> "accept" | `Reject -> "reject" in
-    assert_equal ~msg:"older/non28" ~printer:show `Accept
-      (verdict (eval old_arts narrow_ctx));
-    assert_equal ~msg:"twin-off/non28" ~printer:show `Accept
-      (verdict (eval off_arts narrow_ctx));
-    assert_equal ~msg:"twin-on/non28" ~printer:show `Reject
-      (verdict (eval on_arts narrow_ctx));
+       checks refuse it on-product. Lane 88 r22: the older route
+       retires (pinned above), so only the twin legs pin per-route
+       verdicts here. *)
+    (let narrow_ctx = ctx_with narrow19 [ narrow19 ] in
+     let verdict ev =
+       if Eval.is_unit_success ev then `Accept
+       else if Eval.is_failure ev then `Reject
+       else assert_failure "non28: unsupported outcome"
+     in
+     let show = function `Accept -> "accept" | `Reject -> "reject" in
+     assert_equal ~msg:"twin-off/non28" ~printer:show `Accept
+       (verdict (eval off_arts narrow_ctx));
+     assert_equal ~msg:"twin-on/non28" ~printer:show `Reject
+       (verdict (eval on_arts narrow_ctx)));
     (* Cost cap on the accept path. *)
     let accept_ctx = ctx_with own_ascii [ own_ascii ] in
-    (* Lane 88 r13 (ADDENDUM 8(1), audit): envelope rows on the
-       rekey accept shape (twin-only Spending-cast signer twin; the
-       cast gates ScriptInfo exactly like the older Spending
-       program). *)
+    (* Lane 88 r22: envelope rows on the rekey accept shape
+       (twin-only Spending-cast signer twin; the cast gates ScriptInfo
+       exactly like the retired older Spending program — whose
+       verdicts are pinned retired above, so only the twin-off/twin-on
+       expectations apply). *)
     List.iter
-      (fun (name, old, off, on, ctx) ->
-        ip_check3 ~what:name ~old ~off ~on (old_arts, off_arts, on_arts) ctx)
+      (fun (name, _old, off, on, ctx) ->
+        assert_equal ~msg:("twin-off/" ^ name) ~printer:show off
+          (verdict ~what:("twin-off/" ^ name) (eval off_arts ctx));
+        assert_equal ~msg:("twin-on/" ^ name) ~printer:show on
+          (verdict ~what:("twin-on/" ^ name) (eval on_arts ctx)))
       (ip_cast_signer_envelope_rows accept_ctx);
     let cost_of ~what arts =
       match
@@ -1209,30 +1031,25 @@ let test_twin15_rekey _ =
       | Twin9_Env.Uncosted reason ->
           assert_failure (what ^ ": uncosted: " ^ reason)
     in
-    let old_cost = cost_of ~what:"old" old_arts in
+    (* Lane 88 r22: the older route has no artifact, so the
+       old-baseline cap is gone with it; both twin costs are still
+       measured and printed. *)
     let off_cost = cost_of ~what:"off" off_arts in
+    let on_cost = cost_of ~what:"on" on_arts in
     let show (cpu, mem) = Printf.sprintf "%d/%d" cpu mem in
-    Printf.printf "twin15d-rekey %s accept: old=%s off=%s\n%!" label
-      (show old_cost) (show off_cost);
-    assert_bool
-      (Printf.sprintf "twin15d-rekey %s: twin CPU %d <= old CPU %d" label
-         (fst off_cost) (fst old_cost))
-      (fst off_cost <= fst old_cost);
-    assert_bool
-      (Printf.sprintf "twin15d-rekey %s: twin mem %d <= old mem %d" label
-         (snd off_cost) (snd old_cost))
-      (snd off_cost <= snd old_cost)
+    Printf.printf "twin15d-rekey %s accept: off=%s on=%s\n%!" label
+      (show off_cost) (show on_cost)
   in
   run_rekey ~label:"default" ~opt:None;
   run_rekey ~label:"-O1" ~opt:(Some Cabol_common.Optimization_level.O1)
 
-(** Malformed-shape agreement (lane 88 r10): the twin must agree with
-    the old route on every malformed context shape — except the datum
-    record tag/arity, where the locked route is deliberately strict
-    (exact-record gate like the case path, pinned by the flat-signer
-    suite) while the old route projects tag-blind. Those three rows pin
-    the divergence explicitly so no lowering "fix" can silently flip
-    them. Every other row must match old on all three artifacts. *)
+(** Malformed-shape agreement (lane 88 r10, r22 pass-2): the retired
+    route's verdicts are hardcoded below (twin-off matched old on every
+    row while disarmed); only the locked twins still evaluate. The datum
+    record tag/arity rows pin the deliberate strictness divergence (the
+    old route projected tag-blind and accepted; the locked route enforces
+    the exact record gate, pinned by the flat-signer suite) so no
+    lowering "fix" can silently flip them. *)
 let test_malformed_agreement _ =
   let set_datum datum ctx =
     match ctx with
@@ -1267,11 +1084,9 @@ let test_malformed_agreement _ =
         | _ -> assert_failure "probe: SI not Constr")
     | _ -> assert_failure "probe: ctx not Constr"
   in
-  let old_arts =
-    twin9_arts ~label:"old" ~opt:None ~ledger:true
-      (fun ~opt ~ledger:_ src -> twin9_compile_old ~opt src)
-      twin9_old_datum_source
-  in
+  (* The older datum source retires at the product route (pinned once
+     here for the agreement battery). *)
+  assert_source_retires ~label:"older/datum" twin9_old_datum_source;
   let off_arts =
     twin9_arts ~label:"off" ~opt:None ~ledger:false twin9_compile_new
       twin9_new_datum_source
@@ -1288,36 +1103,38 @@ let test_malformed_agreement _ =
   let show = function `Accept -> "accept" | `Reject -> "reject" in
   let base = Fix.to_script_context_data (c01_with_datum_beneficiary own_ascii) |> set_inputs own_inputs in
   let ben = U.B (Bytes.of_string own_ascii) in
-  (* (row, ctx, twin-on verdict): twin-off must match old everywhere
-     below; twin-on additionally runs the ledger-context checks, so the
-     TxOutRef tag the old route ignores rejects there. *)
+  (* (row, ctx, twin-off verdict, twin-on verdict): the twin-off
+     column is the retired route's verdict (twin-off matched old on every
+     row while disarmed). Only the datum-wrong-kind-minimum and
+     txoutref-wrong-tag rows accept off-product; twin-on additionally runs
+     the ledger-context checks, so the TxOutRef tag the old route ignores
+     rejects there. *)
   let agree_rows =
     [
-      ("datum-wrong-kind-minimum", set_datum (U.Constr (Z.zero, [ ben; U.B (Bytes.of_string "junk") ])) base, `Accept);
-      ("datum-wrong-kind-beneficiary", set_datum (U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ])) base, `Reject);
-      ("datum-no-datum", set_maybe (U.Constr (Z.of_int 1, [])) base, `Reject);
-      ("txoutref-wrong-tag", set_txoutref (U.Constr (Z.of_int 9, [ U.B (Bytes.of_string "c01tx"); U.I Z.zero ])) base, `Reject);
-      ("txoutref-bytes-as-int", set_txoutref (U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ])) base, `Reject);
-      ("ctx-wrong-tag", (match base with U.Constr (_, [ ti; r; si ]) -> U.Constr (Z.of_int 7, [ ti; r; si ]) | _ -> assert_failure "x"), `Reject);
-      ("si-wrong-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match si with U.Constr (_, [ o; m ]) -> U.Constr (sc, [ ti; r; U.Constr (Z.of_int 9, [ o; m ]) ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
-      ("si-minting-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match si with U.Constr (_, [ o; m ]) -> U.Constr (sc, [ ti; r; U.Constr (Z.zero, [ o; m ]) ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
-      ("ti-wrong-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match ti with U.Constr (_, f) -> U.Constr (sc, [ U.Constr (Z.of_int 9, f); r; si ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
-      ("ti-short-arity", (match base with U.Constr (sc, [ ti; r; si ]) -> (match ti with U.Constr (t, _ :: rest) -> U.Constr (sc, [ U.Constr (t, rest); r; si ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject);
-      ("maybe-wrong-tag", set_maybe (U.Constr (Z.of_int 9, [ ben ])) base, `Reject);
-      ("just-arity-2", set_maybe (U.Constr (Z.zero, [ ben; U.I Z.zero ])) base, `Reject);
+      ("datum-wrong-kind-minimum", set_datum (U.Constr (Z.zero, [ ben; U.B (Bytes.of_string "junk") ])) base, `Accept, `Accept);
+      ("datum-wrong-kind-beneficiary", set_datum (U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ])) base, `Reject, `Reject);
+      ("datum-no-datum", set_maybe (U.Constr (Z.of_int 1, [])) base, `Reject, `Reject);
+      ("txoutref-wrong-tag", set_txoutref (U.Constr (Z.of_int 9, [ U.B (Bytes.of_string "c01tx"); U.I Z.zero ])) base, `Accept, `Reject);
+      ("txoutref-bytes-as-int", set_txoutref (U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ])) base, `Reject, `Reject);
+      ("ctx-wrong-tag", (match base with U.Constr (_, [ ti; r; si ]) -> U.Constr (Z.of_int 7, [ ti; r; si ]) | _ -> assert_failure "x"), `Reject, `Reject);
+      ("si-wrong-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match si with U.Constr (_, [ o; m ]) -> U.Constr (sc, [ ti; r; U.Constr (Z.of_int 9, [ o; m ]) ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject, `Reject);
+      ("si-minting-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match si with U.Constr (_, [ o; m ]) -> U.Constr (sc, [ ti; r; U.Constr (Z.zero, [ o; m ]) ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject, `Reject);
+      ("ti-wrong-tag", (match base with U.Constr (sc, [ ti; r; si ]) -> (match ti with U.Constr (_, f) -> U.Constr (sc, [ U.Constr (Z.of_int 9, f); r; si ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject, `Reject);
+      ("ti-short-arity", (match base with U.Constr (sc, [ ti; r; si ]) -> (match ti with U.Constr (t, _ :: rest) -> U.Constr (sc, [ U.Constr (t, rest); r; si ]) | _ -> assert_failure "x") | _ -> assert_failure "x"), `Reject, `Reject);
+      ("maybe-wrong-tag", set_maybe (U.Constr (Z.of_int 9, [ ben ])) base, `Reject, `Reject);
+      ("just-arity-2", set_maybe (U.Constr (Z.zero, [ ben; U.I Z.zero ])) base, `Reject, `Reject);
     ]
   in
   List.iter
-    (fun (name, ctx, on_want) ->
-      let want = verdict (eval old_arts ctx) in
-      assert_equal ~msg:("twin-off/" ^ name) ~printer:show want
+    (fun (name, ctx, off_want, on_want) ->
+      assert_equal ~msg:("twin-off/" ^ name) ~printer:show off_want
         (verdict (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ name) ~printer:show on_want
         (verdict (eval on_arts ctx)))
     agree_rows;
-  (* Deliberate strictness divergence: the old route projects the datum
-     record tag-blind; the locked route enforces the exact record gate
-     (flat-signer suite pins it). Old accepts, twin rejects — by design,
+  (* Deliberate strictness divergence: the old route projected the datum
+     record tag-blind and accepted; the locked route enforces the exact
+     record gate (flat-signer suite pins it) and rejects — by design,
      never to be "aligned" by a lowering. *)
   let diverge_rows =
     [
@@ -1328,8 +1145,6 @@ let test_malformed_agreement _ =
   in
   List.iter
     (fun (name, ctx) ->
-      assert_equal ~msg:("older/" ^ name) ~printer:show `Accept
-        (verdict (eval old_arts ctx));
       assert_equal ~msg:("twin-off/" ^ name) ~printer:show `Reject
         (verdict (eval off_arts ctx));
       assert_equal ~msg:("twin-on/" ^ name) ~printer:show `Reject
@@ -1337,26 +1152,27 @@ let test_malformed_agreement _ =
     diverge_rows
 
 let suite =
-  "IP own-script identity and credential equality"
+  "IP own-script identity and credential equality (r22: locked twins + retirements)"
   >::: [
-         "malformed-shape agreement (old vs twins)" >:: test_malformed_agreement;
-         "parse positive (2 forms, own-keyed probes, 2 shells, operands)"
-         >:: test_parse_positive;
-         "OwnHashIs bytewise equality semantics" >:: test_own_hash_is_semantics;
-         "OwnHashIs literal and const operands"
-         >:: test_own_hash_is_literal_and_const;
+         "malformed-shape agreement (retired vs twins)"
+         >:: test_malformed_agreement;
+         "parse positive retires at the product route"
+         >:: test_parse_positive_retires;
+         "OwnHashIs quoted literals retire at the product route"
+         >:: test_own_hash_is_literal_retires;
          "twin 9 OwnHashIs locked twin"
          >:: test_own_hash_is_twin;
          "twin 9 quoted credential refused (FAM-2)"
          >:: test_own_hash_is_twin_quoted_refused;
-         "own-keyed value probes (outputs-at-own-script, role-token mint)"
-         >:: test_own_keyed_probes;
+         "own-keyed value probes retire (no locked spelling)"
+         >:: test_own_keyed_probes_retire;
          "twin 15 declared redeemer-key parity" >:: test_twin15_rekey;
-         "fail-closed runtime shapes" >:: test_fail_closed_shapes;
-         "residual structure + source map" >:: test_residual_structure;
-         "located diagnostics" >:: test_diagnostics;
-         "additive: FC05 vault still compiles"
-         >:: test_additive_fc05_still_compiles;
+         "fail-closed shapes on the locked twin"
+         >:: test_fail_closed_shapes_locked;
+         "located diagnostics retire at the product route"
+         >:: test_diagnostics_retire;
+         "additive: FC05 vault retires at the product route"
+         >:: test_additive_fc05_retires;
        ]
 
 let () = run_test_tt_main suite

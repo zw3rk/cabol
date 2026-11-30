@@ -1,0 +1,53 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-022.json
+unit: CU-022-cardano-foundation-template-htlc-scalus  corpus-row: CC-0022
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "note": "r31 rebuild in the ORIGINAL wire shape: datum Config = Constr 0 [committer, receiver, image, timeout] (HtlcValidator.scala:33-36 at the pinned commit), redeemer Timeout = Constr 0 [] / Reveal = Constr 1 [preimage]; base 9 rows carried from the r27 battery (original-shaped); 6 strict-shape rows from the review code-read probes (cu022_shape.tsv: FromDataMacros.scala at scalus v0.18.2, lines cited per row) \u2014 source-accept/artifact-reject rows stated as such (review r30 B3b); oracle blob equals SOURCE.md (checker-enforced)", "fetched_blob_sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateHtlcScalus
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x55 (post-opt x32, pre-opt x23); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-timeout-at-bound                    expect=accept default=accept o1=accept OK
+  why: source accepts: 1000<=from(1000), committer sig (HtlcValidator.scala:56-60) // original_verdict=accept (== lane expect)
+row reject-timeout-early                       expect=reject default=reject o1=reject OK
+  why: source rejects: from(999)<1000 InvalidCommitterTimePoint // original_verdict=reject (== lane expect)
+row reject-timeout-nosig                       expect=reject default=reject o1=reject OK
+  why: source rejects: UnsignedCommitterTransaction // original_verdict=reject (== lane expect)
+row reject-reveal-late                         expect=reject default=reject o1=reject OK
+  why: source rejects: validTo(1001)>1000 InvalidReceiverTimePoint; unit EndsBefore rejects // original_verdict=reject (== lane expect)
+row reject-reveal-nosig                        expect=reject default=reject o1=reject OK
+  why: source rejects: UnsignedReceiverTransaction (fence ok) // original_verdict=reject (== lane expect)
+row reject-reveal-badhash                      expect=reject default=reject o1=reject OK
+  why: source rejects: InvalidReceiverPreimage; unit Sha256Of rejects (fence ok) // original_verdict=reject (== lane expect)
+row reject-reveal-unbounded                    expect=reject default=reject o1=reject OK
+  why: source rejects: finiteOrFail ValidRangeMustBeBound; unit infinite-upper fails closed // original_verdict=reject (== lane expect)
+row reject-minting-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: MustBeSpending; unit Spending cast fails // original_verdict=reject (== lane expect)
+row reject-bad-redeemer-tag                    expect=reject default=reject o1=reject OK
+  why: source rejects: Action decode fails on Constr 5; unit case matches no arm // original_verdict=reject (== lane expect)
+row reject-datum-tag1-timeout                  expect=reject default=reject o1=reject OK
+  why: SOURCE ACCEPTS (FromDataMacros.scala:54-60 snd only, tag unread — review cu022_shape.tsv row datum-tag1-timeout: source accept, artifact reject); artifact rejects (exact-arity Constr-0 decode). Decided strict-shape boundary (review r30 B3b). // original_verdict=accept (FromDataMacros.scala:54-62)
+row reject-datum-5field-timeout                expect=reject default=reject o1=reject OK
+  why: SOURCE ACCEPTS (FromDataMacros.scala:91-100 head/tail per field, trailing unread — cu022_shape.tsv datum-5field-timeout); artifact rejects. Decided strict-shape boundary. // original_verdict=accept (FromDataMacros.scala:91-100)
+row reject-redeemer-timeout-payload            expect=reject default=reject o1=reject OK
+  why: SOURCE ACCEPTS (FromDataMacros.scala:166-171 Timeout ignores args — cu022_shape.tsv redeemer-timeout-payload-I); artifact rejects (exact-arity case). Decided strict-shape boundary. // original_verdict=accept (FromDataMacros.scala:166-171)
+row reject-redeemer-reveal-extra               expect=reject default=reject o1=reject OK
+  why: SOURCE ACCEPTS (FromDataMacros.scala:91-100 trailing unread and sha3_256(pre)==image, receiver signs, window inside timeout — cu022_shape.tsv redeemer-reveal-extra-sha3img); artifact rejects (exact-arity case; hash family also differs). Decided strict-shape boundary. // original_verdict=accept (FromDataMacros.scala:91-100 + sha3 image)
+row reject-redeemer-reveal-nofield             expect=reject default=reject o1=reject OK
+  why: source rejects: Reveal head of [] fails (cu022_shape.tsv redeemer-reveal-nofield); artifact rejects (arm needs the preimage field) // original_verdict=reject (== lane expect)
+row reject-redeemer-tag5                       expect=reject default=reject o1=reject OK
+  why: source rejects: Invalid tag (FromDataMacros.scala:191-192); artifact case has no arm 5 // original_verdict=reject (== lane expect)
+rows_tested=15 accepts_matched=1 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED PARTIAL

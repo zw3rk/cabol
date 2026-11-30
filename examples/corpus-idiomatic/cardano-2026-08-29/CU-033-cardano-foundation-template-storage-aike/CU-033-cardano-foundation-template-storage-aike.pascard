@@ -25,8 +25,11 @@
    56-zero key-hash placeholder declared below, and no valid ledger
    transaction can carry a verified witness for the all-zero key, so
    the signatory set can never contain it and the artifact accepts
-   nothing. On the spending purpose the acceptance relation matches the
-   source's spend arm exactly (both accept nothing). The placeholder is
+   nothing (battery r27-batteries/CU-033.json rows
+   reject-spend-owner-signed, reject-spend-unsigned,
+   reject-spend-attacker-signed — all reject). On the spending purpose
+   the acceptance relation matches the source's spend arm exactly
+   (both accept nothing). The placeholder is
    a fail-closed device, not a value taken from the source and not an
    authorization (PAS-21.3 form; senior review owns the posture). The
    source's else(_) arm has no counterpart: a single-purpose program on

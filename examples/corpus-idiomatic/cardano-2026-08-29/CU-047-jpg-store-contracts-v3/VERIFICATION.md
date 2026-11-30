@@ -43,6 +43,8 @@
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-047: BASE-vs-HEAD agree (pinned pluc, default and -O1, 13 contexts).
 
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-047.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row: payout-less Buy accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (113:15), no artifact. R27 battery CU-047.json: CLAIM-VERIFIED RECORDED-GAP.
+
 ## R1 K3 provenance
 
 - CU-047-jpg-store-contracts-v3.karda: combinator datum reference retargeted ListingDatumV1.ListingDatum -> ListingDatumV1.Listing (the module's declared tag-0 record; the stated guard reads only the declared owner field); karda check now exits 0 (was KARD-E2830 at line 61).

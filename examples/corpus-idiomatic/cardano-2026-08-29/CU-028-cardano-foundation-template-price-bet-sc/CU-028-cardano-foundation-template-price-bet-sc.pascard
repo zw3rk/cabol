@@ -26,8 +26,9 @@
    Redeemer ABI: the source enum Action (:39-42) declares Join /
    Win(oracleOut) / Timeout in that order; the artifact keeps all three
    constructors in source order as wire positions 0/1/2 (PAS-18) and
-   drops only Win's payload (oracleOut, the oracle reference-input index)
-   - no constructor payloads on this surface (PAS-15(3)).
+   drops only Win's payload (oracle input index): fields bind via
+   constr (CU-022 precedent); the index use needs reference-input
+   reads [CAP:REF-INPUT].
 
    The PricebetDatum record preserves the source PricebetState field
    order (:30-36): owner/player/deadline/exchange_rate. PubKeyHash maps
@@ -41,7 +42,7 @@
    Option[PubKeyHash] player field is flattened to a plain PaymentKeyHash
    (PAS-15(8); CU-006 highestBidder precedent): a disclosed datum-ABI
    change - Some unwraps to the bare key, None becomes unrepresentable -
-   so the artifact's acceptance class is datums carrying a concrete
+   so the retired form's acceptance class was datums carrying a concrete
    player key, not the source's Option wire shape (a source-shaped Constr
    payload at that position fails the typed decode, per the Phase 8
    wrong-type rule). Per-branch decode consequences are stated below.
@@ -65,8 +66,10 @@
    the CONTINUING output's datum; SignedBy(Datum.player) would name the
    spent datum and fail decode on unjoined bets, so it is not a guard
    (CU-008 adjudication) - and the unchanged
-   owner/deadline/exchange-rate equalities (:93-99; no equality
-   operator, PAS-15(11)). The branch requires the 56-zero const nobody
+   owner/deadline/exchange-rate equalities (:93-99; equality itself
+   spells with =, CU-022 precedent, but the operands live in the
+   continuing-output datum outside surface addressing, PAS-15(6)/(8)).
+   The branch requires the 56-zero const nobody
    to have signed (PAS-21(3) instantiation placeholder, not a source
    value), which no real key satisfies; the typed decode of an unjoined
    (None-shaped) datum rejects independently. Net acceptance relation
@@ -114,7 +117,8 @@
    expiry fence validRange.isEntirelyAfter(deadline) (:152) spelled
    Context.Validity.StartsAfter(Datum.deadline) - STRICT per the
    by-helper rule (PAS-16), grounded in the corpus-pinned Scalus source
-   (scalus3/scalus ea3f939bdc3b, v1 Contexts.scala:253-259, read by
+   (scalus3/scalus ea3f939bdc3b, v1, isEntirelyAfter fromTime boundType
+   Finite inclusive, Contexts.scala:253-259, read by
    this lane: an inclusive from-bound evaluates time < fromTime, an
    exclusive one evaluates time <= fromTime i.e. fromTime + 1 > time,
    non-finite bounds are false; every finite arm reduces to
@@ -141,7 +145,7 @@
 program CardanoFoundationTemplatePriceBetSc;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; oracleScriptHash: ByteString;
 
 type
   PricebetDatum = record

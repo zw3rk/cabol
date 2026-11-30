@@ -1,0 +1,44 @@
+battery: /tmp/CU-012.prefail.json
+unit: CU-012-cardano-foundation-template-crowdfund-sc  corpus-row: CC-0012
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "crowdfund/fullstack/scalus/Crowdfunding.scala", "note": "spend Create(fail)/Donate/Withdraw/Reclaim (Crowdfunding.scala:255-365); Create only valid for minting"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateCrowdfundScal
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-012.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x38 (post-opt x35, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-withdraw-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: goal met, late, recipient-signed, recipient paid, donations consumed (Crowdfunding.scala:handleWithdrawSpend); artifact constr-2 guards hold
+row reject-create-on-spend                     expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: artifact constr-0 bare-accepts; source fails Create on spend (Crowdfunding.scala:363-364)
+  default exit=0 tail: ({cpu: 5613424 | mem: 27315})
+  o1 exit=0 tail: ({cpu: 35252208 | mem: 137655})
+row reject-donate-nochecks                     expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: artifact constr-1 bare-accepts; source Donate needs deadline, datum update, donation token (Crowdfunding.scala:367-425)
+  default exit=0 tail: ({cpu: 5761757 | mem: 27916})
+  o1 exit=0 tail: ({cpu: 35636590 | mem: 139257})
+row reject-withdraw-diverted                   expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: goal met, late, recipient-signed but recipient paid nothing; source rejects (recipient must receive funds); artifact accepts
+  default exit=0 tail: ({cpu: 10844332 | mem: 51324})
+  o1 exit=0 tail: ({cpu: 59872531 | mem: 240289})
+row accept-reclaim-valid                       expect=accept default=accept o1=accept OK
+  why: source accepts: goal failed, late reclaim returning donations (Crowdfunding.scala:324-361); artifact constr-3 fence holds
+row reject-reclaim-early                       expect=reject default=reject o1=reject OK
+  why: source rejects: reclaim only after deadline; artifact rejects: StartsAfter fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-create-on-spend mismatch (default=accept o1=accept)
+  - row reject-donate-nochecks mismatch (default=accept o1=accept)
+  - row reject-withdraw-diverted mismatch (default=accept o1=accept)

@@ -1,5 +1,5 @@
 (* R-P (gap-closure 2026-10-03) — typed Constr redeemer field binds
-   (FAM-1 retirement, lane 88 r9).
+   (lane 88 r22: only the locked surface ships).
 
    A locked case arm binds its constructor fields positionally:
 
@@ -58,34 +58,19 @@ let compile_ok label src =
         (label ^ " did not compile: " ^ diagnostics_text
            out.Cabol_backend.Compile.diagnostics)
 
-(* Retirement disarmed (lane 88 r10): [assert_retired] is retired with
-   it — the Pay/Close and prior-Sha256 pins keep value assertions, the
-   mixed-combo pin keeps a precise E022 refusal.
-
-   r10 item 4: [src] parses on no route, so the product route reports
-   the precise located diagnostic (code + line + col) — never retired. *)
-let assert_precise ~label ~code ~line ~col src =
+(* Lane 88 r22: every non-locked shape — former admissions with verdict
+   batteries and former precise located codes alike — refuses up front
+   with exactly the single located retirement diagnostic and no
+   artifact. *)
+let assert_source_retires ~label src =
   let out = compile src in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
   let errors = error_diagnostics out in
-  let matching =
-    List.filter
-      (fun (d : Diag.t) -> String.equal d.Diag.code code)
-      errors
-  in
-  assert_bool
-    (label ^ " must carry [" ^ code ^ "]: " ^ diagnostics_text
-       out.Cabol_backend.Compile.diagnostics)
-    (matching <> []);
-  List.iter
-    (fun (d : Diag.t) ->
-      match d.Diag.primary with
-      | None -> assert_failure (label ^ ": no primary location")
-      | Some loc ->
-          assert_equal ~msg:(label ^ ": line") line loc.Diag.line_start;
-          assert_equal ~msg:(label ^ ": col") col loc.Diag.col_start)
-    matching
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  assert_equal ~msg:(label ^ ": the retirement diagnostic")
+    ~printer:(fun s -> s) "PASC-SURFACE-RETIRED" (List.hd errors).Diag.code
 
 (* The locked Spending fixture carries the redeemer verbatim; the R-P
    programs bind a Constr redeemer, so tests substitute field 1 of the
@@ -242,9 +227,9 @@ begin
   end;
 end.|}
 
-(* FAM-1 retirement FLAG: negative field indices have no locked
-   spelling — case binds are positional names, not indices. The older
-   spelling is retired below. *)
+(* Lane 88 r22: negative field indices have no locked spelling — case
+   binds are positional names, not indices. The older spelling is
+   retired below. *)
 let retired_negative_index_source =
   {|program NegativeIndex;
 params Context
@@ -600,10 +585,10 @@ let test_bare_require_of_read_located _ =
     bare_require_source
 
 let test_negative_index_located _ =
-  (* FAM-1 retirement FLAG (see above): no locked indices. r10 item 4:
-     parses nowhere → precise E010 (was retired in r9). *)
-  assert_precise ~label:"older negative field index" ~code:"PASC-P5-E010"
-    ~line:8 ~col:50 retired_negative_index_source
+  (* Lane 88 r22: no locked indices — the older negative-index spelling
+     retires (was precise E010 at 8:50 while disarmed). *)
+  assert_source_retires ~label:"older negative field index"
+    retired_negative_index_source
 
 let test_unknown_context_located _ =
   assert_single_error
@@ -632,92 +617,44 @@ let test_sha256_prior_semantics_unchanged _ =
     (with_redeemer (U.B (Bytes.of_string "nope")) (spending_ctx ()))
 
 (* ------------------------------------------------------------------ *)
-(* FAM-1 retirement pins                                               *)
+(* Lane 88 r22 retirement pins                                         *)
 (* ------------------------------------------------------------------ *)
 
-(* Restored (disarmed): the older Pay/Close program compiles at the
-   product route again. Value assertions mirror the locked Pay/Close
-   cells on the same fixtures. *)
+(* Lane 88 r22: the older Pay/Close program retires at the product
+   route (its verdict battery survives on the locked Pay/Close cells
+   above). *)
 let test_older_pay_close_retired _ =
-  let artifact = compile_ok "older Pay/Close shell" retired_pay_close_source in
-  accept artifact "older Pay matching"
-    (with_redeemer
-       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben);
-                            U.B (Bytes.of_string pkh_ben);
-                            U.I (Z.of_int 40) ]))
-       (spending_ctx ()));
-  reject artifact "older Pay wrong signer"
-    (with_redeemer
-       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_other);
-                            U.B (Bytes.of_string pkh_ben);
-                            U.I (Z.of_int 40) ]))
-       (spending_ctx ()));
-  reject artifact "older Pay below minimum"
-    (with_redeemer
-       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben);
-                            U.B (Bytes.of_string pkh_ben);
-                            U.I (Z.of_int 50) ]))
-       (spending_ctx ~outputs:[ (pkh_ben, 40) ] ()));
-  accept artifact "older Close at deadline"
-    (with_redeemer (U.Constr (Z.of_int 1, [ U.I (Z.of_int 5) ]))
-       (spending_ctx ~validity_lower:5 ()));
-  reject artifact "older Close before deadline"
-    (with_redeemer (U.Constr (Z.of_int 1, [ U.I (Z.of_int 7) ]))
-       (spending_ctx ~validity_lower:5 ()))
+  assert_source_retires ~label:"older Pay/Close shell" retired_pay_close_source
 
-(* Restored (Fable r9 BL-1, disarmed): the older Redeemer.Tag operand
-   compiles at the product route again. The Mint arm projects the
-   arm's tag (1) as the deadline: 1 >= 1 accepts, 1 < 2-style lowers
-   reject; the Seed arm binds its BytesField signer. *)
+(* Lane 88 r22: the older Redeemer.Tag spelling retires at the product
+   route (the tag-gate verdicts survive on the locked Tag cells above). *)
 let test_older_tag_retired _ =
-  let artifact = compile_ok "older Tag gate shell" retired_tag_source in
-  accept artifact "older Mint tag at validity"
-    (with_redeemer (U.Constr (Z.of_int 1, []))
-       (spending_ctx ~validity_lower:1 ()));
-  reject artifact "older Mint validity before tag"
-    (with_redeemer (U.Constr (Z.of_int 1, []))
-       (spending_ctx ~validity_lower:0 ()));
-  accept artifact "older Seed with field signer"
-    (with_redeemer
-       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_ben) ]))
-       (spending_ctx ()));
-  reject artifact "older Seed wrong signer"
-    (with_redeemer
-       (U.Constr (Z.zero, [ U.B (Bytes.of_string pkh_other) ]))
-       (spending_ctx ()))
+  assert_source_retires ~label:"older Tag gate shell" retired_tag_source
 
-(* r10 item 4: these spellings parse on no route, so the product
-   route reports their precise located diagnostics (were retired in r9). *)
+(* Lane 88 r22: these older spellings retire at the product route
+   (were precise located diagnostics in r10). *)
 let test_older_wrong_slot_retired _ =
-  assert_precise ~label:"older wrong slot" ~code:"PASC-P5-E005" ~line:8
-    ~col:46 retired_wrong_slot_source
+  assert_source_retires ~label:"older wrong slot" retired_wrong_slot_source
 
 let test_older_bare_require_retired _ =
-  assert_precise ~label:"older bare require" ~code:"PASC-P5-E010" ~line:5
-    ~col:28 retired_bare_require_source
+  assert_source_retires ~label:"older bare require" retired_bare_require_source
 
 let test_older_unknown_context_retired _ =
-  assert_precise ~label:"older unknown context" ~code:"PASC-P5-E002" ~line:8
-    ~col:33 retired_unknown_context_source
+  assert_source_retires ~label:"older unknown context"
+    retired_unknown_context_source
 
 let test_older_digest_slot_retired _ =
-  assert_precise ~label:"older digest slot" ~code:"PASC-P5-E010" ~line:8
-    ~col:37 retired_digest_slot_source
+  assert_source_retires ~label:"older digest slot" retired_digest_slot_source
 
 let test_older_mixed_combo_retired _ =
-  (* r10: the quoted-beneficiary/field mix has no teaching lowerer —
-     precise E022 (was retired in r9). *)
-  assert_precise ~label:"older mixed combo" ~code:"PASC-P5-E022" ~line:8
-    ~col:5 retired_mixed_combo_source
+  (* Lane 88 r22: the quoted-beneficiary/field mix has no locked spelling
+     — retired (was precise E022 in r10). *)
+  assert_source_retires ~label:"older mixed combo" retired_mixed_combo_source
 
-(* Restored (disarmed): the older prior-Sha256 program compiles at the
-   product route again, with the same preimage verdicts. *)
+(* Lane 88 r22: the older prior-Sha256 program retires at the product
+   route (its preimage verdicts survive on the locked Sha256 cell above). *)
 let test_older_sha256_prior_retired _ =
-  let artifact = compile_ok "older prior Sha256" retired_sha256_prior_source in
-  accept artifact "older prior sha256 preimage"
-    (with_redeemer (U.B (Bytes.of_string secret_preimage)) (spending_ctx ()));
-  reject artifact "older prior sha256 non-preimage"
-    (with_redeemer (U.B (Bytes.of_string "nope")) (spending_ctx ()))
+  assert_source_retires ~label:"older prior Sha256" retired_sha256_prior_source
 
 let () =
   run_test_tt_main

@@ -1,0 +1,53 @@
+{
+ "unit": "CU-125-hydra-on-chain-scripts",
+ "corpus_row": "CC-0125",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard",
+ "artifact_sha256": "0d9c1ff00f6e179e4ba49019967fdbcaa69c03d9d4b1e4ffa5f0b4267fcabf85",
+ "oracle": {
+  "repo": "cardano-scaling/hydra",
+  "commit": "59737ae56946d1acb57e3c1aa536e1ff3395285d",
+  "path": "hydra-plutus/validators/deposit.ak",
+  "note": "spend Claim(before_deadline upper<=dl :170-175 + head Increment redeemer claims own ref :85-139)/Recover(n)(after_deadline lower>dl :177-182 + only own deposit spent :160-168 + hash of first-n outputs matches commits :184-199); datum presence required (:65); else fail (:80-82)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-claim-valid",
+   "expect": "accept",
+   "why": "source accepts: upper bound 900 <= deadline 1000, head input present with Increment redeemer claiming own ref (deposit.ak:67-71, :85-139)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6868686868686868686868686868686868686868686868686868686868686868, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #61616161616161616161616161616161616161616161616161616161, Map [(B #68796472615f686561645f7632, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 900], Constr 1 []]], List [], Map [(Constr 0 [B #6868686868686868686868686868686868686868686868686868686868686868, I 0], Constr 0 [Constr 0 [B #736967, I 3, Constr 0 [B #6868686868686868686868686868686868686868686868686868686868686868, I 0], B #6465636f6d6d6974]])], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, I 1000, List []]]]]))"
+  },
+  {
+   "name": "reject-claim-no-upper-bound",
+   "expect": "reject",
+   "why": "PROBE fail-open: validity upper +inf; source rejects (DepositNoUpperBoundDefined deposit.ak:170-175); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, I 1000, List []]]]]))"
+  },
+  {
+   "name": "reject-claim-late",
+   "expect": "reject",
+   "why": "PROBE fail-open: upper bound 1500 > deadline 1000; source rejects (DepositPeriodSurpassed deposit.ak:67-71); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, I 1000, List []]]]]))"
+  },
+  {
+   "name": "reject-recover-no-structure",
+   "expect": "reject",
+   "why": "PROBE fail-open: Recover(1) on empty tx; source rejects (after_deadline + only_own_deposit_spent + recover_outputs deposit.ak:72-76); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, I 1000, List []]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: validator else-branch fails on minting (deposit.ak:80-82); artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  },
+  {
+   "name": "reject-malformed-scriptinfo",
+   "expect": "reject",
+   "why": "source rejects: scriptInfo not Spend at the else gate (deposit.ak:80-82). The pairs get_first self redeemers Spend head_input output_reference match (deposit.ak:98); artifact rejects: SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], I 0]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

@@ -21,6 +21,7 @@
 - diagnostic: name: RewardGovernanceVotes | params: [Context] | body: [case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-214: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-214.prefail value-proves the pre-r27 form fail-open recoverExpired arm (no output-count or owner-output guards, one-tick fence class); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (139:15), no artifact. R27 battery CU-214.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

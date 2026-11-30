@@ -1,0 +1,171 @@
+(**
+   unit-id: CU-226-bifrost-bridge
+   corpus-row: CC-0226
+   source-repo: FluidTokens/ft-bifrost-bridge
+   source-commit: 3a6f29eb7c3458a73b67df632d263d2be902760e
+   source-path: onchain/validators/bitcoin/peg-in.ak
+   source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
+   license: unknown
+   purpose: minting/rewarding/spending (one Aiken multi-purpose validator, peg-in.ak:95-524; this artifact renders the withdraw handler - the rewarding script whose CompletePegIn leg mints the bridged token and whose Close leg burns dead requests - under the clauseless shell with the purpose in this header only, gap 13, never swapped to spending; the mint and spend handlers are the disclosed dropped alternative)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0226-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-226 Bifrost bridge: the FluidTokens ft-bifrost-bridge Bitcoin
+   peg-in validator (onchain/validators/bitcoin/peg-in.ak) under the locked
+   PasCard surface. The source is ONE Aiken multi-purpose validator,
+   peg_in_validator(oracle_policy_id, config_nft_policy_id) (peg-in.ak:95-98),
+   exposing three handlers: mint (the permissionless PegInRequest NFT mint,
+   :99-212), withdraw (the staking-reward script carrying the whole
+   completion/close policy, :214-497) and spend (a short route-forcing
+   delegation, :499-519), with else(_) { False } for every other purpose
+   (:521-523). Subject selection: this single-program artifact renders the
+   withdraw handler - the policy home whose CompletePegIn leg mints the
+   bridged fBTC against a swept deposit and whose Close leg burns dead
+   requests - because it carries the contract's core guarantee and the only
+   expressible policy leg. The surface has no rewarding purpose clause (gap
+   13, PAS-15(13)), so the clauseless shell (PAS-17(1)) carries the purpose
+   in this header only, never swapped to spending (the CU-166 certifying
+   convention); the mint and spend handlers are the disclosed dropped
+   alternative (the CU-037 two-leg convention; one program per file, PAS-01).
+
+   Close (peg-in.ak:237-337; ActionType Close = wire 0). Expressible subset:
+   the CardanoSignature arm of the owner authorization. The source closes
+   only through authorize_action(create_auth(datum.owner_auth, ...))
+   (:243-252); for the CardanoSignature method create_auth packs the
+   transaction's extra_signatories and authorize_action checks
+   list.has(extra_signatories, hash) (authorizer.ak:24-26, :45-46) - the
+   source's own Cardano-signature leg, spelled
+   Context.Tx.SignedBy(Datum.owner_auth) (the CU-037
+   key_signed-to-SignedBy mapping). The other four AuthorizationMethod arms
+   - spend-script input presence, withdrawal presence, non-zero mint, NFT
+   ownership (authorizer.ak:48-89) - have no rendering and reject here
+   (fail-closed on those methods). Fail-open remainder, recorded: every
+   load-bearing Close gate is inexpressible - the never-swept timeout
+   (validity entirely after created + peg_in_close_timeout_ms =
+   2_592_000_000, :262-265; no arithmetic operator, PAS-15(11), and
+   StartsAfter(Datum.created) would fabricate a fence the source never
+   states), the spi exclusion mpf.miss and the CPI membership mpf.has
+   (:277-281, :304-309; no merkle-proof form on this surface), the PIR NFT
+   presence and exact -1 burn (:313-324; no mint-value accessor,
+   PAS-15(12)) and the no-bridged-token-mint constraint (:328-329, spec
+   CLR-11). An owner-signed close of a live request, unburned, with fBTC
+   moved, passes this artifact and fails the source.
+
+   CompletePegIn (peg-in.ak:338-495; wire 1) has no expressible leg: the
+   single-PIR-NFT input authentication and its burn (:362-367, spec CPI-8),
+   the NFT-anchored bridge-state singleton reference input
+   (read_bridge_state, :50-77, called at :373-378; specs CPI-10/LIB-1/
+   PAR-1), the swept membership proof against spi_root (:384-389, CPI-9),
+   the BIP-322 taproot keypath signature over "BFR-mint-v1:" ++
+   hex(sha2_256(mint_tag ++ peg_in_utxo_id ++ serialise_data(recipient)))
+   (:400-414, CPI-3; a Bitcoin Schnorr check, not a Cardano signer, so
+   mapping it to SignedBy would fabricate a condition the source never
+   states), recipient binding and the exact peg_in_amount fBTC payment
+   (:417-423, CPI-6), the CPI-trie insert, exclusion and value/address
+   constancy (:432-475) and the total-mint equality (:478-482) are all
+   below the surface (PAS-15(8)/(11)/(12)/(13); PAS-13 operand channels).
+   The branch is load-bearing - it authorizes fBTC minting - so documented
+   fail-open is barred and it fails closed per PAS-19(b) with the W7
+   CU-128 mechanism: it requires the signature of the 56-zero const
+   nobody, a PAS-21(3) instantiation placeholder and not a source value;
+   no real key satisfies it and every completion rejects (a disclosed
+   liveness loss).
+
+   Datum ABI: PegInDatum (types/peg-in.ak:7-23) is flattened to the one
+   field an expressible guard consumes, owner_auth: PaymentKeyHash (the
+   CU-142 trim convention). owner_auth is an AuthorizationMethod variant;
+   only its CardanoSignature hash is representable, typed PaymentKeyHash -
+   a recorded nominal coarsening (VerificationKeyHash to PaymentKeyHash,
+   the CU-029/CU-037 precedent). source_chain_peg_in_raw_tx and _index,
+   peg_in_utxo_id, peg_in_amount, user_source_chain_pub_key and created
+   are dropped with the inexpressible legs they feed (mint binding, merkle
+   proofs, amounts, the close timeout).
+
+   Redeemer ABI: type ActionType = (Close, CompletePegIn) preserves the
+   source constructor order (types/peg-in.ak:74, :85 - Close binds Constr
+   0, CompletePegIn Constr 1; the pinned validator's match order agrees,
+   peg-in.ak:237, :338; PAS-18). An undeclared redeemer matches no arm and
+   rejects. The Close payloads (burnt_peg_in_nft_asset_name, proof) and
+   the ten CompletePegIn payloads have no constructor-payload form
+   (PAS-15(3)) and die at the ABI (PAS-13): no operand channel exists for
+   the recipient, the BIP-322 signature, the indices or the sweeping
+   outpoint. The nested ClosePegInProof (NeverSwept = 0, Duplicate = 1,
+   types/peg-in.ak:46-68) is a payload with no nested-dispatch form; its
+   two branches are recorded, not dispatched.
+
+   Dropped handlers (the disclosed alternative). Mint (:99-212): the
+   burn-only arm [] -> True (:109-115) and the single-mint arm's nine
+   pinned conjunctions (:198-208) - the oracle reference-input lookup
+   (:118-123, PAS-15(8)), the ChainState decode (:124-125), the unique
+   script-output match (:127-130, PAS-12/PAS-15(10)), amount > 0
+   (:134-136, PAS-15(11)), asset-name == hash_output_ref (:139), the
+   quantity-1 output token (:142-146), the output-datum equality
+   (:148-150), block-header inclusion in confirmed_blocks_root (:152-159),
+   the tx merkle proof (:160-169), bitcoin.deposit_binding_ok (:179-186)
+   and the created-pinned-to-finite-upper-bound pin (:194-197, spec
+   CLR-7; no upper-bound accessor or equality-to-bound form) - none is
+   expressible. Spend (:499-519): the withdrawal-route force (the spent
+   PIR input's script must also make a withdrawal from itself) needs input
+   scans and a withdrawals accessor (the CU-087/CU-088 gap). The validator
+   parameters oracle_policy_id and config_nft_policy_id and the Config
+   runtime reads (bridged-token, completed-peg-ins and bridge-state policy
+   ids, :219-231) feed only inexpressible legs - nothing is fabricated
+   (PAS-21(3); the CU-110 precedent). The source's inline test suite
+   (:526-1333) is host-side and not translated (A7).
+
+   Posture and net acceptance relation (PAS-19): Close is rung (a) on its
+   expressible auth subset; CompletePegIn is rung (b) fail-closed. Neither
+   weaker nor stronger overall. Per branch: Close strictly weaker on the
+   CardanoSignature arm (accepts owner-signed closes lacking the death
+   proof, the PIR burn and the no-fBTC constraint) and strictly stronger
+   on the four script/token-ownership authorization methods (all
+   rejected); CompletePegIn strictly stronger - it accepts nothing while
+   the source accepts swept, BIP-322-authorized, exactly-paid completions
+   (the artifact rejects every transaction the source accepts there). The
+   minting and spending handlers are not rendered at all. The residual
+   posture choices belong to the queued senior review.
+
+   License caveat: the corpus row carries no license record; this unit is
+   a W7 user-ruling promotion (post-acceptance follow-up, rulings of
+   2026-09-30). The license value is carried exactly as given (unknown) -
+   not invented, upgraded or omitted.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program BifrostBridge;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PegInDatum = record
+    owner_auth: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PegInDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PegInDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.owner_auth));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

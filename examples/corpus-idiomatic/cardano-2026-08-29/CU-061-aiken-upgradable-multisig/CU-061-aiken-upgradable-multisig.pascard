@@ -9,7 +9,7 @@
     inline MultisigDatum whose signer set and threshold are validated
     against the tx signatories (validation.ak:25-42, utils.ak:23-54);
     EndMultiSig burns every policy token at quantity -1,
-    validation.ak:52-57) and a spend handler (MultisigRedeemer
+    validate_end (validation.ak:52-57)) and a spend handler (MultisigRedeemer
     Sign / Update / Remove, multisig.ak:21-36, validation.ak:59-223).
     Purpose preservation: this single-purpose artifact renders the
     spending leg (Sign, Update, Remove in source constructor order)
@@ -45,10 +45,10 @@
     are all unenforceable. Value arithmetic and token inspection do
     not exist on this surface (PAS-15(11)/(12)), so Sign's spending
     limit in_funds - out_funds <= spending_limit (validation.ak:96-100),
-    Update's frozen fund identity + fully-resigned new signer set +
+    updated_datum's frozen fund identity + fully-resigned new signer set +
     unchanged non-ADA value + non-decreasing ADA (validation.ak:149-170),
     and Remove's own-ref identity, in-token quantity 1 and burn amount
-    -1 (validation.ak:195-215) are unenforceable. The redeemer payload
+    -1 (token_destroyed, validation.ak:195-215) are unenforceable. The redeemer payload
     indices are dropped; only the constructor tag dispatches
     (MultisigAction = (Sign, Update, Remove) keeps source wire order,
     PAS-18; the source type name MultisigRedeemer is renamed
@@ -57,7 +57,7 @@
     (has_enough_signers decrements per matched position,
     utils.ak:56-74); with no datum-carried signer set and no count
     over datum operands, none of that discipline renders here.
-    The datum record types the four expressible scalar fields in
+    The datum record types the four expressible scalar fields including threshold in
     source field order (types.ak:7-13, minus the dropped signer
     set); the source field threshold is renamed min_signatures
     because threshold is a reserved word on this surface;
@@ -97,6 +97,12 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): all three multisig arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); m-of-n threshold evaluation over signatories inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(MultisigSignThresholdMet / MultisigUpdateThresholdMet / MultisigRemoveThresholdMet) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-061.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-061.json (refusal) + CU-061.prefail.json (conversion evidence).
 *)
 program AikenUpgradableMultisig;
 uses PlutusV3;
@@ -111,10 +117,6 @@ type
     spending_limit: Integer;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
-
 var
   Spend: PlutusV3.SpendingScript;
   D: MultisigDatum;
@@ -126,13 +128,13 @@ begin
     Spend.Datum as MultisigDatum;
   case ctx.Redeemer of
     constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(MultisigSignThresholdMet(ctx.TxInfo, D.min_signatures));
       accept;
     constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(MultisigUpdateThresholdMet(ctx.TxInfo, D.min_signatures));
       accept;
     constr 2:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(MultisigRemoveThresholdMet(ctx.TxInfo, D.min_signatures));
       accept;
   end;
 end.

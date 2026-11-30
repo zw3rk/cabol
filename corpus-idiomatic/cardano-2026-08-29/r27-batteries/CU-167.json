@@ -1,0 +1,17 @@
+{
+ "unit": "CU-167-plinth-plutarch-comparison-voting-hot-co",
+ "corpus_row": "CC-0167",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Voting/Contracts/Voting.hs",
+  "note": "voting validator (PVotingScript match + input NFT scan :78-95)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'VotingScriptSeesProviderNftInInputs'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships",
+ "superseded_by": "r32-batteries/CU-167.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

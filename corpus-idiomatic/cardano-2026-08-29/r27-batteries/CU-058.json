@@ -1,0 +1,17 @@
+{
+ "unit": "CU-058-adasouls-cardano-evm-bridge",
+ "corpus_row": "CC-0058",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.pascard",
+ "oracle": {
+  "repo": "AdaSouls/cardano-evm-bridge",
+  "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98",
+  "path": "validators/bridge.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic per HEAD master 2026-11-24 (owner sig + hash equality) + LIMITATIONS.md pascard quotes"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(BridgeRedeemerOwnerBinding)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (zero-key witness rejects source-accepted bridge spends); redeemer hash-binding inexpressible, located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-058.json (lane 88 r32 review-r31 B1: rewritten with the redeemer-payload equality leg; every row in the original wire shape; this r27 battery covered the refusing/vacuous artifact shape only)"
+}

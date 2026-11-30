@@ -814,12 +814,57 @@ let require_invalid_exit observation =
     in
     fail "invalid-route-outcome" (D1.Entry.route_id entry) rendered
 
+(** Positive-route stderr may carry compiler warnings. The locked contract
+    (ADDENDUM 13(6), user decision 2026-11-23; USAGE "R1 always-accept
+    warning"; the language-sample parity audit pins warnings on success
+    stderr with exit 0) specifies that warnings go to stderr while the exit
+    stays 0 and the artifact is unchanged. Both emitted shapes carry a
+    [warning:] tag: [warning: [BE-UPLC-STRUCT-W] summary: ...] and the
+    located [<path>:<line>:<col>: warning: [PASC-W00N] ...] form. Anything
+    else on positive stderr is still a failure (lane 88 r34 B4: warnings on
+    success stderr are expected, decided by the locked contract). *)
+let stderr_is_warnings_only stderr =
+  let text = Bytes.to_string stderr in
+  let lines = String.split_on_char '\n' text in
+  let has_prefix prefix s =
+    let n = String.length s and m = String.length prefix in
+    n >= m && String.sub s 0 m = prefix
+  in
+  let rec all_digits s i =
+    if i >= String.length s then true
+    else
+      let c = String.get s i in
+      (c >= '0' && c <= '9') && all_digits s (i + 1)
+  in
+  let is_digits s =
+    let s = String.trim s in
+    String.length s > 0 && all_digits s 0
+  in
+  (* A diagnostic line prefix: either the summary [warning: ...] line
+     shape or the located [<path>:<line>:<col>: warning: ...] shape
+     (lane 88 r35 B1: "warning:" anywhere in a line is not enough). *)
+  let is_warning_line line =
+    if has_prefix "warning:" line then true
+    else
+      match String.split_on_char ':' line with
+      | _ :: ln :: col :: rest ->
+          is_digits ln && is_digits col
+          && (match rest with
+             | w :: _ -> has_prefix " warning:" w
+             | [] -> false)
+      | _ -> false
+  in
+  List.for_all (fun line -> String.length line = 0 || is_warning_line line) lines
+
 let require_silence observation label =
   if Bytes.length (D2.Snapshot.Observation.stdout observation) <> 0 then
     fail (label ^ "-stdout-not-empty") label "stdout must be empty"
   else if
     String.equal label "positive"
     && Bytes.length (D2.Snapshot.Observation.stderr observation) <> 0
+    && not
+         (stderr_is_warnings_only
+            (D2.Snapshot.Observation.stderr observation))
   then fail "positive-stderr-not-empty" label "positive stderr must be empty"
   else Ok ()
 
@@ -936,8 +981,15 @@ let mutation_line positive_source = newline_count positive_source + 2
 let expected_invalid_diagnostic ~language ~cell ~variant ~positive_source =
   let line = mutation_line positive_source in
   match language, cell, variant with
-  | "pascard", "fc07", "gift-simple" -> Ok ("PASC-E1001", line, 2, line, 3)
-  | "pascard", _, _ -> Ok ("PASC-P5-E010", line, 2, line, 2)
+  (* Controller ruling 2026-11-26 (lane 88 r34 B4): the older PasCard seam
+     diagnostics (PASC-E1001 / PASC-P5-E010) are retired with the older
+     routes (ADDENDUM 12). Every invalid entry is [positive ^ "\n@@@\n"],
+     so the mutant dies in the locked lexer, whose every error is the
+     located PASC-EP-E001 with span (line, col)-(line, col+1); "@" at
+     column 1 gives (line,1,line,2). Observed at HEAD on
+     pascard.fc07.gift-simple: PASC-EP-E001 26,1,26,2. *)
+  | "pascard", "fc07", "gift-simple" -> Ok ("PASC-EP-E001", line, 1, line, 2)
+  | "pascard", _, _ -> Ok ("PASC-EP-E001", line, 1, line, 2)
   (* FAM-1 retirement (lane 90 r2 item 5): every karda census source is
      the locked rewrite, so the stranded-invalid mutant stays
      locked-owned and dies in the locked lexer (KARD-E2800 at the

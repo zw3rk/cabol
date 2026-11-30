@@ -17,8 +17,10 @@
    (CU-019 typed const, CU-039 const + case shape). Donors accumulate ada
    into one script UTxO whose datum is a per-donor ledger
    (wallets: Pairs<VerificationKeyHash, Int>); the campaign parameters
-   beneficiary/goal/deadline are validator parameters that fix the campaign
-   at script-hash time (crowdfund.ak:15). Redeemer ABI preserved in source
+   beneficiary, goal and deadline are fixed at script-hash time. The
+   crowdfund validator declares beneficiary, goal, deadline
+   (crowdfund.ak:27-30). Redeemer
+   ABI preserved in source
    constructor order (Donate, Withdraw, Reclaim) so wire positions 0/1/2
    keep their own policies (PAS-18).
 
@@ -62,9 +64,10 @@
    case arms — so the expressed signer-plus-deadline subset would admit
    below-goal drains once instantiated) and Reclaim (donor-filtered
    ledger arithmetic, drain/partial split, anti-replay rebuild all
-   inexpressible). The source's None -> True (datum-less spents accept
-   unconditionally, crowdfund.ak:121) is subsumed: every arm rejects, so
-   datum-less and datumed spends alike reject (fail-closed direction).
+   inexpressible). The source arm None -> True (crowdfund.ak:121).
+   Datum-less spents accept unconditionally there; it is subsumed: every
+   arm rejects, so datum-less and datumed spends alike reject
+   (fail-closed direction).
    nobody is the 56-zero instantiation placeholder const (PAS-21(3);
    CU-063 precedent), not a source value; no real key satisfies it, so
    the arms fail closed as written AND as instantiated with real
@@ -80,17 +83,13 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): every arm requires the invented nobody key, so the unit rejects every source-shaped input (vacuous: valid DONATEs and WITHDRAWs rejected, r27 battery CU-011.prefail). The invented beneficiary/nobody keys are removed with the vacuous arms. The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-011.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-011.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateCrowdfund;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
-
-const
-  beneficiary: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   Spend: PlutusV3.SpendingScript;
@@ -100,16 +99,13 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(DonateRebuildsScriptOutputWithLedgerSum(ctx.TxInfo));
       accept;
     constr 1:
-      require(StartsAfter(ctx.TxInfo.Validity, 0));
-      require(SignedBy(ctx.TxInfo, beneficiary));
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(WithdrawAfterDeadlineWithGoalMet(ctx.TxInfo));
       accept;
     constr 2:
-      require(StartsAfter(ctx.TxInfo.Validity, 0));
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(ReclaimReturnsStakesAfterFailedGoal(ctx.TxInfo));
       accept;
   end;
 end.

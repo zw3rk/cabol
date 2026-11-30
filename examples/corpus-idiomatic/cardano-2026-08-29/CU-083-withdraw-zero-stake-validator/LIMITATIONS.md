@@ -23,11 +23,40 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: W7 disclosure: CU-083 is a user-ruling makeup-wave promotion (2026-09-30 rulings); the license token records the ask's value MIT exactly, not re-derived. Two wire encodings could not be pinned in-repo: (1) the ScriptPurpose Withdraw constructor tag — plutus_v3.ml pins ScriptInfo tags only, and the snapshot's only vendored cardano stdlibs are a pre-V3 vintage with a divergent ScriptPurpose (Mint/Spend/Withdraw/Publish), so the purpose-key leg is a recorded gap, never a guessed tag; (2) the withdrawals map key wrapper — rendered as the source's bare Credential; if the served V3 key is StakingCredential-wrapped the check never fires (fail-closed direction). The other three artifacts in the unit directory (.abas/.clog/.karda/.pascard, timestamps 10:10-10:20) are sibling language lanes' work, not mine; I wrote only the .cabol. Per the ask, no parse/build was run — the controller verifies.
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends
+  with no withdrawals map and spends whose withdrawals entry carries a key
+  credential, both rejected by a consumer built on validate_withdraw_minimal
+  (stake-validator.ak:74, :76) — value-proven by r27 battery CU-083.prefail
+  (reject rows mismatch at -O1: retired form accepted, consumer rejects).
+- Every leg is inexpressible: positional redeemer/withdrawals lookups [CAP:INPUT-ENUM] [CAP:DATUM-LIST]
+  behind expect Some need collection access and Option partial lookups
+  (PAS-15(6)/(8)); ScriptPurpose construction/equality and
+  credential equality stays unrendered (`=` is evidenced per CU-022/CU-058
+  precedent; the retired wording claimed only >= (retired form,
+  superseded r32)); the Credential operand type has no surface form
+  (PAS-15(10));
+  the generic Pairs parameters and higher-order callbacks are
+  undeclarable (PAS-15(9)/(7)); no accessor exposes the redeemer map or
+  withdrawals list (PAS-11 bars invented accessors).
+- Honest guard: require(WithdrawDelegationPresent(ctx.TxInfo,
+  ctx.Redeemer)) spells the minimal helper's gate — the withdrawals entry
+  at withdrawal_index carries Script(withdraw_script_hash)
+  (stake-validator.ak:69-77). WithdrawDelegationPresent has no surface
+  predicate, so check/compile refuse located [PASC-EP-E008] naming it
+  (withdraw_script_hash is a parameter of every export and none is
+  fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer spending validator built on these helpers. The
+  recorded cost is the delegation check's liveness. Review sets the
+  posture (PAS-19).
 
 - Library module with no validator entry: rendered as one entry program shell; this surface has no library/module form (PAS-15(1)) — subject choice disclosed in header.
-- validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only.
-- ScriptPurpose construction/equality Withdraw(Script(h)) == rdmr_pair.1st inexpressible (no purpose-inspection form; only >= evidenced, PAS-15(11)) — narrative only.
-- Credential build/equality Script(withdraw_script_hash) and withdrawal_pair.1st == withdrawal_credential inexpressible (PAS-15(10); CU-088 same-repo precedent) — narrative only.
+- validate_withdraw: positional redeemer lookup list.at(index) behind expect Some inexpressible (PAS-15(8), (6)) — narrative only. [CAP:DATUM-LIST]
+- ScriptPurpose construction/equality Withdraw(Script(h)) == rdmr_pair.1st: the artifact pins the spending clause and carries this check as narrative only; the ScriptPurpose and Credential operand types sit below the locked surface (PAS-15(10)).
+- Credential build/equality Script(withdraw_script_hash) and withdrawal_pair.1st == withdrawal_credential stay unspelled (PAS-15(10); CU-088 same-repo precedent) — narrative only.
 - Generic Pairs<ScriptPurpose, Redeemer> / Pairs<Credential, Lovelace> parameter types undeclarable (PAS-15(9)) — narrative only.
 - Higher-order callbacks fn(Redeemer) -> Bool and fn(Redeemer, Lovelace) -> Bool undeclarable (PAS-15(7)) — the withdrawal-side logic stays outside the artifact, as it already does in the source.
 - No evidenced accessor exposes the transaction's redeemer map or withdrawals list; invented accessors barred (PAS-11) — none invented.

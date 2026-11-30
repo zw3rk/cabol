@@ -7,11 +7,16 @@
    exactly-one/dedup shape the older routes use (serialized-identical
    inputs count once; a second own-policy entry rejects; the
    Guard_minting purpose check fails closed). The authority TxId and
-   index are compile-time like the older route (literals and declared
-   constants only): a 64-hex literal decodes to the 32-byte TxId, a
-   64-character non-hex literal is refused, any other length passes
-   through raw — the older route's [normalize_source_txid] rule; the
-   index must fit the backend integer (the older route's finite-index
+   index are compile-time. Lane 88 r21 (ADDENDUM 12 (8)): the slot is
+   an allow-list by origin — a quoted 64-hex literal decodes to the
+   32-byte TxId (upper/mixed case decode identically); any other
+   quoted width, a 64-character non-hex string, and a 28-byte key
+   const refuse located PASC-EP-E015 (wording modelled on Karda's
+   KARD-E2823), through direct requires, routine substitution, [if]
+   branches, [case] arms and [not]/[and]/[or]. Ledger reads, params,
+   integers, unbound names and calls keep PASC-EP-E008 (the lowering
+   bakes static bytes only); the authority index must fit the backend
+   integer (the older route's finite-index
    rule). Like [case] (capability 1) and the value leg (capability 3)
    the mint legs honor the connective continuations (B1): wrong
    quantity/count/absence runs [fail] under [or]/[not]/[if], while the
@@ -23,14 +28,14 @@
      authority-wrong-index, and ignores a foreign policy minting
      alongside (default, -O1).
    + mint_twin_agrees — the older-route twin (the verbatim FC04 port)
-     compiles again (retirement disarmed) and runs the whole battery
-     against the expected table at default and -O1, alongside the
-     locked side.
+     is retired (located 1:1 PASC-SURFACE-RETIRED, no artifact, at
+     default and -O1); the locked side keeps the whole battery against
+     the expected table.
    + mint_malformed_and_purpose — a malformed mint Value and a
      spending ScriptInfo reject on the locked route (fail closed).
    + mint_spending_gate — mint legs under a locked SpendingScript cast
-     are a located E008 refusal (ADDENDUM 6(3)); the older route keeps
-     its own purpose-mismatch refusal (E2330).
+     are a located E008 refusal (ADDENDUM 6(3)); the older route is
+     retired (PASC-SURFACE-RETIRED, no artifact, at default and -O1).
    + mint_or_terminal — an or-left mint leg runs the right branch on
      mismatch (B1): a mismatching mint with a satisfied right branch
      accepts.
@@ -40,12 +45,25 @@
    + mint_cross_purpose — purpose-bound legs without a cast are a
      located E008 refusal (B1; ADDENDUM 6(3) removed the runtime
      leg-false path, so the connective interplay never evaluates).
-   − mint_refusals — located checker refusals (E008 locked, E2330 on
-     the old route), no artifact.
-   R mint_exemplar — the older-route original compiles again
-     (retirement disarmed) and runs the same battery as the enrolled
-     FC04 port rewrite (locked): cross-route agreement (default,
-     -O1). *)
+   − mint_refusals — located checker refusals (E008/E015 locked; the
+     old route is retired), no artifact.
+   + mint_txid_widths — every quoted width but 64 hex refuses located
+     PASC-EP-E015 (default, -O1), no artifact; 64-hex upper/mixed
+     compile.
+   + mint_txid_origins — a 28-byte key const refuses E015 (naming the
+     const); int const/literal, params, redeemer reads and unbound
+     names keep E008.
+   + mint_txid_routes — short literals through procedures, functions,
+     [if] branches, [case] arms and [not]/[or] refuse E015; a const
+     through helpers refuses E015.
+   + mint_txid_helper_accepts — 64-hex through procedures, functions,
+     [and] and a [case] arm compiles (default, -O1) and runs the
+     battery: real 32-byte txid accepts, other txids reject (pinned
+     pluc).
+   R mint_exemplar — the older-route original is retired
+     (PASC-SURFACE-RETIRED, no artifact, at default and -O1); the
+     enrolled FC04 port rewrite (locked) keeps the battery against
+     the expected table (default, -O1). *)
 
 open OUnit2
 
@@ -126,6 +144,45 @@ let compile_cli ~label ~opt src =
         (try Sys.remove uplc_path with Sys_error _ -> ());
         uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact (including the .uplc.map), and the single
+   located 1:1 [PASC-SURFACE-RETIRED] naming the locked form. *)
+(* Lane 88 r22: the older-route twin retires — it refuses at default
+   and -O1 with no artifact; the locked side keeps its battery. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_mint_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_mint_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      assert_bool
+        (label ^ ": no artifact map")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
 let assert_cli_refuses ~label ~code src =
@@ -443,14 +500,11 @@ let test_mint_accepts_battery _ =
   run_battery ~label:"locked/-O1" uplc_o1
 
 let test_mint_twin_agrees _ =
-  (* FAM-1 retirement DISARMED (Fable r9 BL-1): the older-route FC04
-     port compiles again. Cross-route agreement: the older artifact
-     runs the whole battery against the expected table at default
-     and -O1, alongside the locked twin. *)
-  let old_default = compile_cli ~label:"older/default" ~opt:"" twin_mint_src in
-  run_battery ~label:"older/default" old_default;
-  let old_o1 = compile_cli ~label:"older/-O1" ~opt:"1" twin_mint_src in
-  run_battery ~label:"older/-O1" old_o1;
+  (* Lane 88 r22: the older-route FC04 port is retired at default and
+     -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked
+     side keeps the whole battery against the expected table. *)
+  assert_cli_retired ~label:"older/default" ~opt:"" twin_mint_src;
+  assert_cli_retired ~label:"older/-O1" ~opt:"1" twin_mint_src;
   let locked_default = compile_cli ~label:"locked/default" ~opt:"" locked_mint_src in
   let locked_o1 = compile_cli ~label:"locked/-O1" ~opt:"1" locked_mint_src in
   run_battery ~label:"locked/default" locked_default;
@@ -479,13 +533,12 @@ let test_mint_spending_gate _ =
      located compile-time error naming the needed cast (opt-independent:
      fires before optimization). The locked SpendingScript shape
      (AuthoritySpent + MintsExactlyOne under a Spending cast) is
-     PASC-EP-E008; the older route keeps its own purpose-mismatch
-     refusal (PASC-E2330). The old runtime leg-false-under-wrong-purpose
-     path is gone on both routes: no program the older route accepted
-     changes verdict. *)
+     PASC-EP-E008; the older route is retired (Lane 88 r22: located 1:1
+     PASC-SURFACE-RETIRED, no artifact, at default and -O1). *)
   assert_cli_refuses ~label:"spending+mint locked" ~code:"PASC-EP-E008"
     locked_spending_src;
-  assert_cli_refuses ~label:"spending+mint older" ~code:"PASC-E2330"
+  assert_cli_retired ~label:"spending+mint older" ~opt:"" old_spending_mint_src;
+  assert_cli_retired ~label:"spending+mint older -O1" ~opt:"1"
     old_spending_mint_src
 
 let test_mint_or_terminal _ =
@@ -770,10 +823,13 @@ let test_authority_connectives _ =
   check "1"
 
 let test_mint_txid_kinds _ =
-  assert_cli_refuses ~label:"64-char non-hex txid" ~code:"PASC-EP-E008"
+  (* Lane 88 r21 (ADDENDUM 12 (8)): known-bad txid bytes refuse located
+     PASC-EP-E015 (was PASC-EP-E008 for the 64-nonhex shape; the const
+     shape is new). *)
+  assert_cli_refuses ~label:"64-char non-hex txid" ~code:"PASC-EP-E015"
     (neg_shell
        (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)" (String.make 64 'z')));
-  assert_cli_refuses ~label:"const txid" ~code:"PASC-EP-E008"
+  assert_cli_refuses ~label:"const txid" ~code:"PASC-EP-E015"
     (neg_shell "AuthoritySpent(ctx.TxInfo, ben, 0)");
   assert_cli_refuses ~label:"param index" ~code:"PASC-EP-E008"
     (neg_param_shell
@@ -786,6 +842,370 @@ let test_mint_txid_kinds _ =
        (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', %s)" txid_hex
           (String.make 30 '9')))
 
+(* Refuse [src] carrying both [code] and the message fragment [frag]. *)
+let assert_cli_refuses_msg ~label ~code ~frag src =
+  let src_path = Filename.temp_file "ep_mint_neg" ".pascard" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove src_path with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_mint_neg" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s >%s 2>&1" (Filename.quote cli_path)
+             (Filename.quote src_path) (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": must refuse") (status <> 0);
+      assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
+        (contains log ("[" ^ code ^ "]"));
+      assert_bool (label ^ ": must name " ^ frag ^ ", got: " ^ log)
+        (contains log frag))
+
+(* Lane 88 r21 (ADDENDUM 12 (8)) width table: every quoted width but
+   64 hex refuses PASC-EP-E015 at default and -O1, no artifact (the
+   CLI helper fails the test if an artifact appears). Upper- and
+   mixed-case 64-hex compile (case-insensitive decode, same bytes). *)
+let ab_txid_hex =
+  let s = Buffer.create 64 in
+  for _ = 1 to 32 do Buffer.add_string s "aB" done;
+  Buffer.contents s
+
+let test_mint_txid_widths _ =
+  let widths = [ 0; 1; 6; 31; 32; 62; 63; 65; 66; 128 ] in
+  List.iter
+    (fun n ->
+      let lit = String.make n '1' in
+      assert_cli_refuses
+        ~label:(Printf.sprintf "width %d refuses" n)
+        ~code:"PASC-EP-E015"
+        (neg_shell
+           (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)" lit)))
+    widths;
+  assert_cli_refuses ~label:"0x-prefixed 66 refuses" ~code:"PASC-EP-E015"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '0x%s', 0)"
+          (String.make 64 '1')));
+  assert_cli_refuses_msg ~label:"64-char non-hex names the fault"
+    ~code:"PASC-EP-E015" ~frag:"does not decode"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)"
+          (String.make 64 'z')));
+  (* Lane 88 r23 (N4): the width count is post-''-unescaping — 62 hex
+     digits plus an escaped quote read as 63 characters. *)
+  assert_cli_refuses_msg ~label:"escaped-quote width counts after unescaping"
+    ~code:"PASC-EP-E015" ~frag:"got 63 characters after unescaping"
+    (neg_shell
+       (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s''', 0)"
+          (String.make 62 '1')));
+  List.iter
+    (fun (label, lit) ->
+      let src =
+        neg_shell (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)" lit)
+      in
+      let uplc = compile_cli ~label:("txid-case/" ^ label) ~opt:"" src in
+      let uplc_o1 = compile_cli ~label:("txid-case-o1/" ^ label) ~opt:"1" src in
+      (* Both compile; the acceptance proof is the verdict test below. *)
+      assert_bool (label ^ ": compiles") (String.length uplc > 0);
+      assert_bool (label ^ ": -O1 compiles") (String.length uplc_o1 > 0))
+    [ ("upper", String.make 64 'A'); ("mixed", ab_txid_hex) ]
+
+let ab_txid = decode_hex_exact "ab txid" ab_txid_hex
+
+(* Lane 88 r21: 64-hex upper/mixed spellings denote the same 32 bytes
+   and evaluate identically (pinned pluc): the decoded txid accepts,
+   any other txid rejects. *)
+let test_mint_txid_case_insensitive _ =
+  let src =
+    neg_shell
+      (Printf.sprintf "AuthoritySpent(ctx.TxInfo, '%s', 0)" ab_txid_hex)
+  in
+  List.iter
+    (fun opt ->
+      let tag = if opt = "" then "default" else "-O1" in
+      let uplc = compile_cli ~label:("txid-mixed/" ^ tag) ~opt src in
+      let accept_arg =
+        arg_of_data (mint_ctx ~entries:good_entries ~input_refs:[ (ab_txid, 0) ])
+      in
+      assert_verdict ("mixed/" ^ tag ^ "/matching-txid-accepts") Accept
+        (evaluate ("mixed/" ^ tag ^ "/matching-txid-accepts") uplc accept_arg);
+      let reject_arg =
+        arg_of_data
+          (mint_ctx ~entries:good_entries ~input_refs:[ (other_txid, 0) ])
+      in
+      assert_verdict ("mixed/" ^ tag ^ "/other-txid-rejects") Reject
+        (evaluate ("mixed/" ^ tag ^ "/other-txid-rejects") uplc reject_arg))
+    [ ""; "1" ]
+
+(* Lane 88 r21: origins. A 28-byte key const in the slot refuses E015
+   naming the const; int consts/literals, script params, redeemer
+   reads and unbound names keep the existing E008. *)
+let test_mint_txid_origins _ =
+  assert_cli_refuses_msg ~label:"28-byte key const names the const"
+    ~code:"PASC-EP-E015" ~frag:"declared constant 'ben' holds 28 bytes"
+    (neg_shell "AuthoritySpent(ctx.TxInfo, ben, 0)");
+  assert_cli_refuses ~label:"int const keeps E008" ~code:"PASC-EP-E008"
+    {|program MintNegIntConst;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+const
+  n: PosixTime = 7;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, n, 0));
+  accept
+end.|};
+  assert_cli_refuses ~label:"int literal keeps E008" ~code:"PASC-EP-E008"
+    (neg_shell "AuthoritySpent(ctx.TxInfo, 0, 0)");
+  assert_cli_refuses ~label:"script param keeps E008" ~code:"PASC-EP-E008"
+    {|program MintNegParam;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; holder: PaymentKeyHash;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, holder, 0));
+  accept
+end.|};
+  assert_cli_refuses ~label:"redeemer read keeps E008" ~code:"PASC-EP-E008"
+    (neg_shell "AuthoritySpent(ctx.TxInfo, ctx.Redeemer, 0)");
+  assert_cli_refuses ~label:"unbound name keeps E008" ~code:"PASC-EP-E008"
+    (neg_shell "AuthoritySpent(ctx.TxInfo, nosuch, 0)")
+
+(* Lane 88 r21: routes. A short literal refuses E015 through a
+   procedure argument, a function result, an [if] branch, a [case]
+   arm and [not]/[or]; a const through a helper refuses E015 naming
+   the const (substitution lands the origin at the slot — the Karda
+   r22-B2/r23-B1 class is absent by construction). *)
+let test_mint_txid_routes _ =
+  let proc_shell call =
+    Printf.sprintf
+      {|program MintNegProc;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+procedure CheckTxid(t: PaymentKeyHash);
+begin
+  require(AuthoritySpent(ctx.TxInfo, t, 0));
+end;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  %s
+  accept
+end.|} call
+  in
+  let func_shell cond =
+    Printf.sprintf
+      {|program MintNegFunc;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+function Id(x: PaymentKeyHash): PaymentKeyHash;
+begin
+  Id := x;
+end;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(%s);
+  accept
+end.|} cond
+  in
+  assert_cli_refuses ~label:"proc short literal" ~code:"PASC-EP-E015"
+    (proc_shell "CheckTxid('abc123');\n  require(MintsExactlyOne(ctx.TxInfo));");
+  assert_cli_refuses_msg ~label:"proc const names the const"
+    ~code:"PASC-EP-E015" ~frag:"declared constant 'ben' holds 28 bytes"
+    (Printf.sprintf
+       {|program MintNegProcConst;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+const
+  ben: PaymentKeyHash = PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');
+procedure CheckTxid(t: PaymentKeyHash);
+begin
+  require(AuthoritySpent(ctx.TxInfo, t, 0));
+end;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  CheckTxid(ben);
+  accept
+end.|});
+  assert_cli_refuses ~label:"func short literal" ~code:"PASC-EP-E015"
+    (func_shell "AuthoritySpent(ctx.TxInfo, Id('abc123'), 0)");
+  assert_cli_refuses ~label:"if-branch short literal" ~code:"PASC-EP-E015"
+    {|program MintNegIf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  if MintsExactlyOne(ctx.TxInfo) then
+    require(AuthoritySpent(ctx.TxInfo, 'abc123', 0));
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|};
+  assert_cli_refuses ~label:"case-arm short literal" ~code:"PASC-EP-E015"
+    {|program MintNegCase;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(AuthoritySpent(ctx.TxInfo, 'abc123', 0));
+    constr 1:
+      accept;
+  end;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|};
+  assert_cli_refuses ~label:"not short literal" ~code:"PASC-EP-E015"
+    (neg_shell
+       (Printf.sprintf
+          "not AuthoritySpent(ctx.TxInfo, '%s', 0)"
+          (String.make 6 'a')));
+  assert_cli_refuses ~label:"or short literal" ~code:"PASC-EP-E015"
+    (neg_shell "AuthoritySpent(ctx.TxInfo, 'abc123', 0) or MintsExactlyOne(ctx.TxInfo)")
+
+(* Lane 88 r21: 64-hex through helpers and dispatch compiles
+   (default, -O1) and runs the battery — real 32-byte txid accepts,
+   other txids reject (pinned pluc). *)
+let test_mint_txid_helper_accepts _ =
+  let proc_good =
+    Printf.sprintf
+      {|program MintProcGood;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+procedure CheckTxid(t: PaymentKeyHash);
+begin
+  require(AuthoritySpent(ctx.TxInfo, t, 0));
+end;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  CheckTxid('%s');
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|} txid_hex
+  in
+  let func_good =
+    Printf.sprintf
+      {|program MintFuncGood;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+function Id(x: PaymentKeyHash): PaymentKeyHash;
+begin
+  Id := x;
+end;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, Id('%s'), 0));
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|} txid_hex
+  in
+  let and_good =
+    neg_shell
+      (Printf.sprintf
+         "AuthoritySpent(ctx.TxInfo, '%s', 0) and MintsExactlyOne(ctx.TxInfo)"
+         txid_hex)
+  in
+  List.iter
+    (fun (label, src) ->
+      let uplc = compile_cli ~label:(label ^ "/default") ~opt:"" src in
+      run_battery ~label:(label ^ "/default") uplc;
+      let uplc_o1 = compile_cli ~label:(label ^ "/-O1") ~opt:"1" src in
+      run_battery ~label:(label ^ "/-O1") uplc_o1)
+    [ ("proc-good", proc_good); ("func-good", func_good); ("and-good", and_good) ];
+  (* Dispatch: the 64-hex arm accepts its txid under Constr 0, rejects
+     a foreign txid, and the sibling arm accepts without the check. *)
+  let case_good =
+    Printf.sprintf
+      {|program MintCaseGood;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(AuthoritySpent(ctx.TxInfo, '%s', 0));
+    constr 1:
+      accept;
+  end;
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.|} txid_hex
+  in
+  let with_redeemer r data =
+    match data with
+    | U.Constr (tag, [ txinfo; _; script_info ]) ->
+        U.Constr (tag, [ txinfo; r; script_info ])
+    | _ -> assert_failure "case-good: not a ScriptContext Constr"
+  in
+  List.iter
+    (fun opt ->
+      let tag = if opt = "" then "default" else "-O1" in
+      let uplc = compile_cli ~label:("case-good/" ^ tag) ~opt case_good in
+      let arm0_accept =
+        arg_of_data
+          (with_redeemer (data_constr 0 [])
+             (mint_ctx ~entries:good_entries ~input_refs:good_refs))
+      in
+      assert_verdict ("case-good/" ^ tag ^ "/arm0-matching-accepts") Accept
+        (evaluate ("case-good/" ^ tag ^ "/arm0-matching-accepts") uplc
+           arm0_accept);
+      let arm0_absent =
+        arg_of_data
+          (with_redeemer (data_constr 0 [])
+             (mint_ctx ~entries:good_entries ~input_refs:[ (other_txid, 0) ]))
+      in
+      assert_verdict ("case-good/" ^ tag ^ "/arm0-absent-rejects") Reject
+        (evaluate ("case-good/" ^ tag ^ "/arm0-absent-rejects") uplc arm0_absent);
+      let arm1 =
+        arg_of_data
+          (with_redeemer (data_constr 1 [])
+             (mint_ctx ~entries:good_entries
+                ~input_refs:[ (other_txid, 0) ]))
+      in
+      assert_verdict ("case-good/" ^ tag ^ "/arm1-accepts") Accept
+        (evaluate ("case-good/" ^ tag ^ "/arm1-accepts") uplc arm1))
+    [ ""; "1" ]
+
 let test_mint_arity _ =
   assert_cli_refuses ~label:"mints two operands" ~code:"PASC-EP-E008"
     (neg_shell "MintsExactlyOne(ctx.TxInfo, 0)");
@@ -796,10 +1216,9 @@ let test_mint_arity _ =
        (Printf.sprintf "AuthoritySpent(ben, '%s', 0)" txid_hex))
 
 let test_mint_exemplar _ =
-  (* FAM-1 retirement DISARMED (Fable r9 BL-1): the verbatim original
-     (older route) compiles again. The enrolled FC04 port rewrite
-     (locked) keeps the battery against the expected table, and the
-     verbatim original runs the same battery: cross-route agreement. *)
+  (* Lane 88 r22: the verbatim original (older route) is retired at
+     default and -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact).
+     The enrolled FC04 port rewrite (locked) keeps the battery. *)
   assert_bool "enrolled FC04 port rewrite exists"
     (Sys.file_exists fc04_port_path);
   let src = read_file fc04_port_path in
@@ -808,19 +1227,15 @@ let test_mint_exemplar _ =
     && contains src ("AuthoritySpent(ctx.TxInfo, '" ^ txid_hex ^ "', 0)"));
   let uplc = compile_cli ~label:"fc04/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc04/-O1" ~opt:"1" src in
-  let old = compile_cli ~label:"verbatim-original/default" ~opt:"" twin_mint_src in
-  let old_o1 = compile_cli ~label:"verbatim-original/-O1" ~opt:"1" twin_mint_src in
+  assert_cli_retired ~label:"verbatim-original/default" ~opt:"" twin_mint_src;
+  assert_cli_retired ~label:"verbatim-original/-O1" ~opt:"1" twin_mint_src;
   List.iter
     (fun (name, entries, refs, want) ->
       let arg = arg_of_data (mint_ctx ~entries ~input_refs:refs) in
       assert_verdict ("exemplar/default/" ^ name) want
         (evaluate ("exemplar/default/" ^ name) uplc arg);
       assert_verdict ("exemplar/-O1/" ^ name) want
-        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg);
-      assert_verdict ("original/default/" ^ name) want
-        (evaluate ("original/default/" ^ name) old arg);
-      assert_verdict ("original/-O1/" ^ name) want
-        (evaluate ("original/-O1/" ^ name) old_o1 arg))
+        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg))
     battery
 
 let () =
@@ -829,11 +1244,11 @@ let () =
     >::: [
            "mint: battery accepts/rejects (default, -O1)"
            >:: test_mint_accepts_battery;
-           "mint: older-route twin agrees, locked battery holds"
+           "mint: older-route twin retired, locked battery holds"
            >:: test_mint_twin_agrees;
            "mint: malformed and purpose reject on the locked route"
            >:: test_mint_malformed_and_purpose;
-           "mint: spending gate fail-closed (both routes)"
+           "mint: spending gate fail-closed (locked E008, older retired)"
            >:: test_mint_spending_gate;
            "mint: or-left runs the right branch on mismatch"
            >:: test_mint_or_terminal;
@@ -846,7 +1261,16 @@ let () =
            "mint: or/not/if over the authority leg (B1)"
            >:: test_authority_connectives;
            "mint: txid/index kinds refused" >:: test_mint_txid_kinds;
+           "mint: txid width table (E015)" >:: test_mint_txid_widths;
+           "mint: mixed-case txid denotes the same bytes"
+           >:: test_mint_txid_case_insensitive;
+           "mint: txid origins (E015 const, E008 rest)"
+           >:: test_mint_txid_origins;
+           "mint: txid routes (helpers, branches, dispatch)"
+           >:: test_mint_txid_routes;
+           "mint: 64-hex through helpers/dispatch accepts"
+           >:: test_mint_txid_helper_accepts;
            "mint: arity refused" >:: test_mint_arity;
-           "mint: FC04 port rewrite holds, original agrees"
+           "mint: FC04 port rewrite holds, original retired"
            >:: test_mint_exemplar;
          ])

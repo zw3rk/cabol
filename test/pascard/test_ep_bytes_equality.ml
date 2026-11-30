@@ -15,8 +15,9 @@
      rejects the bad/empty/prefix/suffix messages and the owner-absent
      row (default, -O1).
    + message_twin_agrees — the older-route twin (the verbatim FC02
-     original: Message predicate + SignedBy) shows identical verdicts on
-     the whole battery at default and -O1.
+     original: Message predicate + SignedBy) is retired (located 1:1
+     PASC-SURFACE-RETIRED, no artifact, at default and -O1); the locked
+     side keeps the whole battery against the expected table.
    + message_nonbytes_reject — int/constr/list/map redeemers reject on
      both routes (fail closed).
    + bytes_not_equal — ['<>'] accepts on mismatch and rejects on match
@@ -25,8 +26,10 @@
    − message_ordering_refused / message_mixed_refused /
      message_bad_path_refused — located checker refusals (E008), no
      artifact.
-   R message_exemplar — the enrolled FC02 rewrite agrees with the
-     verbatim original on the battery (default, -O1). *)
+   R message_exemplar — the enrolled FC02 rewrite (locked) keeps the
+     battery against the expected table (default, -O1); the verbatim
+     original is retired (PASC-SURFACE-RETIRED, no artifact, at default
+     and -O1). *)
 
 open OUnit2
 
@@ -102,6 +105,45 @@ let compile_cli ~label ~opt src =
         (try Sys.remove uplc_path with Sys_error _ -> ());
         uplc)
       else assert_failure (label ^ " did not compile: " ^ log))
+
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact (including the .uplc.map), and the single
+   located 1:1 [PASC-SURFACE-RETIRED] naming the locked form. *)
+(* Lane 88 r22: the older-route twin retires — it refuses at default
+   and -O1 with no artifact; the locked side keeps its battery. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_bytes_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_bytes_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      assert_bool
+        (label ^ ": no artifact map")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 (* Refuse [src] at the public CLI; the stderr must carry [code]. *)
 let assert_cli_refuses ~label ~code src =
@@ -360,17 +402,12 @@ let test_message_accepts_match _ =
        (arg_of_data (at_sigs ~signatories:[] (Ctx.bstr "Hello, World!"))))
 
 let test_message_twin_agrees _ =
-  (* Retirement disarmed: the older-route twin admits at default and
-     keeps the battery against the expected table (the 102-pair battery
-     pins the forward verdicts). *)
+  (* Lane 88 r22: the older-route twin is retired at default and -O1
+     (located 1:1 PASC-SURFACE-RETIRED, no artifact); the locked side
+     keeps the whole battery against the expected table. *)
   let owner_hex = encode_hex (Bytes.of_string Ctx.ben28) in
-  let twin_default =
-    compile_cli ~label:"twin/default" ~opt:"" (twin_msg_src owner_hex)
-  in
-  run_battery ~label:"twin/default" twin_default;
-  assert_verdict "twin/default/owner-absent" Reject
-    (evaluate "twin/default/owner-absent" twin_default
-       (arg_of_data (at_sigs ~signatories:[] (Ctx.bstr "Hello, World!"))));
+  assert_cli_retired ~label:"twin/default" ~opt:"" (twin_msg_src owner_hex);
+  assert_cli_retired ~label:"twin/-O1" ~opt:"1" (twin_msg_src owner_hex);
   let locked_default =
     compile_cli ~label:"locked/default" ~opt:"" (locked_msg_src owner_hex)
   in
@@ -435,9 +472,9 @@ let test_message_bad_path_refused _ =
     (neg_shell "ctx.Bogus = 'Hello, World!'")
 
 let test_message_exemplar _ =
-  (* Retirement disarmed: the verbatim original (older route) admits
-     and keeps the battery against the expected table. The enrolled
-     FC02 rewrite (locked) keeps the battery too. *)
+  (* Lane 88 r22: the verbatim original (older route) is retired at
+     default and -O1 (located 1:1 PASC-SURFACE-RETIRED, no artifact).
+     The enrolled FC02 rewrite (locked) keeps the battery. *)
   assert_bool "enrolled FC02 rewrite exists" (Sys.file_exists fc02_path);
   let src = read_file fc02_path in
   assert_bool "rewrite reads the locked redeemer as bytes"
@@ -445,7 +482,10 @@ let test_message_exemplar _ =
   let uplc = compile_cli ~label:"fc02/default" ~opt:"" src in
   let uplc_o1 = compile_cli ~label:"fc02/-O1" ~opt:"1" src in
   let owner_hex = "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898" in
-  let twin = compile_cli ~label:"verbatim original" ~opt:"" (twin_msg_src owner_hex) in
+  assert_cli_retired ~label:"verbatim original/default" ~opt:""
+    (twin_msg_src owner_hex);
+  assert_cli_retired ~label:"verbatim original/-O1" ~opt:"1"
+    (twin_msg_src owner_hex);
   let owner_bytes =
     let hex = owner_hex in
     let n = String.length hex / 2 in
@@ -468,9 +508,7 @@ let test_message_exemplar _ =
       assert_verdict ("exemplar/default/" ^ name) want
         (evaluate ("exemplar/default/" ^ name) uplc arg);
       assert_verdict ("exemplar/-O1/" ^ name) want
-        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg);
-      assert_verdict ("verbatim-original/" ^ name) want
-        (evaluate ("verbatim-original/" ^ name) twin arg))
+        (evaluate ("exemplar/-O1/" ^ name) uplc_o1 arg))
     battery
 
 let () =
@@ -479,7 +517,7 @@ let () =
     >::: [
            "bytes: message accepts match, rejects the rest (default, -O1)"
            >:: test_message_accepts_match;
-           "bytes: older-route twin agrees, locked battery holds"
+           "bytes: older-route twin retired, locked battery holds"
            >:: test_message_twin_agrees;
            "bytes: non-bytes redeemers reject on the locked route"
            >:: test_message_nonbytes_reject;
@@ -488,6 +526,6 @@ let () =
            "bytes: ordering refused" >:: test_message_ordering_refused;
            "bytes: mixed operands refused" >:: test_message_mixed_refused;
            "bytes: non-redeemer path refused" >:: test_message_bad_path_refused;
-           "bytes: FC02 rewrite holds, original agrees"
+           "bytes: FC02 rewrite holds, original retired"
            >:: test_message_exemplar;
          ])

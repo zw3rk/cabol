@@ -11,9 +11,12 @@
     Context.Tx.MintsExactlyOne() and the pinned-input test to
     Context.Tx.AuthoritySpent(txid, 0). The empty token name has no operand
     on this locked surface; the pinned TxId literal is preserved verbatim (#abc123 ->
-    "abc123"); the route's authority decoder expects a 64-hex TxId (PASC-P5-E010), so this
-    literal can never pass a decoding route, while the rejection recorded on today's route is the
-    parse-level [PASC-E2001] diagnostic of VERIFICATION.md — the artifact is faithful over route-clean.
+    "abc123"); the locked authority-txid slot is an allow-list by origin
+    (lane 88 r21, ADDENDUM 12 (8); r23 review fix): only a 64-hex
+    literal is accepted — no 32-byte constant spelling exists — so this
+    6-character literal refuses located [PASC-EP-E015] at 51:38
+    (compile default, -O1, and check all exit 1, no artifact; parse
+    still exits 0) — padding stays forbidden; file changed since BASE.
 
     unit-id: CU-201-nft-mint
     corpus-row: CC-0201

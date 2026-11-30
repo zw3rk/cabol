@@ -23,24 +23,52 @@ Lane uncertainties for the reviewer: The pinned file is a generic library, so ev
 
 
 ## pascard
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN at consumer level: it accepted spends with
+  no withdrawals entry and spends whose withdrawals entry carries a key
+  credential, both rejected by a consumer built on the delegation helpers
+  (merkelized-validator.ak:53-77, purpose match via utils.ak:24) —
+  value-proven by r27 battery CU-085.prefail (reject rows mismatch at -O1:
+  retired form accepted, consumer rejects).
+- Every leg is inexpressible: the positional redeemer-table lookup behind [CAP:LOOPS] [CAP:DATUM-NESTED]
+  expect Some needs collection access and Option partial lookups
+  (PAS-15(6)/(8)); the Withdraw(Script(..)) purpose match needs
+  purpose-inspection, construction and equality (the '=' comparison form
+  ships, CU-058 precedent, but purpose-construction values stay out of
+  its reach, PAS-15(11)); the generic redeemer records are undeclarable (PAS-04,
+  PAS-15(3)/(10)); callbacks and coercers are function declarations
+  (PAS-15(7)); the input-identity and result checks need equality
+  (PAS-15(11)).
+- Honest guard: require(DelegatedResultMatches(ctx.TxInfo, ctx.Redeemer))
+  spells the withdrawal side's gate — the claimed result equals the
+  computed result (computation_withdrawal_wrapper,
+  merkelized-validator.ak:104-111; validation variant :116-121).
+  DelegatedResultMatches has no surface predicate, so check/compile refuse
+  located [PASC-EP-E008] naming it (the redeemer stands in as the shape
+  placeholder for the generic ComputationRedeemer/ValidationRedeemer; no
+  amount, hash literal, or mint logic is fabricated, A7).
+- Net acceptance relation vs the source module: neither stronger nor weaker
+  (the module defines no acceptance relation of its own); strictly weaker
+  against any consumer validator built on these helpers. The recorded cost
+  is the delegation check's liveness. Review sets the posture (PAS-19).
 
 - Source is a lib/ module with no validator: rendered as one bare-accept entry program skeleton (no module form, PAS-15(1)); exactly one file authored, so the pattern's spending+withdrawal two-script coupling is not rendered as two artifacts.
-- No purpose clause written: source declares no purpose; the delegated-to script is withdrawal/rewarding, unspellable here (PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).
+- Purpose clause: source leaves purpose undeclared; the delegated-to script is withdrawal/rewarding, so the artifact carries the purpose in the header only (CU-085 device, PAS-15(13)); dropped alternative `purpose spending` (CU-084/086 reading, taken by the sibling AdaBasic lane) disclosed in header — controller reconciles (PAS-20).
 - Generic redeemer records ComputationRedeemer<a,b>/ValidationRedeemer<a> not declared — generics barred (PAS-04), concrete field types would be fabricated (PAS-15(3),(10)); no redeemer ABI carried (CU-086 precedent).
-- Positional redeemer-table lookup list.at(redeemer_index) under expect Some (utils.ak:23) inexpressible (PAS-15(6),(8)).
-- ScriptPurpose construction/equality Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24) inexpressible — no purpose-inspection form; only >= evidenced (PAS-15(11)).
+- Positional redeemer-table lookup list.at(redeemer_index) under expect Some (utils.ak:23) inexpressible (PAS-15(6),(8)). [CAP:LOOPS]
+- ScriptPurpose construction/equality Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24) stays outside the evidenced forms; comparison over arithmetic operands evidences >= only (PAS-15(11)).
 - Pairs<ScriptPurpose, Redeemer> argument type not declarable (PAS-15(9)).
 - Caller-supplied coercer/computation/validation callbacks (fn(Data) -> a, fn(a) -> b) undeclarable (PAS-15(7)); the wrapped function/validation bodies are callback parameters not present in the source file.
-- Input-identity and result checks (source :73, :98, :110) need an equality operator — only >= is evidenced (PAS-15(11)).
-- Posture: bare accept, documented fail-open (PAS-19(c), CU-084 precedent); net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
+- Input-identity and result checks (source :73, :98, :110) need an equality operator — the '=' comparison form ships (CU-058 precedent); the input-identity side (tx-input resolution) stays unmapped [CAP:INPUT-ENUM] (PAS-15(11)).
+- Posture of the refused pre-conversion body: bare accept, documented fail-open (PAS-19(c), CU-084 precedent; evidenced by r27-batteries/CU-085.prefail.json rows accept-delegated-result, reject-no-delegation, reject-key-credential-side); no artifact ships; net relation: neither stronger nor weaker vs the module itself (it defines no acceptance relation), strictly weaker (accepts a strict superset) vs any consumer validator.
 - utils.ak dependency's fuzzers/off-chain test scaffolding lie outside the pinned source path and are not translated; its get_withdraw_scripts_redeemer_at lookup legs are covered in the header analysis.
 - Doc-comment summation example ([1,2,3,4,5] -> 15, source :26-36) is illustrative prose, not policy — not translated.
 - Parse gate not run (lane law bars parsers/compilers); route-register shell 1 expected to parse per the style guide — controller verifies.
-- Source has no signers, deadlines, amounts, hash literals, or mint logic; none added (A7).
+- Source carries zero signers, deadlines, amounts, hash literals, or mint logic; the artifact adds none (A7).
 
 Lane uncertainties for the reviewer: Purpose/subject judgment: the source declares no validator or purpose; I followed the CU-089 same-repo precedent (purpose none, clauseless shell) because exports split 2/2 between consumer-side helpers (characteristically spending validators) and withdrawal-side wrappers, and `rewarding` is unspellable (PAS-15(13)). The parallel AdaBasic lane's sibling artifact (CU-085-merkleized-validator.abas, written during this ask, not touched by me) chose `purpose spending` with the same no-policy body — both readings are precedented (CU-084/086 vs CU-089); per PAS-20 the controller reconciles subjects per unit, and my header records the dropped spending alternative with its reason. Parse gate not run (lane law: no parsers/compilers in this lane); shell-1 forms are route-register and expected to parse.
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-085-merkleized-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 84 of the .abas. Needs source guard per line-1 comment.

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-182-marlowe-example-financial-swap",
+ "corpus_row": "CC-0182",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.pascard",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml",
+  "note": "sha256 01153ef6 verified; 30M/25M deposits and exact swap payouts :36-89"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'AdaProviderDepositsThirtyAdaExactly'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (first arm accepts with no 30M deposit, both arms drop fences); exact-amount legs inexpressible; located refusal, no artifact ships"
+}

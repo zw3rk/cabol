@@ -1,0 +1,29 @@
+{
+ "unit": "CU-225-hydrozoa",
+ "corpus_row": "CC-0225",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.pascard",
+ "artifact_sha256": "51693b583d2e301ac0572119627f3e8e18194894b9a0a611283f63e735957c6a",
+ "oracle": {
+  "repo": "cardano-hydrozoa/hydrozoa",
+  "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d",
+  "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md ae9623a3. Abstain needs AwaitingVote(peer) box + peer sig + single-box bound + continuing-output bundle (:591-631)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-abstain-open-box",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (box is Voted/Open, not AwaitingVote(peer), :604-610); artifact accepts (status flattened away, peer sig passes)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [I 0, I 1, B #50505050505050505050505050505050505050505050505050505050]]]]))"
+  },
+  {
+   "name": "reject-abstain-two-inputs",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects (two inputs violate the single-box bound, :591-601); artifact accepts (inputs unread)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6931000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6932000000000000000000000000000000000000000000000000000000000000, I 0], Constr 0 [Constr 0 [Constr 0 [B #50505050505050505050505050505050505050505050505050505050], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 0 [Constr 0 [I 0, I 1, B #50505050505050505050505050505050505050505050505050505050]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

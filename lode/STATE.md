@@ -196,6 +196,22 @@ proof receipts before restoring any product-closed row.
 
 ## Recently shipped
 
+### 2026-11-29 — Phase 3 docs & release-notes prep (verified base `53da77f9c`)
+
+Status table for the v0.1.0 release prep. "Verified" means present in
+the tree at `53da77f9c` (lane 94 r17 merge HEAD); "awaiting" means
+newer lane revisions on unmerged branches, not yet landed.
+
+| Area | Verified on `53da77f9c` | Awaits final landing |
+|------|-------------------------|----------------------|
+| CABOL (lane 86) | Single lowering path, all six Plutus V3 purposes wired, O3 default / PV11 / check classes (see Current state) | **Whole lane unmerged**: r31 CABOL per-purpose evidence (`examples/cabol-purpose-evidence/`, `make test-cabol-purpose-evidence`) + governance field audit, red-pin re-pins; r32–r33 linearizations, integer/subscript order, B8 docs |
+| PasCard (lane 88) | r19 route-sweep baseline: 775 HOLD; CU-201/CU-012/CU-125 now parse + compile (value-checked, sha re-pinned) | r35 bite evidence, coverage repins, record cite-fix batches |
+| AdaBasic (lane 99) | r13–r14a D2 residue closed at `-O1`, FC05 Claim ceilings re-pinned, other languages byte-identical | r33 PARTIAL rewrites (CU-136/CU-146/CU-089 et al.), STATUS + RELEASE-NOTES regen |
+| Karda (lane 90) | r17–r21 FAM-1 retirement flip ON; 15 corpus-idiomatic units rewritten (13 recorded-gap refusals; CU-129 39/40; CU-201 KARD-E2800 gap) | r39–r40 reviewer-probe regression suite, battery fixes, STATUS + RELEASE-NOTES regen |
+| CardaLog (lanes 94/91) | r17 count/sum aggregates (value-exact, ~16k pluc evals), E3103 range restriction, G_equal producer fixpoint | r25 older-route CLI retirement (`CLOG-SURFACE-RETIRED`), retired sources rewritten to locked modules, tests moved to locked surface |
+| Blaster formal corpus | `formal proofs: none current` (0/24 product-closed; registry machine-derived via `make blaster-status`) | Fresh stamped proof runs (only they can create current receipts) |
+| Corpus tallies / integrated gates | Interim: 775-row sweep HOLD (lane 88 r19) | Final 3-class tallies ("fidelity on source-shaped data") and final integrated gate results — `[PENDING FINAL LANDING]` in `RELEASE-NOTES.md` |
+
 ### 2026-11-29 — docs-prep r5: verified milestones recorded (all `[PENDING PHASE 3/3.5 LANDING]`)
 
 Lane-branch results verified 2026-11-29 and recorded in
@@ -244,6 +260,113 @@ newer lane revisions on unmerged branches, not yet landed.
 | CardaLog (lanes 94/91) | r17 count/sum aggregates (value-exact, ~16k pluc evals), E3103 range restriction, G_equal producer fixpoint | r25 older-route CLI retirement (`CLOG-SURFACE-RETIRED`), retired sources rewritten to locked modules, tests moved to locked surface |
 | Blaster formal corpus | `formal proofs: none current` (0/24 product-closed; registry machine-derived via `make blaster-status`) | Fresh stamped proof runs (only they can create current receipts) |
 | Corpus tallies / integrated gates | Interim: 775-row sweep HOLD (lane 88 r19) | Final 3-class tallies ("fidelity on source-shaped data") and final integrated gate results — `[PENDING FINAL LANDING]` in `RELEASE-NOTES.md` |
+
+### 2026-11-24 — AdaBasic non-txid dead-width gate (lane l99 r26)
+
+ADDENDUM 12(1) on non-txid fixed-width ledger fields: the only live
+class is the `ByteString` policy (28 bytes) and token-name (at most 32
+bytes) operands of the value legs. `ABAS-E2318` refuses
+compile-time-known values of other widths at check time (default and
+`-O1`, `check` and `compile` alike), located, with no artifact; quoted
+literals keep `ABAS-E2255`/`E2256`, right-width known values and
+ledger/datum reads are unchanged. Everything else is closed by
+construction (nominal `PaymentKeyHash` slots, `ABAS-E2317` txids,
+literal-free credentials, strict `SHA2_256_EQ` digest) or has no surface
+read (datum hashes, pool ids, script hashes, stake-key bytes; no length
+view). Matrix: 122 cells x default/`-O1`/`check` x BASE/HEAD = 732
+rows, 0 failures; all 227 tracked `.abas` byte-identical or
+same-refusal vs r25 HEAD (0 moves). `test_r26_width_slots.ml` (20
+cells, incl. Eval + pluc value proofs of the sanctioned spelling).
+
+### 2026-11-24 — AdaBasic docs true under ADDENDUM 15 + R2 warning (lane l99 r25)
+
+Closes the Opus review r22 REVISE: B1 is not a release blocker (the
+`cabol.adabasic` library is internal), but the docs now say so
+plainly — README, USAGE and these rows state the release surface is
+the `adabasic` executable only, the library is internal/unsupported,
+and the CLI refuses every older surface
+(`ABAS-SURFACE-RETIRED`/`ABAS-CLI-LEGACY-RETIRE`); the teaching
+builders stay for tests. R2 (`ANY CONTEXT`) scripts whose body accepts
+unconditionally warn `ABAS-W2406` like R1 (pluc-proved
+accept-everything on every well-formed ledger transaction; purposeful
+scripts silent; artifacts unchanged). N2 (generic retirement text),
+N3 (facade filename) and N5 (stale `compile_program` comments) fixed.
+
+### 2026-11-24 — AdaBasic older route retired from the CLI (lane l99 r22)
+
+Controller ruling B1 option (a), ADDENDUM 12(3): no older route ships in
+the `adabasic` CLI. The `Surface` Legacy_program arm retires every
+older `PROGRAM` source with located `ABAS-SURFACE-RETIRED` (facade
+locations where the facade recognizes the route, `Surface` head
+otherwise), no artifact; lane r22 removed the retired-route compile
+entries behind it (cardano-policy lowering with its `ben`/`abc123`
+hole, the FC03 count/signer lowering, the teaching `Basic_ir`
+compile/eval entries and the C01 wrappers). Facade legs retirements
+name the older PROGRAM surface generically (N2); a BOM/control
+character before `CONTRACT` routes canonical so the parser reports it
+located (N3). Teaching cells in `test/adabasic` converted to
+retirement pins or kept-entry pins; installed API baselines re-pinned.
+Older-only capabilities without a forward twin (MAP/TX_OUTPUTS/
+SC.OUTPUTS walks, `FOR EACH` aliases, byte-identical-UPLC sugar
+equivalence, teaching host-fold eval) are recorded gaps
+(`lode/GAPS.md`). (Lane l99 r25, ADDENDUM 15: the `cabol.adabasic`
+library is internal and unsupported — only the CLI is the release
+surface — and the teaching builders stay as internal test-support.)
+
+### 2026-11-23 — AdaBasic older-route deletion (lane l99 r19)
+
+ADDENDUM 12(7): the narrowing/record/legs lowering is deleted
+(`residual_sc_narrowing.ml`, `residual_sc_record.ml`,
+`residual_sc_datum_binds.ml`, the legs compilers); the refusal shells
+and the teaching readout (parser, `to_cps` fold) remain as internal
+test-support (ADDENDUM 15: only the CLI is the release surface). The
+CLI refuses every older route unconditionally, located, with no
+artifact — narrowing/record `ABAS-SURFACE-RETIRED` naming the forward
+model (`examples/adabasic/identity/vesting_fc01.abas`), legs/bare
+`PROGRAM` `ABAS-CLI-LEGACY-RETIRE` on the CLI
+(`ABAS-SURFACE-RETIRED` through the installed facade). No switch: no
+env var, flag or test hook re-enables an older route (ADDENDUM
+13(5)). Fee cap and twin parity are no longer
+gates (ADDENDUM 12(5)(6)): r17 residues (deadline -O1 +15.3%,
+redeemer-msg +35.9%/+52.2%, paid -O1 +1.74996%) move to the FAM-1 final
+optimisation run; narrow REF.ID view is a recorded gap (forward refuses
+`ABAS-E2207`, `IN` is PaymentKeyHash-only). `test/adabasic` +
+`test/family` green (100 exes, 1456 tests).
+
+### 2026-11-23 — PasCard older-route deletion (lane 88 r22, DO(2) DONE)
+
+Lane 88 r22 deletes the older-route cluster (`src/pascard` loses
+`canonical_v2.{ml,mli}`, `surface_bridge.{ml,mli}`,
+`surface_resolve.{ml,mli}`, `recovery_vault.{ml,mli}`,
+`v2_teaching.{ml,mli}` plus the `v2_teaching` example client; commit
+`608edcfb2`). Only the locked `ep_*` surface ships: every older source
+refuses on the product route with ONE located `[PASC-SURFACE-RETIRED]`
+diagnostic, exit 1, no artifact (14-cell injected-fault matrix
+`T/l88-pascard/r22/faults.md`: every older fault refuses 1:1; locked
+faults fail located `PASC-EP-E001`; N1/N2 boundary dispositions
+recorded). Kept: `surface_ast`/`pascore` (locked route reaches them
+through `validity_upper`, called from `ep_lower`), product entry points;
+`surface_bridge` / `surface_resolve` survive byte-identical vendored into
+`test/pascard/legacy_regression` (sealed FC05 snapshot only). Lane 88 r26
+removed the retired host-IR surface from the installed library itself
+(Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll, Assign,
+Script_record, Datum_bound — the "reachable from locked
+`product_compile`" claim was false: only the retired dispatch reached
+them); the retired units live on in the test-only
+`pascard_legacy_regression` library, which is not installed.
+Flagship-envelope Fc01/Fc03 canonical measurement is now
+`Error "native artifact retired"`; dead `residual_route` removed.
+DONE-state numbers: 430-sweep BASE-vs-HEAD (`matrix-base.tsv` /
+`matrix-head.tsv`) — 336 locked artifact cells byte-identical, 92
+refuse→`[PASC-SURFACE-RETIRED]` transitions (72 legacy-code cells, 20
+precise-code cells; 2 CU-201 same-code EP-E015 cells make 94
+refuse→refuse total); 5 rewritten CU units (019/022/024/141/142)
+value-proven 47/47 `pluc` cells (`corpus5-cells.log`); 94/94 OUnit
+suites green post-deletion (`suite-postdel-force.log`). Per ADDENDUM
+12(3)(5)(7) the fee cap and twin parity are NO LONGER gates (rulings
+already recorded in `lode/GAPS.md` and `lode/DEBT.md`). Gap rows for the
+retired-only capabilities live in `lode/GAPS.md` (2026-11-23 lane 88
+r22 section); deletion rows in `lode/DEBT.md`.
 
 ### 2026-11-15 — AdaBasic follow-ups (lane l98, Fable r3 N1-N7)
 

@@ -1,15 +1,9 @@
 open OUnit2
 
 module E = Cabol_pascard.Flagship_envelope
-module Ast = Cabol_pascard.Pascard.Ast
-module Lower = Cabol_pascard.Pascard.Lower
 module Fixture = Cabol_kernel.Sc_fixture
 module Arts = Cabol_backend.Backend_artifacts
 module U = Cabol_uplc.Uplc_ast
-
-let assert_ok label = function
-  | Ok value -> value
-  | Error message -> assert_failure (label ^ ": " ^ message)
 
 let fixture_data fixture ~signatories ~validity_lower ~outputs =
   Fixture.to_script_context_data ~signatories ~validity_lower
@@ -25,28 +19,10 @@ let decode_flag_hex hex =
 let key_ben =
   decode_flag_hex
     "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
-let key_a1 =
-  decode_flag_hex
-    "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
-let key_a2 =
-  decode_flag_hex
-    "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
 
 let fc01_accept_data () =
   fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_ben ]
     ~validity_lower:1000 ~outputs:[ (key_ben, 40) ]
-
-let fc01_reject_data () =
-  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_ben ]
-    ~validity_lower:999 ~outputs:[ (key_ben, 40) ]
-
-let fc03_accept_data () =
-  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_a1; key_a2 ]
-    ~validity_lower:0 ~outputs:[]
-
-let fc03_reject_data () =
-  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_a1 ]
-    ~validity_lower:0 ~outputs:[]
 
 let contains text needle =
   let rec loop index =
@@ -56,38 +32,44 @@ let contains text needle =
   in
   if String.length needle = 0 then true else loop 0
 
-(* FAM-1 retirement disarmed (lane 88 r10): [source] is a canonical
-   flagship source, so [E.measure] runs the native route — the report
-   pins the observed verdict against the expected one (agreement). *)
-let assert_measure_agrees ~label flagship source expected data =
-  (match
-     E.measure ~flagship ~scenario:label ~expected ~source ~fixture_data:data
-   with
-  | Error message -> assert_failure (label ^ ": measure failed: " ^ message)
-  | Ok (E.Native_report report) ->
-      assert_bool (label ^ ": agreement") report.E.agreement;
-      (match expected, report.E.observed with
-      | E.Accept, E.Observed_accept -> ()
-      | E.Reject, E.Observed_reject _ -> ()
-      | _, _ ->
-          assert_failure
-            (label ^ ": observed verdict does not match expected"))
-  | Ok (E.Unavailable_report _) ->
-      assert_failure (label ^ ": flagship unexpectedly unavailable"))
+(* Lane 88 r22: [source] is a canonical flagship source — an
+   older-route program. The public route refuses it with exactly the
+   single located retirement diagnostic and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
 
-(* FAM-1 retirement disarmed (lane 88 r10): the public route admits a
-   canonical-shaped source — it compiles with an artifact and no
-   errors. *)
-let assert_public_admits ~label source =
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_public_retires ~label source =
   let outcome = Cabol_pascard.Pascard.compile_source source in
-  assert_bool (label ^ ": artifact present")
-    (match outcome.Cabol_backend.Compile.artifacts with
-    | None -> false
-    | Some _ -> true);
-  assert_bool (label ^ ": public route reports no error")
-    (not
-       (Cabol_backend.Diagnostic.has_error
-          outcome.Cabol_backend.Compile.diagnostics))
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Cabol_backend.Diagnostic.message;
+  (match d.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1
+        loc.Cabol_backend.Diagnostic.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1
+        loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2
+        loc.Cabol_backend.Diagnostic.col_end)
 
 let existing_path paths =
   let rec find = function
@@ -113,89 +95,36 @@ let fake_input ?pid_file mode =
   | None -> mode ^ "\n"
 
 let test_fc01_accept_reject _ =
-  (* Retirement disarmed: the canonical FC01 source measures natively —
-     the accept vector observes accept, the reject vector observes
-     reject. *)
-  assert_measure_agrees ~label:"FC01-accept" E.Fc01 E.fc01_source E.Accept
-    (fc01_accept_data ());
-  assert_measure_agrees ~label:"FC01-reject" E.Fc01 E.fc01_source E.Reject
-    (fc01_reject_data ())
+  (* Lane 88 r22: the canonical FC01 source is an older-route program —
+     the public route retires it (no native measure). *)
+  assert_public_retires ~label:"FC01-accept" E.fc01_source;
+  assert_public_retires ~label:"FC01-reject" E.fc01_source
 
 let test_fc03_accept_reject _ =
-  (* Retirement disarmed: the canonical FC03 source measures natively. *)
-  assert_measure_agrees ~label:"FC03-accept" E.Fc03 E.fc03_source E.Accept
-    (fc03_accept_data ());
-  assert_measure_agrees ~label:"FC03-reject" E.Fc03 E.fc03_source E.Reject
-    (fc03_reject_data ())
+  (* Lane 88 r22: the canonical FC03 source retires on the public route. *)
+  assert_public_retires ~label:"FC03-accept" E.fc03_source;
+  assert_public_retires ~label:"FC03-reject" E.fc03_source
 
 let test_fc01_public_direct_source_map_honesty _ =
-  (* Retirement disarmed: the public route admits the canonical FC01
-     source, so the artifact (with its source map) exists. *)
-  assert_public_admits ~label:"FC01" E.fc01_source
+  (* Lane 88 r22: the public route retires the canonical FC01 source,
+     so no artifact (and no source map) exists. *)
+  assert_public_retires ~label:"FC01" E.fc01_source
 
 let test_fc03_public_direct_source_map_honesty _ =
-  (* Retirement disarmed: the public route admits the canonical FC03
-     source, so the artifact (with its source map) exists. *)
-  assert_public_admits ~label:"FC03" E.fc03_source
+  (* Lane 88 r22: the public route retires the canonical FC03 source,
+     so no artifact (and no source map) exists. *)
+  assert_public_retires ~label:"FC03" E.fc03_source
 
-let test_parser_and_lower_route _ =
-  let legacy_fc01 =
-    "program CanonicalClaim;\n"
-    ^ "begin\n"
-    ^ "  require Context.Tx.SignedBy(ben);\n"
-    ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
-    ^ "  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n"
-    ^ "  accept\n"
-    ^ "end.\n"
-  in
-  let legacy_fc03 =
-    "program CanonicalThreshold;\n"
-    ^ "begin\n"
-    ^ "  require Context.Tx.SignerCountAtLeast(2, a1, a2, a3);\n"
-    ^ "  accept\n"
-    ^ "end.\n"
-  in
-  let parsed_fc01 = assert_ok "FC01 parse" (Pascard_legacy_regression.Parse.of_string legacy_fc01) in
-  let parsed_fc03 = assert_ok "FC03 parse" (Pascard_legacy_regression.Parse.of_string legacy_fc03) in
-  let assert_fc01_ast program =
-    match program.Ast.body with
-    | Ast.Seq
-        (Ast.Require_cardano (Ast.Cardano_signed_by "ben"),
-         Ast.Seq
-           (Ast.Require_cardano
-              (Ast.Cardano_validity_starts_at_or_after 1000),
-            Ast.Seq
-              (Ast.Require_cardano
-                 (Ast.Cardano_value_paid_to_at_least ("ben", 40)), Ast.Accept))) ->
-        ()
-    | _ -> assert_failure "FC01 parser did not produce the exact canonical AST"
-  in
-  let assert_fc03_ast program =
-    match program.Ast.body with
-    | Ast.Seq
-        (Ast.Require_cardano
-           (Ast.Cardano_signer_count_at_least (2, [ "a1"; "a2"; "a3" ])),
-         Ast.Accept) ->
-        ()
-    | _ -> assert_failure "FC03 parser did not produce the exact canonical AST"
-  in
-  assert_fc01_ast parsed_fc01;
-  assert_fc03_ast parsed_fc03;
-  (match Lower.lower_program parsed_fc01 with
-  | Ok (Lower.Cardano (Lower.Scalar { signers = [ "ben" ]; deadline = Some 1000; paid = Some ("ben", 40) })) -> ()
-  | _ -> assert_failure "FC01 lower plan is not exact Scalar");
-  match Lower.lower_program parsed_fc03 with
-  | Ok (Lower.Cardano (Lower.Threshold { threshold = 2; authorized = [ "a1"; "a2"; "a3" ] })) -> ()
-  | _ -> assert_failure "FC03 lower plan is not exact Threshold"
+(* Lane 88 r22 pass-2: the Menhir parser AST-shape legs and the Lower plan
+   legs above pinned the retired route (Pascard_legacy_regression Parse
+   shapes, Ast.Seq/Require_cardano shapes, Lower Scalar/Threshold plans)
+   and were removed with it — no locked twin (GAP: canonical AST shapes). *)
 
 let test_native_artifact_and_sizes _ =
-  (* Retirement disarmed: the canonical flagship sources measure
-     natively — the reports pin artifact metrics, ceilings, costs and
-     source maps with observed/expected agreement. *)
-  assert_measure_agrees ~label:"FC01-artifact" E.Fc01 E.fc01_source E.Accept
-    (fc01_accept_data ());
-  assert_measure_agrees ~label:"FC03-artifact" E.Fc03 E.fc03_source E.Accept
-    (fc03_accept_data ())
+  (* Lane 88 r22: the canonical flagship sources retire on the public
+     route — no native artifact, metrics, costs or source maps. *)
+  assert_public_retires ~label:"FC01-artifact" E.fc01_source;
+  assert_public_retires ~label:"FC03-artifact" E.fc03_source
 
 let test_fc05_unavailable _ =
   let report = E.unavailable_fc05 ~scenario:"FC05-native-unavailable" in
@@ -265,14 +194,39 @@ let test_source_map_validation _ =
   | Ok _ -> assert_failure "overflow VLQ accepted"
   | Error _ -> ())
 
-let test_missing_artifact_fields _ =
-  (* FAM-1 retirement: the artifacts under test come from the internal
-     canonical route, which still compiles the identical artifact the
-     public route produced pre-retirement. *)
-  let outcome = Cabol_pascard.Canonical_v2.compile_source E.fc01_source in
+(* Lane 88 r22 pass-2 (c): the envelope inspect/admit verdicts below ran on
+   an artifact from the internal canonical route. The verdicts exist only
+   here, so the source moves to locked spelling (verbatim FC00 always-accept
+   port bytes) through the locked API; every verdict assertion is unchanged. *)
+let locked_envelope_source = String.concat "\n" [
+  "program FamilyAlwaysAccept;";
+  "uses PlutusV3;";
+  "plutus v3;";
+  "params ctx: PlutusV3.ScriptContext;";
+  "";
+  "var";
+  "  SpendScript: PlutusV3.SpendingScript;";
+  "";
+  "begin";
+  "  SpendScript :=";
+  "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+  "";
+  "  accept";
+  "end."; ""]
+
+let locked_envelope_artifact label =
+  let outcome = Cabol_pascard.Pascard.compile_source locked_envelope_source in
   match outcome.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "canonical source did not compile"
-  | Some artifact ->
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ ": locked source did not compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let test_missing_artifact_fields _ =
+  let artifact = locked_envelope_artifact "locked source" in
       let missing : Arts.t =
         {
           artifact with
@@ -290,13 +244,7 @@ let test_missing_artifact_fields _ =
           | _ -> assert_failure "absent source map not unavailable")
 
 let test_malformed_present_map_admission _ =
-  (* FAM-1 retirement: the artifacts under test come from the internal
-     canonical route, which still compiles the identical artifact the
-     public route produced pre-retirement. *)
-  let outcome = Cabol_pascard.Canonical_v2.compile_source E.fc01_source in
-  match outcome.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "canonical source did not compile"
-  | Some artifact ->
+  let artifact = locked_envelope_artifact "locked source" in
       let malformed : Arts.t =
         { artifact with
           source_map_v3 =
@@ -521,29 +469,30 @@ let test_configured_timeout_above_retired_clamp _ =
       assert_failure ("configured timeout was clamped away: " ^ reason)
 
 let test_deterministic_rendering _ =
-  (* Retirement disarmed: both measures succeed — determinism pins the
-     repeated native report rendering. *)
-  let json_of label =
-    match
-      E.measure ~flagship:E.Fc03 ~scenario:label ~expected:E.Accept
-        ~source:E.fc03_source ~fixture_data:(fc03_accept_data ())
-    with
-    | Error message -> assert_failure (label ^ ": measure failed: " ^ message)
-    | Ok report -> E.to_json report
+  (* Lane 88 r22: both refusals are the same single diagnostic —
+     determinism pins the repeated retirement rendering. *)
+  let diagnostics_of label =
+    let outcome = Cabol_pascard.Pascard.compile_source E.fc03_source in
+    match outcome.Cabol_backend.Compile.artifacts with
+    | Some _ -> assert_failure (label ^ ": retired source must not compile")
+    | None ->
+        String.concat "\n"
+          (List.map Cabol_backend.Diagnostic.to_string
+             outcome.Cabol_backend.Compile.diagnostics)
   in
-  let json_a = json_of "FC03\\nquote\"" in
-  let json_b = json_of "FC03\\nquote\"" in
-  assert_equal json_a json_b
+  let text_a = diagnostics_of "FC03\\nquote\"" in
+  let text_b = diagnostics_of "FC03\\nquote\"" in
+  assert_bool "retirement rendering is deterministic" (String.length text_a > 0);
+  assert_equal text_a text_b
 
 let suite =
   "flagship-envelope"
   >::: [
-         "FC01 accept/reject" >:: test_fc01_accept_reject;
-         "FC03 accept/reject" >:: test_fc03_accept_reject;
-         "FC01 public/direct source-map honesty" >:: test_fc01_public_direct_source_map_honesty;
-         "FC03 public/direct source-map honesty" >:: test_fc03_public_direct_source_map_honesty;
-         "parser and lower route" >:: test_parser_and_lower_route;
-         "native artifact and sizes" >:: test_native_artifact_and_sizes;
+         "FC01 retired" >:: test_fc01_accept_reject;
+         "FC03 retired" >:: test_fc03_accept_reject;
+         "FC01 public/direct retires" >:: test_fc01_public_direct_source_map_honesty;
+         "FC03 public/direct retires" >:: test_fc03_public_direct_source_map_honesty;
+         "native artifact retired" >:: test_native_artifact_and_sizes;
          "FC05 unavailable" >:: test_fc05_unavailable;
          "source map validation" >:: test_source_map_validation;
          "missing artifact fields" >:: test_missing_artifact_fields;
@@ -554,7 +503,7 @@ let suite =
          "timeout normalization" >:: test_timeout_normalization;
          "configured timeout above retired 5s clamp"
          >:: test_configured_timeout_above_retired_clamp;
-         "deterministic rendering" >:: test_deterministic_rendering;
+         "deterministic retirement rendering" >:: test_deterministic_rendering;
        ]
 
 let () = run_test_tt_main suite

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-210-helios-escrow",
+ "corpus_row": "CC-0210",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.pascard",
+ "oracle": {
+  "repo": "PiotrNap/escrow-smart-contract",
+  "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7",
+  "path": "src/Escrow/helios/EscrowContract.hl",
+  "note": "sha256 446be0e8 verified; cancel traces 1-6, complete 7-10, recycle 11-12"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'CancelWindowContainsNowAndRefundsInputValue'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (past-window cancels, payout-less collects, young-UTxO recycles pass); upper-bound/refund/fee/age legs inexpressible; located refusal, no artifact ships"
+}

@@ -1,3 +1,65 @@
+## 2026-11-29 v0.1.0 release audit: final landed revisions (lanes 88/91/94/99) + pending-landing pointer
+
+Audited against HEAD `001b455dc` (verified base `53da77f9c` plus the
+Phase-3/Task-1 docs commits). Containment re-verified this revision:
+every merge commit below is an ancestor of HEAD; every pending tip
+listed is not. Per-lane verified/awaits scope lives in the 2026-11-29
+status table in `lode/STATE.md`; the release surface is
+`RELEASE-NOTES.md`.
+
+- **LANDED — Lane 88 r19 (merge `ed1d2a807`, controller-verified, in
+  HEAD):** route-sweep baseline: the 3 recorded-gap rows that now parse
+  and compile (CU-201, CU-012, CU-125 — value-checked with the pinned
+  pluc on accept and reject contexts), artifact sha256 re-pinned,
+  `lode/CURRENT-LIMITATIONS.md` gap bullets retired; route sweep 775
+  HOLD. Together with lane 91 r16 (merge `a7bded156`, in HEAD: 25
+  decided CLOG-E3013 unported-check corpus rows recorded in
+  `coverage.jsonl` as recorded-gap, 6 artifact sha256 re-pinned) this
+  is the interim corpus gate cited as "775 HOLD" in `lode/STATE.md`
+  and `RELEASE-NOTES.md`.
+- **LANDED — Lane 99 r13–r14 (merges `816caaf0d`, `1d94d526b`, in
+  HEAD):** paid-walk D2 residue closed at -O1 through opt-in
+  `~d2_checks` (146 fault→named closures, 0 verdict flips, default
+  byte-identical); duplicate `range_fields` null proof removed; FC05
+  Claim -O1 ceilings re-pinned to measured values; review r13 ACCEPT
+  (Claude Fable), r14 ACCEPT (codex gpt-6-astra standing in for Claude
+  Fable: D2 named checks are ADDENDUM 5 decided-check allowance; the
+  paid -O1 residue 1.75% sits within ADDENDUM 7). The standing
+  GAPS/DEBT registration text for that residue rides unmerged lane-99
+  r15–r16 (`fd15617e8`, NOT in HEAD).
+- **LANDED — Lane 94 r13–r17 + lane 91 G_equal fixpoint (merge
+  `53da77f9c`, in HEAD):** count/sum aggregates (sorted-input fast
+  path, bottom-up sort; 0 mismatches over ~16k pluc evaluations),
+  deduplicated derived counts and per-output sums (the decided classes
+  where main's counts/sums are wrong), E3103 range restriction with
+  the user-prescribed '=' suggestion; G_equal as a producer grounded
+  to a fixpoint over all positive equalities (goal order no longer
+  changes range restriction); anonymous '_' never exempts or grounds;
+  In-declared head variables ground '='; the both-free '=' alias arm
+  and the r15/r16 positional pass removed (F16 unsafe accept, F17
+  over-refusal); F17 converts the remaining fwd-refusal cells to
+  E3103 with bound-caller matrices. Reviews r1–r10 REVISE, r11 ACCEPT
+  (Claude Fable), r12 partial (Fable), r13 REVISE (codex gpt-6-astra),
+  r15–r16 REVISE (Claude Opus), r17 reviewer-prescribed fix verified
+  by the controller. Where it differs, this supersedes the r12 E3103
+  narrative in the section below (fwd-refusal cells are E3103, and the
+  r15/r16 positional pass is gone).
+- **PENDING (unmerged lane tips; NOT landed, NOT release scope):**
+  lane 86 as a whole (CABOL per-purpose evidence, ADDENDUM 12(4); B8
+  docs; ADDENDUM 18 integer division); lane 88 r22+ (ADDENDUM 12(5)(6)
+  fee-cap ruling, ADDENDUM 12(4) purpose battery, r35 bite evidence);
+  lane 90 r22+ (retirement follow-ups; r39–r40 reviewer-probe
+  regression suite + STATUS/RELEASE-NOTES regen); lane 99 r15+
+  (ADDENDUM 16 ledger disclosures, ADDENDUM 12(1) dead-width gate,
+  ADDENDUM 15 doc truth, r33 PARTIAL rewrites per `lode/STATE.md`);
+  lane 94 r19+ (ADDENDUM 13(2) freshening, ADDENDUM 13(6) CLOG-W3105,
+  ADDENDUM 12(8)/12(1) widths, r25 older-route retirement per
+  `lode/STATE.md`, depth-rule rework). Spot-checked tips NOT-ancestor
+  of HEAD: `0a792c976f`, `bd9aa099f7`, `e6bcd0a7d9`, `2e4bc7f95`,
+  `c834b87561`, `3a05f3cfc`, `ce3ed42fd`, `dc4322269`, `39bd886938`,
+  `7ff0b3c9b1`, `3bacd5bc44`, `f0d65a468`. Nothing in this file claims
+  them as landed; `lode/STATE.md` carries the per-lane awaits.
+
 ## 2026-11-29 docs-prep r5: verified-but-unlanded milestones (NOT landed, NOT release scope until Phase 3/3.5 landing)
 
 Each item below is verified on its lane branch/worktree and recorded in
@@ -93,6 +155,346 @@ status table in `lode/STATE.md`; the release surface is
   `c834b87561`, `3a05f3cfc`, `ce3ed42fd`, `dc4322269`, `39bd886938`,
   `7ff0b3c9b1`, `3bacd5bc44`, `f0d65a468`. Nothing in this file claims
   them as landed; `lode/STATE.md` carries the per-lane awaits.
+
+## 2026-11-24 AdaBasic lane 99 r26 — ADDENDUM 12(1) non-txid dead checks (width gate ABAS-E2318)
+
+**CLOSED (lane 99 r26, branch `family/adabasic-residuals-20261116`).**
+A comparison or membership between a ledger field of fixed width and
+compile-time-known bytes of a different width can never match. Per-field
+analysis of the AdaBasic forward surface (probes at default, `-O1` and
+`check`, `T/l99-adabasic/r26/matrix/`: 122 cells x 3 levels x BASE/HEAD =
+732 rows, 0 failures): the only live class is the `ByteString` policy
+(28 bytes) and token-name (at most 32 bytes) operands of the value legs.
+`ABAS-E2318` refuses known-wrong widths at check time, located, with no
+artifact (wording: "<field> is N bytes / at most N bytes; this
+compile-time-known value is M bytes, so the check can never match").
+Before the gate these compiled through the check layer and were refused
+late at lowering (`ABAS-LOWER`, width-blind); now they are refused early
+with the width. Right-width known values, ledger/datum reads,
+dispatch-arm binds, loop variables and pass-through helper parameters
+are unchanged (still dynamic); quoted literals keep `ABAS-E2255`/`E2256`.
+Sweep of all 227 tracked `.abas` at default and `-O1` vs r25 HEAD: 118
+identical artifacts, 336 same refusals, 0 moves — nothing that compiles
+is newly refused.
+
+- Closed by nominal types / strict literals (probed, no gate needed):
+  payment/stake key slots (`ABAS-E2315`/`E2316`), txids (`ABAS-E2317`,
+  r18), Credential operands (no literal spelling, `ABAS-E2273`), the
+  `SHA2_256_EQ` digest (strict 64-hex literal, `ABAS-E2251`; a digest-slot
+  `PARAMETER` takes the exactly-32 gate on its `--params` sidecar value,
+  `BE-PARAM-TYPE`, r29 B2), the FC06
+  hashlock digest (exactly-32 parameter gate).
+- Recorded vacuous: datum hashes, pool ids, script hashes and stake-key
+  bytes have no forward-surface byte read (governance identities come
+  from the context or as `Credential`-typed datum fields; pool-register
+  certificates carry no credential); token names longer than 32 bytes are
+  refused, the empty name stays legal. No integer length view exists on
+  the forward surface (`LEN(...)` is the located `ABAS-E2226`
+  unknown-function refusal), so the integer-view row is vacuous.
+- Recorded gap (unchanged, pre-existing): a `DIM` with a non-datum
+  initializer is refused (`ABAS-E2101` datum-module gate), so `DIM`
+  cannot bind known bytes; `LET` is not a `WITH`-arm item (bind before
+  `WITH`). Both are located refusals either way.
+
+## 2026-11-24 AdaBasic lane 99 r20 — r18 REVISE close-out (txid slot contract)
+
+**OPEN (recorded lane 99 r20, branch `family/adabasic-residuals-20261116`).**
+Review r18 (Claude Opus) found no wrong compile on the r18 txid rule —
+the nominal `TxId` type stops every non-`TxId` operand — but the shipped
+contract text advertised origins that do not exist. Controller ruling for
+the mechanism question: narrow the docs to what ships (no mechanism
+change); `ABA-49`, `examples/adabasic/README.md`, `USAGE.md` and the code
+comments now state exactly which routes give `ABAS-E2317`.
+
+- Recorded gap: `PARAMETER AS TxId` reaches no txid slot. `CONTEXT`
+  (needed for any `Ctx` read) and `PARAMETER` are mutually exclusive
+  (`ABAS-E2101`), so a script parameter is unreachable by construction.
+  Real compiler output (exit 1, no artifact; `check`, `compile` and `-O1`
+  agree): `p_param_eq.abas:6:1: error: [ABAS-LOWER] [ABAS-CTX-CORE]
+  CONTEXT validator body must be WITH … SCRIPT, WITH DATUM, MATCH
+  REDEEMER`, `p_param_eq_ws.abas:5:1: error: [ABAS-E2101] CONTEXT and
+  PARAMETER are mutually exclusive in a validator`,
+  `p_param_auth_mw.abas:5:1: error: [ABAS-E2101] CONTEXT and PARAMETER
+  are mutually exclusive in a validator`, `p_param_auth_bare.abas:3:1:
+  error: [ABAS-E2402] checked validator purpose has no supported AdaBasic
+  lowering`.
+- Recorded gap: `SELECT CASE` on a `TxId` scrutinee takes no `CASE`
+  label value. A `CASE "<64hex>"` label is the located `ABAS-E2210`
+  refusal (`k_select_case_lit.abas:6:1: error: [ABAS-E2210] string
+  literals are diagnostic text, not a typed expression`); a `TxId`
+  `CONST` is not visible as a `CASE` label either
+  (`k_select_case_const.abas:7:6: error: [ABAS-E2204] undefined name
+  "T"`). Located refusals, no wrong compile; no mechanism change this
+  round.
+- Disclosure (ADDENDUM 13(7), ledger-impossible shapes): the shared
+  spent-reference check tests kinds only (`TxOutRef` Constr tag 0 and
+  two fields) but not the `TxId` value: 31-byte, 33-byte and empty ids,
+  and a negative index, all accept on every checked row
+  (`DEBT-ABAS-SPENT-REF-SHAPE`, now decided: no runtime check — a
+  ledger-issued reference always carries a 32-byte txid and a
+  non-negative index, so the shape is ledger-impossible, consistent with
+  the decoding-strictness decision).
+
+## 2026-11-23 AdaBasic lane 99 r19 — ADDENDUM 12(5)(6) cost/parity ruling; older routes retired (r25: teaching builders stay, ADDENDUM 15)
+
+**OPEN (recorded lane 99 r19, branch `family/adabasic-residuals-20261116`).**
+User decisions ADDENDUM 12(5)(6) (initial release, 2026-11-23): the fee
+cap against the older route is NOT a release or retirement gate, and
+twin parity is NOT required before retirement — the forward surface
+defines the language; older-only capabilities become recorded gaps.
+Cost is its own measure-first optimisation track. Consequences:
+
+- The r17 twin residues move to the FAM-1 final optimisation run
+  (`lode/DEBT.md`), not deleted: deadline twin -O1 +15.3% over its
+  older-route program, redeemer-msg twin +35.9% default / +52.2% -O1
+  (r17 report twin table; no decided-check allowance covers them), plus
+  the paid -O1 +1.74996% tolerance row below. They are optimisation
+  items; verdicts all match.
+- The narrowing/record/legs lowering is deleted this round
+  (`src/adabasic/residual_sc_narrowing.ml`,
+  `src/adabasic/residual_sc_record.ml`,
+  `src/adabasic/residual_sc_datum_binds.ml`, and the legs compilers
+  (`compile_legs_with`, `compile_redeemer_with`,
+  `compile_datum_deadline_with`, `compile_datum_bound_with`,
+  `compile_mint_with` and wrappers). Lane l99 r22 removed the
+  retired-route compile entries behind the retired `Surface`
+  Legacy_program arm: the cardano-policy lowering, the FC03
+  `compile_count_with` / `compile_signer_count_ge_with` lowering, and
+  the teaching `Basic_ir` compile/eval entries. Lane l99 r25
+  (ADDENDUM 15): the release surface is the `adabasic` executable
+  only — the library is internal and unsupported — and the teaching
+  builders stay as internal test-support. The CLI refuses every older
+  route unconditionally, located, with no
+  artifact: narrowing/record `ABAS-SURFACE-RETIRED` naming the narrowing
+  surface and the forward model
+  (`examples/adabasic/identity/vesting_fc01.abas`); legs/bare
+  `PROGRAM` `ABAS-CLI-LEGACY-RETIRE` on the CLI
+  (`ABAS-SURFACE-RETIRED` through the installed facade, the older
+  PROGRAM surface named generically). There is no
+  switch: no env var, flag or test hook re-enables an older route
+  (ADDENDUM 13(5)).
+- Recorded gaps (lane l99 r22, ADDENDUM 12(6)): older-only capabilities
+  with no forward twin (the retired compile entries, not the teaching
+  builders, are gone). The CLI refuses them
+  with located `ABAS-SURFACE-RETIRED` (exit 1, no artifact), not rewrites:
+  the MAP host-map values walk and `MAP_LOOKUP` verdicts (W14), the
+  `TX_OUTPUTS` stand-in walk (W15), the `REQUIRE SUM` list walk (W7) and
+  `FOR RESIDUAL` range walk (W10) with their byte-identical-UPLC sugar
+  equivalences (`FOR EACH` aliases, W6-023 `SELECT CASE`, W6-021
+  SC.OUTPUTS dual-parse), the SC.OUTPUTS walks over real ScriptContext
+  fixtures (A1, DEF-006), the teaching host-fold verdicts
+  (`FOR`/`EVALUATE`/`IF`, C01 fixtures), and the C01 observational eval
+  and teaching source maps.
+- Recorded gap (ADDENDUM 12(6)): narrow REF.ID view. The old narrowing
+  route compiled a raw-bytes `REF.ID IN CTX.TX.SIGNATORIES` comparison
+  (old accept/reject fees 26931/82599 lovelace, r17 report). The forward
+  surface has no TxId membership (`IN` is PaymentKeyHash-only) and
+  refuses the twin located (real compiler output, exit 1, no artifact):
+  `refid.abas:5:11: error: [ABAS-E2207] IN membership requires
+  PaymentKeyHash IN LIST OF PaymentKeyHash` for `REQUIRE
+  Ctx.Script.Ref.Id IN Ctx.Signers` on a `SPENDING CONTEXT Ctx` body.
+
+## 2026-11-22 AdaBasic lane 99 r15 — ADDENDUM 7 tolerance registration: paid -O1 (passes only by the tolerance)
+
+**OPEN (recorded lane 99 r15, branch `family/adabasic-residuals-20261116`).**
+Review r14 (codex gpt-6-astra standing in for Claude Fable) ruled the
+paid-leg D2 named checks a valid ADDENDUM 5 decided-check allowance and
+measured the paid -O1 twin passing with a 1.74996% residue (review
+`REVIEW.md` N1/Q3; evidence
+`T/l99-adabasic/r14/review-20261122-195952/cost/table.json`,
+`cost/ablation.json`, `cost/allowance-mutants.json`, `cost/NOTES.md`).
+OLD below is the exact BASE ed1d2a807 older-lowering API
+(`Residual_sc_surface.parse_legs_lines` -> `compile_legs_with` /
+`compile_count_with`, bypassing the pre-existing armed retirement
+router; not a current public-CLI compilation). OFF is the forward
+public CLI with `--unchecked=ledger-context`. Fee is
+`flat_bytes*44 + mem*0.0577 + cpu*0.0000721` on the pinned pluc. Cap per
+pair and level: `twin_off_fee <= (old_fee + allowance_fee) * 1.02`.
+
+- **TOLERANCE (passes only by the 2% tolerance; closable by the final
+  optimisation run):** AdaBasic paid -O1 (+1.74996%: fee 51713.26 vs
+  50823.86 old+allowance, +889.40 lovelace; +7 Flat bytes after the
+  207-byte allowance: OLD 769 B -> HEAD 983 B; zero-allowance cap
+  40826.81 FAILs vs HEAD 51713.26; allowance-assisted cap 51840.34
+  passes by 127.08). Every other FAM-1 twin row passes with ZERO
+  allowance (signer default 0.95145, signer -O1 0.95913, count default
+  0.54831, count -O1 0.29646, paid default 0.98948, combo/FC05-Claim
+  default 0.81483, combo -O1 0.86038; full Q3 table in
+  `lode/DEBT.md` lane 99 r14 as corrected r15).
+- **Per-check D2 allowance for paid -O1 OFF (207 bytes / 10797.58299
+  lovelace total; lines are `src/backend/residual_sc_fragment.ml` at
+  HEAD; sequential-removal attribution, total exact; removing all nine
+  yields byte-exactly the BASE OFF artifact, Flat 776 B, fee 40915.68,
+  SHA-256 `5a79c9e73bdcf411716f82a8ae48143dc524ea3c1d8f7997e4a98eaf1d310cf4`;
+  each counterfactual still accepts the valid context, and one
+  malformed input per check faults on OLD/BASE and names on HEAD, all
+  remaining rejections):** address field list nonempty (:8546, 12 B,
+  390482 CPU, 1533 mem, 644.60785); credential is Constr (:8534, 26 B,
+  618424, 2833, 1352.05247); credential field list nonempty (:8493, 12
+  B, 390482, 1533, 644.60785); payment-key hash is Bytes (:8480, 26 B,
+  618424, 2833, 1352.05247); Value is Map (:8438, 27 B, 618424, 2833,
+  1396.05247); currency symbol is Bytes (:8384, 26 B, 618424, 2833,
+  1352.05247); ADA token collection is Map (:8351, 25 B, 618424, 2833,
+  1308.05247); token name is Bytes (:8308, 27 B, 618424, 2833,
+  1396.05247); amount is Integer (:8278, 26 B, 618424, 2833,
+  1352.05247).
+
+## 2026-11-23 PasCard lane 88 r22 — older-route deletion (DO(2) DONE-state)
+
+Lane 88 r22 deletes the older-route cluster (commit `608edcfb2`:
+`canonical_v2.{ml,mli}`, `surface_bridge.{ml,mli}`,
+`surface_resolve.{ml,mli}`, `recovery_vault.{ml,mli}`,
+`v2_teaching.{ml,mli}` plus the `v2_teaching` example client;
+flagship-envelope Fc01/Fc03 canonical measurement now `Error "native
+artifact retired"`; dead `residual_route` removed). Only the locked
+`ep_*` surface ships — every older source refuses at the product route
+with ONE located `[PASC-SURFACE-RETIRED]`, exit 1, no artifact (14-cell
+injected-fault matrix `T/l88-pascard/r22/faults.md`: every older fault
+(clean + 5 injected) refuses 1:1; locked faults fail located
+`PASC-EP-E001`; N1/N2 boundary dispositions recorded; CLI probes in
+`probe-dispatch.log` / `probe-cli-paths.log`).
+
+DONE-state (quoted from the lane evidence; no new codes): 430-cell
+BASE-vs-HEAD sweep (`matrix-base.tsv` / `matrix-head.tsv`) — 336 locked
+artifact cells byte-identical; 92 refuse-to-retired transitions (72
+legacy-code cells BASE `[PASC-CLI-LEGACY-RETIRE]` → HEAD
+`[PASC-SURFACE-RETIRED]`; 20 precise-code cells → retired: CU-019
+PASC-E2330, CU-022/024/141/142 PASC-P5-E022, Wirth PASC-P5-E010/E012 —
+plus 2 CU-201 same-code EP-E015 cells, 94 refuse→refuse total). 5
+rewritten CU units (019/022/024/141/142) value-proven 47/47 `pluc` cells
+(`corpus5-cells.log`). 94/94 OUnit suites green post-deletion
+(`suite-postdel-force.log`). Kept: `surface_ast`/`pascore` (locked route reaches them through
+`validity_upper`, called from `ep_lower`), product entry points;
+`surface_bridge` / `surface_resolve` vendored byte-identical into
+`test/pascard/legacy_regression` (sealed FC05 snapshot only). Lane 88
+r26 removed the retired host-IR surface from the installed library
+itself (Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll,
+Assign, Script_record, Datum_bound — the "reachable from locked
+`product_compile`" claim was false: only the retired dispatch reached
+them); the retired units live on in the test-only
+`pascard_legacy_regression` library, which is not installed.
+
+Rulings referenced (not duplicated): the ADDENDUM 12(5)(6)
+fee-cap/twin-parity no-longer-gates ruling stands as recorded in the r8
+N3 row below and in `lode/DEBT.md` (DEBT-L88-FINAL-OPT); ADDENDUM
+12(3)(7) likewise retire the fee cap and twin parity as gates.
+
+41-legacy disposition: the 41 files under `examples/pascard/legacy/`
+are non-build and excluded from the sweep per scope; each refuses at the
+CLI with the located retirement diagnostic (`probe-cli-paths.log` P3:
+`examples/pascard/legacy/always_accept.pascard:1:1: error:
+[PASC-SURFACE-RETIRED] ...`, exit 1, no artifact).
+
+Retired-only gaps below: every older spelling refuses with the single
+located 1:1 `[PASC-SURFACE-RETIRED]` (exit 1, no artifact) — the only
+diagnostics quoted per-row are locked-twin diagnostics actually
+observed. No new codes are introduced.
+
+- **ADD 12(6) shape gaps** (`g1`-`g6.pascard`, `probe-gaps.log` /
+  `probe-gaps2.log`). G1 constr field: older route accepted a datum
+  field literally named `constr`; locked refuses `g1.pascard:8:11:
+  error: [PASC-EP-E002] expected a constructor tag after 'constr'`, exit
+  1, no artifact. G2 hyphenated identifiers: older route accepted
+  `datum-X` / `X-subrange-lower`; locked refuses `g2.pascard:7:8:
+  error: [PASC-EP-E002] expected '=' after the type name`, exit 1, no
+  artifact. G3 residual site-fidelity maps: older script-record lowering
+  emitted lo8/hi8/fld8.* declaration/use sites; locked attaches no
+  residual site names — `g3.uplc.map` names are all backend-generated
+  (`f_nullList`, `iv_176`, `pv11_pair_a`, ...) with no `lo8`/`hi8`/`fld8`
+  sites. G4 reversed bounds: older `type Deadline = 16..1` refused
+  PASC-E2501 (4:17-22), now retires 1:1; locked ACCEPTS `Deadline = 16
+  .. 1` (`g4.pascard` compiles, exit 0) — no locked twin needed. G5
+  forward-ref ordering: older forward-ref spelling admitted; locked
+  refuses use-before-bind `g5.pascard:15:5: error: [PASC-EP-E007]
+  'SpendScript' is not bound yet; the entry casts run in order`, exit 1,
+  no artifact. G6 literal StartsAfter bound: older literal-StartsAfter
+  teaching refusal PASC-P5-E022 now retires 1:1; locked ACCEPTS
+  `StartsAtOrAfter(ctx.TxInfo.Validity, 1000)` (`g6.pascard` compiles,
+  exit 0) — no locked twin needed.
+- **Pass-2 group B gaps** (commit `e0eae178e`; xp/xr purpose batteries
+  moved to locked, older legs deleted): cross-purpose PASC-P5-E013 class
+  (`test_wrong_purpose_compile_refusal`), mixed-family PASC-P5-E025 law,
+  located E005/E009/E025 rows, dotted-path malformed-shape parse
+  refuses, case-dispatch flat-body law, negative-deposit E009 bound,
+  int-slot/digest operand rows, negative-minimum row — no locked
+  battery; locked twins cover foreign-purpose rejects (twin13 rows,
+  locked PASC-EP-E008) and quoted-key/unknown-tag/datum/arity verdicts
+  (locked PASC-P5-E005 / PASC-EP-E008 / PASC-EP-E009). RewardCred-subject
+  form (`[Context.RewardCred]` withdraws-from subject): no locked
+  spelling — locked `WithdrawsFrom` takes a const key. RewardCred
+  literal-key operands (quoted keys): no locked spelling — locked
+  refuses quoted keys PASC-P5-E005; the const spells the same bytes.
+  PASC-P5-E022 teaching-surface row: retired with the teaching route.
+- **Pass-2 group C gaps** (commit `34482aa63`; flagship verdicts moved
+  to locked, vault batteries + retired legs deleted): Fc01/Fc03
+  `Native_report` canonical measurement — now `Error "native artifact
+  retired"`; the canonical FC01 source retires 1:1 at the public route.
+  fc03 membership-map aggregate helpers (three-member map V2
+  source-map aggregate pins: surface/typed spans, membership-mapping
+  provenance) — deleted with the source-map aggregate tests; locked
+  const twins exist but carry no membership-mapping provenance.
+  Residual-scanner arbitration classes (V1 scanner-earlier-keeps-grammar;
+  garbled V2/E010 arbitration pin): the garbled body parses nowhere, so
+  both CLI and library report the single located retirement diagnostic;
+  the arbitration shape is kept (exactly one owned product error, never
+  the residual scanner). Teaching-route a4g site pins and purpose-gate
+  site pins (FAM-1): no locked spelling — the locked map uses its own
+  sites; the locked twin keeps a validating map with real filename
+  provenance.
+- **Pass-2 group D gaps** (commit `909ab0bc4`; arithmetic verdicts moved
+  to locked call-form): infix `*`/`div`/`mod` syntax over Integer slots
+  — no locked spelling; value verdicts moved to call-form
+  Mul/Div/Mod. Check-time PASC-P5-E026 (literal zero divisors), computed
+  zero-divisor runtime message, legacy PASC-P5-E027 (dynamic arithmetic
+  on a legacy predicate leg), static-fold residual pins (literal-only
+  trees folded at resolve), parse-positivity and malformed-use shapes
+  (STAR parse pins, PASC-P5-E005 resolve pins: arith in a bytes slot,
+  dangling `2 * `, unknown integer const leaf, bytes-datum leaf in an
+  int tree), additive FC05-vault/plain-operand legs — went with the
+  route. Two-negative operands: `Div(-7, -2) = 3` is inexpressible on
+  locked (no Integer consts — E005; negated literals elaborate to Calls,
+  and calls are not value operands — E008; one datum int only). Nested
+  call-form: the older composed two-site probe (`Mul(Div(Dd.x, 2), -2)`)
+  needs nesting, inexpressible on locked (E008). E009 stage/code
+  difference: the older battery pins check-time E009 (negative dividend
+  / negative divisor) where locked refuses dynamic negative bounds at
+  run time through the non-negative guard — refusal is the preserved
+  verdict, stage and code differ. Reversed-bounds / duplicate-type (retired; was E2502,
+  `[PASC-EP-E013]` at 9:3) / singleton /
+  ±arbitrary-precision / signed-span nominal Subrange identity pins and
+  the fingerprint / Pretty declaration round-trip went with the deleted
+  route (group A/C parse-identity coverage: builtin E2202 mismatch pin,
+  PC-ID-05 RD/Menhir arbitration, B1 AST-ctor pins, B3 Menhir E1001
+  pins, RD type-export pin, hyphenated type/field names, forward
+  references, arbitration classes, canonical membership maps); every
+  such source retires 1:1.
+- **DO(2) retired-API gaps** (product modules deleted; sealed snapshot
+  vendored byte-identical into `test/pascard/legacy_regression`):
+  PASC-P3-E001..E009 resolve codes with their module — E001 duplicate
+  scope, E002 duplicate context, E003, E004, E005, E006, E007, E008
+  (scrutinee/arm), E009 — live only in the vendored
+  `legacy_regression/surface_resolve.ml`. `V2_teaching.compile_legs`
+  two-validity API and the `Recovery_vault` adapter API — deleted with
+  their modules (the Menhir `vesting_script_record` and recovery-vault
+  adapter shapes retire instead of compiling;
+  `probe-dispatch.log` P2). `Canonical_v2.parse` / `compile` API —
+  deleted; canonical sources retire 1:1 at the public route.
+  `Surface_bridge.of_string` / `parse_fc05_recovery` — public client +
+  install test deleted (group A, commit `dc7e9e15c`); negative
+  installed-API probes pin the absence
+  (`test/pascard/retired_*_probe.ml`). Menhir payload-gate shapes (six
+  purposes + payload-gate evaluation) — retire instead of compiling;
+  purpose and payload-gate evaluation now lives on the locked route (the
+  enrolled locked fixtures keep accept/reject coverage). Fc01/Fc03
+  `Native_report` native measurement — `Error "native artifact
+  retired"`. The `v2_teaching` example client
+  (`examples/pascard/v2_teaching_validity_datum_client.ml`) — deleted.
+- **Pass-2 threshold bound-0 vacuity (lane 88 r26, review r23 B3):**
+  `CountUniqueAtLeast(…, 0, …)` compiled on the older route is refused
+  (E009); on the locked surface it compiles and is vacuously true.
+  No tracked source needs a zero bound; the old refusal cell goes with
+  the deleted route (no locked twin — a vacuous-true pin would enshrine
+  a no-op check). Recorded here as the standing semantic difference.
 
 ## 2026-11-21 lane 94 r12 CardaLog locked Count/Sum review-r11 nonblocking notes (branch family/cardalog-count-20261114)
 
@@ -562,7 +964,11 @@ cap outcome stands as measured. Full table:
   OFF 1441/73228.53 and 3240/161706.85 — OFF exceeds old by
   412 B / 929 B (cancel: old 50292.74/115127.94, ON 119784.85, OFF
   68635.26/156504.84). ADDENDUM 4/5 caps not met; retirement OFF so
-  this blocks the flip, not the merge. R2-B2.1: FC05 dispatch ON -O1
+  this blocks the flip, not the merge. RULING (ADDENDUM 12(5)(6),
+  user decision 2026-11-23, recorded lane 88 r22): the fee cap is NO
+  LONGER a release or retirement gate — twin parity is not required
+  either — so these misses no longer block; they stand as measured
+  cost-optimisation items on their own measure-first track. R2-B2.1: FC05 dispatch ON -O1
   (810756 B text) is unencodable by pinned pluc on the merged tree
   too (pre-existing since d50b29976; needs lane-94 fold work).
 - **ITEM 3 E2001 main defect (r8 archaeology, reported not fixed).**
@@ -1996,8 +2402,9 @@ diagnostics.
   retire (FAM-1), and every rewritten program carries a single section set.
   DONE (lane l88): the locked surface enforces a single section set and
   inclusive subranges; `set of` sources retire at the product route with
-  PASC-SURFACE-RETIRED, pinned in test_forward_set_decl.ml (bridge E004
-  kept, product pins retired, forward threshold is the locked FC03 port)
+  PASC-SURFACE-RETIRED, pinned in test_forward_set_decl.ml (bridge
+  deleted in the r22 dedicated deletion lane — no E004 kept anywhere;
+  product pins retired, forward threshold is the locked FC03 port)
   and test_named_not_set.ml; docs in USAGE.md, examples/pascard/README.md
   and docs/family-site/pascard.html describe only the locked form
   (commits f416c3665, 518f9f3e4, 73bee6f71). Remaining older-route sources

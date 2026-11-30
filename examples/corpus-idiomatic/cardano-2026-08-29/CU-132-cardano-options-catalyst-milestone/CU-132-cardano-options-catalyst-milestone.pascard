@@ -69,8 +69,10 @@
    mint-quantity reads (assets.quantity_of over tx.mint, :179-181,
    :270-271, :314-315, :317-318 - no mint accessor may be invented,
    PAS-11; Value operations, PAS-15(12)) with their ==/-amount,
-   ==-remaining_deposit and ==-1 equality/negation/arithmetic forms
-   (only >= is evidenced, PAS-15(11)); the continuing-output and
+   ==-remaining_deposit and ==-1 forms (`=` is evidenced per CU-022/CU-058
+   precedent; the retired wording claimed only >= (retired form,
+   superseded r32)); the -amount/-1 negation and arithmetic legs stay
+   below the surface (PAS-15(11)/(12)); the continuing-output and
    fee_output scans (find_deposit :70-76, funds_to_seller :278-288, the
    fee fold :238-249, reference-input scan :229-230 - PAS-15(6));
    find_fee_config's Option return and inline-datum decode (:78-98,
@@ -153,6 +155,15 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-132.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-132.prefail (gap proof vs the current compiling form) and
+    CU-132.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoOptionsCatalystMilestone;
 uses PlutusV3;
@@ -178,13 +189,16 @@ begin
     Spend.Datum as OptionDatum;
   case ctx.Redeemer of
     constr 0:
+      require(ExecuteBurnsOptionTokensAndPaysPrice(ctx.TxInfo));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.start));
       accept;
     constr 1:
+      require(RetrieveBurnsNftAndPaysSeller(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.sellerKey));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.endAt));
       accept;
     constr 2:
+      require(CancelEarlyBurnsDepositBeforeCutoff(ctx.TxInfo, D.cancelCutoff));
       require(SignedBy(ctx.TxInfo, D.sellerKey));
       accept;
   end;

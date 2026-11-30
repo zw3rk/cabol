@@ -23,7 +23,7 @@ provenance; each lane re-verified independently (5/5 provenance_ok).
 ## pascard
 
 - Artifact: examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.pascard
-- Purpose (header): Single-artifact translation of CC-0182 (Marlowe 'Swap of ADA for ADA', corpus category financial swap) into idiomatic pascard under the locked surface. Source hash verified by running `shasum -a 256` on the pinned YAML (output 01153ef6…2095b, matches the controller pre-verified value). PAS-17 shell 2 (program/params/purpose spending/consts/datum record/input enum, the CU-170/CU-171/CU-172 arrangement) rendering the inlined Marlowe spending state machine (swap-of-ada-for-ada.yaml:36-89) as two redeemer arms; provenance header carries all §8-A1 fields plus twin-row, subject-choice, time-leg, role-relocation, gap and net-acceptance disclosures.
+- Purpose (header): Single-artifact translation of CC-0182 (Marlowe 'Swap of ADA for ADA', corpus category financial swap) into idiomatic pascard under the locked surface. Source hash verified by running `shasum -a 256` on the pinned YAML (output 01153ef6…2095b, matches the controller pre-verified value). PAS-17 shell 2 (program/params/purpose spending/consts/datum record/input enum, the CU-170/CU-171/CU-172 arrangement) rendering the inlined Marlowe spending state machine (swap-of-ada-for-ada.yaml:31-89) as two redeemer arms; provenance header carries all §8-A1 fields plus twin-row, subject-choice, time-leg, role-relocation, gap and net-acceptance disclosures.
 - Provenance verified by lane: yes
 
 ## adabasic

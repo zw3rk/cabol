@@ -1,0 +1,223 @@
+(**
+   unit-id: CU-059-charli3-pull-oracle-contracts
+   corpus-row: CC-0059
+   source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
+   source-commit: b5e1ecdefc6e3aae324d59898884bcab7d6e0335
+   source-path: validators/oracle.ak
+   source-sha256: 4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470
+   license: AGPL-3.0-only
+   purpose: spending/minting (oracle.ak is a two-validator file: the spending entry oracle_manager - the source's "main oracle validator" (oracle.ak:4) - is rendered here per the row subject; the companion oracle_nfts mint policy is disclosed above and not rendered per PAS-01; never swapped)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0059-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-059 Charli3 pull-oracle contracts (Charli3-Official/
+   charli3-pull-oracle-contracts, validators/oracle.ak) under the locked
+   PasCard surface, spending purpose, shell 2 of style-guide PAS-17 (params
+   before purpose, no era clause; the W7 CU-062/CU-114 sibling shape: const +
+   action enum + case dispatch). The pinned file carries two Aiken validators:
+   oracle_nfts(nfts_config: NftsConfiguration) (oracle.ak:51-207), the mint
+   policy over MintingRedeemer = MintToken | ScaleToken | BurnToken
+   (core/redeemer.ak:7-11) - per the file's own header "one time policy for
+   CoreSettings and RewardAccount and as a scaling policy for RewardTransport
+   with AggState" (oracle.ak:1-3) - and oracle_manager(oracle_conf:
+   OracleConfiguration) (oracle.ak:209-541), the spend validator the file's
+   header calls the "main oracle validator, see OracleRedeemer for list of
+   allowed actions" (oracle.ak:4).
+
+   Subject choice: one file is one program with one purpose clause (PAS-01,
+   PAS-17; the CU-043/CU-062 multi-validator wording), so the artifact
+   renders the spend entry oracle_manager - the oracle state machine over
+   OracleRedeemer (odv aggregation, reward collection, settings governance,
+   scaling, reward dismissal) - and leaves the companion oracle_nfts mint
+   policy unmapped, the dropped alternative disclosed here. Purpose is
+   preserved, never swapped.
+
+   Validator parameters: oracle_conf (platform_auth_nft: PolicyId,
+   pause_period_length and reward_dismissing_period_length: PosixTimeDiff,
+   fee_token: Option<Asset>; core/datum.ak:81-90) has no script-parameter
+   form on this surface and no PolicyId/Option datum field type to relocate
+   to (PAS-21(3), the CU-152/CU-062 rule); it feeds only token-possession,
+   pause-window and fee legs that die with the branches (below), so it is
+   dropped and recorded, not fabricated as a literal. The `use config`
+   module is the Aiken environment-constants section of the pinned tree's
+   aiken.toml ([config.default]: aggstate_token_name = "C3AS",
+   core_settings_token_name = "C3CS", reward_account_token_name = "C3RA",
+   iqr_applicability_threshold = 4); the names identify the three protocol
+   NFT classes and feed only dropped legs; no token name is invented into a
+   form.
+
+   Datum ABI: the spend endpoint's datum is OracleDatum (core/datum.ak:55-59),
+   the three-variant sum AggState(PriceData) |
+   OracleSettings(OracleSettingsDatum) | RewardAccount(RewardAccountDatum)
+   with constructor payloads - undeclarable here (PAS-15(3)). It is not
+   declared: no expressible guard consumes any field (below), so the
+   artifact carries no datum record (the CU-060/CU-062 no-landing-place
+   device). The source's expect Some(in_datum) = own_datum (oracle.ak:216)
+   rejects a missing datum; that rejection is not carried (no datum binding
+   is declared). The source dispatches on the (redeemer, in_datum) pair
+   (oracle.ak:250) and derives the protocol NFT name from the datum
+   constructor (oracle.ak:234-239, find_own_protocol_policy_id,
+   lib/services/protocol_token.ak:11); this surface dispatches on the
+   redeemer alone - the datum-side half of every pair-match is dropped with
+   the datum type, and the net relation below shows the loss cannot loosen
+   a class.
+
+   Redeemer ABI: type OracleRedeemer preserves the source declaration order
+   OdvAggregate(AggregateMessage), OdvAggregateMsg,
+   RedeemRewards{collector: RewardRedeemer, corresponding_out_ix: Int},
+   ManageSettings(SettingsRedeemer), ScaleDown, DismissRewards
+   (core/redeemer.ak:35-42) - OdvAggregate binds Constr 0 through
+   DismissRewards Constr 5 under this surface's first-declared-is-Constr-0
+   binding (PAS-18): no shift, no drop. The constructor payloads - the
+   node-signed feed message (AggregateMessage, a feed-key-to-feed
+   pair list, core/datum.ak:94-95), the collector tag with its output index,
+   and the SettingsRedeemer sub-enum UpdateSettings/AddNodes/DelNodes/
+   PauseOracle/ResumeOracle/RemoveOracle (core/redeemer.ak:26-33, wire
+   positions 0-5) with RewardRedeemer NodeCollect/PlatformCollect
+   (:46-49, positions 0-1) inside RedeemRewards - have no
+   constructor-payload form (PAS-15(3); PAS-13) and carry no operands into
+   the policy; the sub-enums' own wire positions are recorded here, not
+   spelled.
+
+   Recorded capability gaps, branch by branch - every policy leg of every
+   branch is below the expressive subset; no leg renders as a live guard.
+   OdvAggregateMsg (AggState arm, oracle.ak:252-265) dies on:
+   spends_one_account_utxo_for_aggregation (core/checks.ak:79, an
+   input-plus-redeemer scan, PAS-15(6)/(8)); is_aggstate_expired
+   (core/checks.ak:349-357: pairs.get_first(price_map, 2) under Option with
+   an or_else(True) default, over interval.is_entirely_after - collection
+   lookup, Option plumbing and a non-endpoint interval verb, PAS-15(6)/(8),
+   PAS-10); conserves_utxo_value_strict (core/checks.ak:447, Value
+   equality, PAS-15(12)). OdvAggregate (RewardAccount arm, oracle.ak:266-353)
+   additionally dies on: the core settings read out of the reference inputs
+   (find_referenced_datum, core/checks.ak:193 - no reference-input
+   accessor); check_nodes_multisig (core/multisig.ak:4-52, recursion over
+   the signed message pairs with consume/remove membership against the
+   datum-configured nodes list and required_node_signatures_count - loops,
+   list surgery, PAS-15(6)/(7)/(9), and node key hashes that live in a
+   reference-input datum, not const sets, so the FC03 CountUnique form is
+   barred (A7/PAS-21(3))); consensus.median (lib/core/consensus.ak:10) and
+   the fee and reward arithmetic (validate_message_and_count_nodes
+   core/checks.ak:557, calculate_minimum_fee_amount :405,
+   convert_reward_prices :363, check_reward_distribution :475 with its IQR
+   fences - PAS-15(11)); get_current_time (lib/services/time.ak:11-25, the
+   validity midpoint (end + start) / 2 under a bounded-size expect -
+   arithmetic, PAS-15(11)); and must_have_correct_datum's
+   continuing-output construction-match over the AggState GenericData
+   price_map pairs [Pair(0, price), Pair(1, time_creation),
+   Pair(2, time_expiration)] (oracle.ak:284-305; core/datum.ak:23-44 -
+   variant payloads and pair maps, PAS-15(3)/(6)). RedeemRewards
+   (oracle.ak:355-397) dies on: the in-to-out account mapping scan
+   (check_reward_accounts_in_to_out_mapping, core/checks.ak:261), the
+   output fetch by redeemer-carried index list.at(outputs,
+   corresponding_out_ix) (oracle.ak:373 - no accessor, PAS-15(6)/(8), with
+   PAS-12 barring manual output scans), auth_by_nft
+   (lib/services/nft_based_auth.ak:7-31 - input/output scans with dict
+   lookup and address equality), and the per-collector reward checks
+   (check_platform_received_reward core/checks.ak:706 /
+   check_node_received_reward :663 with find_node_by_signature :634).
+   ManageSettings (oracle.ak:399-473) dies on: RemoveOracle's pause-window
+   fence - pause_period_started_at (an Option) mapped over
+   interval.is_entirely_after(validity_range, t + pause_period_length)
+   (oracle.ak:402-412 - Option plumbing plus timestamp arithmetic,
+   PAS-15(8)/(11)); does_not_produce_own_nft_outputs (core/checks.ak:334,
+   an output scan); and the remaining actions' continuing-output datum read
+   (find_out_datum_and_value, core/checks.ak:144), settings-sanity and
+   node-list update checks (check_settings_sanity :585, check_nodes_update
+   :752), the pause-flag transitions over is_oracle_paused
+   (core/datum.ak:152-154) with check_pause_does_not_change_settings
+   (:625), and the Some(get_current_time(...)) construction
+   (oracle.ak:419-472). ScaleDown (RewardAccount and AggState arms,
+   oracle.ak:476-501) dies on: validate_dismissing_period
+   (core/checks.ak:826-836, last_update_time + reward_dismissing_period_
+   length - arithmetic), auth_by_nft, does_not_produce_own_nft_outputs,
+   and is_aggstate_expired. DismissRewards (oracle.ak:503-532) dies on:
+   count_dismissed_reward_accounts (core/checks.ak:235, an
+   input-plus-redeemer scan), returns_empty_account_outputs (:96), and
+   validate_dismissing_period. The unrendered mint policy oracle_nfts dies
+   on mint-map lookups by token name (dict.get over the minted assets -
+   PAS-11 bars invented mint accessors), the pinned utxo_ref input find
+   (oracle.ak:72-76), and the auth_by_nft / empty-output / settings-form
+   legs (oracle.ak:84-106, :108-188, :189-200).
+
+   Posture: every rendered branch is load-bearing - aggregation authorizes
+   publishing a median price and paying node and platform fees;
+   RedeemRewards authorizes extracting accumulated rewards; ManageSettings
+   authorizes the oracle's whole governance and lifecycle (settings
+   updates, node-set changes, pause/resume/remove); ScaleDown and
+   DismissRewards authorize destroying price-bearing or reward-bearing
+   UTxOs - so documented fail-open (PAS-19(c)) is barred; each branch fails
+   closed per PAS-19(b) with the CU-103 mechanism (the review-endorsed
+   accepted line, followed by the W7 CU-043/CU-062/CU-114 siblings): it
+   requires the signature of the 56-zero const nobody (PAS-21(3)
+   instantiation placeholder, not a source value), which no real key
+   satisfies. The source pins no literal key hash usable here - its
+   authorization is platform-NFT possession and datum-configured node key
+   lists; none is added beyond the placeholder. The is_aggstate_expired
+   fence is deliberately not rendered as a guard: its operand lives in an
+   undeclarable variant payload under an Option whose missing key defaults
+   to True (core/checks.ak:349-357), so a flattened spelling would
+   authenticate nothing - a recorded decision, not a silence.
+
+   Net acceptance relation against the source's spending entry: strictly
+   stronger. The artifact accepts nothing - every well-formed redeemer
+   lands on a fail-closed branch, and a redeemer outside the six declared
+   constructors matches no branch and rejects, mirroring the source's
+   _other -> fail @"E3" (oracle.ak:534) and else(_) fail @"E2" (:538-540).
+   Source-rejected transactions are rejected here too, so no class is
+   loosened - including across the dropped (redeemer, datum) pair-match:
+   each redeemer constructor fails closed regardless of the spent datum
+   where the source accepts only its matching datum halves. The disclosed
+   cost is the oracle's entire liveness on this artifact: no aggregation,
+   no reward collection, no settings governance, no scaling and no
+   dismissal is reachable, and the unrendered oracle_nfts mint policy is
+   unaddressed by it (PAS-01).
+
+   License: the corpus row is AGPL-3.0-only, a user-ruling copyleft
+   promotion of 2026-09-30 (W7 makeup wave); the value is recorded exactly
+   as the catalogue states and the promotion is disclosed in the lane
+   record.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program Charli3PullOracleContracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 5:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

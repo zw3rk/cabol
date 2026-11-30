@@ -1,0 +1,44 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-148.json
+unit: CU-148-plutus-apps-use-case-pubkey  corpus-row: CC-0148
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/PubKey.hs", "note": "r31 rebuild in the ORIGINAL wire shape: datum () = Constr 0 [], redeemer () = Constr 0 []; instance owner = sidecar 0x11*28; PubKey.hs:38-39 txSignedBy; original re-fetched at the pin by review r30 (spot/A/orig + SHA256SUMS manifest), blob sha256 re-verified 2026-11-25", "fetched_blob_sha256": "c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCasePubKey
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-148.params.json
+params sha256: 74a7d5d49066ae98d87e4c8fda23f9e659f18c173e863aea390aff0ef5488267
+params body: {"params": [{"name": "owner", "data": "581c11111111111111111111111111111111111111111111111111111111"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 5 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-owner-signed                        expect=accept default=accept o1=accept OK
+  why: source accepts: instance owner signed (PubKey.hs:38-39 txSignedBy); artifact accepts // original_verdict=accept (== lane expect)
+row accept-owner-among-others                  expect=accept default=accept o1=accept OK
+  why: source accepts: owner among signatories (PubKey.hs:38-39); artifact accepts // original_verdict=accept (== lane expect)
+row accept-unconstrained-redeemer-int          expect=accept default=accept o1=accept OK
+  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread on this surface // original_verdict=reject (V2 () unsafeFromData)
+row accept-unconstrained-redeemer-constr1      expect=accept default=accept o1=accept OK
+  why: DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread on this surface // original_verdict=reject (V2 () unsafeFromData index 1)
+row reject-unsigned                            expect=reject default=reject o1=reject OK
+  why: source rejects: no owner signature (PubKey.hs:38-39); artifact rejects // original_verdict=reject (== lane expect)
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: signer is not the instance owner; artifact rejects // original_verdict=reject (== lane expect)
+row reject-malformed-datum-field               expect=reject default=reject o1=reject OK
+  why: source rejects: UTxO datum Constr 0 [I 1] fails the () decode (PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0) // original_verdict=accept (plutus-tx TH.hs:88 nullary ctor ignores fields)
+row reject-malformed-datum-tag1                expect=reject default=reject o1=reject OK
+  why: source rejects: UTxO datum Constr 1 [] fails the () decode (PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0) // original_verdict=reject (== lane expect)
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source has no minting policy (PubKey.hs spending only); artifact SpendingScript cast fails // original_verdict=accept (V2 partial application (3-ary validator, 2 args))
+rows_tested=9 accepts_matched=2 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED PARTIAL

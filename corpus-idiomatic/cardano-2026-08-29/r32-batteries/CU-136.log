@@ -1,0 +1,50 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-136.json
+unit: CU-136-plutus-apps-use-case-crowdfunding  corpus-row: CC-0136
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseCrowdfunding
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-136.params.json
+params sha256: 662ca2dcd218c604b640e1b24d7d5a247d3b5cf415e70cac0d9c88d53ae74ace
+params body: {"params": [{"name": "campaignDeadline", "data": "1903e8"}, {"name": "campaignOwner", "data": "581c11111111111111111111111111111111111111111111111111111111"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x55 (post-opt x27, pre-opt x28); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 18 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x486 (post-opt x242, pre-opt x244); rerun with --verbose for the full list
+row acc-collect-in-window-owner              expect=accept default=accept o1=accept OK
+  why: original=accept ([1000,2000] contains [1000,2000) in the ValidityInterval window and owner signs (Crowdfunding.hs:126-127,155-160)); artifact=accept
+row acc-collect-inner-window                 expect=accept default=accept o1=accept OK
+  why: original=accept ([1500,1800) inside the collection range (:158)); artifact=accept
+row rej-collect-early-lower                  expect=reject default=reject o1=reject OK
+  why: original=reject (lower 999 < deadline (:158)); artifact=reject
+row rej-collect-upper-past                   expect=reject default=reject o1=reject OK
+  why: original=reject (UpperBound (Finite 2001) False > UpperBound (Finite 2000) True (:158, Interval.contains structural Ord)); artifact=reject
+row rej-collect-no-upper                     expect=reject default=reject o1=reject OK
+  why: original=reject (PosInf upper not contained in [1000,2000] (:158)); artifact=reject
+row rej-collect-wrong-signer                 expect=reject default=reject o1=reject OK
+  why: original=reject (contributor signed, not campaign owner (:160)); artifact=reject
+row FAILCLOSED-refund-contributor-after      expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (Refund: from 2000 contains [2100,+inf] and contributor (bare datum) signs (:131-132,147-152); artifact drops the arm); artifact=reject
+row rej-refund-wrong-signer                  expect=reject default=reject o1=reject OK
+  why: original=reject (Refund signed by non-contributor (:152)); artifact=reject
+row DISCLOSED-collect-nonbytes-datum         expect=accept default=accept o1=accept DISCLOSED-DIFF
+  why: original=reject (typed V2 decode of PaymentPubKeyHash fails on Constr datum (mkUntypedValidator, :137,144); artifact leaves datum unread); artifact=accept
+row DISCLOSED-collect-redeemer-extra-field   expect=reject default=reject o1=reject OK
+  why: original=reject (unstableMakeIsData CampaignAction rejects Constr 0 [I 1] (:99-101)); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (V2 spending validator; a minting invocation has no datum argument); artifact=reject
+
+rows_tested=11 accepts_matched=2 rejects_matched=7
+
+RESULT: CLAIM-VERIFIED PARTIAL

@@ -1,0 +1,44 @@
+battery: /tmp/CU-117.prefail.json
+unit: CU-117-vesting-permissioned-oracle  corpus-row: CC-0117
+oracle: {"repo": "cardano-apexpool/opshin-smart-contract-examples", "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce", "path": "vesting_oracle_fee/vesting/contract.py", "note": "spend Claim(beneficiary sig :61-63 + deadline fence contains(make_from) :64-66 + fee output scan :70-78 + oracle ref-input info>limit :82-91)/Refund(source sig :92-93)/else assert False (:94-95)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: VestingPermissionedOracle
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-117.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x64 (post-opt x37, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 12 substitutions
+  CPS optimizations: 13 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-claim-full                          expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary-signed, deadline passed (lower 1000, closed), fee 1500000 found and covered, oracle ref input info 100 > limit 42 (contract.py:61-91)
+row accept-claim-varied-keys                   expect=accept default=accept o1=accept OK
+  why: source accepts: second key set, beneficiary-signed, fence and fee and oracle leg satisfied (contract.py:61-91)
+row accept-refund-source-signed                expect=accept default=accept o1=accept OK
+  why: source accepts: source-signed refund, no other check (contract.py:92-93)
+row reject-claim-no-oracle                     expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: beneficiary-signed, deadline-passed, fee-paid claim with NO oracle reference input; source rejects (dc leg contract.py:82-91); artifact accepts
+  default exit=0 tail: ({cpu: 19411903 | mem: 84995})
+  o1 exit=0 tail: ({cpu: 79140309 | mem: 318989})
+row reject-claim-wrongsig                      expect=reject default=reject o1=reject OK
+  why: source rejects: beneficiary signature missing (contract.py:61-63); artifact rejects: SignedBy fails
+row reject-claim-early                         expect=reject default=reject o1=reject OK
+  why: source rejects: valid_range below deadline (contract.py:64-66); artifact rejects: StartsAtOrAfter fails (lower 500 < 1000)
+row reject-claim-unpaid-fee                    expect=reject default=reject o1=reject OK
+  why: source rejects: fee too small (contract.py:75-76); artifact rejects: ValuePaidToAtLeast fails (1000 < 1500000)
+row reject-refund-wrongsig                     expect=reject default=reject o1=reject OK
+  why: source rejects: source signature missing (contract.py:92-93); artifact rejects: SignedBy fails
+row reject-wrong-redeemer-tag                  expect=reject default=reject o1=reject OK
+  why: source rejects: wrong redeemer (assert False contract.py:94-95); artifact rejects: no arm matches Constr 4
+rows_tested=9 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-claim-no-oracle mismatch (default=accept o1=accept)

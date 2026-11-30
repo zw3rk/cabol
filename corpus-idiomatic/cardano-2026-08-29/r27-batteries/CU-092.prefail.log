@@ -1,0 +1,37 @@
+battery: /tmp/CU-092.prefail.json
+unit: CU-092-mesh-gift-card  corpus-row: CC-0092
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak", "note": "fetched at pinned commit 2026-11-24, sha256 match; gift_card mint :30-44, redeem spend :10-18, tests :74-164"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MeshGiftCard
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-092.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x22 (post-opt x20, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row mint-correct                               expect=accept default=reject o1=reject MISMATCH
+  why: source ACCEPTS correctly-named +1 singleton mint with the one-shot input spent (oneshot.ak:38-42; success_mint :74-80); artifact rejects at SignedBy(nobody)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-092.prefail/prog-default.uplc:94:249: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-092.prefail/prog-o1.uplc:138:445: Evaluation error: Encountered error term
+row burn-correct                               expect=accept default=reject o1=reject MISMATCH
+  why: source ACCEPTS amount -1 named burn (oneshot.ak:43; success_redeem couples redeem.spend with gift_card.mint Burn :121-134); artifact rejects at SignedBy(nobody)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-092.prefail/prog-default.uplc:68:227: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-092.prefail/prog-o1.uplc:270:383: Evaluation error: Encountered error term
+row mint-qty2                                  expect=reject default=reject o1=reject OK
+  why: source REJECTS quantity-2 mint (amount == 1 fails, :41; fail_mint_with_more_than_1_mint :83-90); artifact rejects (MintsExactlyOne and nobody)
+row mint-noauthority                           expect=reject default=reject o1=reject OK
+  why: source REJECTS mint without the one-shot input spent (expect None fails :39-40); artifact rejects
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row mint-correct mismatch (default=reject o1=reject)
+  - row burn-correct mismatch (default=reject o1=reject)

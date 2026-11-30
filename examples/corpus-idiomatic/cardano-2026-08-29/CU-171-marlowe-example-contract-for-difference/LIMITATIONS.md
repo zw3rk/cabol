@@ -16,10 +16,15 @@ Lane uncertainties for the reviewer: The parser/compiler was NOT run (the ask fo
 
 ## pascard
 
-- Deposit exact-amount legs (Semantics.hs:685) unexpressible: no value-received-by-script accessor (PAS-12 bars output scans) - both deposit arms fail-open on amount.
-- Four upper-bound timeout fences (1929587625000 :181-182, 1961123625000 :179-180, 2024195625000 :177-178, 2087267625000 :175-176) unexpressible: only lower-bound validity views evidenced - every arm fail-open past its fence; fences not carried as dead datum fields.
-- Choice values (bounds 0..1000000000) uncarried: no redeemer payload channel (PAS-13), no value-of-choice accessor - constructors fix the event, not the price.
-- Settlement unexpressible end to end: price comparison needs if/then/else (PAS-15(5)), let-bound differences need arithmetic (PAS-15(11)); min-capped loser-to-winner role-account pays have no payment form; margins (20000000 :45, 30000000 :56) left uncarried rather than dead consts.
+- Lane l88 r27 (batch E3, verified centrally):
+- RECORDED GAP: Fail-open (oracle reports and settlement fire with no prior margin; price and timeout legs dropped); located refusal, no artifact ships
+- Party-deposit honest guard PartyDepositLocksTwentyMillionToScript (exact 20M party margin case, contract-for-differences.yaml:39-50): the upper-bound fences spell as EndsBefore over per-instance literals (see the :24 fence note); the gap rests on state threading, choice values and settlement arithmetic [CAP:VALUE-SUM] [CAP:ARITH].
+- Battery refs: r27 battery CU-171.prefail.json (gap proof vs the current compiling form, runner reports CLAIM-NOT-VERIFIED: unfunded oracle report + unordered settlement) and CU-171.json (refusal battery, rows [], claim RECORDED-GAP, runner reports CLAIM-VERIFIED).
+
+- Deposit exact-amount legs (Semantics.hs:685) unexpressible: no value-received-by-script accessor (PAS-12 bars output scans) - both deposit arms fail-open on amount. [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]
+- Four upper-bound timeout fences (1929587625000 :181-182, 1961123625000 :179-180, 2024195625000 :177-178, 2087267625000 :175-176) left unrendered: the upper-bound view ships as EndsBefore over per-instance literals (CU-136 precedent); the artifact renders only the two lower-bound StartsAtOrAfter checks, so every arm stays fail-open past its upper fence; the literals are not carried as dead datum fields.
+- Choice values (bounds 0..1000000000) uncarried: constructor payloads have carriers on this surface, but the choice-value lookup stays unspelled - constructors fix the event, not the price.
+- Settlement unexpressible end to end: price comparison spells through the if-expression while let-bound differences need arithmetic (PAS-15(11)) [CAP:ARITH]; min-capped loser-to-winner role-account pays have no payment form; margins (20000000 :45, 30000000 :56) left uncarried rather than dead consts.
 - No state threading (PAS-15(3)): arms fireable in any order, without prior margins, price reports in either order.
 - Marlowe payout-validator withdrawals (yaml:312-326) untranslated: no second program (PAS-01), no script-address payment form.
 - Driver operations and balance assertions (yaml:3-32, :184-334) are harness effects (PAS-15(14)); scenario prices 10000000/25000000 (:270, :294) not instantiated.

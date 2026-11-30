@@ -1,0 +1,60 @@
+{
+ "unit": "CU-208-helios-time-lock",
+ "corpus_row": "CC-0208",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.pascard",
+ "oracle": {
+  "repo": "wowica/helios-time-lock",
+  "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973",
+  "path": "validator.hl",
+  "note": "fetched at pinned commit 2026-11-24; main: after-lock->beneficiary, else owner"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-beneficiary-after",
+   "expect": "accept",
+   "why": "source accepts: is_after(T+1>T), beneficiary sig (validator.hl:17-24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f, B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-beneficiary-at",
+   "expect": "reject",
+   "why": "source rejects: is_after strict, T<T false",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f, B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-beneficiary-before",
+   "expect": "reject",
+   "why": "source rejects: before-lock falls to owner arm, beneficiary unsigned there",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f, B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-nosig-after",
+   "expect": "reject",
+   "why": "source rejects: beneficiary unsigned after lock",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f, B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "accept-beneficiary-open-at",
+   "expect": "accept",
+   "why": "source accepts: open bound b=T reads b+1=1001>1000; unit StartsAfter agrees (measured)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f, B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-beneficiary-open-below",
+   "expect": "reject",
+   "why": "source rejects: open b=T-1 reads T, T>1000 false",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f, B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  },
+  {
+   "name": "reject-bad-datum-tag",
+   "expect": "reject",
+   "why": "source rejects: Datum decode fails on Constr 1; unit datum cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [I 1000, B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f, B #42424242424242424242424242424242424242424242424242424242]]]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "unit header + LIMITATIONS.md pascard section: owner-before-lock arm dropped fail-closed (source accepts owner-signed before-lock spends, unit rejects); matched subset = beneficiary arm exact incl. strict tick fence and open/closed bound grain",
+ "reason": "beneficiary arm exact at default and -O1 (strict at-bound fence, open-bound grain agree); owner arm fail-closed narrowing disclosed, excluded from battery",
+ "superseded_by": "r28-batteries/CU-208.json (lane 88 r28 RECORDED-GAP refusal battery; this r27 PARTIAL battery documents only the retired Constr-0 form)"
+}

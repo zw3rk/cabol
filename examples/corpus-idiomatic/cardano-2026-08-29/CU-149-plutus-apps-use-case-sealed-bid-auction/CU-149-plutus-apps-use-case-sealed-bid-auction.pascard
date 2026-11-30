@@ -59,7 +59,7 @@
    ValuePaidToAtLeast(owner, highest_bid) - vacuous on the no-reveal
    payout under the 0 sentinel; the asset payout to the owner (:204)
    and to the winning bidder (:231) are Value-operations gaps
-   (PAS-15(12)) and fail open. The source validator carries no
+   (PAS-15(12)) and failed open (retired form). The source validator carries no
    signature checks; authorization is the state-machine relock itself,
    which is inexpressible here.
 
@@ -80,6 +80,18 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+(**
+   RECORDED GAP (lane 88 r27 batch E2): the PlaceBid arm is a bare accept: it admits duplicate-bidder and late bids that the source auctionTransition rejects (fresh-bidder guard and lessThan (endTime-1) fence, SealedBidAuction.hs:178-187), and the flattened datum drops the state discriminant (Ongoing/AwaitingPayout/Finished), the sealed-bid list with its hash commitments (sealBid, :160-162) and the bid-value accounting (:229). The honest guards spell the per-arm state transition plus commitment/value checks, which have no surface form (no hash-equality predicate, no list/state fields, no upper-bound fence).
+   Value-proven fail-open on the PlaceBid arm on source-shaped scenarios at default and -O1
+   (r27 battery CU-149.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-149.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-149.json (refusal, CLAIM-VERIFIED).
 *)
 program PlutusAppsUseCaseSealedBidAuction;
 uses PlutusV3;
@@ -106,12 +118,15 @@ begin
     Spend.Datum as AuctionDatum;
   case ctx.Redeemer of
     constr 0:
+      require(PlaceBidRegistersFreshSealedBid(ctx.TxInfo));
       accept;
     constr 1:
+      require(RevealBidMatchesCommitmentAndLocksValue(ctx.TxInfo, D.highest_bid));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.highest_bidder, D.highest_bid));
       accept;
     constr 2:
+      require(PayoutReleasesAssetToOwnerAndCloses(ctx.TxInfo, D.owner));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.payout_time));
       require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.highest_bid));
       accept;

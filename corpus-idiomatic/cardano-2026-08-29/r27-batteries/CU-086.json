@@ -1,0 +1,16 @@
+{
+ "unit": "CU-086-parameter-validation",
+ "corpus_row": "CC-0086",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/parameter-validation.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 5bfa97d4. wrapper family: expect blake2b_224(parameter_serialiser(param)) == hashed_parameter (wrapper :179-194, wrapper_2 :196-217, wrapper_3 after); apply family derives instance ScriptHash via blake2b_224 off-chain/on-chain codegen (:73-177)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'ParamBlake2bMatches'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts spends with mismatched/undecodable parameters the wrapper rejects); blake2b parameter-hash gate inexpressible; located refusal, no artifact ships"
+}

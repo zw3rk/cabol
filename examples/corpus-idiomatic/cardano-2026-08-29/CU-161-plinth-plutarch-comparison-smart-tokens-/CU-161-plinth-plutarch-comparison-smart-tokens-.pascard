@@ -110,7 +110,8 @@ Family CU-161 Smart Tokens programmable logic (seungheonoh/
     6/8), the Value aggregation, union, negation, signed-delta and
     per-asset containment checks (gap 12), credential/address equality
     and constructor-tag dispatch (Credential is outside the evidenced
-    field types, gap 10; only >= is evidenced, gap 11), the sorted merge
+    field types, gap 10; comparison covers >= and =, CU-022/CU-058,
+    gap 11), the sorted merge
     walks and fixpoint helpers (gaps 6/7/9), the redeemer-map walk (gap
     6), and the index arithmetic (gap 11). The punsafeCoerce/pasConstr
     data plumbing, pcheck-style condition folding and the hoisted
@@ -148,6 +149,15 @@ Family CU-161 Smart Tokens programmable logic (seungheonoh/
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed placeholder-signer posture rejects every transaction, including every source-accepted delegation. The guard cannot be
+    restored on the locked surface (rewarding purpose unexercised (PAS-15(13)), no rewarding ScriptInfo narrowing (PAS-05)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (TransferAct rewarding-ScriptInfo gate + outputs containment, source :1125/:1368-1375; SeizeAct issuer-logic invocation, :1156/:1440-1443), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-161.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-161.json (refusal,
+    CLAIM-VERIFIED).
 *)
 program PlinthPlutarchComparisonSmartTokens;
 uses PlutusV3;
@@ -166,9 +176,11 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(TransferActInvokesRewardingScript(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
     constr 1:
+      require(SeizeActInvokesIssuerLogicWithdrawal(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, signatory));
       accept;
   end;

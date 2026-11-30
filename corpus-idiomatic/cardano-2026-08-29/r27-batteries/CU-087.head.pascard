@@ -1,0 +1,91 @@
+(** Family CU-087 UTxO indexer: Anastasia-Labs Aiken multi-UTxO indexer
+    (multi-utxo-indexer.ak, "One-to-One"), a library module of two
+    spending-validation helpers, not a validator. one_to_one_no_redeemer
+    (:18-56) walks the transaction inputs in order; every input whose
+    payment credential equals Script(spending_script_hash) (:25,34)
+    consumes the next (input, output) index pair from the caller-supplied
+    indices list, requires the pair to sit exactly at the current input
+    position with both indices strictly ascending against the previously
+    processed pair (:38, i == in1 && in1 > in0 && out1 > out0), fetches
+    outputs[out1] (:39), and delegates the per-pair check to the
+    validation_logic callback (:23,40); a spent script UTxO without a
+    remaining pair aborts (:36 "More UTxOs of the script are spent than
+    specified") and leftover pairs abort (:54). one_to_one_with_redeemer
+    (:68-132) adds a withdraw-0 staking script as coupling element: the
+    transaction redeemers are filtered to Spend(_) purposes (:87), passed
+    through a caller coercer returning (redeemer, staking_credential)
+    (:75-76,88-90), kept only when the credential equals
+    Script(stake_script_hash) (:80,91), and the surviving redeemer
+    sequence is consumed one per index pair with the same ascending
+    discipline (:112), an expect of the spending credential on each spent
+    input (:115-116), and callback validation (:117); too many pairs
+    abort (:109) and leftover redeemers abort (:130). Purpose stays
+    spending and is not swapped: both helpers exist to validate spending
+    of multiple UTxOs of one script.
+
+    Every policy leg is below the locked surface's expressive subset.
+    Subject choice for this library row: the module is rendered as one
+    entry program - this surface has no library/module form (PAS-15(1))
+    and no function declarations (PAS-15(7)), so the two helpers cannot
+    ship as separate callable entries and no alternative on-chain policy
+    leg exists to prefer or drop. The helpers are parameterized library
+    functions whose indices list (generic Pairs<Int, Int>), script-hash
+    parameters and higher-order validation_logic/coercer callbacks have
+    no declarable form (PAS-15(7) functions and higher-order values,
+    PAS-04 generics; no generic Pairs type is declarable, PAS-15(9)
+    covers sets/lists only); the per-input walk with positional list.at
+    lookups has no loop or collection access (PAS-15(6)) and no evidenced
+    accessor exposes the transaction's inputs, outputs or redeemers; the
+    payment-credential/Script-hash equality reads address internals no
+    evidenced form reaches (only >= comparison is evidenced,
+    PAS-15(11)); ScriptPurpose inspection with Spend(_) filtering has no
+    surface; expect Some(...) partial lookups are barred (PAS-15(8));
+    index arithmetic (+1) and ==/&& chains are outside the operator
+    surface (PAS-15(11)); the aiken/crypto, cardano/address and
+    cardano/transaction imports are library plumbing, not policy, and
+    are not translated. The source declares no datum record and no
+    redeemer enum, so the PAS-21(3) datum-relocation default has nothing
+    to relocate; no datum, redeemer, signer, deadline, amount, or hash
+    literal exists in the source and none is fabricated (A7). The
+    expressible subset is the spending program shell alone.
+
+    Posture: the bare accept fails OPEN where both helpers reject on
+    unmet pairing, ordering, credential, or callback conditions. Against
+    the module itself (library functions, no validator) there is no
+    acceptance relation to compare; against any consumer spending
+    validator built on these helpers the artifact accepts a strict
+    superset - strictly weaker, no leg stronger. Recorded deviation, not
+    a silence.
+
+    unit-id: CU-087-utxo-indexer
+    corpus-row: CC-0087
+    source-repo: Anastasia-Labs/aiken-design-patterns
+    source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+    source-path: lib/aiken-design-patterns/multi-utxo-indexer.ak
+    source-sha256: 1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0087-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-087-utxo-indexer
+    (pinned pluc, default and -O1).
+*)
+program UtxoIndexer;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

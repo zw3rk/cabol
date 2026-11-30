@@ -111,15 +111,17 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-5.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): cond1 ed25519-over-sha2_256(serialise) replaced by a tx-witness stand-in plus an unsatisfiable zero-key (vacuous: rejects every source-shaped input). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(EncoinsProofSignatureValid) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'EncoinsProofSignatureValid' (measured line:col recorded
+   in CU-051.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-051.json (refusal) + CU-051.prefail.json (conversion evidence).
 *)
 program EncoinsCoreAiken;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
-
-const
-  verifier: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   Mint: PlutusV3.MintingScript;
@@ -128,6 +130,6 @@ begin
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
   require(MintsExactlyOne(ctx.TxInfo));
-  require(SignedBy(ctx.TxInfo, verifier));
+  require(EncoinsProofSignatureValid(ctx.TxInfo));
   accept;
 end.

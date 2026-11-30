@@ -16,7 +16,8 @@
    under the locked PasCard surface, spending purpose, shell 2 of
    style-guide PAS-17 (params before purpose, no era clause; the
    CU-048/CU-052 shape) with the FC05 case dispatch. The pinned file
-   defines FOUR validators: options_script (cardano-options.ak:33-226,
+   defines FOUR validators: options_script with spend
+   CloseOrUpdateProposal (cardano-options.ak:33-226,
    spending - the payment credential for all options addresses,
    :27-29), address_observer_script (:238-293, staking Publish and
    WithdrawFrom executions, :244, :277-280), active_beacon_script
@@ -81,8 +82,8 @@
    PAS-15(3)).
 
    Datum ABI: no datum record is declared. OptionsDatum is a two-variant
-   type - ProposalDatum (datums.ak:14-41) and ActiveDatum
-   (datums.ak:45-75) - whose only shared fields (0:
+   type. ProposalDatum (datums.ak:14-41), and ActiveDatum
+   (datums.ak:45-75), whose only shared fields (0:
    proposal_beacon_policy_id, 1: active_beacon_policy_id) are
    PolicyId-typed, a field type with no surface form (PAS-15(10)), so a
    CU-048-style flattening would fabricate a record shape neither
@@ -101,8 +102,8 @@
    form (PAS-15(3)) and the constructors stay bare (the CU-047
    wording).
 
-   Parameters: options_script itself takes none beyond the
-   datum/redeemer/ctx trio (cardano-options.ak:33). The sibling
+   Parameters: options_script validator itself takes none beyond the
+   datum/redeemer/ctx trio (cardano-options.ak:33-34). The sibling
    validators' parameters - proxy_hash, options_script_hash,
    address_observer_script_hash, active_beacon_id (:238, :316, :541) -
    belong to the dropped subjects; recorded, not relocated or
@@ -133,6 +134,12 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): all five options arms accept unconditionally (fail-open on guarded paths: beacon co-execution + datum checks). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(OptionsProposalBeaconValid / OptionsPurchaseBeaconValid / OptionsExecuteBeaconValid / OptionsExpiryBeaconValid / AddressObserverPresent) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-055.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-055.json (refusal) + CU-055.prefail.json (conversion evidence).
 *)
 program CardanoOptions;
 uses PlutusV3;
@@ -147,14 +154,19 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   case ctx.Redeemer of
     constr 0:
+      require(OptionsProposalBeaconValid(ctx.TxInfo));
       accept;
     constr 1:
+      require(OptionsPurchaseBeaconValid(ctx.TxInfo));
       accept;
     constr 2:
+      require(OptionsExecuteBeaconValid(ctx.TxInfo));
       accept;
     constr 3:
+      require(OptionsExpiryBeaconValid(ctx.TxInfo));
       accept;
     constr 4:
+      require(AddressObserverPresent(ctx.TxInfo));
       accept;
   end;
 end.

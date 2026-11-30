@@ -29,12 +29,13 @@
    either/or —
    benefactor-signed refund-plus-cancel-fee (:87-97) or beneficiary-
    signed full refund (:98-99) — is flattened fail-closed to both
-   signatures (no disjunction on this surface, PAS-15(11); CU-017
-   recorded idiom), and the neither-signed in-window reject (:100-101)
+   signatures (conjunction require-idiom, CU-017 recorded idiom;
+   disjunction spells through the or-require idiom and was not used
+   here), and the neither-signed in-window reject (:100-101)
    has no reject form (PAS-15(4)). The window lower half
    cancelWindowStart <= now is spelled StartsAtOrAfter (inclusive;
-   grounded in the pinned HeliosLang compiler: TimeRange::new builds
-   closed bounds, makeRawFuncs.js:10695-10708, and contains is
+   grounded in the pinned HeliosLang compiler: TimeRange::new constrData
+   builds closed bounds, makeRawFuncs.js:10695-10708, and contains is
    inclusive on them, :10845-10903; PAS-16 inclusive family). The outer
    conjunct cancelWindowEnd > now (:84), the containment upper half,
    and with them all upper-bound time policy are dropped — no
@@ -64,8 +65,9 @@
    style, the exact identifiers dropping the source's Pkh suffix
    (beneficiaryPkh -> beneficiary, benefactorPkh -> benefactor;
    CU-208 lockUntil precedent), for positions 0-6; Time fields are
-   Integer POSIX milliseconds (no PosixTime type, PAS-15(10); no unit
-   conversion). paymentTokens (String, datum position 7, tail, unread
+   Integer POSIX milliseconds (the surface PosixTime spelling,
+   PAS-15(10); no unit conversion). paymentTokens (String, datum
+   position 7, tail, unread
    by the validator policy) is dropped — no String field type
    (PAS-15(10)) — so fields 0-6 keep their wire positions;
    cancelFee, cancelWindowEnd, and createdAt are carried unread (CU-139
@@ -85,7 +87,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): past-window cancels, payout-less collects, and young-UTxO recycles pass the signer+lower-bound subset; Value-proven by r27
+    battery CU-210.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-210.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-210.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program HeliosEscrow;
 uses PlutusV3;
 plutus v3;
@@ -119,13 +133,16 @@ begin
     constr 0:
       require(SignedBy(ctx.TxInfo, D.benefactor));
       require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(CancelWindowContainsNowAndRefundsInputValue(ctx.TxInfo));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, D.cancelWindowStart));
       accept;
     constr 1:
       require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(CompletePaysEscrowValueAndExactServiceFee(ctx.TxInfo));
       require(StartsAfter(ctx.TxInfo.Validity, D.releaseDate));
       accept;
     constr 2:
+      require(RecycledUtxoOlderThanOneYear(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, treasury));
       accept;
   end;

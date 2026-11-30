@@ -1,0 +1,10 @@
+compile default exit=0
+compile o1 exit=0
+default	A constr-datum ben-signed lower=1001 (source REJECTS: Constr 0 fails List decode)	artifact=accept	OK
+o1	A constr-datum ben-signed lower=1001 (source REJECTS: Constr 0 fails List decode)	artifact=accept	OK
+default	B list-datum ben-signed lower=1001 (source ACCEPTS: after-lock + beneficiary)	artifact=reject	OK
+o1	B list-datum ben-signed lower=1001 (source ACCEPTS: after-lock + beneficiary)	artifact=reject	OK
+default	C list-datum owner-signed lower=999 (source ACCEPTS: owner arm)	artifact=reject	OK
+o1	C list-datum owner-signed lower=999 (source ACCEPTS: owner arm)	artifact=reject	OK
+default	D list-datum ben-signed lower=999 (source REJECTS: owner arm, ben unsigned)	artifact=reject	OK
+o1	D list-datum ben-signed lower=999 (source REJECTS: owner arm, ben unsigned)	artifact=reject	OK

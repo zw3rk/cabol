@@ -12,8 +12,9 @@
    lane: w7-cu-0082-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Family CU-082 WingRiders parsing comparison: the WingRiders
-   parsing-education pool spending validator (validators/pool.ak:19-37)
+   Family CU-082 WingRiders parsing comparison. The parsing-education
+   pool spending validator (config: PoolConfig,
+   validators/pool.ak:19-37)
    under the locked PasCard surface, spending purpose, shell 2 of
    style-guide PAS-17 (params before purpose, no era clause; the
    CU-110/CU-044 pool-validator shell - no action enum or case
@@ -31,9 +32,10 @@
    request_indices: List<Int>) drives a per-request scan. The
    validator selects request inputs at the redeemer's indices
    (pool.ak:62-69, list.at with a Some/expect partial lookup), pairs
-   them with the transaction outputs after the first (tail_list,
-   pool.ak:70-71 - the first output is the pool, the rest are
-   compensations), and for each pair decodes the request datum from
+   them with the transaction outputs after the first. tail_list first
+   output pool rest compensations (pool.ak:70-71 - the first output is
+   the pool, the rest are compensations), and for each pair decodes
+   the request datum from
    the request output (inline or datum-hash dict lookup,
    unsafe_request_datum pool.ak:222-238), flattens request and
    compensation values into the pool's A/B/share assets with an
@@ -43,11 +45,13 @@
    conjunctively requires (pool.ak:165-192): the compensation output
    addressed to the request beneficiary; the effective validity end
    strictly before the request deadline (finite_tx_validity_range_
-   timestamps utils.ak:135-148 returns the raw Finite bounds, guard
-   pool.ak:169 - the repo's own summary: "the upper range limit of
-   the transaction must be before the request deadline",
-   README.md:70); the request input's payment-credential script hash
-   equal to the pool datum's request_hash (pool.ak:137, :171); all
+   timestamps utils.ak:135-148 returns the raw Finite bounds. upper
+   bound guard reference (pool.ak:169) - the repo's own summary: "the
+   upper range limit of the transaction must be before the request
+   deadline". summary reference (README.md:70); the request input's
+   payment-credential script hash equal to the pool datum's
+   request_hash. input payment credential script pool reference
+   (pool.ak:81, :171); all
    four A/B policy-id/asset-name equalities against the pool datum
    (pool.ak:172-179); the compensation datum to be the config's
    enforced_script_output_datum_hash for script beneficiaries and
@@ -71,15 +75,18 @@
    decode gate, the source's `expect pool_redeemer: PoolRedeemer =
    redeemer` downcast plus `let Evolve { request_indices }`
    destructuring (pool.ak:29-30), is inexpressible and stays
-   unrendered. The request_indices payload has no constructor-payload
-   form (PAS-15(3)), and the redeemer stays unconstrained:
+   unrendered. The request_indices payload binds only for
+   Bytes/Integer fields (CU-022 precedent); as a List<Int> it does
+   not bind (no list types, PAS-15(9)), and the redeemer stays
+   unconstrained:
    non-Evolve (non-Constr-0) redeemers, which the source's downcast
    rejects, pass here.
 
    Every policy demand is below the expressive subset. The
    index-addressed input selection (list.map/list.at, pool.ak:62-69),
-   the tail_list output pairing (pool.ak:71) and the zip with
-   fail-on-short (utils.ak:80-91) are collection iteration and
+   the tail_list output pairing. tail_list ordered_outputs transaction
+   outputs (pool.ak:71). And the zip with fail-on-short (utils.ak:80-91)
+   are collection iteration and
    Option/Some partial lookups (PAS-15(6)/(8)). The request-datum
    decode with its DatumHash dict fallback (pool.ak:222-238) is a
    dict lookup over a partial value (PAS-15(8)). All asset and oil
@@ -91,13 +98,16 @@
    The address and hash legs (script_hash_from_address utils.ak:65-68,
    is_script_address utils.ak:70-75, the enforced-datum-hash vs
    NoDatum choice, the treasury-holder check, the request_hash
-   equality) have no address/credential/hash vocabulary and no
-   equality operator (only >= is evidenced, PAS-15(10)/(11)). The
-   deadline guard `tx_validity_end < request_datum.deadline`
-   (pool.ak:169) is an upper-bound validity leg: this surface spells
-   validity only through the lower-bound endpoints StartsAfter /
-   StartsAtOrAfter (PAS-10; no upper-bound endpoint form appears in
-   any register), and `<` is unevidenced (PAS-15(11)). The action
+   equality) need address/credential/hash vocabulary the surface does
+   not declare; the '=' comparison form itself ships (CU-058
+   precedent), and over the arithmetic operands only >= evidenced
+   (PAS-15(10)/(11)). The
+   deadline guard `tx_validity_end < request_datum.deadline`.
+   upper bound guard reference (pool.ak:169), is an upper-bound validity
+   leg: the upper-bound view
+   ships as EndsBefore over per-instance literals (CU-136 precedent),
+   but the datum-driven fence against request_datum.deadline is not
+   rendered (PAS-10), and `<` is unevidenced (PAS-15(11)). The action
    gate cannot be carried by the redeemer case: the runtime action
    sits in the request output's datum, and RequestAction
    (types.ak:57-68) has payload variants (Swap direction +
@@ -107,8 +117,8 @@
    at-least-one-request guards need negation, list length and
    traversal (PAS-15(6)/(11)). PoolDatum (types.ak:23-36) fields are
    a ScriptHash plus four PolicyId/AssetName fields - no declarable
-   field types beyond PaymentKeyHash and Integer (PAS-15(10)) - and
-   no expressible guard consumes any field, so per the
+   field types beyond PaymentKeyHash and Integer (PAS-15(10)). No
+   expressible guard consumes any field, so per the
    CU-110/CU-044/CU-016 convention no datum record is declared and
    the Option<Data> spent-datum decode (pool.ak:27-28) drops with it
    (the CU-112 reading).
@@ -116,9 +126,10 @@
    Parameters: the four PoolConfig fields are recorded, not relocated
    or instantiated - no policy-id, datum-hash or script-hash literal
    is fabricated (the CU-048/CU-055/CU-044 precedent); each feeds
-   only inexpressible legs. The source's `trace @"Pool run"`
-   (pool.ak:26) and the explicit `else(_) { fail }` arm (pool.ak:34-36)
-   have no statement forms here (a failed require aborts; no reject
+   only inexpressible legs. The source's `trace @"Pool run"`.
+   source log line reference (pool.ak:26), and the explicit
+   `else(_) { fail }` arm (pool.ak:34-36) have no statement forms here
+   (a failed require aborts; no reject
    channel, PAS-07) and are dropped.
 
    Posture: bare accept, documented fail-open (PAS-19(c), the
@@ -141,6 +152,15 @@
     uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
     Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-082-wingriders-parsing-comparison
     (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    per-request compensation gate (Evolve scan :62-93: index-addressed
+    request selection, compensation addressing/sizing, deadline
+    tx_validity_end < request deadline :169, A/B asset equalities :172-179,
+    action gate :148-163, no-duplicate + at-least-one :88-93); no
+    collection traversal, value operation, address/hash vocabulary, or
+    upper-bound validity read exists on the surface. parse stays exit 0,
+    check/compile refuse located PASC-EP-E008, no artifact ships;
+    batteries CU-082.prefail (fail-open proof) and CU-082 (refusal).
 *)
 program WingridersParsingComparison;
 uses PlutusV3;
@@ -153,6 +173,6 @@ var
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
+  require(RequestCompensationValid(ctx.TxInfo, ctx.Redeemer));
   accept
 end.

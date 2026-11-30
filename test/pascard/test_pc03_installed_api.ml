@@ -1,5 +1,7 @@
 (* Approved PC-03 follow-up: pin the pre-v1 Lower/Pascard CMI expansion and
-   compile an exhaustive [Op_datum_record] source-client against install. *)
+   the bound-operand client links the test-only legacy library in-tree
+   (pc03_bound_operand_client test stanza); compiling it against the
+   installed package must fail. *)
 
 open OUnit2
 
@@ -180,7 +182,9 @@ let client_source =
    77f7a63cb2e899029c2c8a7863181972 (verified on the same fresh
    install tree); Surface_bridge's row in Pascard's import table is
    still 24c801bb1e880035ed297c678475e207. *)
-let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
+(* Lane 88 r26: Lower left the installed library; the digest pin retires
+   with the unit (absence pinned in test_approved_pascard_cmi_digest). *)
+let _lower_cmi_digest_retired = "f7f11c229d75527c27b64cb6cb2d361f"
 (* Lane 60 r3 (P4 roundtrip-keep bisection switch): Part A adds
    [p4_roundtrip_keep] to [Check_policy] (.mli), so the Check_policy
    interface CRC moves and every CMI naming [Check_policy.t] moves
@@ -225,11 +229,18 @@ let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
    changed in a26f2e900..HEAD, so this is an imported-CRC move with no
    PasCard interface change; Lower and bridge name no Check_policy type
    in their interfaces, so Lower and bridge are unchanged. *)
-let pascard_cmi_digest = "5bb8d7b656cb49bfb64578551b135b3b"
-let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
-let lower_unit = "Cabol_pascard__Lower"
+(* Lane 88 r22 DO(2): re-pinned after the older-route cluster deletion
+   (Canonical_v2, Recovery_vault, Surface_bridge, Surface_resolve,
+   V2_teaching removed from the library; Canonical_v2 sig removed from
+   pascard.mli). The library alias CRC moves with the member set, so the
+   alias row inside the Lower and Pascard import tables moves and both
+   digests move with it; neither interface changed shape otherwise. The
+   Surface_bridge digest pin went with the deleted unit. *)
+(* Lane 88 r26 DO(1): facade trim re-pin after the retired host-IR
+   surface left the installed library (self row of a fresh @install
+   build, confirmed by direct ocamlobjinfo as well as this test). *)
+let pascard_cmi_digest = "8d637df521224ef292c0e3bfa7d86d72"
 let pascard_unit = "Cabol_pascard__Pascard"
-let surface_bridge_unit = "Cabol_pascard__Surface_bridge"
 
 let run_capture cmd =
   let stdout_path = Filename.temp_file "pc03_inst_out_" ".txt" in
@@ -336,6 +347,15 @@ let find_install_cmi ~suffix_ci =
     entries
   |> Option.map (Filename.concat install_pascard_lib)
 
+let find_install_cmi_private ~suffix_ci =
+  let dir = Filename.concat install_pascard_lib ".private" in
+  let entries = try Array.to_list (Sys.readdir dir) with _ -> [] in
+  List.find_opt
+    (fun name ->
+      String.equal (String.lowercase_ascii name) (String.lowercase_ascii suffix_ci))
+    entries
+  |> Option.map (Filename.concat dir)
+
 let contains text needle =
   let n = String.length needle in
   let rec loop index =
@@ -377,83 +397,68 @@ let compile_against_install ~warn_error source output =
     (if warn_error then "-w +8 -warn-error +8" else "")
     (Filename.quote output) (Filename.quote source)
 
-let test_approved_lower_pascard_cmi_digests _ =
+let test_approved_pascard_cmi_digest _ =
   skip_if (not (install_ready ()))
     "dune build @install has not produced lib/cabol/pascard";
-  let lower_cmi =
-    match find_install_cmi ~suffix_ci:"cabol_pascard__lower.cmi" with
-    | Some path -> path
-    | None -> assert_failure "installed Cabol_pascard__Lower.cmi missing"
-  in
+  (* Lane 88 r26: Lower left the installed library — absent everywhere. *)
+  (match find_install_cmi ~suffix_ci:"cabol_pascard__lower.cmi" with
+  | Some path ->
+      assert_failure ("retired Cabol_pascard__Lower.cmi still installed: " ^ path)
+  | None -> ());
+  (match find_install_cmi_private ~suffix_ci:"cabol_pascard__lower.cmi" with
+  | Some path ->
+      assert_failure
+        ("retired Cabol_pascard__Lower.cmi still installed (private): " ^ path)
+  | None -> ());
   let pascard_cmi =
     match find_install_cmi ~suffix_ci:"cabol_pascard__pascard.cmi" with
     | Some path -> path
     | None -> assert_failure "installed Cabol_pascard__Pascard.cmi missing"
   in
-  let lower_info = ocamlobjinfo_text lower_cmi in
   let pascard_info = ocamlobjinfo_text pascard_cmi in
-  let lower_crc =
-    unit_crc ~unit_name:lower_unit (imported_interfaces lower_info)
-  in
   let pascard_crc =
     unit_crc ~unit_name:pascard_unit (imported_interfaces pascard_info)
   in
-  let bridge_cmi =
-    match find_install_cmi ~suffix_ci:"cabol_pascard__surface_bridge.cmi" with
-    | Some path -> path
-    | None -> assert_failure "installed Cabol_pascard__Surface_bridge.cmi missing"
-  in
-  let bridge_info = ocamlobjinfo_text bridge_cmi in
-  let bridge_crc =
-    unit_crc ~unit_name:surface_bridge_unit (imported_interfaces bridge_info)
-  in
-  assert_equal
-    ~msg:
-      (Printf.sprintf "Cabol_pascard__Lower CMI digest must match PC-03\n%s"
-         lower_info)
-    lower_cmi_digest lower_crc;
+  (* Lane 88 r22 DO(2): the Surface_bridge CMI is gone with the deleted
+     unit; its digest pin and parse_fc05_recovery absence pin go with it. *)
+  (match find_install_cmi ~suffix_ci:"cabol_pascard__surface_bridge.cmi" with
+  | Some path ->
+      assert_failure
+        ("retired Cabol_pascard__Surface_bridge.cmi still installed: " ^ path)
+  | None -> ());
   assert_equal
     ~msg:
       (Printf.sprintf "Cabol_pascard__Pascard CMI digest must match PC-03\n%s"
          pascard_info)
-    pascard_cmi_digest pascard_crc;
-  assert_equal
-    ~msg:
-      (Printf.sprintf
-         "Cabol_pascard__Surface_bridge CMI digest must match PC-03\n%s"
-         bridge_info)
-    surface_bridge_cmi_digest bridge_crc;
-  assert_bool "installed Surface_bridge CMI must not mention parse_fc05_recovery"
-    (not (contains bridge_info "parse_fc05_recovery"))
+    pascard_cmi_digest pascard_crc
 
 let test_bound_operand_source_client _ =
   skip_if (not (install_ready ()))
     "dune build @install has not produced lib/cabol/pascard";
   assert_bool "PC-03 client source present" (Sys.file_exists client_source);
+  (* Lane 88 r26: the client links the test-only legacy Lower, which is
+     not installed — compiling it against the installed package must
+     FAIL (nothing installed lowers an older-surface bound operand). *)
   with_scratch_dir (fun dir ->
       let out_exe = Filename.concat dir "pc03_bound_operand.exe" in
       let cmd =
         compile_against_install ~warn_error:true (copy_into dir client_source) out_exe
       in
       let status, stdout, stderr = run_capture cmd in
-      assert_equal
-        ~msg:
-          (Printf.sprintf
-             "PC-03 bound_operand client compile exit\nstdout=%s\nstderr=%s"
-             stdout stderr)
-        0 status;
-      let run_status, run_out, run_err = run_capture (Filename.quote out_exe) in
-      assert_equal
-        ~msg:
-          (Printf.sprintf "PC-03 bound_operand client run\nstdout=%s\nstderr=%s"
-             run_out run_err)
-        0 run_status;
-      assert_bool "expected stdout"
-        (contains run_out "pc03 bound_operand install client ok"))
+      let blob = stdout ^ stderr in
+      assert_bool
+        (Printf.sprintf
+           "PC-03 bound_operand client must refuse against install\nstdout=%s\nstderr=%s"
+           stdout stderr)
+        (status <> 0);
+      assert_bool "unbound legacy module diagnostic"
+        (contains blob "Unbound module"))
 
 let test_old_exhaustive_matcher_is_nonexhaustive _ =
   skip_if (not (install_ready ()))
     "dune build @install has not produced lib/cabol/pascard";
+  (* Lane 88 r26: Lower is gone from the install tree, so the old matcher
+     no longer even links — the refusal names the unbound module. *)
   with_scratch_dir (fun dir ->
       let source = Filename.concat dir "pc03_old_matcher.ml" in
       let output = Filename.concat dir "pc03_old_matcher.exe" in
@@ -471,23 +476,21 @@ let test_old_exhaustive_matcher_is_nonexhaustive _ =
       let blob = stdout ^ stderr in
       assert_bool
         (Printf.sprintf
-           "old exhaustive bound_operand matcher must fail under -warn-error +8\n\
+           "retired Lower matcher must fail against install\n\
             stdout=%s\n\
             stderr=%s"
            stdout stderr)
         (status <> 0);
-      assert_bool "non-exhaustive match diagnostic"
-        (contains blob "pattern-matching is not exhaustive"
-        || contains blob "Warning 8"))
+      assert_bool "unbound module diagnostic" (contains blob "Unbound module"))
 
 let suite =
   "pascard-pc03-installed-api"
   >::: [
-         "Lower and Pascard CMI digests match approved PC-03"
-         >:: test_approved_lower_pascard_cmi_digests;
-         "Op_datum_record source-client links against install"
+         "Lower absent, Pascard CMI digest matches approved PC-03"
+         >:: test_approved_pascard_cmi_digest;
+         "Op_datum_record source-client refuses against install"
          >:: test_bound_operand_source_client;
-         "old exhaustive bound_operand matcher is non-exhaustive"
+         "old exhaustive bound_operand matcher is unbound"
          >:: test_old_exhaustive_matcher_is_nonexhaustive;
        ]
 

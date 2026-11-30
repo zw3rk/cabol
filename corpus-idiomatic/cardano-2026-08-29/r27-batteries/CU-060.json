@@ -1,0 +1,16 @@
+{
+ "unit": "CU-060-pyth-crosschain-cardano-components",
+ "corpus_row": "CC-0060",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.pascard",
+ "oracle": {
+  "repo": "pyth-network/pyth-crosschain",
+  "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43",
+  "path": "lazer/contracts/cardano/validators/pyth_price.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic per HEAD main 2026-11-24 (publish + withdraw arms, test vectors) + LIMITATIONS.md pascard quotes"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(PythPriceUpdatesVerified)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open on spending + vacuous on gov purposes; wormhole/reference-state guards inexpressible, located refusal, no artifact ships"
+}

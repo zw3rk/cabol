@@ -1,0 +1,22 @@
+program CapNested;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  Inner = record
+    x: Integer;
+  end;
+  Outer = record
+    inner: Inner;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  O: Outer;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  O :=
+    Spend.Datum as Outer;
+  require(O.inner.x = 1);
+  accept
+end.

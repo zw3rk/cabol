@@ -1,0 +1,49 @@
+battery: /tmp/CU-130.prefail.json
+unit: CU-130-spectrum-finance-cardano-dex  corpus-row: CC-130
+oracle: {"repo": "spectrum-finance/cardano-dex-contracts", "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36", "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs", "note": "spend Deposit/Redeem/Swap/Destroy/ChangeStakingPool (PPool.hs:60-75, :214-279); successor scan :165-175; selfIdentity :198-206 verified at pinned commit this session"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SpectrumFinanceCardanoDex
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-130.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x32, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-deposit-valid                       expect=accept default=accept o1=accept OK
+  why: source accepts: self-identified Deposit with exactly-one-NFT successor preserving config datum bytes, script address, token-set size and proportional reserves (PPool.hs:198-206, :221, :246, :256, :261, :276-279)
+row reject-deposit-no-successor                expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: findPoolOutput finds no pool-NFT output (PPool.hs:165-175, :221); artifact bare-accepts arm 0
+  default exit=0 tail: ({cpu: 4847970 | mem: 23519})
+  o1 exit=0 tail: ({cpu: 29310329 | mem: 114805})
+row reject-swap-unbalanced                     expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no successor, fee-adjusted constant-product legs fail (PPool.hs:263-274); artifact bare-accepts arm 2
+  default exit=0 tail: ({cpu: 5144636 | mem: 24721})
+  o1 exit=0 tail: ({cpu: 30079093 | mem: 118009})
+row reject-destroy-high-liquidity              expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: outstanding liquidity above burnLqInitial with no successor burn (PPool.hs:214-215); artifact bare-accepts arm 3
+  default exit=0 tail: ({cpu: 5292969 | mem: 25322})
+  o1 exit=0 tail: ({cpu: 30463475 | mem: 119611})
+row reject-stakechange-no-mint                 expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: ChangeStakingPool without the single head-policy phead mint that poolCheckStakeChange enforces (PPool.hs:177-184, :275); artifact bare-accepts arm 4
+  default exit=0 tail: ({cpu: 5441302 | mem: 25923})
+  o1 exit=0 tail: ({cpu: 30847857 | mem: 121213})
+row reject-undeclared-redeemer                 expect=reject default=reject o1=reject OK
+  why: source rejects: outside 0..3 defaults to ChangeStakingPool (PPool.hs:77-89) whose mint check fails; artifact rejects: no arm matches Constr 9
+row reject-wrong-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: spending validator never fires at minting; artifact rejects: SpendingScript cast fails on a minting program
+rows_tested=7 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-deposit-no-successor mismatch (default=accept o1=accept)
+  - row reject-swap-unbalanced mismatch (default=accept o1=accept)
+  - row reject-destroy-high-liquidity mismatch (default=accept o1=accept)
+  - row reject-stakechange-no-mint mismatch (default=accept o1=accept)

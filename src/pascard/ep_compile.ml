@@ -188,6 +188,35 @@ let diagnostic_of_routine (e : Ep_routine.error) : Diag.t =
   Diag.error ~code:e.code ~message:e.message ~language_id
     ~origin:Diag.Typing ~primary:(Ep_syntax.to_loc e.at) ()
 
+(** R1 always-accept warning (ADDENDUM 13(6), user decision 2026-11-23):
+    a script that declares no purpose and reads no context compiles to
+    [(lam ctx (con unit ()))] and accepts every transaction. The warning
+    is located at the validator header (the program name) and is
+    additive: the artifact is unchanged byte-for-byte, exit stays 0. *)
+let r1_warning_code = "PASC-W001"
+
+let r1_warning_message =
+  "this script accepts every transaction (no purpose declared)"
+
+let r1_warning (at : Ep_syntax.span) : Diag.t =
+  Diag.warning ~code:r1_warning_code ~message:r1_warning_message
+    ~primary:(Ep_syntax.to_loc at) ~origin:Diag.Typing ~language_id ()
+
+(** Always-accept warning scope (controller ruling, lane 88 r28 N2,
+    extends ADDENDUM 13(6) with the ADDENDUM 15 note): the degenerate R2
+    form [params ctx] + [accept] with no cast also accepts every ledger
+    transaction, so it carries PASC-W001 too. Purposeful (cast) programs
+    are not warned. The artifact is unchanged byte-for-byte, exit stays 0. *)
+let warns_always_accept (checked : Ep_check.checked) : bool =
+  checked.Ep_check.r1
+  ||
+  match checked.Ep_check.purpose_gate with
+  | Some _ -> false
+  | None -> (
+      match checked.Ep_check.policy with
+      | [ Ep_check.P_accept _ ] -> true
+      | _ -> false)
+
 (* M3 file units resolve beside a real source path; pseudo-filenames
    (<input> and friends) carry no directory. *)
 let unit_dir_of_filename filename =
@@ -271,7 +300,10 @@ let parse_and_check ~filename (src : string) :
 let check_source ?(filename = "<input>") (src : string) : Diag.t list =
   match parse_and_check ~filename src with
   | Error diags -> diags
-  | Ok _ -> []
+  | Ok checked ->
+      if warns_always_accept checked then
+        [ r1_warning checked.Ep_check.header_at ]
+      else []
 
 (* --- Script parameters (PAS-26 / SUB-PARAM-1). --- *)
 
@@ -350,7 +382,6 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
   (* Source-wins: the ScriptInfo cast states the purpose; a caller
      override never changes the checked program. *)
   let _ = purpose in
-  let _ = output_file in
   let refuse diagnostics =
     { B.Compile.artifacts = None; diagnostics }
   in
@@ -411,6 +442,26 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
                   residual_mode = Some B.Backend_artifacts.Residual;
                 }
               in
+              (* Lane 88 r34 (B4): the locked route records the
+                 accepted output argv token in the v3 map (the R1
+                 receipt contract test_live_d123_composition.ml:397
+                 pins map "file" to the -o token): without locs the
+                 backend falls back to [filename ^ ".uplc"], which no
+                 staged route passes. Empty loc tables keep every
+                 mapping/name/source byte identical; only "file" moves
+                 to the caller's -o (default: the previous fallback,
+                 byte-identical when -o is absent). *)
+              let source_map_locs =
+                Some
+                  {
+                    B.Backend_input.loc_map = [];
+                    B.Backend_input.use_locs = [];
+                    B.Backend_input.use_site_names = [];
+                    B.Backend_input.output_file =
+                      Option.value output_file
+                        ~default:(filename ^ ".uplc");
+                  }
+              in
               let input : B.Backend_input.t =
                 {
                   B.Backend_input.program = cps;
@@ -422,10 +473,21 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
                     Option.map
                       (fun (p, _, _) -> Ep_units.kernel_purpose p)
                       checked.Ep_check.purpose_gate;
-                  source_map_locs = None;
+                  source_map_locs;
                 }
               in
-              B.Compile.compile_from_cps ?requested_optimization config input)))
+              let out =
+                B.Compile.compile_from_cps ?requested_optimization config
+                  input
+              in
+              if warns_always_accept checked then
+                {
+                  out with
+                  diagnostics =
+                    out.diagnostics
+                    @ [ r1_warning checked.Ep_check.header_at ];
+                }
+              else out)))
 let compile_source ?config ?params_sidecar ?purpose ?filename ?output_file
     ?check_policy __p1 =
   compile_source_with ?config ?params_sidecar ?purpose ?filename ?output_file

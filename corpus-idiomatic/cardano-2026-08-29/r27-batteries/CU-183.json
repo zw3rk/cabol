@@ -1,0 +1,16 @@
+{
+ "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
+ "corpus_row": "CC-0183",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.pascard",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml",
+  "note": "sha256 0c35e640 verified; 50M loan / 53M repayment, relative-240 fences :35-87"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'LenderDepositsFiftyAdaLoanExactly'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (amounts pinned only by spent datum, relative-240 fence unenforceable); exact-amount/timeout legs inexpressible; located refusal, no artifact ships"
+}

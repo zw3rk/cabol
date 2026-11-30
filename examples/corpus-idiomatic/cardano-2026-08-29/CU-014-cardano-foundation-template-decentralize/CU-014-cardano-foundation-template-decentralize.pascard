@@ -52,6 +52,8 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): the RevokeDelegate and RevokeAttribute arms are guard-free and TransferOwnership checks only the owner signature, dropping the token-return, datum-update, burn, and second-signer checks; value-proven fail-open at default and -O1 (r27 battery CU-014.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-014.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-014.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateDecentralize;
 uses PlutusV3;
@@ -75,10 +77,13 @@ begin
   case ctx.Redeemer of
     constr 0:
       require(SignedBy(ctx.TxInfo, D.owner));
+      require(TransferReturnsTokenWithNewOwnerDatum(ctx.TxInfo, D.owner));
       accept;
     constr 1:
+      require(RevokeDelegateBurnsTokenByOwnerSig(ctx.TxInfo, D.owner));
       accept;
     constr 2:
+      require(RevokeAttributeBurnsTokenByOwnerSig(ctx.TxInfo, D.owner));
       accept;
   end;
 end.

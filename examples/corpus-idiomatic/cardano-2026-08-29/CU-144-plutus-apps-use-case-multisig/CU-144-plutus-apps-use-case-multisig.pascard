@@ -1,39 +1,19 @@
-(** Family CU-144 n-out-of-m multisig (plutus-apps use case, MultiSig) under
-    the locked PasCard surface, route-register forms (params-before-purpose
-    shell). The source validator is validate MultiSig{signatories,
-    minNumSignatures} _ _ p = traceIfFalse "not enough signatures"
-    (length (filter (txSignedBy (scriptContextTxInfo p) . unPaymentPubKeyHash)
-    signatories) >= minNumSignatures): the spend is admitted iff the count of
-    the parameter-listed signatories that signed the transaction is at least
-    minNumSignatures; datum and redeemer are both (). The source's m-of-n
-    threshold over a parameter-held signatory set is a capability gap on this
-    surface: there is no datum-held signer-set form (PAS-04 closes record
-    field types to PaymentKeyHash and Integer; the CU-032 header records a
-    set-typed datum field as unevidenced), the evidenced CountUnique … in
-    operand is a const set identifier and the evidenced >= right-hand side is
-    an integer literal only (FC03:6; PAS-15(11) — no datum path is evidenced
-    in either position), and Phase 8 LD-P2 assigns bounded key-hash
-    collections to count+array records rather than Pascal sets. Of the
-    sanctioned shapes that remain, the FC03 const-set form would need
-    fabricated signatory key hashes and an invented threshold value (no key
-    hash is invented, A7/PAS-21(3)), and a single-key datum rendering would
-    drop minNumSignatures and be fail-open for every m > 1 configuration
-    (PAS-19). The artifact is therefore rendered fail-closed per PAS-19(b)
-    with the PAS-21(3) instantiation placeholder: the const below is a
-    56-zero placeholder, not a value taken from the source (the source fixes
-    no key hash and no threshold value), so no transaction can satisfy the
-    signature requirement — the artifact accepts no transaction, and no
-    signatory key is invented. The validator parameters have no surface form
-    and datum relocation was not taken (a relocated signatory set has no
-    evidenced field type), so the placeholder stands in for the whole
-    threshold policy. The traceIfFalse message string is dropped (a failed
-    require aborts; no reject-with-message form). The redeemer stays
-    unconstrained (source ()); the source states no validity-interval, value,
-    output, or mint constraint, and none is added. The off-chain endpoints
-    lock (mustPayToTheScriptWithDatumInTx, adjust, submit) and unlock
-    (utxosAt, spendUtxosFromTheScript, mustBeSignedBy, adjust, submit) are
-    wallet/PAB host effects and tx-builder plumbing, not on-chain policy:
-    none is translated (no procedures-as-effects or I/O on this surface).
+(** CU-144 plutus-apps use-case MultiSig (spending purpose) PARTIAL
+    rewrite. The source policy validate MultiSig{signatories,
+    minNumSignatures} admits the spend iff the count of the
+    parameter-listed signatories that signed is at least minNumSignatures
+    (MultiSig.hs:62-65). The instance shape is fixed to a 3-entry
+    signatories list: s1, s2, s3 PaymentKeyHash script params (list
+    positions) with minNumSignatures an Integer param. The count >= minNum
+    over list positions is spelled as the position-wise boolean
+    and/or formula, which equals the source count for n = 3 (duplicate
+    entries count per position, like the source filter). Datum () is the
+    UnitDatum record DatumType MultiSig. The definition (MultiSig.hs:69);
+    the redeemer () is unread (CU-148 precedent). A non-spending purpose fails the SpendingScript cast. The
+    traceIfFalse message string is dropped (a failed require aborts; no
+    reject-with-message form). The off-chain endpoints lock/unlock are
+    wallet/PAB host effects, not on-chain policy: none is translated. Other
+    signatories-list lengths need their own formula.
 
     unit-id: CU-144-plutus-apps-use-case-multisig
     corpus-row: CC-0144
@@ -47,28 +27,43 @@
     date: 2026-09-22
     lane: w1-cu-144-pascard
     reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-144-plutus-apps-use-case-multisig
-    (pinned pluc, default and -O1).
+    lane l88 r27 (RECORDED GAP, superseded r32): the pre-r27 form was
+    vacuous (the 56-zero instantiation placeholder admits no signature) and
+    the unit refused with the located unknown-predicate diagnostic, shipping
+    no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
+    — the 3-entry position-wise and/or formula over PaymentKeyHash params
+    s1..s3 with Integer param minNum; three deployment instances
+    (r32-batteries/CU-144.params.json, CU-144-dup.params.json,
+    CU-144-m0.params.json). Batteries r32-batteries/CU-144.json (pinned
+    pluc, default and -O1). Disclosure: () datum strictness; the redeemer
+    is unread (CU-148 precedent).
 *)
 program PlutusAppsUseCaseMultiSig;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; s1: PaymentKeyHash; s2: PaymentKeyHash; s3: PaymentKeyHash; minNum: Integer;
 
-const
-  signatory: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+type
+  UnitDatum = record
+  end;
 
 var
   SpendScript: PlutusV3.SpendingScript;
+  D: UnitDatum;
 
 begin
   SpendScript :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
 
-  require(SignedBy(ctx.TxInfo, signatory));
+  D :=
+    SpendScript.Datum as UnitDatum;
+
+  require((minNum <= 0)
+    or ((minNum <= 1) and (SignedBy(ctx.TxInfo, s1) or SignedBy(ctx.TxInfo, s2) or SignedBy(ctx.TxInfo, s3)))
+    or ((minNum <= 2) and ((SignedBy(ctx.TxInfo, s1) and SignedBy(ctx.TxInfo, s2))
+                        or (SignedBy(ctx.TxInfo, s1) and SignedBy(ctx.TxInfo, s3))
+                        or (SignedBy(ctx.TxInfo, s2) and SignedBy(ctx.TxInfo, s3))))
+    or ((minNum <= 3) and SignedBy(ctx.TxInfo, s1) and SignedBy(ctx.TxInfo, s2) and SignedBy(ctx.TxInfo, s3)));
   accept
 end.

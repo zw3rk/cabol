@@ -1,0 +1,43 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-131.prefail.json
+unit: CU-131-littercoin  corpus-row: CC-131
+oracle: {"repo": "lley154/littercoin", "commit": "1e5a9a71d27d493292766601f76a2118124a4fac", "path": "src/lcValidator.hl", "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (AddAda/con gates lcValidator.hl:62-156; Mint owner sig LCV9 :108; Burn merchant legs :130,149-151)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Littercoin
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-131.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x31 (post-opt x28, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-addada-bare                         expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: AddAda demands single continuing output, locked thread-token+ada equality and donation-rewards mint (lcValidator.hl:62-87); artifact bare-accepts arm 0
+  default exit=0 tail: ({cpu: 5357424 | mem: 25715})
+  o1 exit=0 tail: ({cpu: 32979628 | mem: 128995})
+row reject-mint-owner-nosuccessor              expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: Mint demands continuing-output gate LCV1 plus locked-value/mint legs though owner-signed; artifact accepts on signature alone
+  default exit=0 tail: ({cpu: 7421048 | mem: 35121})
+  o1 exit=0 tail: ({cpu: 38048161 | mem: 151606})
+row reject-burn-owner-nomerchant               expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: Burn demands merchant merchOutTxs payment legs though owner-signed (lcValidator.hl:125-151); artifact accepts on signature alone
+  default exit=0 tail: ({cpu: 7569381 | mem: 35722})
+  o1 exit=0 tail: ({cpu: 38432543 | mem: 153208})
+row reject-mint-unsigned                       expect=reject default=reject o1=reject OK
+  why: source rejects: Mint owner signature leg fails LCV9 via is_signed_by(ownerPkh) (lcValidator.hl:107-108); artifact rejects: SignedBy fails
+row reject-undeclared-redeemer                 expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer decode fails outside AddAda/Mint/Burn; artifact rejects: no arm matches Constr 9
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-addada-bare mismatch (default=accept o1=accept)
+  - row reject-mint-owner-nosuccessor mismatch (default=accept o1=accept)
+  - row reject-burn-owner-nomerchant mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

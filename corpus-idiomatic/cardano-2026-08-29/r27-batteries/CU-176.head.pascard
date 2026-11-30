@@ -1,0 +1,213 @@
+(**
+   unit-id: CU-176-marlowe-example-cfd-with-oracle
+   corpus-row: CC-0176
+   source-repo: marlowe-lang/marlowe-cardano
+   source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+   source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml
+   source-sha256: b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: wave-cu-0176-pascard
+   reviewer: queued
+
+   Marlowe example contract-for-differences-with-oracle under the locked
+   PasCard surface, shell 2 of style-guide PAS-17 (params / purpose /
+   consts / datum record / input enum; the CU-171 arrangement). Subject
+   choice (PAS-20): the pinned row is a marlowe-cli test-driver script
+   whose operations (CreateWallet, Mint, Initialize submission, Prepare,
+   AutoRun, CheckBalance, Withdraw;
+   contract-for-differences-with-oracle.yaml:3-32 and :193-343) are
+   wallet and harness effects with no on-chain form (PAS-15(14)); the
+   on-chain policy the row contains is the Marlowe oracle CFD contract
+   inlined in the Initialize source block
+   (contract-for-differences-with-oracle.yaml:41-191) - a spending state
+   machine - and that contract is what this single-program artifact
+   renders: three values are let-bound before the state machine (the
+   100000000-lovelace notional ADA asset :41-42 and the two margins,
+   Party margin 20000000 :44-45 and Counterparty margin 30000000
+   :47-48), the party posts the party margin into its role account
+   (:51-60), the counterparty posts the counterparty margin into its
+   (:63-72), the oracle reports ADA/USD and then USD/ADA in two
+   successive time windows (:78-85 and :91-98, behind the :74 and :87
+   waits), and settlement revalues the notional through the product of
+   the two quotes (:100-116: Value in second window = ADA asset x
+   ADA/USD x USD/ADA / 1000000000000), then pays
+   min(price move, loser margin) from the loser's role account to the
+   winner's (:118-149 decrease, :151-182 increase, equal :183 close)
+   before close.
+
+   Input ABI: Marlowe's redeemer is a dynamic input list, not a static
+   constructor enum, so this surface's Constr binding is an
+   artifact-side ABI: the four inputs the contract can consume - the
+   two margin deposits and the two oracle price choices - are declared
+   in flat source-appearance order PartyMarginDeposit,
+   CounterpartyMarginDeposit, FirstPriceReport, SecondPriceReport
+   (:51-60, :63-72, :78-85, :91-98), preserving the when-tree arm order
+   (PAS-18); the contract declares no other input constructor (no
+   INotify arms exist to protect), and the two choice names are already
+   distinct, so no same-name disambiguation is needed. The choice
+   bounds are wide (choose_between 0..100000000000, :80-81 and :93-94),
+   so a constructor fixes only the EVENT, not the chosen number: the
+   value has no redeemer payload channel on this surface (PAS-13 -
+   operands travel only through predicate checks) and no
+   value-of-choice accessor exists, so the reported prices are
+   uncarried entirely.
+
+   Source-semantics grounding (same-repo sibling reads, in-session,
+   outside the row-pinned hash): marlowe
+   src/Language/Marlowe/Core/V1/Semantics.hs:620-630 - a When arm is
+   appliable only while the interval end is strictly before its
+   timeout (endTime < timeout, :623), the timeout continuation takes
+   over once timeout <= interval start (:627), and a straddling
+   interval is an AmbiguousTimeIntervalReductionError (:630);
+   Semantics.hs:685 - a Deposit case matches only an IDeposit with an
+   EQUAL amount (here the let-bound use_value margins, :55 and :67);
+   Semantics.hs:696 - a Choice case matches the choice id and
+   inBounds; Semantics.hs:607 - a pay leg transfers
+   min(balance, amountToPay) (ReducePartialPay, :612);
+   Semantics.hs:631-632 - a let clause evaluates its value at
+   reduction time, so the three bound values are constants of the
+   contract (none depends on choices or state).
+
+   Time legs (PAS-16, the source helper decides): the two `when []`
+   time-waits that open the price windows (timeout 1645590825000 at
+   :75 and 1645590885000 at :88) are lower-bound gates - the choice
+   stage is reachable only once timeout <= interval start
+   (Semantics.hs:627), an INCLUSIVE bound, so each price-report arm
+   spells Context.Validity.StartsAtOrAfter against a typed const
+   carrying its window-open millisecond value (firstWindowOpens /
+   secondWindowOpens, the CU-205 minAda const form). The four
+   remaining timeouts are upper-bound arm fences and are dropped as
+   gaps (below); no arm of this contract takes a strict-after gate.
+
+   Roles: the three role tokens (PartyRoleToken, CounterpartyRoleToken,
+   OracleRoleToken; minted and distributed by the driver at :25-32)
+   relocate to datum PaymentKeyHash fields party/counterparty/oracle
+   (PAS-21(3)) - authorization changes from role-token possession to
+   the tx signature of the datum-named party, a disclosed trust-model
+   change, incommensurable in the CU-169 sense (neither subsumes the
+   other); no key literals are invented (the source fixes no keys;
+   the wallets are created at test time, :5-21). The ADA token
+   identity (currency_symbol '' / token_name '', :57-58, :69-70,
+   :142-143, :175-176) has no token-identity form and stays implicit.
+
+   Datum ABI: one Spending Just-datum [Constr 0 [party, counterparty,
+   oracle]] - the role-holder key hashes in source role appearance
+   order (first contract-body occurrences :53, :65, :85). The Marlowe
+   state datum (accounts, bound values, choices) has no rendered
+   counterpart beyond these authorizations; this record is a campaign
+   stand-in ABI, not the Marlowe datum.
+
+   Expressed per arm - SignedBy of the input's owner, plus where the
+   source itself gates the arm from below, that gate:
+   PartyMarginDeposit SignedBy(party); CounterpartyMarginDeposit
+   SignedBy(counterparty); FirstPriceReport SignedBy(oracle) +
+   StartsAtOrAfter(firstWindowOpens); SecondPriceReport
+   SignedBy(oracle) + StartsAtOrAfter(secondWindowOpens) (this
+   subsumes the first-window wait for that arm: 1645590825000 <
+   1645590885000, and the source requires both waits on the path to
+   the second choice). Both deposit arms are fail-open on amount: the
+   source matches an EQUAL deposit (Semantics.hs:685) of the
+   let-bound margin into the depositor's own role account (:55,
+   :59-60, :67, :71-72), and this surface has no
+   value-received-by-script accessor (PAS-12 bars output scans) - the
+   CU-170 Deposit precedent.
+
+   Dropped as capability gaps, never silenced: (1) the four
+   upper-bound arm fences - 1929587625000 (:190-191, closing the
+   party-margin deposit when :50), 1961123625000 (:188-189, closing
+   the counterparty-margin deposit when :62), 2024195625000
+   (:186-187, closing the ADA/USD choice when :77) and
+   2087267625000 (:184-185, closing the USD/ADA choice when :90) -
+   require the interval end strictly before the timeout
+   (Semantics.hs:623), and only effective-lower-bound views are
+   evidenced on this surface (StartsAfter / StartsAtOrAfter), so
+   every arm is fail-open in the upper time direction (the CU-138
+   Redeem precedent); the fences are not carried as dead datum fields
+   (the CU-142 GameParam precedent). (2) The settlement is
+   unexpressible end to end: the revaluation let (:100-116,
+   multiply/divide of the notional by the two reported quotes) needs
+   value-of-choice access and arithmetic (PAS-15(11)); the three-way
+   direction branch (:118-122 gt, :151-155 lt, :183 else close) needs
+   if/then/else (PAS-15(5)); the let-bound differences (:124-129,
+   :157-162) and the min caps (:132-140, :165-173) are the same two
+   gaps; and the loser-to-winner role-account pays (:131-149,
+   :164-182, then close) have no payment check that could carry them,
+   so no settlement demand is spelled, and the three let-bound values
+   (ADA asset 100000000 :41-42, Party margin 20000000 :44-45,
+   Counterparty margin 30000000 :47-48) are left uncarried rather
+   than declared as dead consts. (3) State threading has no form (no
+   state discriminator or continuation-datum check; PAS-15(3),
+   PAS-12), so arms are fireable in any order, without a prior
+   margin, and the two price reports in either order (the CU-142
+   state-machine precedent per CU-170). (4) Close-payout distribution
+   through the Marlowe payout validator and the driver's Withdraw
+   operations (:323-335) are untranslated (no second program,
+   PAS-01; no script-address payment form). (5) The driver operations
+   and their balance expectations (:3-32, :193-343), including the
+   scenario quotes 1200000 and 700000 (:281, :305), are test-harness
+   effects (PAS-15(14)) - the scenario numbers are not contract
+   constants and are not instantiated here.
+
+   Net acceptance relation against the source, on the artifact's
+   redeemer ABI (PAS-19): weaker, with one incommensurable axis.
+   Weaker: every arm drops its upper-bound time fence; the deposit
+   arms drop the exact-amount and into-account legs; the price arms
+   drop their state preconditions (margins deposited, first price
+   reported before second); and the settlement - the contract's
+   purpose - is never demanded, so out-of-order, post-timeout and
+   deposit-less applications the source rejects are accepted here.
+   Incommensurable (neither subsumes the other): authorization is a
+   datum-named key signature here, role-token presentation in the
+   source (a token-bearing tx without the party key's signature is
+   rejected here and accepted there; a signed tx without the token is
+   accepted here and rejected there). The added StartsAtOrAfter
+   window gates match the source's own inclusive lower-bound
+   direction (Semantics.hs:627), so they weaken nothing the source
+   allows.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program MarloweExampleCfdWithOracle;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  CfdWithOracleDatum = record
+    party: PaymentKeyHash;
+    counterparty: PaymentKeyHash;
+    oracle: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: CfdWithOracleDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as CfdWithOracleDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.party));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.counterparty));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.oracle));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590825000));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.oracle));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590885000));
+      accept;
+  end;
+end.

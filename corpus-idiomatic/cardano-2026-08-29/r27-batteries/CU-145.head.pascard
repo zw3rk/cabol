@@ -1,0 +1,188 @@
+(** Family CU-145 n-out-of-m multisig written as a state machine (plutus-apps
+    use case, MultiSigStateMachine) under the locked PasCard surface,
+    params-before-purpose shell (PAS-17(2), the CU-061/CU-019/CU-144
+    arrangement), spending purpose. The source pairs one spending
+    state-machine validator (mkValidator = SM.mkValidator $ machine params,
+    MultiSigStateMachine.hs:248-253) with an off-chain PAB contract; the
+    whole on-chain policy is the transition function
+    (MultiSigStateMachine.hs:195-238) over the MSState states Holding /
+    CollectingSignatures Payment [PaymentPubKeyHash] / Finished (:95-105)
+    and the Input inputs ProposePayment Payment / AddSignature
+    PaymentPubKeyHash / Cancel / Pay (:114-128). This single-program
+    artifact renders the transition policy; the generic state-machine
+    substrate (SM.mkStateMachine Nothing (transition params) isFinal,
+    :243-246: input-state decode, transition-defined check,
+    continuing-output datum equality and value conservation) has no input
+    accessor on this surface (the CU-087/CU-088 precedent, recorded by the
+    CU-142 sibling too) and is a recorded gap on every branch.
+
+    Datum: MSState is a three-constructor variant with payloads; this
+    surface spells datums only as records (PAS-15(3); the CU-142 sibling
+    flattening), so the state is flattened to the record MultiSigDatum
+    holding the pending proposal's scalars in source Payment field order
+    (:71-78): amount: Integer (paymentAmount, a multi-asset Value
+    coarsened to Integer - only PaymentKeyHash and Integer are evidenced
+    field types, PAS-15(10)), recipient: PaymentKeyHash (paymentRecipient,
+    an Address, the same nominal coarsening), deadline: Integer
+    (paymentDeadline, a POSIXTime). The state discriminant (Holding /
+    CollectingSignatures / Finished), the per-state field presence, the
+    collected-signature list [PaymentPubKeyHash], and the terminal isFinal
+    Finished state (:244-246) have no surface form (no variant datum, no
+    list/set field type - PAS-15(3)/(9); the CU-144 sibling records a
+    set-typed datum field as unevidenced) and are dropped; the fields
+    carry the outstanding proposal's content while one is pending.
+
+    Redeemer ABI: type MultiSigInput = (ProposePayment, AddSignature,
+    Cancel, Pay) keeps the source declaration order (:114-128), so the
+    wire positions are Constr 0..3 (PAS-18). The constructor payloads
+    (ProposePayment's Payment, AddSignature's PaymentPubKeyHash) have no
+    channel - redeemer operands ride only through predicate checks
+    (PAS-13) and neither payload fits an evidenced predicate - so only
+    the constructor tags dispatch.
+
+    Validator parameters: Params mspSignatories [PaymentPubKeyHash] /
+    mspRequiredSigs Integer (:87-92) has no form on this surface. Datum
+    relocation is not taken: a signer-set datum field is unevidenced
+    (the CU-144/CU-061 evidence; Phase 8 LD-P2 confines Pascal sets), and
+    the FC03 const-set count idiom would need fabricated signatory key
+    hashes and an invented threshold value (no key hash is invented,
+    A7/PAS-21(3)). The disclosed-placeholder alternative stands in: the
+    const below is a 56-zero placeholder, not a value taken from the
+    source (the source fixes no key hash), and no real key satisfies it.
+
+    Per-leg rendering (PAS-19 rung cited per branch):
+    - (Holding, ProposePayment) (:197-204): the demanded evidence
+      isValidProposal currentValue pmt = amt leq vl (:164-165) is a Value
+      comparison, inexpressible (PAS-15(11)/(12)); the leg has no
+      spellable guard. Bare accept is barred - a bare branch would admit
+      unverified consumption of the machine UTxO, which the source's
+      value-conserving propose step (constraints mempty, continuing
+      Holding state) never authorizes (the CU-061 bar) - so the branch
+      fails closed (PAS-19(b)) on the placeholder signature.
+    - (CollectingSignatures, AddSignature) (:205-213): the demanded
+      evidence is isSignatory pk params (:153-154, membership in the
+      parameter set), not (containsPk pk pks) (:158-159, against the
+      dropped collected list), and Constraints.mustBeSignedBy pk, where
+      pk is the redeemer payload with no channel (PAS-13). All three legs
+      are inexpressible; the CU-144 sibling device applies (PAS-19(b),
+      placeholder signature; fail-open is barred - an unmembershiped
+      signature-collection step is an unverified state transition).
+    - (CollectingSignatures, Cancel) (:214-221):
+      Constraints.mustValidateInTimeRange (ValidityInterval.from
+      (paymentDeadline payment)) - ValidityInterval.from is the inclusive
+      fence [deadline, unbounded] (ValidityInterval.hs:72-76, closed
+      lower bound :98-101), the inclusive reading pinned by PAS-16 and by
+      the CU-136 Refund precedent in this same source family - renders as
+      Context.Validity.StartsAtOrAfter(Datum.deadline) (PAS-19(a)
+      expressible-subset); the dropped substrate (state discriminator,
+      value conservation, continuing output) leaves the branch residual
+      fail-open on exactly those gaps.
+    - (CollectingSignatures, Pay) (:222-237): the threshold leg
+      proposalAccepted (:176-179, numSigned >= numReq of the parameter
+      signatories present in the collected list) is inexpressible (no
+      datum-carried signer set, no count over datum operands,
+      PAS-15(9)/(10)) and load-bearing - an unthresholded pay is
+      unverified fund extraction, so documented fail-open is barred
+      (CU-061) and the branch fails closed (PAS-19(b)) on the placeholder
+      signature. The payment leg Constraints.mustPayToAddress
+      paymentRecipient paymentAmount (:228) renders as
+      Context.Tx.ValuePaidToAtLeast(Datum.recipient, Datum.amount), the
+      FC05 idiom; the surface has no exact-equality form (PAS-12 bars
+      inventing one), so AtLeast is a recorded coarsening of the source's
+      exact amount. The time fence mustValidateInTimeRange
+      (ValidityInterval.lessThan (paymentDeadline - 1)) (:225-227) is an
+      exclusive upper bound (-inf, deadline - 1) (ValidityInterval.hs
+      :78-82, open upper bound :103-106) plus the - 1 arithmetic
+      (PAS-15(11)); no upper-bound Validity predicate exists on this
+      surface (the recorded CU-135/CU-136 gap), so it is dropped - no
+      Starts* spelling may stand in for an upper fence. The value math
+      newValue = currentValue - paymentAmount (:229) and the Ada.isZero
+      Finished/Holding relock (:232-234) need arithmetic, Value
+      operations and if/else (PAS-15(5)/(11)/(12)) and are dropped; the
+      Eq Payment / Eq MSState instances (:82-84, :107-112) consumed by
+      the substrate have no equality form.
+
+    Not translated: the dead helpers proposalExpired (:167-171),
+    valuePreserved (:181-186) and valuePaid (:188-192) - each defined but
+    unused in this module (grep-verified against the export list :20-30
+    and the transition body) - and the off-chain PAB contract (client,
+    the lock / propose-payment / add-signature / cancel-payment / pay
+    endpoints, runInitialise/runStep, MultiSigSchema, :144-149, 259-275):
+    wallet/PAB host effects and client plumbing, not on-chain policy (no
+    procedures-as-effects, PAS-15(14)).
+
+    Net acceptance relation against the source, on the artifact's
+    redeemer ABI: neither weaker nor stronger - the directions are mixed
+    per branch. The ProposePayment, AddSignature and Pay branches are
+    strictly stronger than the source: each rejects every transaction
+    (the placeholder key satisfies no signature), so every source-admitted
+    propose, add-signature and pay step is rejected too - a disclosed
+    liveness loss. The Cancel branch is weaker than the source exactly by
+    the dropped substrate: any Cancel-redeemer transaction whose validity
+    starts at or after the datum-carried deadline is admitted, regardless
+    of machine state, value flow or continuing output; the time fence
+    itself matches the source's cancel-step demand as the client emits it
+    (validity = [deadline, unbounded], the inclusive from-bound).
+    Posture: PAS-19(b) fail-closed on three branches, PAS-19(a)
+    expressible-subset on Cancel, per the CU-061 round-1 senior-review
+    posture for the same threshold situation.
+
+    unit-id: CU-145-plutus-apps-use-case-multisig-state-mach
+    corpus-row: CC-0145
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs
+    source-sha256: 880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0145-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseMultiSigStateMachine;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  MultiSigDatum = record
+    amount: Integer;
+    recipient: PaymentKeyHash;
+    deadline: Integer;
+  end;
+
+const
+  signatory: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: MultiSigDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as MultiSigDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+    constr 2:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, signatory));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.amount));
+      accept;
+  end;
+end.

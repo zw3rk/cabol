@@ -1,0 +1,35 @@
+{
+ "unit": "CU-171-marlowe-example-contract-for-difference",
+ "corpus_row": "CC-0171",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.pascard",
+ "artifact_sha256": "4c937d5b84efefd56c963f43b7542a545484d8ec64f374e679108dc286f67098",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml",
+  "note": "spend 4-arm CFD (20M/30M margins, oracle windows 1645590825000/1645590885000)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-oracle-report-unfunded",
+   "expect": "reject",
+   "why": "PROBE fail-open: source oracle choice needs both margins deposited first (PartyRoleToken 20000000 + CounterpartyRoleToken 30000000 into_account case, contract-for-differences.yaml:44-64); artifact arm 2 accepts on oracle sig + window gate",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1645590825000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  },
+  {
+   "name": "accept-settle-unordered",
+   "expect": "reject",
+   "why": "PROBE fail-open: source settlement needs ordered price reports and balance checks (yaml:69-172); artifact arm 3 accepts on oracle sig + window gate",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1645590885000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  },
+  {
+   "name": "reject-party-deposit-unsigned",
+   "expect": "reject",
+   "why": "both reject an unsigned margin (source: party role-token presentation; artifact: party sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+}

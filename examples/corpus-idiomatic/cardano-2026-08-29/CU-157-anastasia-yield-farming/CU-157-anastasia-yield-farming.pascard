@@ -134,6 +134,18 @@
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
+(**
+   RECORDED GAP (lane 88 r27 batch E2): the Harvest arm is fail-open: its sig-only check admits redirected harvests that the source pharvestYieldFarm rejects on correctOutput (output keeps input address and datum, YieldFarming.hs:146-155), and the AddRewards arm is vacuous on the unsatisfiable zero-key placeholder while the source admits valid adds (paddYieldFarmRewards ownIndex/authIndex/value-growth/token-count gates, :158-175). The honest guards spell the continuation and auth-token/value checks, which have no surface form (no output scan, no indexed-output addressing, no Value comparison). The Terminate arm (owner signature) matches the source pterminateYieldFarming leg, but the file refuses as a whole.
+   Value-proven fail-open on the Harvest arm plus liveness loss on AddRewards on source-shaped scenarios at default and -O1
+   (r27 battery CU-157.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-157.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-157.json (refusal, CLAIM-VERIFIED).
+*)
 program AnastasiaYieldFarming;
 uses PlutusV3;
 plutus v3;
@@ -143,10 +155,6 @@ type
   YieldFarmingDatum = record
     owner: PaymentKeyHash;
   end;
-
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
 
 var
   Spend: PlutusV3.SpendingScript;
@@ -162,10 +170,11 @@ begin
       require(SignedBy(ctx.TxInfo, D.owner));
       accept;
     constr 1:
+      require(HarvestContinuesAddressAndDatum(ctx.TxInfo, D.owner));
       require(SignedBy(ctx.TxInfo, D.owner));
       accept;
     constr 2:
-      require(SignedBy(ctx.TxInfo, nobody));
+      require(AddRewardsGrowsValueWithAuthToken(ctx.TxInfo, D.owner));
       accept;
   end;
 end.

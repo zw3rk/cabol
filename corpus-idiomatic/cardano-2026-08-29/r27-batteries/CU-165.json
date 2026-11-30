@@ -1,0 +1,16 @@
+{
+ "unit": "CU-165-plinth-plutarch-comparison-sundaeswap-nf",
+ "corpus_row": "CC-0165",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Settings/Contracts/Settings.hs",
+  "note": "mint settings NFT (exactly-one \"settings\" token + boot ref + settings output, Settings.hs:345-400)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedTokenNameIsSettingsAndPaysSettingsScript'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+}

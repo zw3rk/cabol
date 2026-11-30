@@ -1,0 +1,35 @@
+{
+ "unit": "CU-086-parameter-validation",
+ "corpus_row": "CC-0086",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard",
+ "artifact_sha256": "2c6eea76edb1eebe2a116c970aaeda4d27f0799712504ea55c24304ed70031a2",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/parameter-validation.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 5bfa97d4. wrapper family: expect blake2b_224(parameter_serialiser(param)) == hashed_parameter (wrapper :179-194, wrapper_2 :196-217, wrapper_3 after); apply family derives instance ScriptHash via blake2b_224 off-chain/on-chain codegen (:73-177)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-matching-parameter",
+   "expect": "accept",
+   "why": "consumer-level: redeemer-carried parameter serialises and blake2b_224-hashes to the wrapper's baked-in hashed_parameter, and validator_function passes (parameter-validation.ak:179-194); artifact accepts every spend",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #706172616d41], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-mismatched-parameter",
+   "expect": "reject",
+   "why": "consumer-level: redeemer-carried parameter hashes to a different value, so the wrapper's expect blake2b_224(serialiser(param)) == hashed_parameter fails (parameter-validation.ak:186); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #706172616d42], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-undecodable-redeemer",
+   "expect": "reject",
+   "why": "consumer-level: redeemer of the wrong constructor fails the consumer's typed parameter decode before any check runs; artifact ignores the redeemer and accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 7 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+}

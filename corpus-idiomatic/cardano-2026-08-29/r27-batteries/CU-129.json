@@ -1,0 +1,16 @@
+{
+ "unit": "CU-129-muesliswap-myield-contracts",
+ "corpus_row": "CC-129",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.pascard",
+ "oracle": {
+  "repo": "MuesliSwapTeam/muesliswap-myield-contracts",
+  "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73",
+  "path": "src/MuesliSwapMYield/Minting.hs",
+  "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (nOfMYield Minting.hs:97-102; burn/mint split :86-90; deadline after :88; signedByOwner :104-105)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedCompositionIsSingletonMyield'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (wrong-composition + post-deadline mints accept); composition/deadline legs inexpressible; located refusal, no artifact ships"
+}

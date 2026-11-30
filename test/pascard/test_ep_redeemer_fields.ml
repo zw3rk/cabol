@@ -24,8 +24,9 @@
    needs a field preimage — capability 11).
 
    Twins: the older R-P programs with BytesField/IntField operands
-   (test_rp_redeemer_fields.ml shapes) admit on the live older route
-   and run the expected table next to the locked cells. Extra/short
+   (test_rp_redeemer_fields.ml shapes) retire under lane 88 r22
+   (located 1:1 PASC-SURFACE-RETIRED, no artifact, at default and
+   -O1); the locked cells keep the expected table. Extra/short
    constructors reject on the locked route (the older exact-list gate).
    A field used in the wrong-typed slot is a compile refusal on locked
    (the binding type drives operand admission, like the older
@@ -37,12 +38,11 @@
 
    Tests (cells, all through the pinned pluc under direnv):
    + pay_agrees[_o1] — BytesField signer keeps the expected table on
-     both routes; the older R-P twin admits and must agree
-     (default, -O1).
-   + after_agrees[_o1] — IntField deadline keeps the expected table on
-     both routes; the older twin admits and must agree (default, -O1).
+     the locked route; the older R-P twin is retired (default, -O1).
+   + after_agrees[_o1] — IntField deadline keeps the expected table
+     on the locked route; the older twin is retired (default, -O1).
    + value_agrees[_o1] — field/field value leg keeps the expected
-     table on both routes; the older twin admits and must agree
+     table on the locked route; the older twin is retired
      (default, -O1).
    + or_composes — a mismatching or-left field leg runs the right
      branch (locked-only).
@@ -134,9 +134,43 @@ let assert_cli_refuses ~label ~code src =
       assert_bool (label ^ ": must carry " ^ code ^ ", got: " ^ log)
         (contains log ("[" ^ code ^ "]")))
 
-(* Retirement disarmed (lane 88 r10): [assert_cli_retired] is retired
-   with it — the pay/after/value twins admit and run their batteries
-   next to the locked port. *)
+(* Retire [src] at the public CLI at [opt] ("" = default): nonzero exit,
+   empty stdout, no artifact, and the single located 1:1
+   [PASC-SURFACE-RETIRED] naming the locked form. *)
+let assert_cli_retired ~label ~opt src =
+  let src_path = Filename.temp_file "ep_rdfield_ret" ".pascard" in
+  let uplc_path = src_path ^ ".uplc" in
+  write_file src_path src;
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove src_path with Sys_error _ -> ());
+      (try Sys.remove uplc_path with Sys_error _ -> ());
+      (try Sys.remove (uplc_path ^ ".map") with Sys_error _ -> ()))
+    (fun () ->
+      let out_path = Filename.temp_file "ep_rdfield_ret" ".out" in
+      let status =
+        Sys.command
+          (Printf.sprintf "%s compile %s %s -o %s >%s 2>&1"
+             (Filename.quote cli_path)
+             (if opt = "" then "" else "-O " ^ opt)
+             (Filename.quote src_path) (Filename.quote uplc_path)
+             (Filename.quote out_path))
+      in
+      let log = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      assert_bool (label ^ ": retired must refuse") (status <> 0);
+      assert_bool
+        (label ^ ": retired code, got: " ^ log)
+        (contains log "[PASC-SURFACE-RETIRED]");
+      assert_bool (label ^ ": retired located at 1:1, got: " ^ log)
+        (contains log ":1:1:");
+      assert_bool (label ^ ": retired names the locked form, got: " ^ log)
+        (contains log "locked surface");
+      assert_bool (label ^ ": no artifact") (not (Sys.file_exists uplc_path));
+      (* Lane 88 r22 strict strengthening: the source map is absent too. *)
+      assert_bool
+        (label ^ ": no source map")
+        (not (Sys.file_exists (uplc_path ^ ".map"))))
 
 let run_pluc uplc_path arg =
   assert_bool "pluc is required for redeemer-field cells"
@@ -397,17 +431,16 @@ let pay_base ~signatories =
          datum_beneficiary = "ben";
        })
 
-(* + the BytesField signer keeps the expected table on both routes.
-   The older R-P twin admits on the live older route and must agree. *)
+(* + the BytesField signer keeps the expected table on the locked
+   route. Lane 88 r22: the older R-P twin retires (located 1:1
+   PASC-SURFACE-RETIRED, no artifact) at the covered opt. *)
 let run_pay_agrees ~label ~opt =
-  let twin = compile_cli ~label:("twin pay " ^ label) ~opt twin_pay_src in
+  assert_cli_retired ~label:("twin pay " ^ label) ~opt twin_pay_src;
   let locked = compile_cli ~label:("locked pay " ^ label) ~opt locked_pay_src in
   let constr0 field = U.Constr (Z.zero, [ field ]) in
   List.iter
     (fun (name, redeemer, signatories, want) ->
       let arg = arg_of_data (pay_base ~signatories |> with_redeemer redeemer) in
-      assert_verdict ("twin-pay/" ^ name) want
-        (evaluate ("twin-pay/" ^ name) twin arg);
       assert_verdict ("locked-pay/" ^ name) want
         (evaluate ("locked-pay/" ^ name) locked arg))
     [
@@ -462,10 +495,11 @@ let set_valid_range (iv : U.data) (ctx : U.data) : U.data =
       | _ -> assert_failure "txinfo is not a Constr")
   | _ -> assert_failure "context is not a Constr"
 
-(* + the IntField deadline keeps the expected table on both routes.
-   The older R-P twin admits on the live older route and must agree. *)
+(* + the IntField deadline keeps the expected table on the locked
+   route. Lane 88 r22: the older R-P twin retires (located 1:1
+   PASC-SURFACE-RETIRED, no artifact) at the covered opt. *)
 let run_after_agrees ~label ~opt =
-  let twin = compile_cli ~label:("twin after " ^ label) ~opt twin_after_src in
+  assert_cli_retired ~label:("twin after " ^ label) ~opt twin_after_src;
   let locked =
     compile_cli ~label:("locked after " ^ label) ~opt locked_after_src
   in
@@ -476,8 +510,6 @@ let run_after_agrees ~label ~opt =
   List.iter
     (fun (name, field, range, want) ->
       let arg = arg_of_data (go field range) in
-      assert_verdict ("twin-after/" ^ name) want
-        (evaluate ("twin-after/" ^ name) twin arg);
       assert_verdict ("locked-after/" ^ name) want
         (evaluate ("locked-after/" ^ name) locked arg))
     [
@@ -499,11 +531,12 @@ let test_after_agrees _ = run_after_agrees ~label:"default" ~opt:""
 
 let test_after_agrees_o1 _ = run_after_agrees ~label:"-O1" ~opt:"1"
 
-(* + the field/field value leg keeps the expected table on both
-   routes. The older uniform twin admits on the live older route and
-   must agree. *)
+(* + the field/field value leg keeps the expected table on the
+   locked route. Lane 88 r22: the older uniform twin retires
+   (located 1:1 PASC-SURFACE-RETIRED, no artifact) at the covered
+   opt. *)
 let run_value_agrees ~label ~opt =
-  let twin = compile_cli ~label:("twin value " ^ label) ~opt twin_value_src in
+  assert_cli_retired ~label:("twin value " ^ label) ~opt twin_value_src;
   let locked =
     compile_cli ~label:("locked value " ^ label) ~opt locked_value_src
   in
@@ -529,8 +562,6 @@ let run_value_agrees ~label ~opt =
   List.iter
     (fun (name, beneficiary, minimum, paid, want) ->
       let arg = arg_of_data (go beneficiary minimum paid) in
-      assert_verdict ("twin-value/" ^ name) want
-        (evaluate ("twin-value/" ^ name) twin arg);
       assert_verdict ("locked-value/" ^ name) want
         (evaluate ("locked-value/" ^ name) locked arg))
     [
@@ -686,12 +717,18 @@ end.|};
 let suite =
   "ep-redeemer-fields"
   >::: [
-         "BytesField signer agrees on twin and locked" >:: test_pay_agrees;
-         "BytesField signer agrees at -O1" >:: test_pay_agrees_o1;
-         "IntField deadline agrees on twin and locked" >:: test_after_agrees;
-         "IntField deadline agrees at -O1" >:: test_after_agrees_o1;
-         "field/field value agrees on twin and locked" >:: test_value_agrees;
-         "field/field value agrees at -O1" >:: test_value_agrees_o1;
+         "BytesField signer: twin retired, locked table holds"
+         >:: test_pay_agrees;
+         "BytesField signer at -O1: twin retired, locked table holds"
+         >:: test_pay_agrees_o1;
+         "IntField deadline: twin retired, locked table holds"
+         >:: test_after_agrees;
+         "IntField deadline at -O1: twin retired, locked table holds"
+         >:: test_after_agrees_o1;
+         "field/field value: twin retired, locked table holds"
+         >:: test_value_agrees;
+         "field/field value at -O1: twin retired, locked table holds"
+         >:: test_value_agrees_o1;
          "or-left field mismatch runs right" >:: test_or_composes;
          "checker refusals (E007/E008 locked)" >:: test_refusals;
        ]

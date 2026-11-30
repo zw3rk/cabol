@@ -1,0 +1,16 @@
+{
+ "unit": "CU-028-cardano-foundation-template-price-bet-sc",
+ "corpus_row": "CC-028",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "pricebet/fullstack/scalus/PricebetValidator.scala",
+  "note": "spend entry over PricebetState/Action (Win arm); source Win needs player, pre-deadline, oracle script match, beacon, rate beat (PricebetValidator.scala:101-145); fail-open proven by CU-028.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown script parameter type 'ByteString'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "Win arm is fail-open: player-signed wins accepted with no oracle evidence (reference-input/beacon/rate legs inexpressible); located refusal, no artifact ships"
+}

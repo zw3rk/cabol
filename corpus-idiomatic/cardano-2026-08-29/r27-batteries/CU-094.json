@@ -1,0 +1,16 @@
+{
+ "unit": "CU-094-mesh-marketplace",
+ "corpus_row": "CC-0094",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.pascard",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; Buy :32-52, Close :53-56"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MarketplaceBuyFullyPaid'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "Buy arm fail-open (drops single-input, proceeds step-up, owner fee); honest Buy gate inexpressible; located refusal, no artifact ships"
+}

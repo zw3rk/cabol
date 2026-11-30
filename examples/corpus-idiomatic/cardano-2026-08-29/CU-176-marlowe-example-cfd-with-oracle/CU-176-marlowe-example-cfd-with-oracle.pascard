@@ -22,7 +22,7 @@
    wallet and harness effects with no on-chain form (PAS-15(14)); the
    on-chain policy the row contains is the Marlowe oracle CFD contract
    inlined in the Initialize source block
-   (contract-for-differences-with-oracle.yaml:41-191) - a spending state
+   (contract-for-differences-with-oracle.yaml:36-191) - a spending state
    machine - and that contract is what this single-program artifact
    renders: three values are let-bound before the state machine (the
    100000000-lovelace notional ADA asset :41-42 and the two margins,
@@ -57,7 +57,7 @@
 
    Source-semantics grounding (same-repo sibling reads, in-session,
    outside the row-pinned hash): marlowe
-   src/Language/Marlowe/Core/V1/Semantics.hs:620-630 - a When arm is
+   src/Language/Marlowe/Core/V1/Semantics.hs:620-630 - a When timeout arm is
    appliable only while the interval end is strictly before its
    timeout (endTime < timeout, :623), the timeout continuation takes
    over once timeout <= interval start (:627), and a straddling
@@ -120,9 +120,9 @@
    party-margin deposit when :50), 1961123625000 (:188-189, closing
    the counterparty-margin deposit when :62), 2024195625000
    (:186-187, closing the ADA/USD choice when :77) and
-   2087267625000 (:184-185, closing the USD/ADA choice when :90) -
-   require the interval end strictly before the timeout
-   (Semantics.hs:623), and only effective-lower-bound views are
+   2087267625000 (:184-185, closing the USD/ADA choice when :90).
+   The fence view is uncarried (Semantics.hs:623). Only
+   effective-lower-bound views are
    evidenced on this surface (StartsAfter / StartsAtOrAfter), so
    every arm is fail-open in the upper time direction (the CU-138
    Redeem precedent); the fences are not carried as dead datum fields
@@ -172,7 +172,19 @@
     PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
     indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
     battery pairs-3.json agrees (pinned pluc, default and -O1).
-*)
+
+    RECORDED GAP (lane 88 r27 batch E4): the margin arms accept with no deposit and the price-report arms carry no choice value; Value-proven by r27
+    battery CU-176.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-176.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-176.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
 program MarloweExampleCfdWithOracle;
 uses PlutusV3;
 plutus v3;
@@ -196,17 +208,21 @@ begin
     Spend.Datum as CfdWithOracleDatum;
   case ctx.Redeemer of
     constr 0:
+      require(PartyPostsTwentyAdaMarginDeposit(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.party));
       accept;
     constr 1:
+      require(CounterpartyPostsThirtyAdaMarginDeposit(ctx.TxInfo));
       require(SignedBy(ctx.TxInfo, D.counterparty));
       accept;
     constr 2:
       require(SignedBy(ctx.TxInfo, D.oracle));
+      require(OracleReportsAdaUsdPriceWithinBounds(ctx.TxInfo));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590825000));
       accept;
     constr 3:
       require(SignedBy(ctx.TxInfo, D.oracle));
+      require(OracleReportsUsdAdaPriceWithinBounds(ctx.TxInfo));
       require(StartsAtOrAfter(ctx.TxInfo.Validity, 1645590885000));
       accept;
   end;

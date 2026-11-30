@@ -1,7 +1,9 @@
 (* Guard-flags CLI regression (review round 1, F9): a route refusal
    for a command-line-only class is a located diagnostic — the source
    directive point, or the input file point for a command-line-only
-   suppression — keeping the route name and class list. *)
+   suppression — keeping the route name and class list. Lane 88 r22: every
+   non-locked source is the one retired route, so the route name is
+   "retired". *)
 
 open OUnit2
 
@@ -77,7 +79,7 @@ let test_source_origin _ =
       assert_bool "refused" (code <> 0);
       assert_bool "location" (contains stderr (path ^ ":1:1"));
       assert_bool "code" (contains stderr "PASC-CHECK-ROUTE");
-      assert_bool "route" (contains stderr "legacy");
+      assert_bool "route" (contains stderr "retired");
       assert_bool "class" (contains stderr "ledger-context");
       assert_bool "warning" (contains stderr "warning: check class"))
 
@@ -89,7 +91,7 @@ let test_command_line_origin _ =
       assert_bool "refused" (code <> 0);
       assert_bool "location" (contains stderr (path ^ ":1:1"));
       assert_bool "code" (contains stderr "PASC-CHECK-ROUTE");
-      assert_bool "route" (contains stderr "legacy");
+      assert_bool "route" (contains stderr "retired");
       assert_bool "class" (contains stderr "purpose (command line)"))
 
 let suite =

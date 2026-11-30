@@ -29,26 +29,55 @@ Lane uncertainties for the reviewer: Parse check NOT run — the work order forb
 
 ## pascard
 
-- Whole policy inexpressible -> bare accept (no redeemer dispatch), documented fail-open (PAS-19(c), review-set per PAS-19's closing rule); net acceptance relation vs source: weaker (recorded in header) - every spending execution is accepted, and non-Evolve (non-Constr-0) redeemers pass too, since no Constr-0 decode gate is carried; the relation is widened beyond the r1 draft's Evolve-only redeemer domain.
+- Lane l88 r27 (batch C5, verified centrally):
+- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
+  bare-accept shell was fail-OPEN: it accepted an empty request set and a
+  duplicated request index, both rejected by the source (pool.ak:88-93) —
+  value-proven by r27 battery CU-082.prefail (reject rows mismatch at -O1:
+  retired form accepted, source rejects). Non-Evolve (non-Constr-0) redeemers,
+  which the source's downcast rejects (:29-30), also pass here.
+- The whole policy is inexpressible: index-addressed input selection, [CAP:INPUT-ENUM] [CAP:LOOPS] [CAP:VALUE-SUM] [CAP:ARITH]
+  output pairing and zipping are collection iteration with Option/Some
+  partial lookups (PAS-15(6)/(8)); asset/oil accounting needs Value
+  operations and arithmetic (PAS-15(11)/(12), PAS-11 bars invented value
+  accessors); address/hash legs need credential/hash vocabulary and
+  equality (the '=' comparison form ships, CU-058 precedent; over the
+  arithmetic operands only >= evidenced, PAS-15(10)/(11)); the deadline
+  guard tx_validity_end < request deadline (:169) is an upper-bound
+  validity leg left unfenced — EndsBefore ships over per-instance
+  literals (CU-136 precedent) but the datum-driven fence is not rendered
+  here (PAS-10); the action gate needs
+  payload variants and if/then/else (PAS-15(3)/(5)).
+- Honest guard: require(RequestCompensationValid(ctx.TxInfo,
+  ctx.Redeemer)) spells the per-request compensation gate (Evolve scan
+  :62-93 with the deadline, asset-equality and action legs :148-192).
+  RequestCompensationValid has no surface predicate, so check/compile
+  refuse located [PASC-EP-E008] naming it (the redeemer carries the
+  source's request_indices payload; no datum is declared and none is
+  fabricated, A7).
+- Net acceptance relation vs source: the unit accepts nothing (no artifact
+  ships); the recorded cost is the pool-evolve flow's liveness. Review
+  sets the posture (PAS-19).
+
+- Whole policy inexpressible -> bare accept (redeemer dispatch left unmapped: the single-constructor source shape is formable only by fabricating constructors the source does not declare, CU-124/CU-207 record), documented fail-open (PAS-19(c), review-set per PAS-19's closing rule); net acceptance relation vs source: weaker (recorded in header) - every spending execution is accepted, and non-Evolve (non-Constr-0) redeemers pass too, since the Constr-0 decode gate is left uncarried; the relation is widened beyond the r1 draft's Evolve-only redeemer domain.
 - W7 r1 senior review (F-1, REVISE): the r1 draft's single-constructor action enum + one-arm case was unsanctioned - no register instance declares a one-constructor action enum (review census: sole occurrence across all 154 corpus .pascard artifacts), and the surface rejects it by design (PASC-P5-E016 "case action type must declare at least two constructors", negative-tested in the route's own test authority). Removed per the review's primary correction - the CU-124 accepted-precedent route (no dispatch formable without fabricating constructors; bare accept), not re-spelled; the alternative padding-enum route was not taken (its vehicle CU-114 is itself W7-pending, not precedent).
 - Index-addressed request-input scan (list.map/list.at, pool.ak:62-69) untranslated - PAS-15(6)/(8).
-- tail_list output pairing and fail-on-short zip (pool.ak:70-71, utils.ak:80-91) untranslated - PAS-15(6)/(8).
+- tail_list output pairing and fail-on-short zip. tail_list first output pool rest compensations (pool.ak:70-71, utils.ak:80-91) untranslated - PAS-15(6)/(8).
 - Request-datum decode, inline or DatumHash dict lookup (pool.ak:222-238), untranslated - PAS-15(8).
 - Asset/oil accounting flat_assets_from_value + quantity_of_with_oil_check (utils.ak:15-63) untranslated - PAS-15(11)/(12); no invented value accessors (PAS-11).
-- request_oil_ada/agent_fee_ada 2_000_000 (constants.ak:2,5) recorded in header only, not declared (CU-110 fee_den precedent) - feed only inexpressible legs.
-- Deadline guard tx_validity_end < deadline (pool.ak:169) untranslated - no upper-bound validity endpoint form on surface (PAS-10), < unevidenced (PAS-15(11)).
-- Script-hash legs script_hash_from_address/is_script_address/request_hash/enforced datum hash/treasury holder (pool.ak:137-146,171, utils.ak:65-75) untranslated - no address/credential/hash vocabulary, no equality operator (PAS-15(10)/(11)).
+- request_oil_ada/agent_fee_ada 2_000_000 (constants.ak:2,5) recorded in header only, never declared (CU-110 fee_den precedent) - feed legs dropped on other gaps.
+- Deadline guard tx_validity_end < deadline. upper bound guard reference (pool.ak:169), untranslated - the EndsBefore view ships over per-instance literals (CU-136 precedent) with the datum-driven deadline unaddressable; strict < stays unevidenced (PAS-15(11)) [CAP:ARITH].
+- Script-hash legs script_hash_from_address/is_script_address/request_hash/enforced datum hash/treasury holder (pool.ak:81-146,171, utils.ak:65-75) untranslated — the '=' comparison form ships (CU-058 precedent) but the address/credential/hash vocabulary to feed it is absent from the surface [CAP:HASH-BLAKE] (PAS-15(10)/(11)).
 - Action gate ExtractTreasury/AddStakingRewards/_->True (pool.ak:148-163) untranslated - RequestAction payload variants (types.ak:57-68) are PAS-15(3), runtime action sits in request output datum, selection is if/else (PAS-15(5)).
 - AddStakingRewards value conditions ada_policy_id == a_policy_id and quantity_of == 1 in request and compensation (pool.ak:201-220) untranslated - PAS-15(11)/(12).
-- Duplicate-index and at-least-one-request guards (pool.ak:60,88-93, utils.ak:119-133) untranslated - PAS-15(6)/(11).
-- PoolDatum record not declared (ScriptHash + PolicyId/AssetName fields, types.ak:23-36; no field-type forms PAS-15(10), no consuming guard) - CU-110/CU-044/CU-016 convention; the Option<Data> spent-datum decode (pool.ak:27-28) drops with it.
+- Duplicate-index and at-least-one-request guards. no_request_duplicated contains_duplicate request request_indices (pool.ak:60,88-93, utils.ak:119-133) untranslated - PAS-15(6)/(11).
+- PoolDatum record not declared (ScriptHash + PolicyId/AssetName fields, types.ak:23-36; field-type forms unevidenced PAS-15(10), consuming guard absent) - CU-110/CU-044/CU-016 convention; the Option<Data> spent-datum decode (pool.ak:27-28) drops with it.
 - PoolConfig parameters (validity_policy_id, staking_rewards_policy_id, enforced_script_output_datum_hash, treasury_holder_script_hash, types.ak:6-15) recorded, not relocated or instantiated - no fabricated literals (PAS-21(3)).
-- trace @"Pool run" (pool.ak:26) and explicit else(_) { fail } (pool.ak:34-36) dropped - no trace/reject channel (PAS-07).
-- Redeemer ABI unbound: the source redeemer arrives as Data downcast to PoolRedeemer plus Evolve{request_indices} destructuring (pool.ak:29-30; single constructor, types.ak:18-20); no dispatch is formable without fabricating constructors the source does not declare (PAS-18; the CU-124/CU-207 record for this same one-constructor source shape), so the Constr-0 decode gate is not carried; the request_indices List<Int> payload has no constructor-payload form and is dropped (PAS-15(3)); source decode failures - non-Evolve (non-Constr-0) redeemers - pass here.
+- trace @"Pool run". source log line reference (pool.ak:26), and explicit else(_) { fail } (pool.ak:34-36) dropped - no trace/reject channel (PAS-07).
+- Redeemer ABI unbound: the source redeemer arrives as Data downcast to PoolRedeemer plus Evolve{request_indices} destructuring (pool.ak:29-30; single constructor, types.ak:18-20); no dispatch is formable without fabricating constructors the source does not declare (PAS-18; the CU-124/CU-207 record for this same one-constructor source shape), so the Constr-0 decode gate is not carried; constr payloads bind for Bytes/Integer fields (CU-022 precedent) but List-typed fields do not bind — the surface carries no list types (PAS-15(9)) — so the request_indices operand is dropped (PAS-15(3)); source decode failures - non-Evolve (non-Constr-0) redeemers - pass here.
 
-Lane uncertainties for the reviewer: License: W7 user-ruling promotion row - license recorded exactly as the ask gave (Apache-2.0), never invented or upgraded; the pinned checkout root has no LICENSE file (checked), so I could not corroborate the value, and the corpus license registry is controller-owned (not consulted). The r1 draft's single-constructor-enum uncertainty is RESOLVED against the draft by the W7 r1 senior review (REVISE F-1): the form is unsanctioned (E016 negative-tested; sole single-constructor enum in the corpus census) and was removed per the review's primary correction (CU-124 route, bare accept). Parse gate: the reviewer reproduced the r1 draft's rejection (exit 1, first diagnostic 138:6 PASC-P5-E016 - a designed >=2-constructor surface invariant, NOT route prelock; review F-2 corrects the r1 "parse-rejected-route-prelock" misattribution) and parsed the CU-044 sibling (identical shell) clean; the REVISED artifact was NOT re-gated by this lane (the ask forbids parser/build/compiler runs) - the controller re-gates and records the mechanical state the route actually reports. Source line cites are from the local pinned checkout; README.md:70 independently corroborates the deadline guard reading (upper range limit before request deadline).
+Lane uncertainties for the reviewer: License: W7 user-ruling promotion row - license recorded exactly as the ask gave (Apache-2.0), never invented or upgraded; the pinned checkout root has no LICENSE file (checked), so I could not corroborate the value, and the corpus license registry is controller-owned (not consulted). The r1 draft's single-constructor-enum uncertainty is RESOLVED against the draft by the W7 r1 senior review (REVISE F-1): the form is unsanctioned (E016 negative-tested; sole single-constructor enum in the corpus census) and was removed per the review's primary correction (CU-124 route, bare accept). Parse gate: the reviewer reproduced the r1 draft's rejection (exit 1, first diagnostic 138:6 PASC-P5-E016 - a designed >=2-constructor surface invariant, NOT route prelock; review F-2 corrects the r1 "parse-rejected-route-prelock" misattribution) and parsed the CU-044 sibling (identical shell) clean; the REVISED artifact was NOT re-gated by this lane (the ask forbids parser/build/compiler runs) - the controller re-gates and records the mechanical state the route actually reports. Source line cites are from the local pinned checkout. summary reference (README.md:70); independently corroborates the deadline guard reading (upper range limit before request deadline).
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-082-wingriders-parsing-comparison agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
-
 ## adabasic
 
 - Whole evolve policy inexpressible -> fail-closed ladder (ABA-22 rung b): CASE Evolve rejects; no spend is accepted here, strictly stronger than the source

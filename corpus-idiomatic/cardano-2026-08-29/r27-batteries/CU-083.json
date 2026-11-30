@@ -1,0 +1,16 @@
+{
+ "unit": "CU-083-withdraw-zero-stake-validator",
+ "corpus_row": "CC-0083",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/stake-validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 964a8ce3. helpers: validate_withdraw (:27-39) delegates to withdrawal validator on Withdraw-purpose redeemer; validate_withdraw_with_amount (:44-64) adds Script-credential + amount checks; validate_withdraw_minimal (:69-77) requires withdrawals entry at index to carry Script(withdraw_script_hash)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'WithdrawDelegationPresent'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts spends with no withdrawal delegation the consumer helpers reject); delegation gate inexpressible; located refusal, no artifact ships"
+}

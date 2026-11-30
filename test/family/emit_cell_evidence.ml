@@ -321,32 +321,12 @@ let pascard_line_loc path line col : Diagnostic.loc =
   { filename = path; line_start = line; line_end = line; col_start = col;
     col_end = col }
 
-let pascard_span_to_loc (span : Cabol_pascard.Surface_ast.span) : Diagnostic.loc =
-  { filename = span.filename;
-    line_start = span.start_pos.line;
-    line_end = span.end_pos.line;
-    col_start = span.start_pos.column;
-    col_end = span.end_pos.column }
-
+(* Lane 88 r22 DO(2): the canonical v2 parser is deleted. The probe now
+   runs the product route: a garbage-appended source is never the locked
+   surface, so it refuses with the single located retirement diagnostic at
+   the Parser stage (same Located bucket as the old PASC-PARSE pin). *)
 let pascard_parse_outcome source : Compile.compile_outcome =
-  match Cabol_pascard.Canonical_v2.parse ~filename:"probe.pascard" source with
-  | Ok _ -> { Compile.artifacts = None; diagnostics = [] }
-  | Error (Cabol_pascard.Surface_bridge.Parse_error { filename = path; message }) ->
-      { Compile.artifacts = None;
-        diagnostics =
-          [ Diagnostic.error ~code:"PASC-PARSE" ~message
-              ~language_id:"pascard" ~origin:Diagnostic.Parser
-              ~primary:(pascard_line_loc path 1 1)
-              () ] }
-  | Error (Cabol_pascard.Surface_bridge.Diagnostics diagnostics) ->
-      { Compile.artifacts = None;
-        diagnostics =
-          List.map
-            (fun (d : Cabol_pascard.Surface_ast.diagnostic) ->
-              Diagnostic.error ~code:d.code ~message:d.message
-                ~language_id:"pascard" ~origin:Diagnostic.Parser
-                ~primary:(pascard_span_to_loc d.primary) ())
-            diagnostics }
+  Cabol_pascard.Pascard.compile_source source
 
 let adabasic_span_to_loc (span : Cabol_adabasic.Syntax.span) : Diagnostic.loc =
   { filename = span.start.filename;

@@ -1,0 +1,55 @@
+{
+ "unit": "CU-136-plutus-apps-use-case-crowdfunding",
+ "corpus_row": "CC-136",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs",
+  "note": "Collect window [deadline, collectionDeadline) + owner sig (Crowdfunding.hs validCollection :155); Refund from collectionDeadline + contributor sig (validRefund :147-150); verified at pinned commit this session",
+  "fetched_blob_sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"
+ },
+ "rows": [
+  {
+   "name": "accept-collect-in-window",
+   "expect": "accept",
+   "why": "source accepts: validity [1500,1600) inside [1000,2000), owner-signed (Crowdfunding.hs:155)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-collect-past-upper",
+   "expect": "reject",
+   "why": "source rejects: validity upper infinite past collectionDeadline 2000 (Crowdfunding.hs:127 validCollection containment); artifact rejects: EndsBefore fence fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "accept-refund",
+   "expect": "accept",
+   "why": "source accepts: validity from 2500, contributor-signed (Crowdfunding.hs:147-150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-refund-early",
+   "expect": "reject",
+   "why": "source rejects: validity [1500,1600) before collectionDeadline 2000; artifact rejects: StartsAtOrAfter fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-collect-unsigned",
+   "expect": "reject",
+   "why": "source rejects: owner signature missing; artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-collect-closed-upper-at-deadline",
+   "expect": "reject",
+   "why": "source rejects: closed upper exactly == collectionDeadline 2000 not contained in [1000,2000) (Crowdfunding.hs:127 interval open above); artifact rejects: EndsBefore tick-exact fence",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #63636363636363636363636363636363636363636363636363636363, I 1000, I 2000, B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "reason": "collect/refund branches exact incl boundary tick; datum-relocation narrowing disclosed",
+ "disclosure": "PARTIAL subset: both branches exact on the artifact datum ABI; disclosed difference only the datum-ABI relocation (campaign deadline/collectionDeadline/owner move from validator parameters into the spent datum, source-shaped datums fail the 4-field decode fail-closed); see unit header + LIMITATIONS.md pascard section",
+ "expect_compiles": true,
+ "superseded_by": "r31-batteries/CU-136.json (lane 88 r31 review-r30 B1: the 4-field-record retired artifact rejected every bare-key-hash source-shaped datum; RECORDED-GAP refusal battery with the honest DatumIsBareKeyHash guard)"
+}

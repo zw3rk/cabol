@@ -1,0 +1,37 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-118.json
+unit: CU-118-smart-contracts-for-ai-inference-payments  corpus-row: CC-0118
+oracle: {"repo": "unboundedmarket/Smart-Contracts-for-AI", "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0", "path": "onchain/contract.py", "note": "spend UpdateSubscription(owner sig only :68-73)/UnlockPayment(model-owner sig + not-paused + after_ext fence + retention floor + datum rebuild :75-116)/PauseResumeSubscription(model-owner sig + pause/resume fork + datum/amount equalities :118-175)/else assert False (:178-179)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SmartContractsForAiInferencePayments
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x34 (post-opt x31, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-update-owner-signed                 expect=accept default=accept o1=accept OK
+  why: source accepts: subscription-owner-signed update, no other check (contract.py:68-73)
+row accept-update-owner-signed-varied          expect=accept default=accept o1=accept OK
+  why: source accepts: owner-signed update under varied datum values (contract.py:68-73)
+row reject-update-modelowner-signed            expect=reject default=reject o1=reject OK
+  why: source rejects: subscription-owner signature missing (contract.py:71); artifact rejects: SignedBy fails
+row reject-update-unsigned                     expect=reject default=reject o1=reject OK
+  why: source rejects: no signatures (contract.py:71); artifact rejects: SignedBy fails
+row reject-wrong-redeemer-tag                  expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer outside PaymentRedeemer union (assert False contract.py:178-179); artifact rejects: no arm matches Constr 5
+row reject-mint-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: Spending assert fails on minting (contract.py:66); artifact rejects: MintingScript cast fails
+row reject-malformed-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: SubscriptionDatum decode fails; artifact rejects: datum decode fails (missing field)
+rows_tested=7 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED PARTIAL

@@ -74,21 +74,40 @@ Lane uncertainties for the reviewer: Aiken constructor tags assumed declaration 
 Lane uncertainties for the reviewer: Posture: kept the single expressible guard (WithdrawOrUpdate owner signature, KRD-17 rung a, CU-005 pilot precedent) rather than reject-all/no-export; a reviewer may prefer reject-all since the marketplace-dominant Buy leg is wholly untranslated, and the unconditional guard gives the owner a liveness veto over Buys the source does not have. ListingDatumV1 is my coinage following the sibling convention (VestingDatumV1, AuctionDatumV1); the module does not resolve at base commit, so the controller owns its constrType record (payouts: list of {address, amount_lovelace}; owner: PubKeyHash) or re-pins the name. Parse gate not run by this lane (L-4; the ask forbids builds/parsers) — expect A6 accepted-pending-route per HARNESS.md baseline evidence (route rejects even the locked fixture).
 
 ## pascard
+- Lane l88 r27 (batch C3, verified centrally):
+- Corpus form is fail-open on Buy: the constr-0 arm is bare accept while the
+  source Buy arm demands the payout-verification policy (find_payout_outputs
+  slicing, per-payout address/datum/value checks, payout summation, the
+  marketplace-fee approximation payouts_sum*50/49/50, authorizer-discount
+  branch — ask.ak Buy arm with utils.ak check_payouts/check_marketplace_
+  payout). A Buy naming no payout outputs is accepted here and rejected by
+  the source — value-proven on source-shaped data at default and -O1
+  (r27 battery CU-047.prefail: reject-buy-no-payouts).
+- Honest guard: `require(JpgPayoutsVerified(ctx.TxInfo, ctx.Redeemer))`
+  spelling the source's payout leg (outputs, offset payload, datum tag);
+  output slicing, value operations, datum-tag hashing and the fee arithmetic
+  sit below the expressive subset (PAS-15(6)/(11)/(12)), so it trips the
+  located unknown-predicate refusal (PASC-EP-E008) and no artifact ships.
+  The Cancel arm (owner signature) is kept as the expressible subset.
+- Net acceptance: the proposed file compiles nothing (refusal); the corpus
+  form is neither weaker nor stronger than the source (Buy strictly weaker,
+  WithdrawOrUpdate fail-closed on source-shaped datums per the recorded
+  wire-ABI position shift).
 
 - Buy branch is bare accept (documented fail-open): the entire payout-verification policy (check_payouts, check_marketplace_payout) is below the expressive subset; Buy is strictly weaker than source on that leg (accepts anything the redeemer names)
-- datum wire-ABI position shift (W2-r1 senior review F-1): dropping the leading payouts: List<Payout> field (ask.ak:16) moves owner from source datum wire-field 1 to declared record field 0; this route binds datum fields by 0-based declared position (src/pascard/canonical_v2.ml:919-928; compiled, the arm-1 signer applies headList directly to the datum constr's sndPair field list with no tailList, then unBData, site L80C5); against a source-shaped datum Constr 0 [payouts, owner] (ask.ak:13-20) the read hits the payouts List and the unBData errors, so the WithdrawOrUpdate leg rejects every source-shaped datum, including owner-signed ones — fail-closed on that leg, not faithful
+- datum wire-ABI position shift (W2-r1 senior review F-1): dropping the leading field moves owner from source datum wire-field 1 to declared record field 0. Payouts List Payout (ask.ak:16). This route binds datum fields by 0-based declared position (src/pascard/canonical_v2.ml:919-928; compiled, the arm-1 signer applies headList directly to the datum constr's sndPair field list with no tailList, then unBData, site L80C5). Source Datum declares payouts and owner (ask.ak:13-20). Source-shaped datum Constr 0 [payouts, owner]: the read hits the payouts List and the unBData errors, so the WithdrawOrUpdate leg rejects every source-shaped datum, including owner-signed ones — fail-closed on that leg, not faithful [CAP:DATUM-LIST]
 - net acceptance relation vs the source: neither weaker nor stronger — Buy accepts anything the redeemer names (strictly weaker on Buy); WithdrawOrUpdate rejects all source-shaped datums (fail-closed / strictly stronger on that leg against the source wire schema)
-- datum_tag blake2b_256 over serialise_data of the spent output reference unexpressible: no arbitrary hash computation or output-reference access; sole evidenced hash form is the redeemer Sha256 predicate (PAS-13 DON'T names blake2b)
+- datum_tag blake2b_256 over serialise_data of the spent output reference unexpressible: no arbitrary hash computation or output-reference access; sole evidenced hash form is the redeemer Sha256 predicate (PAS-13 DON'T names blake2b) [CAP:HASH-BLAKE] [CAP:INPUT-ENUM]
 - find_payout_outputs redeemer-offset output-list slicing unexpressible: collection iteration/lists (PAS-15(6))
-- per-payout output address match, output-datum equality, ADA-only single-asset unpacking and quantity>=amount checks unexpressible: manual output scans forbidden (PAS-12), Value operations (PAS-15(12)), no equality/boolean operators (PAS-15(11))
+- per-payout output address match, output-datum equality, ADA-only single-asset unpacking and quantity>=amount checks unexpressible: manual output scans forbidden (PAS-12), Value operations missing (PAS-15(12)) [CAP:VALUE-SUM] [CAP:OUTPUT-SCAN]; =/and/or ship but the compared outputs are unaddressable
 - payout summation and recursion in check_payouts/check_payouts_aux unexpressible: arithmetic and function declarations/recursion (PAS-15(11), PAS-15(7))
-- authorizer-signature discount branch unexpressible: no if/then/else (PAS-15(5)), no disjunction (PAS-15(11)); deliberately NOT approximated by an authorizer require, which would change the policy
+- authorizer-signature discount branch dropped with the payout-amount legs (arithmetic missing [CAP:ARITH] (PAS-15(11))); or-disjunction and the if-expression ship, but keeping the branch while dropping the discounted amounts would change the policy — deliberately NOT approximated by an authorizer require
 - marketplace fee approximation payouts_sum*50/49/50 unexpressible: arithmetic operators (PAS-15(11))
 - marketplace script-address equality unexpressible: Address/ScriptCredential field types not evidenced (PAS-15(10)); ValuePaidToAtLeast's evidenced recipient form is a PaymentKeyHash datum field
 - redeemer payload payout_outputs_offset: Int dropped (constructor payload binding forbidden, PAS-13); constructor kept bare in source order to preserve wire ABI (PAS-18)
-- datum field payouts: List<Payout> dropped from AskDatum: no list or pair types (PAS-15(9)) and Payout.address is an Address, not an evidenced field type (PAS-15(10)); owner field kept in PaymentKeyHash
+- datum field payouts: List<Payout> dropped from AskDatum: no list or pair types (PAS-15(9)) and Payout.address is an Address, not an evidenced field type (PAS-15(10)); owner field kept in PaymentKeyHash [CAP:DATUM-LIST]
 - source constants recorded in header but not instantiated: authorizer key hashes 15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb and 53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4, marketplace payment script hash 84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab, stake script hash 2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d — no expressible policy use, none fabricated (PAS-21(3)); constants.ak marketplace_pct/min_payout are unused by this validator
-- spending-purpose check 'expect Spend(out_ref) = purpose' rendered only as the header purpose declaration/shell: no ScriptInfo narrowing construct on this surface
+- spending-purpose check 'expect Spend(out_ref) = purpose' rendered as the header purpose declaration/shell: the SpendingScript cast ships, with the out_ref equality against the purpose staying unrendered for lack of an input-reference accessor [CAP:INPUT-ENUM].
 - the twelve Aiken test blocks in utils.ak and the e2e harness untranslated (no host-language code, A7)
 - parse gate not executed by this lane (forbidden by the ask; controller-owned verification)
 

@@ -1,0 +1,42 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-118.json
+unit: CU-118-smart-contracts-for-ai-inference-payments  corpus-row: CC-0118
+oracle: {"repo": "unboundedmarket/Smart-Contracts-for-AI", "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0", "path": "onchain/contract.py", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SmartContractsForAiInferencePayments
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.pasc
+params: none (no script parameters beyond ctx)
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x29, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x137 (post-opt x68, pre-opt x69); rerun with --verbose for the full list
+row acc-update-owner-signed                  expect=accept default=accept o1=accept OK
+  why: original=accept (UpdateSubscription: owner_pubkeyhash in signatories (contract.py:68-73); 8-field source wire datum (r30 SOURCE SHAPE)); artifact=accept
+row acc-update-owner-signed-paused           expect=accept default=accept o1=accept OK
+  why: original=accept (Update arm ignores is_paused (contract.py:68-73)); artifact=accept
+row rej-update-model-owner-signed            expect=reject default=reject o1=reject OK
+  why: original=reject (model owner is not the subscription owner (contract.py:71-73)); artifact=reject
+row rej-update-unsigned                      expect=reject default=reject o1=reject OK
+  why: original=reject (no signature (contract.py:73)); artifact=reject
+row FAILCLOSED-pause-model-owner-valid       expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (PauseResume pause: model owner signed, not paused, outputs[0] datum == expected with pause fields, amounts equal (contract.py:118-176); artifact drops the arm); artifact=reject
+row rej-redeemer-constr3                     expect=reject default=reject o1=reject OK
+  why: original=reject (assert False Invalid Redeemer (contract.py:179)); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (assert isinstance(purpose, Spending) (contract.py:66)); artifact=reject
+row FAILCLOSED-strict-decode-6field-datum    expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (opshin reads field 0 by index, no arity check (contract.py:71): 6-field datum accepted by source); artifact=reject
+
+rows_tested=8 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED PARTIAL

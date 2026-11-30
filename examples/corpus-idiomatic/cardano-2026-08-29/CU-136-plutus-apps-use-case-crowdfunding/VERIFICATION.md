@@ -39,9 +39,12 @@
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseCrowdfunding | params: [Context] | body: [case]
+- diagnostic: name: PlutusAppsUseCaseCrowdfunding | params: [ctx] | body: [require-cardano; case]
 - lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-3.json CU-136: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-136.json verifies 6/6 rows at default and -O1 (2 accepts + 4 rejects). Disclosure: PARTIAL subset: both branches exact on the artifact datum ABI; disclosed difference only the datum-ABI relocation (campaign deadline/collectionDeadline/owner move from validator parameters into the spent datum, source-shaped datums fail the 4-field decode fail-closed); see unit header + LIMITATIONS.md pascard section. SUPERSEDED by the r31 conversion below (the 4-field ABI rejected every bare-key-hash source datum).
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-136.params.json (deadline + owner only; collection deadline bound as the per-instance literal 2000), artifacts to /tmp. Battery r32-batteries/CU-136.json: 11 rows (incl. 1 FC refund, 1 DISCLOSED nonbytes-datum). The r31 refusal history stays recorded below (superseded).
+- lane l88 r31 (RECORDED GAP, ADDENDUM 16, review r30 B1, superseded r32): no artifact ships — the bare contributor datum (a bare `B`, Crowdfunding.hs:137) has no surface spelling; the honest DatumIsBareKeyHash guard trips the located [PASC-EP-E008] refusal (parse exit 0, check/compile exit 1 at default and -O1, no artifact). r31 refusal battery r31-batteries/CU-136.json verifies the refusal. See unit header + LIMITATIONS.md pascard section (lane l88 r31).
 
 ## R1 L2B provenance
 
