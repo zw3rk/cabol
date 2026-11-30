@@ -1,0 +1,18 @@
+      * probe-id: CAP-05
+      * unit: CU-214-reward-governance-votes
+      * battery: claim-shaped
+      * capability: vote-presence lookup
+      * expect: refuse (locked route has no votes lookup)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-05-VOTE-PRESENCE-LOOKUP.
+       PROCEDURE DIVISION.
+      * Negative probe: looking up vote presence in the transaction
+      * votes is inexpressible on the locked surface, so this
+      * program must be refused. A compiling probe falsifies the
+      * CU-214 claim-shaped gap claim.
+       LOOK-UP VOTE-PRESENCE FOR VOTER IN TX-VOTES.
+           IF VOTE-CAST
+               ACCEPT
+           ELSE
+               REJECT "vote-presence lookup votes probe inexpressible".
+       END-PROBE.

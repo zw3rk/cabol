@@ -1,0 +1,18 @@
+      * probe-id: CAP-03
+      * unit: CU-183-marlowe-example-zero-coupon-bond-variant
+      * battery: close-shaped
+      * capability: continuation tag
+      * expect: refuse (locked route cannot read continuation tags)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-03-CONTINUATION-TAG.
+       PROCEDURE DIVISION.
+      * Negative probe: reading the continuation output datum tag
+      * is unprobeable on the locked surface, so this program must
+      * be refused. A compiling probe falsifies the CU-183
+      * close-shaped gap claim.
+       READ CONTINUATION OUTPUT DATUM TAG INTO TAG-FIELD.
+           IF TAG-FIELD = CLOSE-TAG
+               ACCEPT
+           ELSE
+               REJECT "continuation tag unprobeable".
+       END-PROBE.

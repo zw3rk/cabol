@@ -1,0 +1,17 @@
+      * probe-id: CAP-11
+      * unit: CU-153-plutus-apps-use-case-uniswap
+      * battery: swap-shaped
+      * capability: ordering uncomputable
+      * expect: refuse (locked route cannot order tickers)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-11-LPTICKER-ORDERING.
+       PROCEDURE DIVISION.
+      * Negative probe: lpTicker ordering is uncomputable on the
+      * locked surface, so this program must be refused. A
+      * compiling probe falsifies the CU-153 swap-shaped gap claim.
+       ORDER LP-TICKER-A AGAINST LP-TICKER-B INTO TICKER-ORDER.
+           IF TICKER-ORDER = CANONICAL
+               ACCEPT
+           ELSE
+               REJECT "lpTicker ordering uncomputable".
+       END-PROBE.

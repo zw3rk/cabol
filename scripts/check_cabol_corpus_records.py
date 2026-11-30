@@ -4,7 +4,7 @@
 Verifies cabol-ledger/records.jsonl against the unit files, the battery
 module, the originals cache, and (with --cabol) live compile + pluc
 verdicts. Fails on the first violated rule; every rule has a stable code
-CABOL-CR-001..012 exercised by scripts/test_check_cabol_corpus_records.py.
+CABOL-CR-001..014 exercised by scripts/test_check_cabol_corpus_records.py.
 
 Rules:
   CR-001 pins: record pins == SOURCE.md bullets == units.jsonl row.
@@ -41,6 +41,16 @@ Rules:
          row; every artifact unit has battery rows and vice versa;
          with --cabol every UNCOMPILABLE entry must genuinely refuse
          compilation (phantom exemptions fail).
+  CR-013 capability probes: every gap row whose note asserts a
+         missing surface capability (CAP_PROBE_KEYWORDS) is bound to
+         exactly one CAP_PROBES entry whose capability tag is quoted
+         in the note and whose probe file exists and names the tag;
+         every probe entry binds a real gap row (orphan/missing
+         probes fail).
+  CR-014 own-input presence: every ACCEPT/ACCEPT wire row of an
+         OWN_INPUT_UNITS unit resolves its own input at TXID_A#0
+         (rows without it are not source-accepting; dropped inputs
+         fail).
 
 Usage:
   python3 scripts/check_cabol_corpus_records.py [--unit CU-...]
@@ -523,6 +533,83 @@ def check_record_anchors(rec, audits):
                        uid + ": " + field + " anchor cites no wire text")
 
 
+CAP_PROBE_DIR = os.path.join(REPO, "scripts", "cabol_cap_probes")
+
+
+def _cap_claims():
+    """Gap rows asserting a missing capability: (uid, battery, note)."""
+    keys = tuple(k.lower() for k in B.CAP_PROBE_KEYWORDS)
+    out = []
+    for uid, rows in B.BATTERIES.items():
+        for r in rows:
+            if r.get("kind") == "gap" and \
+                    any(k in (r.get("note") or "").lower() for k in keys):
+                out.append((uid, r["battery"], r.get("note") or ""))
+    return out
+
+
+def check_capability_probes():
+    """Every missing-capability gap claim carries its probe (CABOL-CR-013)."""
+    want_ids = ["CAP-%02d" % n for n in range(1, 12)]
+    if sorted(B.CAP_PROBES) != want_ids:
+        raise Fail("CABOL-CR-013",
+                   "CAP_PROBES keys != CAP-01..CAP-11: " +
+                   ",".join(sorted(B.CAP_PROBES)))
+    seen_rows = set()
+    for pid in want_ids:
+        p = B.CAP_PROBES[pid]
+        for field in ("unit", "battery", "capability", "probe"):
+            if not p.get(field):
+                raise Fail("CABOL-CR-013", pid + ": empty " + field)
+        rows = dict((r["battery"], r) for r in
+                    B.BATTERIES.get(p["unit"], []))
+        row = rows.get(p["battery"])
+        if row is None or row.get("kind") != "gap":
+            raise Fail("CABOL-CR-013",
+                       pid + ": no such gap row " + p["unit"] + "/" +
+                       p["battery"])
+        if p["capability"].lower() not in \
+                (row.get("note") or "").lower():
+            raise Fail("CABOL-CR-013",
+                       pid + ": capability tag not quoted in gap note")
+        probe_path = os.path.join(CAP_PROBE_DIR, p["probe"])
+        if not os.path.isfile(probe_path):
+            raise Fail("CABOL-CR-013", pid + ": probe file missing " +
+                       p["probe"])
+        if p["capability"] not in open(probe_path, errors="replace").read():
+            raise Fail("CABOL-CR-013",
+                       pid + ": probe file does not name the capability")
+        key = (p["unit"], p["battery"])
+        if key in seen_rows:
+            raise Fail("CABOL-CR-013",
+                       pid + ": duplicate probe for " + key[0] + "/" +
+                       key[1])
+        seen_rows.add(key)
+    uncovered = [(u, b) for u, b, _ in _cap_claims()
+                 if (u, b) not in seen_rows]
+    if uncovered:
+        raise Fail("CABOL-CR-013",
+                   "gap claims without a capability probe: " +
+                   ", ".join(u + "/" + b for u, b in uncovered))
+
+
+def check_own_input_presence(rec):
+    """Source-accepting rows of own-input units resolve TXID_A#0 (CR-014)."""
+    uid = rec["unit_id"]
+    if uid not in B.OWN_INPUT_UNITS:
+        return
+    rows = dict((r["battery"], r) for r in B.BATTERIES.get(uid, []))
+    for b in rec["batteries"]:
+        if b["kind"] != "wire" or b["expect_original"] != "ACCEPT" or \
+                b["expect_cabol"] != "ACCEPT":
+            continue
+        row = rows.get(b["battery"])
+        if row is None or not B.row_has_own_input(row.get("ctx")):
+            raise Fail("CABOL-CR-014",
+                       uid + "/" + b["battery"] +
+                       ": source-accepting row lacks its own input")
+
+
 def norm_repo(u):
     u = (u or "").strip()
     u = re.sub(r"^https?://github\.com/", "", u, flags=re.I)
@@ -595,6 +682,7 @@ def main():
     # CR-012 coverage over the full record set (before --unit filtering).
     try:
         check_coverage(records, units, audits)
+        check_capability_probes()
     except Fail as e:
         print("FAIL " + str(e))
         return 1
@@ -628,6 +716,7 @@ def main():
             check_record_batteries(rec)
             check_record_disclosure(rec)
             check_record_anchors(rec, audits)
+            check_own_input_presence(rec)
             check_record_originals(rec, manifest, args.cache_dir)
             if not args.no_exec:
                 check_record_verdicts(rec, results)

@@ -1,0 +1,18 @@
+      * probe-id: CAP-06
+      * unit: CU-094-mesh-marketplace
+      * battery: buy-dropped
+      * capability: inputs_at proceeds fee check
+      * expect: refuse (locked route has no proceeds aggregation)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-06-PROCEEDS-FEE-CHECK.
+       PROCEDURE DIVISION.
+      * Negative probe: the payment verification inputs_at proceeds
+      * fee check is inexpressible on the locked surface, so this
+      * program must be refused. A compiling probe falsifies the
+      * CU-094 buy-dropped gap claim.
+       AGGREGATE INPUTS_AT PROCEEDS LESS FEE INTO NET-PROCEEDS.
+           IF NET-PROCEEDS >= ASK-PRICE
+               ACCEPT
+           ELSE
+               REJECT "inputs_at proceeds fee check inexpressible".
+       END-PROBE.

@@ -1,0 +1,18 @@
+      * probe-id: CAP-02
+      * unit: CU-082-wingriders-parsing-comparison
+      * battery: wellformed-evolve
+      * capability: request walk
+      * expect: refuse (locked route has no list walk)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-02-REQUEST-WALK.
+       PROCEDURE DIVISION.
+      * Negative probe: walking the request list is inexpressible
+      * on the locked surface, so this program must be refused. A
+      * compiling probe falsifies the CU-082 wellformed-evolve gap
+      * claim.
+       WALK-REQUESTS THROUGH EVOLVE-STEPS.
+           IF REQUEST-WELLFORMED
+               CONTINUE
+           ELSE
+               REJECT "request walk inexpressible".
+       END-PROBE.

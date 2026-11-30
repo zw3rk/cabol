@@ -1,0 +1,18 @@
+      * probe-id: CAP-01
+      * unit: CU-014-cardano-foundation-template-decentralize
+      * battery: revoke-fail-closed
+      * capability: reference-input token scan
+      * expect: refuse (locked route has no reference-input scan)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-01-REFERENCE-INPUT-TOKEN-SCAN.
+       PROCEDURE DIVISION.
+      * Negative probe: scanning reference inputs for an authority
+      * token is inexpressible on the locked surface, so this
+      * program must be refused. A compiling probe falsifies the
+      * CU-014 revoke-fail-closed gap claim.
+       SCAN-REFERENCE-INPUTS FOR TOKEN-PLCY TOKEN-NAME.
+           IF TOKEN-FOUND
+               ACCEPT
+           ELSE
+               REJECT "reference-input token scan inexpressible".
+       END-PROBE.

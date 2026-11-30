@@ -1,0 +1,18 @@
+      * probe-id: CAP-07
+      * unit: CU-139-plutus-apps-use-case-simple-escrow
+      * battery: redeem-fail-closed
+      * capability: valuePaidTo
+      * expect: refuse (locked route has no paid-to aggregation)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-07-VALUE-PAID-TO.
+       PROCEDURE DIVISION.
+      * Negative probe: the valuePaidTo leg over the outputs is
+      * inexpressible on the locked surface, so this program must
+      * be refused. A compiling probe falsifies the CU-139
+      * redeem-fail-closed gap claim.
+       COMPUTE PAID-AMOUNT = VALUE-PAID-TO PAYEE OVER OUTPUTS.
+           IF PAID-AMOUNT >= DEPOSIT
+               ACCEPT
+           ELSE
+               REJECT "valuePaidTo leg inexpressible".
+       END-PROBE.

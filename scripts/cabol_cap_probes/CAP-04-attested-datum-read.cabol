@@ -1,0 +1,18 @@
+      * probe-id: CAP-04
+      * unit: CU-212-pebble-two-party-escrow
+      * battery: accept-shaped
+      * capability: attested datum read
+      * expect: refuse (locked route reads only the spent datum)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-04-ATTESTED-DATUM-READ.
+       PROCEDURE DIVISION.
+      * Negative probe: reading the datum attested by an inline
+      * TxOutRef tag is inexpressible on the locked surface, so
+      * this program must be refused. A compiling probe falsifies
+      * the CU-212 accept-shaped gap claim.
+       READ ATTESTED DATUM AT TX-OUT-REF INTO LEG-DATUM.
+           IF LEG-DATUM = EXPECTED-DATUM
+               ACCEPT
+           ELSE
+               REJECT "attested datum read inexpressible".
+       END-PROBE.

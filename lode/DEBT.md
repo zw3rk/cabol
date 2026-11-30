@@ -4839,3 +4839,41 @@ twin14-upper-{strict,nonstrict}-O1, twin15b-leg-{exact,mints}-O1,
 CU-117-O1, vault-O1 (fail). Evidence: `T/l88-pascard/r11/fee_r11.tsv`,
 `T/l88-pascard/r11/stop_r11.tsv`; GAPS rows in `lode/GAPS.md` (2026-11-18
 lane 88 r11 section). Retirement stays disarmed until this closes.
+
+## CABOL corpus lane 86 r3 (2026-11-30, branch family/cabol-corpus-ledger)
+
+### DEBT-L86-R3-OWN-INPUT: recorded contexts omit the script's own input (r2 review finding; fixed in batteries, execution pending)
+
+**RECORDED (r2 review, 2026-11-29).** Sixteen spending units' sources
+locate their own input (`find_input` / `resolve_spent_utxo` /
+`ownHash`), so the recorded input-free contexts are not
+source-accepting. Fixed in `scripts/cabol_corpus_batteries.py`: the 18
+ACCEPT/ACCEPT rows of the 15 FAITHFUL/PARTIAL units in
+`OWN_INPUT_UNITS` now resolve TXID_A#0 (CU-039 via its pre-existing
+`_CU039_IN`; CU-035 stays excluded — its source takes the None-branch
+escape on input-free contexts), pinned by checker rule CABOL-CR-014
+plus the module import self-check and bite tests. Closes when the
+batteries are re-executed at both levels with zero mismatches (Task 2).
+
+### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; fixed in batteries, execution pending)
+
+**RECORDED (r2 review, 2026-11-29).** CU-225-hydrozoa shipped PARTIAL on
+a `resolve` row whose input-free context the source rejects; with the
+own input present the artifact rejects at both levels, so no real
+transaction is accepted. Fixed: `resolve` is now an ACCEPT/REJECT gap
+row carrying the own input, class RECORDED GAP via the generator, with
+the net-acceptance bullet in `LIMITATIONS.md` updated. Closes when the
+re-executed `resolve` row confirms REJECT/REJECT at both levels
+(Task 2); until then the full verdict gate reports the expected CR-006
+mismatch on the stale recorded ACCEPTs.
+
+### DEBT-L86-R3-CAP-PROBES: capability probes are static-only (recorded 2026-11-30)
+
+**RECORDED.** The 11 CAP-* negative probes
+(`scripts/cabol_cap_probes/`, pinned by checker rule CABOL-CR-013 per
+lang-lane-common rule 19) are enforced statically: files exist, each
+names its capability tag, each tag is quoted in its gap note, and every
+missing-capability claim is covered. Compile-negativity (a compiling
+probe falsifies the claim) is not yet gated — no make target runs the
+probes through the release CLI. Closes when a probe-compile gate exists
+and all 11 probes are refused by the locked route.

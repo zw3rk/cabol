@@ -1,0 +1,18 @@
+      * probe-id: CAP-09
+      * unit: CU-028-cardano-foundation-template-price-bet-sc
+      * battery: win-shaped
+      * capability: no value probe
+      * expect: refuse (locked route has no beacon value probe)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-09-BEACON-VALUE-PROBE.
+       PROCEDURE DIVISION.
+      * Negative probe: the beacon quantityOf leg has no value
+      * probe on the locked surface, so this program must be
+      * refused. A compiling probe falsifies the CU-028 win-shaped
+      * gap claim.
+       PROBE VALUE QUANTITY-OF BEACON-NAME AT Beacon-Policy.
+           IF BEACON-COUNT = 1
+               ACCEPT
+           ELSE
+               REJECT "beacon quantityOf leg has no value probe".
+       END-PROBE.

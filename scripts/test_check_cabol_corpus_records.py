@@ -5,6 +5,8 @@ Each test forges one violation class and asserts the checker fails with
 the expected CABOL-CR code; a final test asserts the clean fixture passes.
 Structural rules run in-process against a synthetic one-unit corpus;
 CR-012 coverage bites run in-process against the real ledger tables;
+CR-013 capability-probe bites run against the real battery module;
+CR-014 own-input bites run a real record against the module contexts;
 two more tests run the real checker on real units
 (CU-111, CU-016) in --no-exec mode.
 
@@ -675,6 +677,83 @@ class TestBites(unittest.TestCase):
         with tempfile.TemporaryDirectory(
                 prefix="cabol-genuine-") as workdir:
             C.check_uncompilable_genuine(records, exe, workdir)
+
+    def test_cr013_cap_probes_clean(self):
+        C.check_capability_probes()
+
+    def test_cr013_cap_probe_missing(self):
+        # Dropping a probe while the gap claim stands must fail:
+        # the claim would ship without its capability probe.
+        saved = B.CAP_PROBES
+        B.CAP_PROBES = {k: v for k, v in saved.items()
+                        if k != "CAP-11"}
+        try:
+            expect_fail(C.check_capability_probes, "CABOL-CR-013")
+        finally:
+            B.CAP_PROBES = saved
+
+    def test_cr013_cap_probe_orphan(self):
+        # A probe pointed at a non-gap row binds nothing; the real
+        # claim it abandoned is then uncovered.
+        saved = B.CAP_PROBES
+        forged = dict(saved)
+        forged["CAP-11"] = dict(saved["CAP-11"], battery="payout-shaped")
+        B.CAP_PROBES = forged
+        try:
+            expect_fail(C.check_capability_probes, "CABOL-CR-013")
+        finally:
+            B.CAP_PROBES = saved
+
+    def test_cr013_cap_probe_file_missing(self):
+        # A probe entry without its probe program on disk fails.
+        saved = B.CAP_PROBES
+        forged = dict(saved)
+        forged["CAP-01"] = dict(saved["CAP-01"],
+                                probe="CAP-01-no-such-file.cabol")
+        B.CAP_PROBES = forged
+        try:
+            expect_fail(C.check_capability_probes, "CABOL-CR-013")
+        finally:
+            B.CAP_PROBES = saved
+
+    def test_cr014_own_input_clean(self):
+        rec = real_record("CU-012-cardano-foundation-template-crowdfund-sc")
+        C.check_own_input_presence(rec)
+
+    def test_cr014_own_input_missing(self):
+        # A source-accepting row whose context loses TXID_A#0 is no
+        # longer source-accepting: the checker must fail CR-014.
+        uid = "CU-012-cardano-foundation-template-crowdfund-sc"
+        rec = real_record(uid)
+        saved = B.BATTERIES[uid]
+        stripped = []
+        for r in saved:
+            if r["battery"] == "valid-withdraw":
+                ctx = r["ctx"]
+                txinfo = ctx.fields[0]
+                txinfo2 = type(txinfo)(
+                    txinfo.tag,
+                    (type(txinfo.fields[0])(()),) + txinfo.fields[1:])
+                ctx2 = type(ctx)(ctx.tag, (txinfo2,) + ctx.fields[1:])
+                assert not B.row_has_own_input(ctx2)
+                stripped.append(dict(r, ctx=ctx2))
+            else:
+                stripped.append(r)
+        B.BATTERIES[uid] = stripped
+        try:
+            expect_fail(lambda: C.check_own_input_presence(rec),
+                        "CABOL-CR-014")
+        finally:
+            B.BATTERIES[uid] = saved
+
+    def test_cr014_non_member_skipped(self):
+        # CU-041 accepts without an own input and is outside
+        # OWN_INPUT_UNITS (its source takes the input-free branch),
+        # so the rule must not touch it.
+        rec = real_record(
+            "CU-041-cardano-foundation-template-vesting-aike")
+        assert rec["unit_id"] not in B.OWN_INPUT_UNITS
+        C.check_own_input_presence(rec)
 
     def test_real_units_structural(self):
         for uid in ("CU-111-opshin-example-simple-script",

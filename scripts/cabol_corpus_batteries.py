@@ -83,6 +83,204 @@ def row(name, ctx, expect_original, expect_cabol, kind="wire", note=""):
             "expect_original": expect_original, "kind": kind, "note": note}
 
 
+def val(lovelace, assets=()):
+    """TxOut Value: lovelace plus per-(policy, name, qty) assets."""
+    entries = [(C.b(b""), C.Map(((C.b(b""), C.i(lovelace)),)))]
+    by_policy = {}
+    for pol, name, qty in assets:
+        by_policy.setdefault(pol, []).append((name, qty))
+    for pol, items in by_policy.items():
+        entries.append(
+            (C.b(pol),
+             C.Map(tuple((C.b(n), C.i(q)) for n, q in items))))
+    return C.Map(tuple(entries))
+
+
+K_SCRIPT = bytes.fromhex("5c" * 28)
+
+
+def script_address(h):
+    """Enterprise address with a script credential (no staking)."""
+    return C.Constr(0, (C.Constr(1, (C.b(h),)), C.Constr(1, ())))
+
+
+def tx_out_value(pkh, value, datum=None, addr=None):
+    """TxOut with an explicit Value and optional inline datum."""
+    if addr is None:
+        addr = C.ledger_address(pkh)
+    """TxOut with an explicit Value and optional inline datum."""
+    if datum is None:
+        od = C.Constr(C.NO_OUTPUT_DATUM_TAG, ())
+    else:
+        od = C.Constr(2, (datum,))
+    return C.Constr(C.TX_OUT_TAG, (addr, value, od, C.nothing()))
+
+
+def always():
+    """Unbounded validity range [-inf, +inf] (Always)."""
+    neg = C.Constr(0, ())
+    pos = C.Constr(2, ())
+    t = C.Constr(1, ())
+    return C.Constr(0, (C.Constr(0, (neg, t)), C.Constr(0, (pos, t))))
+
+
+def tx_in_value(tx_id, index, pkh, value, datum=None, addr=None):
+    """TxInInfo with an explicit resolved-output Value/datum."""
+    if datum is None:
+        out = tx_out_value(pkh, value, None, addr)
+    else:
+        out = tx_out_value(pkh, value, datum, addr)
+    return C.Constr(0, (C.tx_out_ref(tx_id, index), out))
+
+
+def own_input(value, datum=None):
+    """The script's own input at the spending ref (TXID_A#0).
+
+    Sources that locate their own input (find_input /
+    resolve_spent_utxo / ownHash) fail on a context without it, so
+    every source-accepting spending row of those units must carry
+    it (r2 review). Value is unit-plausible; datum is the row's
+    datum (the resolved spent output carries it). Execution
+    enforces presence: a row missing its own input fails the run
+    with a verdict mismatch.
+    """
+    return tx_in_value(TXID_A, 0, K_VAULT, value, datum)
+
+
+# Units whose sources locate their own input: every ACCEPT/ACCEPT
+# spending row of these units must carry the own input at TXID_A#0
+# (r2 review: the recorded context without it is not source-accepting).
+# CU-035 is deliberately excluded: its artifact folds the configured
+# (policy, asset) total over ALL spent inputs with unconfigured
+# placeholders colliding with the lovelace map key, so any
+# lovelace-bearing input flips the escape hatch to the guarded branch
+# (executed: a 2M-lovelace own input REJECTs both signers at both
+# levels; empty/zero inputs ACCEPT). Its source takes the None-branch
+# escape on input-free contexts, so the premise does not hold there.
+OWN_INPUT_UNITS = frozenset({
+    "CU-012-cardano-foundation-template-crowdfund-sc",
+    "CU-014-cardano-foundation-template-decentralize",
+    "CU-022-cardano-foundation-template-htlc-scalus",
+    "CU-039-cardano-foundation-template-vault-aiken",
+    "CU-094-mesh-marketplace",
+    "CU-097-mesh-swap",
+    "CU-105-opshin-example-marketplace",
+    "CU-106-opshin-example-micropayments",
+    "CU-107-opshin-example-nft-marketplace-validator",
+    "CU-112-opshin-example-vesting",
+    "CU-127-muesliswap-order-book-contracts",
+    "CU-146-plutus-apps-use-case-ping-pong",
+    "CU-149-plutus-apps-use-case-sealed-bid-auction",
+    "CU-154-plutus-apps-use-case-vesting",
+    "CU-234-hebi-example-contracts",
+})
+
+
+def row_has_own_input(ctx):
+    """True when the spending context resolves its own input TXID_A#0.
+
+    Static structural check (no execution): the TxInfo inputs list
+    must contain a TxInInfo whose out-ref is (TXID_A, 0). The checker
+    rule CABOL-CR-014 applies this to every source-accepting row of
+    OWN_INPUT_UNITS; the module self-check below fails the import
+    when a row loses its own input.
+    """
+    try:
+        txinfo = ctx.fields[0]
+        inputs = txinfo.fields[0]
+        want = C.tx_out_ref(TXID_A, 0)
+        return any(item.fields[0] == want for item in inputs.items)
+    except (AttributeError, IndexError, TypeError):
+        return False
+
+
+# Gap rows whose notes assert a CABOL surface capability is missing.
+# A note matches when it carries one of these phrases (case-insensitive).
+CAP_PROBE_KEYWORDS = (
+    "inexpressible",
+    "unprobeable",
+    "no value probe",
+    "no list-of-records spelling",
+    "uncomputable",
+    "not rendered",
+)
+
+# Capability probes (r3, B5.1; lang-lane-common rule 19): one probe per
+# missing-capability gap claim. Each entry binds a gap row to the
+# capability tag quoted from its note and to a negative probe program
+# under scripts/cabol_cap_probes/ that exercises only that capability
+# (the locked route must refuse it; a compiling probe falsifies the
+# claim). The checker (CABOL-CR-013) pins this table: every matching
+# gap row needs its probe, and every probe needs its matching row.
+CAP_PROBES = {
+    "CAP-01": {
+        "unit": "CU-014-cardano-foundation-template-decentralize",
+        "battery": "revoke-fail-closed",
+        "capability": "reference-input token scan",
+        "probe": "CAP-01-reference-input-token-scan.cabol",
+    },
+    "CAP-02": {
+        "unit": "CU-082-wingriders-parsing-comparison",
+        "battery": "wellformed-evolve",
+        "capability": "request walk",
+        "probe": "CAP-02-request-walk.cabol",
+    },
+    "CAP-03": {
+        "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
+        "battery": "close-shaped",
+        "capability": "continuation tag",
+        "probe": "CAP-03-continuation-tag.cabol",
+    },
+    "CAP-04": {
+        "unit": "CU-212-pebble-two-party-escrow",
+        "battery": "accept-shaped",
+        "capability": "attested datum read",
+        "probe": "CAP-04-attested-datum-read.cabol",
+    },
+    "CAP-05": {
+        "unit": "CU-214-reward-governance-votes",
+        "battery": "claim-shaped",
+        "capability": "vote-presence lookup",
+        "probe": "CAP-05-vote-presence-lookup.cabol",
+    },
+    "CAP-06": {
+        "unit": "CU-094-mesh-marketplace",
+        "battery": "buy-dropped",
+        "capability": "inputs_at proceeds fee check",
+        "probe": "CAP-06-proceeds-fee-check.cabol",
+    },
+    "CAP-07": {
+        "unit": "CU-139-plutus-apps-use-case-simple-escrow",
+        "battery": "redeem-fail-closed",
+        "capability": "valuePaidTo",
+        "probe": "CAP-07-value-paid-to.cabol",
+    },
+    "CAP-08": {
+        "unit": "CU-234-hebi-example-contracts",
+        "battery": "buy-shaped",
+        "capability": "check_paid",
+        "probe": "CAP-08-check-paid.cabol",
+    },
+    "CAP-09": {
+        "unit": "CU-028-cardano-foundation-template-price-bet-sc",
+        "battery": "win-shaped",
+        "capability": "no value probe",
+        "probe": "CAP-09-beacon-value-probe.cabol",
+    },
+    "CAP-10": {
+        "unit": "CU-047-jpg-store-contracts-v3",
+        "battery": "buy-shaped",
+        "capability": "no list-of-records spelling",
+        "probe": "CAP-10-list-of-records.cabol",
+    },
+    "CAP-11": {
+        "unit": "CU-153-plutus-apps-use-case-uniswap",
+        "battery": "swap-shaped",
+        "capability": "ordering uncomputable",
+        "probe": "CAP-11-lpticker-ordering.cabol",
+    },
+}
+
 # unit_id -> list of rows ----------------------------------------------------
 BATTERIES = {}
 
@@ -541,7 +739,8 @@ _CU022_DATUM = C.Constr(
 BATTERIES["CU-022-cardano-foundation-template-htlc-scalus"] = [
     row("valid-timeout",
         spend(datum=_CU022_DATUM, redeemer=C.Constr(0, ()),
-              signatories=(K_ALICE,), lower=1000),
+              signatories=(K_ALICE,), lower=1000,
+              inputs=(own_input(val(2000000), _CU022_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "range starts at/after timeout and committer signs"),
     row("early-timeout",
@@ -553,7 +752,8 @@ BATTERIES["CU-022-cardano-foundation-template-htlc-scalus"] = [
         spend(datum=_CU022_DATUM,
               redeemer=C.Constr(1, (C.b(_CU022_PRE),)),
               signatories=(K_BOB,),
-              validity=C.interval_half_open(0, 999)),
+              validity=C.interval_half_open(0, 999),
+              inputs=(own_input(val(2000000), _CU022_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "range ends by timeout, receiver signs, sha3 matches"),
     row("wrong-preimage",
@@ -707,56 +907,6 @@ BATTERIES["CU-095-mesh-nft-minting-machine"] = [
         "LD-C3: single-purpose minting boundary"),
 ]
 
-
-def val(lovelace, assets=()):
-    """TxOut Value: lovelace plus per-(policy, name, qty) assets."""
-    entries = [(C.b(b""), C.Map(((C.b(b""), C.i(lovelace)),)))]
-    by_policy = {}
-    for pol, name, qty in assets:
-        by_policy.setdefault(pol, []).append((name, qty))
-    for pol, items in by_policy.items():
-        entries.append(
-            (C.b(pol),
-             C.Map(tuple((C.b(n), C.i(q)) for n, q in items))))
-    return C.Map(tuple(entries))
-
-
-K_SCRIPT = bytes.fromhex("5c" * 28)
-
-
-def script_address(h):
-    """Enterprise address with a script credential (no staking)."""
-    return C.Constr(0, (C.Constr(1, (C.b(h),)), C.Constr(1, ())))
-
-
-def tx_out_value(pkh, value, datum=None, addr=None):
-    """TxOut with an explicit Value and optional inline datum."""
-    if addr is None:
-        addr = C.ledger_address(pkh)
-    """TxOut with an explicit Value and optional inline datum."""
-    if datum is None:
-        od = C.Constr(C.NO_OUTPUT_DATUM_TAG, ())
-    else:
-        od = C.Constr(2, (datum,))
-    return C.Constr(C.TX_OUT_TAG, (addr, value, od, C.nothing()))
-
-
-def always():
-    """Unbounded validity range [-inf, +inf] (Always)."""
-    neg = C.Constr(0, ())
-    pos = C.Constr(2, ())
-    t = C.Constr(1, ())
-    return C.Constr(0, (C.Constr(0, (neg, t)), C.Constr(0, (pos, t))))
-
-
-def tx_in_value(tx_id, index, pkh, value, datum=None, addr=None):
-    """TxInInfo with an explicit resolved-output Value/datum."""
-    if datum is None:
-        out = tx_out_value(pkh, value, None, addr)
-    else:
-        out = tx_out_value(pkh, value, datum, addr)
-    return C.Constr(0, (C.tx_out_ref(tx_id, index), out))
-
 # --- CU-005 auction-aiken (spending; BID and END exact on every leg) --------
 _CU005_SELLER = K_SELLER
 _CU005_EXP = 1000
@@ -843,7 +993,8 @@ BATTERIES["CU-005-cardano-foundation-template-auction-aike"] = [
 _CU112_DATUM = C.Constr(0, (C.b(K_ALICE), C.i(1000)))
 BATTERIES["CU-112-opshin-example-vesting"] = [
     row("claim",
-        spend(datum=_CU112_DATUM, signatories=(K_ALICE,), lower=1000),
+        spend(datum=_CU112_DATUM, signatories=(K_ALICE,), lower=1000,
+              inputs=(own_input(val(2000000), _CU112_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "beneficiary signs at/after deadline"),
     row("early-claim",
@@ -1038,7 +1189,8 @@ _CU012_WD = C.Constr(2, (C.i(0), C.i(0), C.i(0), C.i(0)))
 BATTERIES["CU-012-cardano-foundation-template-crowdfund-sc"] = [
     row("valid-withdraw",
         spend(datum=_CU012_DATUM, redeemer=_CU012_WD,
-              signatories=(K_ALICE,), lower=2000),
+              signatories=(K_ALICE,), lower=2000,
+              inputs=(own_input(val(1000), _CU012_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "post-deadline, goal met, recipient signs: conjunction exact"),
     row("goal-unmet-withdraw",
@@ -1068,7 +1220,8 @@ BATTERIES["CU-014-cardano-foundation-template-decentralize"] = [
     row("valid-transfer",
         spend(datum=_CU014_DATUM,
               redeemer=C.Constr(0, (C.b(K_BOB),)),
-              signatories=(K_ALICE, K_BOB)),
+              signatories=(K_ALICE, K_BOB),
+              inputs=(own_input(val(2000000), _CU014_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "dual-signature authorization core: current + new owner sign"),
     row("single-signer-transfer",
@@ -1332,7 +1485,9 @@ BATTERIES["CU-149-plutus-apps-use-case-sealed-bid-auction"] = [
     row("no-bid-payout",
         spend(datum=C.Constr(0, (C.List(()),)),
               redeemer=C.Constr(2, ()),
-              signatories=(K_ALICE,)),
+              signatories=(K_ALICE,),
+              inputs=(own_input(val(2000000),
+                                C.Constr(0, (C.List(()),))),)),
         "ACCEPT", "ACCEPT", "wire",
         "no-bid payout decision-exact as deployed: Ongoing [] "
         "state with the Payout input (source 202)"),
@@ -1842,7 +1997,8 @@ _CU094_DATUM = C.Constr(
 BATTERIES["CU-094-mesh-marketplace"] = [
     row("seller-close",
         spend(datum=_CU094_DATUM, redeemer=C.Constr(1, ()),
-              signatories=(K_ALICE,)),
+              signatories=(K_ALICE,),
+              inputs=(own_input(val(2000000), _CU094_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "VerificationKey-seller listing closed by seller signature"),
     row("stranger-close",
@@ -1867,7 +2023,8 @@ _CU097_DATUM = C.Constr(
 BATTERIES["CU-097-mesh-swap"] = [
     row("initiator-cancel",
         spend(datum=_CU097_DATUM, redeemer=C.Constr(0, ()),
-              signatories=(K_ALICE,)),
+              signatories=(K_ALICE,),
+              inputs=(own_input(val(2000000), _CU097_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "Cancel accept set identical to the source success path"),
     row("swap-dropped",
@@ -1918,7 +2075,8 @@ _CU105_DATUM = C.Constr(0, (C.i(500), _CU105_ADDR, C.b(K_ALICE)))
 BATTERIES["CU-105-opshin-example-marketplace"] = [
     row("owner-unlist",
         spend(datum=_CU105_DATUM, redeemer=C.Constr(1, ()),
-              signatories=(K_ALICE,)),
+              signatories=(K_ALICE,),
+              inputs=(own_input(val(2000000), _CU105_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "Unlist exact modulo the lost count==1 guard"),
     row("buy-stronger",
@@ -2114,7 +2272,8 @@ BATTERIES["CU-142-plutus-apps-use-case-game-state-machine"] = [
 BATTERIES["CU-146-plutus-apps-use-case-ping-pong"] = [
     row("stop",
         spend(datum=C.Constr(2, ()),
-              redeemer=C.Constr(2, ())),
+              redeemer=C.Constr(2, ()),
+              inputs=(own_input(val(2000000), C.Constr(2, ())),)),
         "ACCEPT", "ACCEPT", "wire",
         "Stop path decision-identical"),
     row("ping-step",
@@ -2209,7 +2368,8 @@ _CU154_DATUM = C.Constr(
 BATTERIES["CU-154-plutus-apps-use-case-vesting"] = [
     row("fully-vested",
         spend(datum=_CU154_DATUM, redeemer=C.Constr(0, ()),
-              signatories=(K_ALICE,), lower=2000),
+              signatories=(K_ALICE,), lower=2000,
+              inputs=(own_input(val(2000000), _CU154_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "owner-signed spend at/after both tranches"),
     row("partial-vest",
@@ -2379,11 +2539,13 @@ _CU225_TREASURY_IN = tx_in_value(TXID_B, 1, K_ALICE,
 BATTERIES["CU-225-hydrozoa"] = [
     row("resolve",
         spend(datum=_CU225_DATUM, redeemer=C.Constr(2, ()),
-              signatories=(K_ALICE,), inputs=(_CU225_TREASURY_IN,)),
-        "ACCEPT", "ACCEPT", "wire",
-        "Resolve exact modulo gaps (treasury spent with "
-        "Unresolved datum keyed to the unresolved placeholder "
-        "hash)"),
+              signatories=(K_ALICE,),
+              inputs=(own_input(val(2000000), _CU225_DATUM),
+                      _CU225_TREASURY_IN,)),
+        "ACCEPT", "REJECT", "gap",
+        "Resolve: source accepts with its own input present; the "
+        "artifact rejects once the own input joins the context, so "
+        "the arm fails closed (recorded gap, r2 review)"),
     row("vote-shaped",
         spend(datum=_CU225_DATUM,
               redeemer=C.Constr(0, (C.b(K_ALICE),)),
@@ -2504,7 +2666,8 @@ BATTERIES["CU-234-hebi-example-contracts"] = [
     row("unlist-shaped",
         spend(datum=_CU234_LISTING,
               redeemer=C.Constr(1, ()),
-              signatories=(K_ALICE,)),
+              signatories=(K_ALICE,),
+              inputs=(own_input(val(2000000), _CU234_LISTING),)),
         "ACCEPT", "ACCEPT", "wire",
         "Unlist ~exact: seller closes own listing"),
     row("minting-purpose",
@@ -2583,7 +2746,8 @@ BATTERIES["CU-106-opshin-example-micropayments"] = [
     row("teardown",
         spend(datum=_CU106_DATUM, redeemer=C.Constr(1, ()),
               signatories=(K_ALICE, K_BOB),
-              outputs=(C.tx_out(K_ALICE, 100), C.tx_out(K_BOB, 100))),
+              outputs=(C.tx_out(K_ALICE, 100), C.tx_out(K_BOB, 100)),
+              inputs=(own_input(val(2000000), _CU106_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "bilateral teardown with both balances paid out"),
     row("micropayments-shaped",
@@ -2605,7 +2769,8 @@ _CU107_DATUM = C.Constr(
 BATTERIES["CU-107-opshin-example-nft-marketplace-validator"] = [
     row("cancel",
         spend(datum=_CU107_DATUM, redeemer=C.i(1),
-              signatories=(K_BOB,)),
+              signatories=(K_BOB,),
+              inputs=(own_input(val(2000000), _CU107_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "Cancel leg exact: cancel key signs"),
     row("buy-shaped",
@@ -2837,7 +3002,8 @@ _CU127_DATUM = C.Constr(
 BATTERIES["CU-127-muesliswap-order-book-contracts"] = [
     row("creator-cancel",
         spend(datum=_CU127_DATUM, redeemer=C.Constr(0, ()),
-              signatories=(K_ALICE,)),
+              signatories=(K_ALICE,),
+              inputs=(own_input(val(2000000), _CU127_DATUM),)),
         "ACCEPT", "ACCEPT", "wire",
         "CancelOrder exact with WS-OWN-HASH resolved or not "
         "(Cancel unaffected)"),
@@ -3249,7 +3415,8 @@ BATTERIES["CU-039-cardano-foundation-template-vault-aiken"] = [
         "abort: conservation holds, owner signs"),
     row("valid-finalize",
         spend(datum=_CU039_DATUM, redeemer=C.Constr(1, ()),
-              signatories=(K_ALICE,), lower=201),
+              signatories=(K_ALICE,), lower=201,
+              inputs=(_CU039_IN,)),
         "ACCEPT", "ACCEPT", "wire",
         "strictly after wait+lock with owner signature"),
     row("early-finalize",
@@ -3448,3 +3615,24 @@ BATTERIES["CU-052-cip-113-programmable-tokens-core"] = [
         "REJECT", "REJECT", "purpose",
         "LD-C3: single-purpose minting boundary"),
 ]
+
+
+def _self_check_own_inputs():
+    """Fail the import when a source-accepting row loses its own input.
+
+    Every ACCEPT/ACCEPT row of OWN_INPUT_UNITS must resolve TXID_A#0
+    (r2 review); execution would catch a regression as a verdict
+    mismatch, and this static check catches it at import time.
+    """
+    bad = ["%s/%s" % (uid, r["battery"])
+           for uid in sorted(OWN_INPUT_UNITS)
+           for r in BATTERIES.get(uid, [])
+           if r.get("expect_original") == "ACCEPT"
+           and r.get("expect_cabol") == "ACCEPT"
+           and not row_has_own_input(r.get("ctx"))]
+    if bad:
+        raise ImportError("rows missing their own input at TXID_A#0: "
+                          + ", ".join(bad))
+
+
+_self_check_own_inputs()

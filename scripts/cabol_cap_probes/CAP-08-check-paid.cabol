@@ -1,0 +1,18 @@
+      * probe-id: CAP-08
+      * unit: CU-234-hebi-example-contracts
+      * battery: buy-shaped
+      * capability: check_paid
+      * expect: refuse (locked route has no paid-check over outputs)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-08-CHECK-PAID.
+       PROCEDURE DIVISION.
+      * Negative probe: check_paid over the outputs is
+      * inexpressible on the locked surface, so this program must
+      * be refused. A compiling probe falsifies the CU-234
+      * buy-shaped gap claim.
+       CHECK_PAID SELLER-PRICE TO SELLER OVER OUTPUTS.
+           IF CHECK-PASSED
+               ACCEPT
+           ELSE
+               REJECT "check_paid over the outputs is inexpressible".
+       END-PROBE.
