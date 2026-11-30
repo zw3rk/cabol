@@ -6,9 +6,9 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- check_paid inexpressible (TxInfo outputs opaque; no value-map/lovelace introspection, whole-address equality; CBL-25) - Buy fails closed (CBL-28 rung b): every Buy rejects here where the source accepts a correctly paying transaction. — R5 narrowing: CALL "value-paid-to-pubkey" EXISTS and compiles, so the gap is honestly the generic address sibling CALL "value-paid-to-address" (Unknown function; probe CAP-08).
-- check_single_utxo_spent inexpressible (no runtime list count, own-address projection, input enumeration) - guard lost on both legs; Unlist accepts multi-own-UTxO owner-signed spends the source rejects
-- Net acceptance relation: neither weaker nor stronger overall - Buy strictly stronger; Unlist exact modulo the lost count==1 guard; decode pins (28-byte owner, Address TAG 0 shape, nullary redeemer binds) reject-only
+- check_paid rendered (r6): CALL "count-tx-outputs-at-address-with-lovelace-at-least" with the datum vendor address and price floor restates the per-output lovelace bucket plus whole-address equality; Buy is exact on the single-own-UTxO slice (battery buy-shaped is wire at default and -O1, incl. underpaid/wrong-address/exact-price/split-payment discrimination). Below-floor vendor payments fail closed (CBL-28 rung b).
+- check_single_utxo_spent inexpressible (resolving the spending purpose's TxOutRef to the own input's address has no spelling; the at-script counts key by the validator hash and the at-address counts by an explicit address; CBL-25) - guard lost on both legs; Buy and Unlist accept multi-own-UTxO spends the source rejects (recorded gap row buy-double-spend; probe CAP-08 CALL "count-tx-inputs-at-own-address"). The R5 claim that a paid-to-address builtin is missing is retracted: the paid check ships since June 2026.
+- Net acceptance relation: neither weaker nor stronger overall - Buy and Unlist exact wherever the transaction spends at most one own-address UTxO, weaker exactly where more than one is spent; decode pins (28-byte owner, Address TAG 0 shape, nullary redeemer binds) reject-only
 - Source context authored against hebi.ledger.api_v2 (V2: ScriptContext Constr 0 [tx_info, purpose], 12-field TxInfo, Spending Constr 1 [TxOutRef]); locked LINKAGE encodes the campaign's V3 boundary (no V2 spelling exists) - disclosed boundary adaptation, positions the policy reads coincide
 - TIME-RANGE declared FILLER (source has no time policy), unlike LOCK/CU-112
 - Banner line 6 (source-sha256) exceeds col 72 (comment-only; identical to accepted CU-105:6)

@@ -11,8 +11,10 @@
       * CALL "count-tx-withdrawals" EXISTS and compiles, so the
       * broad "no votes lookup" claim needs its precise sibling:
       * the votes-side census, mirroring the withdrawals family
-      * (src/cps/transform.ml dispatch table). Valid CALL syntax
-      * reaches builtin resolution.
+      * (src/cps/transform.ml dispatch table). R6: shipping the
+      * votes census alone would not close the CU-214 claim —
+      * voter/action binding and record keying stay unexpressed.
+      * Valid CALL syntax reaches builtin resolution.
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CAP-05-VOTE-PRESENCE-LOOKUP.
        AUTHOR. "CABOL-CORPUS".

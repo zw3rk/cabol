@@ -13,8 +13,10 @@
       * false; what is actually missing is the positional nth
       * scan, mirroring the existing value-of-nth-input-asset and
       * value-of-nth-output-asset builtins (src/cps/transform.ml
-      * dispatch table). This probe uses valid CALL syntax so
-      * compilation reaches builtin resolution.
+      * dispatch table). R6: shipping the nth scan alone would not
+      * close the CU-014 revoke arm — credential, token, datum,
+      * and seed legs stay unexpressed. This probe uses valid CALL
+      * syntax so compilation reaches builtin resolution.
        IDENTIFICATION DIVISION.
        CONTRACT-ID. CAP-01-REFERENCE-INPUT-TOKEN-SCAN.
        AUTHOR. "CABOL-CORPUS".

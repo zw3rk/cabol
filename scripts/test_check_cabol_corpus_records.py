@@ -855,9 +855,11 @@ class TestBites(unittest.TestCase):
     def test_cap_waivers_genuine_form(self):
         # r5: syntax-level gaps with no CALL spelling carry an
         # explicit structured waiver, not a made-up-verb probe.
+        # r6: CAP-06 joins as a waiver (validator-parameter plus
+        # own-input-resolution structure has no CALL spelling).
         waivers = getattr(B, "CAP_WAIVERS", {})
-        assert sorted(waivers) == ["CAP-02", "CAP-10"], \
-            "want waivers exactly CAP-02 and CAP-10, got " + \
+        assert sorted(waivers) == ["CAP-02", "CAP-06", "CAP-10"], \
+            "want waivers exactly CAP-02, CAP-06 and CAP-10, got " + \
             ",".join(sorted(waivers))
         for pid, w in sorted(waivers.items()):
             for field in ("unit", "battery", "capability", "reason"):

@@ -248,26 +248,19 @@ CAP_PROBES = {
         "probe": "CAP-05-vote-presence-lookup.cabol",
         "missing_builtin": "count-tx-votes",
     },
-    "CAP-06": {
-        "unit": "CU-094-mesh-marketplace",
-        "battery": "buy-dropped",
-        "capability": "inputs_at proceeds fee check",
-        "probe": "CAP-06-proceeds-fee-check.cabol",
-        "missing_builtin": "address-equals",
-    },
     "CAP-07": {
         "unit": "CU-139-plutus-apps-use-case-simple-escrow",
         "battery": "redeem-fail-closed",
         "capability": "valuePaidTo",
         "probe": "CAP-07-value-paid-to.cabol",
-        "missing_builtin": "value-paid-to-script",
+        "missing_builtin": "value-geq",
     },
     "CAP-08": {
         "unit": "CU-234-hebi-example-contracts",
-        "battery": "buy-shaped",
-        "capability": "check_paid",
+        "battery": "buy-double-spend",
+        "capability": "check_single_utxo_spent",
         "probe": "CAP-08-check-paid.cabol",
-        "missing_builtin": "value-paid-to-address",
+        "missing_builtin": "count-tx-inputs-at-own-address",
     },
     "CAP-09": {
         "unit": "CU-028-cardano-foundation-template-price-bet-sc",
@@ -295,6 +288,12 @@ CAP_WAIVERS = {
         "battery": "wellformed-evolve",
         "capability": "request walk",
         "reason": "list traversal control-flow (CBL-25): iterating the redeemer-embedded request list with early exit needs loop/dispatch control, not a value probe; no CALL spelling can express a walk",
+    },
+    "CAP-06": {
+        "unit": "CU-094-mesh-marketplace",
+        "battery": "buy-dropped",
+        "capability": "inputs_at proceeds fee check",
+        "reason": "validator-parameter plus own-input-resolution structure (CBL-25): the fee leg needs the owner Address and fee-basis-points validator parameters (undeclared; relocating them changes the encoding and trust model) and the proceeds legs need the resolved own input's lovelace plus the singleton count at the resolved own address (outref resolution has no spelling); no single CALL spelling can express parameter provision or outref resolution",
     },
     "CAP-10": {
         "unit": "CU-047-jpg-store-contracts-v3",
@@ -1261,7 +1260,8 @@ BATTERIES["CU-014-cardano-foundation-template-decentralize"] = [
         "inexpressible; arm fail-closed (r5 narrowing: "
         "sum-reference-input-value-of-asset fold exists, but nth "
         "positional scan CALL value-of-nth-reference-input-asset is "
-        "missing)"),
+        "missing; r6: shipping the nth scan alone would not close "
+        "the arm — credential, token, datum, and seed legs stay)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -1948,7 +1948,7 @@ BATTERIES["CU-214-reward-governance-votes"] = [
               redeemer=C.Constr(0, ()),
               signatories=(K_ALICE,)),
         "ACCEPT", "REJECT", "gap",
-        "claim-shaped: vote-presence lookup votes probe inexpressible; keyed fail-closed leg rejects every claim (r5 narrowing: count-tx-withdrawals census exists, but votes census CALL count-tx-votes is missing)"),
+        "claim-shaped: vote-presence lookup votes probe inexpressible; keyed fail-closed leg rejects every claim (r5 narrowing: count-tx-withdrawals census exists, but votes census CALL count-tx-votes is missing; r6: shipping the votes census alone would not close the claim — voter/action binding and record keying stay)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -2037,7 +2037,7 @@ BATTERIES["CU-094-mesh-marketplace"] = [
         spend(datum=_CU094_DATUM, redeemer=C.Constr(0, ()),
               signatories=(K_BOB,)),
         "ACCEPT", "REJECT", "gap",
-        "Buy leg fails closed: payment verification inputs_at proceeds fee check inexpressible (r5 narrowing: sum/count probes at script exist, but whole-address equality CALL address-equals is missing)"),
+        "Buy leg fails closed: payment verification inputs_at proceeds fee check inexpressible (r6: whole-address equality ships via CALL data-equals, so the r5 address-equals story is retracted; the honest gap is the validator-parameter fee leg plus own-input resolution, which has no CALL spelling — r6 waiver CAP-06: validator-parameter plus own-input-resolution structure; see B.CAP_WAIVERS)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -2235,8 +2235,11 @@ BATTERIES["CU-138-plutus-apps-use-case-escrow"] = [
 ]
 
 # --- CU-139 simple escrow (spending; Refund exact, Redeem fail-closed) --------
+# paying/expecting are honest empty Values (Plutus Value is a nested
+# map; r6 honest-datum fix — the source decodes these, so the
+# redeem-fail-closed ACCEPT expectation is genuinely source-shaped).
 _CU139_DATUM = C.Constr(
-    0, (C.b(K_ALICE), C.i(0), C.i(0), C.i(1000)))
+    0, (C.b(K_ALICE), C.Map(()), C.Map(()), C.i(1000)))
 BATTERIES["CU-139-plutus-apps-use-case-simple-escrow"] = [
     row("valid-refund",
         spend(datum=_CU139_DATUM, redeemer=C.Constr(1, ()),
@@ -2253,9 +2256,10 @@ BATTERIES["CU-139-plutus-apps-use-case-simple-escrow"] = [
               validity=C.interval_half_open(0, 999)),
         "ACCEPT", "REJECT", "gap",
         "in-window redeem: source accepts once paid; valuePaidTo "
-        "leg inexpressible so the arm fail-closes (r5 narrowing: "
-        "value-paid-to-pubkey exists for pubkey payees, but generic "
-        "script valuePaidTo CALL value-paid-to-script is missing)"),
+        "leg inexpressible so the arm fail-closes (r6 narrowing: "
+        "the pubkey aggregation CALL value-paid-to-pubkey ships, "
+        "but the multi-asset geq against the datum Value CALL "
+        "value-geq is missing)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -2703,13 +2707,28 @@ BATTERIES["CU-234-hebi-example-contracts"] = [
         spend(datum=_CU234_LISTING,
               redeemer=C.Constr(0, ()),
               signatories=(K_BOB,),
+              inputs=(own_input(val(2000000), _CU234_LISTING),),
               outputs=(C.tx_out(K_SELLER, 3000),)),
-        "ACCEPT", "REJECT", "gap",
-        "Buy: source accepts the correctly paying transaction; "
-        "check_paid over the outputs is inexpressible, so the "
-        "arm fails closed as-shipped (CBL-28 rung b) (r5 narrowing: "
-        "value-paid-to-pubkey exists, but generic address check_paid "
-        "CALL value-paid-to-address is missing)"),
+        "ACCEPT", "ACCEPT", "wire",
+        "Buy exact on the single-own-UTxO slice: the paid check "
+        "renders via CALL "
+        "count-tx-outputs-at-address-with-lovelace-at-least (r6); "
+        "the lost single-own-UTxO guard is disclosed in the banner "
+        "and recorded under buy-double-spend"),
+    row("buy-double-spend",
+        spend(datum=_CU234_LISTING,
+              redeemer=C.Constr(0, ()),
+              signatories=(K_BOB,),
+              inputs=(own_input(val(2000000), _CU234_LISTING),
+                      tx_in_value(TXID_B, 0, K_VAULT, val(2000000),
+                                  _CU234_LISTING)),
+              outputs=(C.tx_out(K_SELLER, 3000),)),
+        "REJECT", "ACCEPT", "gap",
+        "Buy with two own-address inputs: the source rejects via "
+        "check_single_utxo_spent while the artifact accepts, so the "
+        "single-own-UTxO guard is inexpressible (r6: the at-script "
+        "and at-address counts key by other names; the resolved own "
+        "address has no CALL spelling)"),
     row("unlist-shaped",
         spend(datum=_CU234_LISTING,
               redeemer=C.Constr(1, ()),

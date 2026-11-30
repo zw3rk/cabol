@@ -4927,3 +4927,35 @@ missing builtin in the body, Unknown-function at the CALL line, no Syntax
 error; waivers exactly CAP-02/CAP-10 with no probe files). Compile-negativity
 as a make-gated check is still open — no make target runs the probes through
 the release CLI. Closes when a probe-compile gate exists.
+
+**REVISED (r6, 2026-12-01; supersedes the r5 probe bindings for CAP-06/07/08
+and narrows CAP-01/05).** The r5 review proved three probe notes false
+against the `src/cps/transform.ml` dispatch table (paid-to-address and
+whole-address builtins shipped since June 2026), and r6 acts on all three:
+- F1/CAP-08: CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+  renders the CU-234 Buy paid check exactly (per-output lovelace bucket
+  plus whole-address equality; verified on all battery rows plus
+  underpaid/wrong-address/exact-price/split-payment cases at default and
+  -O1). The buy-shaped row carries the single own input and is wire, so
+  the buy battery row closes (CU-234 stays PARTIAL via the recorded
+  buy-double-spend guard gap). The r5 "paid-to-address builtin
+  missing" claim is retracted; CAP-08 now binds the residual
+  buy-double-spend gap (check_single_utxo_spent: resolving the spending
+  purpose's TxOutRef to the own input's address has no spelling; the
+  at-script/at-address counts key by other names) with genuinely-missing
+  CALL "count-tx-inputs-at-own-address".
+- F2/CAP-07: CU-139 pays a pubkey, so the r5 "value-paid-to-script"
+  story is retracted; CAP-07 now targets the real gap — the multi-asset
+  geq against the datum Value — with genuinely-missing CALL "value-geq".
+  The CU-139 battery datum is fixed to honest empty Values, so the
+  redeem-fail-closed ACCEPT expectation is genuinely source-shaped.
+- F3/CAP-06: CALL "data-equals" compares whole Data (hence whole
+  addresses) and compiles, so the r5 "only script-credential-equals
+  exists" claim is retracted; CU-094's true gap is the
+  validator-parameter fee leg plus own-input resolution, which has no
+  single CALL spelling — CAP-06 moves from probe to waiver (waivers now
+  exactly CAP-02/CAP-06/CAP-10; the CAP-06 probe file is removed).
+- Smaller notes: CAP-01 and CAP-05 notes now state that shipping the nth
+  reference-input scan / the votes census alone would NOT close the
+  CU-014 revoke arm / CU-214 claim (credential/token/datum/seed legs and
+  voter/action binding stay unexpressed).

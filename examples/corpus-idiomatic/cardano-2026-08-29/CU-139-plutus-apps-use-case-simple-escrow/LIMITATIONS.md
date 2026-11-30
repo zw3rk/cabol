@@ -19,7 +19,7 @@ Lane uncertainties for the reviewer: The `after`/`before` semantics are pinned f
 
 ## cabol
 
-- Redeem arm fails closed keyed to "escrow-not-paid": valuePaidTo/geq over the datum's multi-asset runtime Value has no attested construct (CBL-25 data-introspection bullet); net acceptance: redeem strictly stronger (rejects all), refund neither weaker nor stronger (decision-exact). — R5 narrowing: the pubkey payee fold CALL "value-paid-to-pubkey" EXISTS and compiles, so the gap is honestly the generic script-credential sibling CALL "value-paid-to-script" (Unknown function; probe CAP-07), not the absence of every paid-to probe.
+- Redeem arm fails closed keyed to "escrow-not-paid": valuePaidTo/geq over the datum's multi-asset runtime Value has no attested construct (CBL-25 data-introspection bullet); net acceptance: redeem strictly stronger (rejects all), refund neither weaker nor stronger (decision-exact). — R6 narrowing: the pubkey payee aggregation CALL "value-paid-to-pubkey" EXISTS and compiles, so the r5 "generic script valuePaidTo" story is retracted; the honest gap is the multi-asset geq against the datum Value CALL "value-geq" (Unknown function; probe CAP-07), since no shipped construct reads asset classes or quantities out of a datum Value.
 - PAYING and EXPECTING datum leaves declared opaque USAGE DATA - no VALUE usage exists on the locked surface for a variable multi-asset map.
 - PAYING is declared but never used on-chain - mirrors the source, where validate never reads `paying` (wallet-driver-only field).
 - Off-chain code not translated: endpoint schema (62-65), lock/redeem/refund drivers (130-182), client-side time pre-check (157), modifiesUtxoSet guard (176), error/success types - wallet-client/tooling code, not on-chain policy.
