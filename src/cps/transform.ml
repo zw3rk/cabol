@@ -5491,14 +5491,51 @@ and transform_stmt_body ctx stmt =
          byte-for-byte. *)
       let expr_scale = Transform_expr.lane86_expr_max_scale ctx expr in
       let expr_has_divide = Transform_expr.lane86_expr_has_divide expr in
+      (* Lane 86 r36 (B6): a handler-less all-integer COMPUTE whose
+         expression is a single top-level division with division-free
+         operands keeps the classic lowering byte-for-byte. The exact
+         intermediate is value-identical here (both lower to on-chain
+         truncating quotient: [PDiv]/[PQuotient] both print
+         [quotientInteger]; the sign normalization is a no-op over a
+         truncating quotient), and both fault paths are the same
+         builtin division-by-zero error (the None size plan carries no
+         ON SIZE ERROR body, and [fault] below is a deliberate
+         [PDiv (1, 0)] error). Multi-operation division expressions
+         stay exact (per-operation truncation can differ across a
+         division — r33 ADDENDUM 18), as do scaled, rounded,
+         unsigned-receiver (B3' absolute-value store), or
+         handler-carrying statements. Plain-integer receivers report
+         [Some (0, 0)] rounding (see [pic_decimal_slots]), so the
+         receiver test accepts [None] and [(0, 0)] alike. *)
+      let expr_single_int_divide =
+        Option.is_none size_plan && expr_scale = 0 && not has_rounded
+        && (match expr.node with
+            | AEBinary (l, Divide, r) ->
+                (not (Transform_expr.lane86_expr_has_divide l))
+                && not (Transform_expr.lane86_expr_has_divide r)
+            | _ -> false)
+        && List.for_all
+             (fun d ->
+               match Transform_expr.lane86_receiver_rounding ctx d with
+               | None -> true
+               | Some (s, u) -> s = 0 && u = 0)
+             recv_dests
+        && List.for_all
+             (fun d ->
+               match size_bound_of_dest ctx d with
+               | None -> true
+               | Some b -> b.size_signed)
+             recv_dests
+      in
       let need_exact =
-        has_rounded || expr_scale > 0 || expr_has_divide
+        (has_rounded || expr_scale > 0 || expr_has_divide
         || List.exists
              (fun d ->
                match Transform_expr.lane86_receiver_rounding ctx d with
                | None -> false
                | Some (s, u) -> s <> 0 || u <> 0)
-             recv_dests
+             recv_dests)
+        && not expr_single_int_divide
       in
       (* Lane 86 r25 (ADDENDUM 14(1)): [Some (rval, slots, tens, mode)]
          per exact-needing receiver — the value at its own scale,
