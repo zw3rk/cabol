@@ -465,6 +465,33 @@ let huge_count_source =
        END CONTRACT R1-HUGECOUNT-PROBE.
 |}
 
+(** Lane 86 r36 (review r35 B4''): a count threshold above the old
+    64-entry probe cap but within the ledger-feasible 256-entry
+    variant bound stays silent — the synthesis reaches c+1 = 101
+    inputs, which the [> 100] guard rejects. The [> 500]
+    huge-count control above still warns: 501 exceeds the variant
+    bound (documented residual). *)
+let large_count_source =
+  {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. R1-LARGECOUNT-PROBE.
+       SCRIPT-PURPOSE. ANY.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 N PIC 9(4) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "count-tx-inputs" RETURNING N.
+           IF N > 100 REJECT BECAUSE "too many inputs" END-IF.
+           ACCEPT.
+       END CONTRACT R1-LARGECOUNT-PROBE.
+|}
+
 (** A finite deadline rejects some well-formed transaction no matter
     how far out it is: the synthesis always probes validity [maxC+1]
     past the largest harvested constant, so even a 999999999999999
@@ -565,6 +592,8 @@ let suite =
          >:: test_guard_stays_silent "other-signer" other_signer_guard_source;
          "huge_count_guard_warns"
          >:: test_guard_warns "huge-count" huge_count_source;
+         "large_count_guard_stays_silent"
+         >:: test_guard_stays_silent "large-count" large_count_source;
          "huge_deadline_guard_stays_silent"
          >:: test_guard_stays_silent "huge-deadline" huge_deadline_source;
          "dead_guard_warns" >:: test_guard_warns "dead-guard" dead_guard_source;

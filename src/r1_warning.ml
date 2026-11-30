@@ -288,20 +288,28 @@ let harvest_constants (term : U.term) : Z.t list * bytes list =
     transaction over its own constants rejects the matching member
     and stays silent. Residual: guards relating two ledger values
     with no constant ([inputs + 1 = outputs]) are only caught when a
-    tame or synthesized member happens to satisfy them. *)
+    tame or synthesized member happens to satisfy them. Lane 86 r36
+    (review r35 B4''): the variant lists below must actually reach
+    [c + 1], so a threshold guard over a harvested constant [c] sees
+    its satisfying member ([count-tx-inputs > 64] and [> 100] warned
+    while the cap truncated every list at 64). Variant lists grow to
+    a ledger-feasible 256; the extreme-count probe stays at 64.
+    Residual: count thresholds at or above 256 still warn. *)
 let synthesized_contexts (term : U.term) : U.constant list =
   let ints, bss = harvest_constants term in
   let count_cap = 64 in
+  let variant_cap = 256 in
   let counts n = List.init (min n count_cap) (fun i -> i) in
+  let counts_variant n = List.init (min n variant_cap) (fun i -> i) in
   let lov n = U.I (Z.of_int (max 0 n)) in
   let spend_info =
     let outref = U.Constr (z 0, [ U.B (Bytes.make 1 '\x00'); U.I (z 0) ]) in
     U.Constr
       (z 1, [ outref; U.Constr (z 0, [ U.Constr (z 0, [ U.I (z 42) ]) ]) ])
   in
-  let spend_of ~n ~lower =
-    let ins = List.map (fun i -> txin_of_lovelace i (lov n)) (counts n) in
-    let outs = List.map (fun _ -> txout_of_lovelace (lov n)) (counts n) in
+  let spend_of_with count ~n ~lower =
+    let ins = List.map (fun i -> txin_of_lovelace i (lov n)) (count n) in
+    let outs = List.map (fun _ -> txout_of_lovelace (lov n)) (count n) in
     let cred i =
       let b = Bytes.make 28 '\x00' in
       Bytes.set b 27 (Char.chr (i mod 256));
@@ -331,10 +339,12 @@ let synthesized_contexts (term : U.term) : U.constant list =
          with Z.Overflow -> []))
       ints
   in
+  let spend_of = spend_of_with counts in
   let variants =
     List.map
       (fun v ->
-        spend_of ~n:v ~lower:(U.Constr (z 1, [ U.I (Z.of_int v) ])))
+        spend_of_with counts_variant ~n:v
+          ~lower:(U.Constr (z 1, [ U.I (Z.of_int v) ])))
       (List.sort_uniq compare variant_values)
   in
   let max_c =

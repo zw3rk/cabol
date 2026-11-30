@@ -246,13 +246,15 @@ artifact accepts every well-formed transaction (decided by artifact
 semantics, not syntax); purposeful scripts stay silent. The decision
 evaluates the optimized artifact on representative well-formed
 transactions per purpose plus hostile members synthesized from the
-artifact's own integer and credential constants (input/output counts,
-validity bounds, signatories, mint policies around each harvested
-constant), so a threshold or blacklist guard over a fresh constant
-rejects its synthesized member and stays silent, while a
-context-independent guard still warns. Guards relating two ledger
-values with no constant are only caught when a probed transaction
-happens to satisfy them.
+artifact's own integer and credential constants (input/output counts
+up to c+1 to a ledger-feasible 256 entries, validity bounds,
+signatories, mint policies around each harvested constant), so a
+threshold or blacklist guard over a fresh constant rejects its
+synthesized member and stays silent, while a context-independent
+guard still warns. Count thresholds at or above 256 exceed the
+largest synthesized list and still warn (documented residual).
+Guards relating two ledger values with no constant are only caught
+when a probed transaction happens to satisfy them.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps

@@ -11696,6 +11696,32 @@ let rec repair_joins bound t =
   in
   repair_joins bound0 term
 
+(** Lane 86 r36 (review r35 B6): true iff the term contains a
+    recognized loop spine ([loop_self_of]). The entry-body join
+    repair only fixes loop-carried stores, so the entry call site
+    skips loop-free bodies entirely: they keep their pre-r34 shape
+    instead of growing a parameter on every straight-line
+    EVALUATE/IF join whose arm rebinds a name the body reads
+    (amm_demo 558 -> 800 flat bytes, amm_stage2 1167 -> 1434,
+    marketplace_listing 1147 -> 1336, marketplace_listing_cip68
+    909 -> 1528). *)
+let rec entry_has_loop t =
+  match loop_self_of t with
+  | Some _ -> true
+  | None -> (
+      match strip_located_term t with
+      | TLocated (_, inner) -> entry_has_loop inner
+      | TApp (f, args) -> entry_has_loop f || List.exists entry_has_loop args
+  | TLet (_, e, b) -> entry_has_loop e || entry_has_loop b
+  | TLetCont (_, _, c, a) -> entry_has_loop c || entry_has_loop a
+  | TContApp (_, args) -> List.exists entry_has_loop args
+  | TPrimApp (_, args, _) -> List.exists entry_has_loop args
+  | TIf (c, th, el) ->
+      entry_has_loop c || entry_has_loop th || entry_has_loop el
+  | TSelect (e, _) -> entry_has_loop e
+  | THalt x -> entry_has_loop x
+  | TValue _ | TVar _ | TError _ -> false)
+
 (** Resolve markers targeting [funcs] to calls. Markers to pasted
     paragraphs must already be gone (Phase A); unknown markers are
     left alone (today's validator error). [seed] names the binders in

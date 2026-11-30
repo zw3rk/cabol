@@ -12975,8 +12975,17 @@ let transform_procedure ctx proc_div =
              a join whose arm stores a loop-carried name the body reads
              must carry that name as a parameter. No shared functions are
              in scope (all markers are substituted above), so [find] is
-             empty. *)
-          let final_body = Transform_perform.repair_lane86_joins [] final_body in
+             empty.
+             Lane 86 r36 (review r35 B6): the repair also grows a
+             parameter on straight-line EVALUATE/IF joins with no loop
+             in scope (DeFi bloat: amm_demo 558 -> 800 flat bytes and
+             friends). It only fixes loop-carried stores, so skip
+             loop-free entry bodies entirely. *)
+          let final_body =
+            if Transform_perform.entry_has_loop final_body then
+              Transform_perform.repair_lane86_joins [] final_body
+            else final_body
+          in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
           (* Lane 69 r7: post-splice flow-scope CBL-84 (controller

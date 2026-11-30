@@ -356,3 +356,4 @@ val resolve_function_markers :
   ?scc_info:(string * string list) list -> Cps_ast.term -> Cps_ast.term
 val repair_lane86_joins :
   func_entry list -> ?seed:string list -> Cps_ast.term -> Cps_ast.term
+val entry_has_loop : Cps_ast.term -> bool
