@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-139-plutus-apps-use-case-simple-escrow.log
+unit: CU-139-plutus-apps-use-case-simple-escrow  corpus-row: CC-0139
+oracle: {"blob_sha": "02c22d4f0cf667220842010938b5fa2d29277bf1", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "Refund pair spelled exactly; the Redeem arm (notLapsed upper-bound fence plus paid multi-asset geq, SimpleEscrow.hs:112-118) is inexpressible, so the redeemer-blind policy admits a source-rejected Redeem spend; converted form refuses instead of shipping the gap", "path": "plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 143, column 5-line 143, column 26: unknown function `EscrowRedeemTermsPaid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 143, column 5-line 143, column 26: unknown function `EscrowRedeemTermsPaid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

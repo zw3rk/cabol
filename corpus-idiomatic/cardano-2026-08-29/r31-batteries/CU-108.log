@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-02/CU-108.json
+unit: CU-108-opshin-example-nft-minting-policy  corpus-row: CC-0108
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/nft_minting_policy.py", "note": "standing refusal: bare `redeemer` name unresolvable on locked surface (lambda binds [tx;policy], KRD-06); no overlay change"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2821 line 82, column 18-line 82, column 26: unknown name `redeemer`: the locked surface resolves names only through the lambda's parameters and bindings; there is no fallback to a global name (KRD-06)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

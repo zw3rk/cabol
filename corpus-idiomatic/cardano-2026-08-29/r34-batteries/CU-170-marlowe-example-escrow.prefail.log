@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-170-marlowe-example-escrow.prefail.log
+unit: CU-170-marlowe-example-escrow  corpus-row: CC-0170
+oracle: {"blob_sha": "fac1da32612f91a944361db10db86bef27ad1627", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "fail closed: role-token authorization, exact deposit matching and timeout reduction need input/value/time views with no locked form (header :36-64; escrow.yaml:41-136); body admits nothing; PRE-GAP form battery", "path": "marlowe-cli/test/inline/role-based/cli/escrow.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "5efa64317554370e4d55758ca2d91406f2fa074d123978d5fa42541067cfdcfc"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-short-deposit  expect=reject
+  why: teaching inputs carry 10 lovelace, not the 50000000 exact deposit (escrow.yaml:46-48): applyAction exact-match rejects (Semantics.hs:683-694); artifact rejects
+  default=reject o1=reject OK
+row reject-out-of-bounds-choice  expect=reject
+  why: choice outside the singleton bounds [0,0]/[1,1] (escrow.yaml:53-79): no When case matches, ApplyNoMatchError (Semantics.hs:737-738); artifact rejects
+  default=reject o1=reject OK
+row reject-straddling-timeout-input  expect=reject
+  why: validity [1929587624000, +inf) straddles timeout 1929587625000 (escrow.yaml:135): the ambiguity error rejects (Semantics.hs:629-630); artifact rejects
+  default=reject o1=reject OK
+row accept-deposit  expect=accept
+  why: source accepts the opening deposit of exactly 50000000 lovelace before timeout 1929587625000 (escrow.yaml:46-48; exact-match Semantics.hs:683-694); the arg carries the exact deposit input inside a pre-timeout validity range; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-deposit mismatch (default=reject o1=reject)

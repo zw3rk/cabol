@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-024-cardano-foundation-template-lottery-scal.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0024",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend Action dispatch RevealPlayerOne/RevealPlayerTwo/Lose/Timeout; Empty+Reveal checks sha2_256(preimage) and needs exactly one continuation output with the advanced State (LotteryValidator.scala:86-128); Timeout needs validity entirely after the deadline (LotteryValidator.scala:221-237); PRE-GAP battery",
+  "path": "lottery/fullstack/scalus/LotteryValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 2 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 1 [(I 32), (B #11111111111111111111111111111111111111111111111111111111)])])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #70312d707265696d6167652d303030303030303030303030303030303031)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 0 [])])])])]))",
+   "expect": "accept",
+   "name": "accept-empty-reveal",
+   "why": "source accepts: Empty-state RevealPlayerOne with a preimage whose sha2_256 equals the committed secret, one continuation output at the script address carrying the advanced PlayerOneRevealed(32, revealer) state with secrets and deadline unchanged (LotteryValidator.scala:86-128, karda header :20-24); artifact rejects (fail-closed 0b), proving the gap"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 2 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 1 [(I 32), (B #11111111111111111111111111111111111111111111111111111111)])])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 2 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 0 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-lose-in-empty",
+   "why": "source rejects: every non-reveal Action fails in Empty state (LotteryValidator.scala:174-175); artifact rejects: 0b"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 3 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 1 [(I 32), (B #11111111111111111111111111111111111111111111111111111111)])])])])]))",
+   "expect": "reject",
+   "name": "reject-early-timeout",
+   "why": "source rejects: Timeout from a revealed state needs validity entirely after the deadline (LotteryValidator.scala:227-230), here the range closes before it; artifact rejects: 0b"
+  }
+ ],
+ "unit": "CU-024-cardano-foundation-template-lottery-scal"
+}

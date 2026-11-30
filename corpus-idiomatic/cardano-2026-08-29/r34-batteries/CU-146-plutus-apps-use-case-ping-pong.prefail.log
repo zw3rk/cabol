@@ -1,0 +1,18 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-146-plutus-apps-use-case-ping-pong.prefail.log
+unit: CU-146-plutus-apps-use-case-ping-pong  corpus-row: CC-0146
+oracle: {"blob_sha": "70db6d0c78c82a21f3dce561d80e891a4d20145a", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "ping-pong state machine (PingPong.hs:89-93); state+redeemer joint dispatch, value preservation inexpressible; fail-closed 0b; PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_6729
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-ping-turn  expect=accept
+  why: source accepts: Pong redeemer on Pinged state turning it to Ponged with value preserved (PingPong.hs:89-93); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+row reject-stopped-spend  expect=reject
+  why: source rejects: spend of a Stopped UTxO is never admissible (PingPong.hs:89-99); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-ping-turn mismatch (default=reject o1=reject)

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-019-cardano-foundation-template-factory-aike.log
+unit: CU-019-cardano-foundation-template-factory-aike  corpus-row: CC-0019
+oracle: {"blob_sha": "df695f60db644438db1db771f07793ca84576904", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "standing refusal: type FactoryDatum not declared by imported module FactoryDatumV1 (shape-unrecorded, KRD-14): library-layer work, no overlay change", "path": "factory/onchain/aiken/validators/factory.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2830 line 70, column 18-line 70, column 30: type FactoryDatum is not declared by the imported module FactoryDatumV1 (FactoryDatumV1): the module's constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2830 line 70, column 18-line 70, column 30: type FactoryDatum is not declared by the imported module FactoryDatumV1 (FactoryDatumV1): the module's constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

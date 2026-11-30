@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-134-plutus-scaffold.prefail.log
+unit: CU-134-plutus-scaffold  corpus-row: CC-0134
+oracle: {"blob_sha": "f07d488f81ba1b4c04407a310eaa06efc16446e2", "commit": "26ff37dca7a529f3370b7a109f6bde8975d2ee7e", "note": "fail closed: whole password gate consumes the redeemer (ExampleContracts.hs:66-78; header :61-63); body admits nothing; minting policies record the purpose gap, alwaysSucceeds recorded as contract (header :38-56); PRE-GAP form battery", "path": "onchain/src/Plutarch/ExampleContracts.hs", "repo": "https://github.com/mlabs-haskell/the-plutus-scaffold", "sha256": "82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_94_7572
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-wrong-password  expect=reject
+  why: presented preimage (teaching redeemer) does not hash to the datum hash: pmkPasswordValidator rejects (ExampleContracts.hs:66-78); artifact rejects
+  default=reject o1=reject OK
+row reject-mutated-datum-hash  expect=reject
+  why: same wrong preimage against a different stored hash: mismatch rejects (ExampleContracts.hs:66-78); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned-wrong-password  expect=reject
+  why: no signatory and wrong preimage: password gate rejects independently of signatures (ExampleContracts.hs:66-78); artifact rejects
+  default=reject o1=reject OK
+row accept-correct-password  expect=accept
+  why: source accepts: sha3_256 of the presented preimage equals the datum hash (pmkPasswordValidator, ExampleContracts.hs:66-78); the arg carries a computed digest/preimage pair; artifact rejects: 0b policy admits nothing
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-correct-password mismatch (default=reject o1=reject)

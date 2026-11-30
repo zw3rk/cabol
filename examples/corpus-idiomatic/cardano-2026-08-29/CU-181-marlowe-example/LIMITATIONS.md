@@ -98,3 +98,12 @@ Lane uncertainties for the reviewer: First lane on the unit: no karda sibling ex
 - Accepted-pending-route per A6: locked-surface forms; this lane ran no builds, parsers or compilers per the work order (`dune exec cardalog -- check` NOT run) - the controller verifies.
 
 Lane uncertainties for the reviewer: CC-0181 is a W7 makeup row: a reviewer-confirmed fall-through (T-27 fragment-only ESCALATE, upheld at t31), NOT an empty/copyleft promotion - the catalogue license record is Apache-2.0 and was recorded verbatim; the promotion caveat is disclosed for completeness per the work order. Subject ruling: both source constructors are rendered in one module (they share the zcb leg verbatim and are one instrument over one spending validator); the CU-134 strongest-single-script rule was not applied to drop reverseConvertible - the barrier-only alternative is disclosed in the header for the senior reviewer. The redeemer tag alphabet, the datum module structured_product_state_v1, and the resolved-merged-fence field semantics are lane-declared model encodings (A6 pending-route) because the source pins no redeemer form and no concrete constants at all. Reviewer field carries "queued"; no check route run (work order forbids builds/parsers; controller verifies).
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The deposit/choice/observation/payout/re-lock interpreter legs under contradicting time fences (StructuredProducts.hs). Value-proven by r31
+  battery CU-181-marlowe-example.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-investor-deposit
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Upper-bound validity fences and redeemer carriage cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard MarloweDepositApplies[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.karda line 237); no artifact
+  ships. Battery CU-181-marlowe-example.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

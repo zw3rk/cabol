@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-136-plutus-apps-use-case-crowdfunding.prefail.log
+unit: CU-136-plutus-apps-use-case-crowdfunding  corpus-row: CC-0136
+oracle: {"blob_sha": "645299e42c01d239d8fb8b4e4039056d78117576", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend Refund arm full conjunction (Crowdfunding.hs:147-152); Collect arm (owner sig + half-open window :158-160) unstated, guards apply redeemer-blind; PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_237_27326
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-collect-labeled-contributor-signed  expect=reject
+  why: PROBE fail-open: artifact ACCEPTS (contributor signs, from 3000 >= collectionDeadline 2000, Refund guards); source Collect REJECTS this (transaction, redeemer) pair: no owner signature (Crowdfunding.hs:160) and validity not within [deadline, collectionDeadline)
+  default=accept o1=accept MISMATCH
+  encode: 
+row reject-refund-pre-window  expect=reject
+  why: source Refund rejects: validity must lie within refundRange [collectionDeadline, +inf) (Crowdfunding.hs:130-132,150), from 1500 < 2000; artifact rejects: from >= collectionDeadline fails
+  default=reject o1=reject OK
+  encode: 
+row reject-refund-unsigned  expect=reject
+  why: source Refund rejects: contributor did not sign (txSignedBy, Crowdfunding.hs:152); artifact rejects: contributor not in signatories
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-collect-labeled-contributor-signed mismatch (default=accept o1=accept)

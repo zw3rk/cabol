@@ -10,6 +10,17 @@
 / date: 2026-09-27
 / lane: w3-cu-0016-karda
 / reviewer: queued
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the Spend/Burn indexed input/output/value/mint legs (EditableNftValidator.scala:51-169) is inexpressible on the locked
+/ surface (indexed input/output/value/mint traversal and redeemer dispatch), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-unsealed-edit row the source ACCEPTS (source Spend accepts an unsealed data edit preserving the token id (TokenIdImmutable, EditableNftValidator.scala:154-160))
+/ (value-proven: r34 battery CU-016-cardano-foundation-template-editable-nft.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-016-cardano-foundation-template-editable-nft.prefail (gap proof vs the pre-gap form) and CU-016-cardano-foundation-template-editable-nft.json
+/ (refusal, CLAIM-VERIFIED).
 
 / CIP-68 style editable NFT (Cardano Foundation Scalus template,
 / EditableNftValidator), translated onto the locked Karda surface.
@@ -125,6 +136,7 @@ editableNftLogic:{[tx;datum]
   / (MustBurnRefNft, MustBurnUserNft). No admissible input can be
   / verified without the redeemer and the unsanctioned input, output,
   / and mint views, so admit nothing.
+  require["continuation datum preserves token id, sealed-immutable when sealed (recorded gap: no indexed I/O traversal, no redeemer dispatch)"; SpendPreservesTokenId[tx;datum]];
   0b
  };
 

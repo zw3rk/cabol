@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0159",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "9930fbad65536005a1ceffee0b29707495f5c86a",
+  "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf",
+  "note": "fail closed: @FsV burn sinkhole (Plutus.hs:39-43) needs own-input/value/mint views with no locked form (header :57-66); body admits nothing; minting policies and consumer record their gaps (header :38-52); converted form refuses instead of shipping the reject-all policy",
+  "path": "coop-plutus/src/Coop/Plutus.hs",
+  "repo": "mlabs-haskell/cardano-open-oracle-protocol",
+  "sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .SingletonBurnQuantityMatchesMint.",
+ "rows": [],
+ "unit": "CU-159-cardano-open-oracle-protocol"
+}

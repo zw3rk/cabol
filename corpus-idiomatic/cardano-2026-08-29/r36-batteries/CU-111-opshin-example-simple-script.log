@@ -1,0 +1,116 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-111-opshin-example-simple-script.log
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"blob_sha": "3c397221ee25a2d86aafd9098dc292d5707e3560", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "parameterized validator(script, context); six-constructor Script tree; instance maps the tree to the spending datum (KRD-19(3))", "path": "examples/smart_contracts/simple_script.py", "repo": "OpShin/opshin", "sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c", "source_lines": {"simple_script.py": 116}}
+claim: PARTIAL
+compile default exit=0
+  diag: 60 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 234 backend warnings [BE-UPLC-STRUCT-W]
+row accept-sig-member  expect=accept artifact=accept
+  why: Sig(A), A signs: vkeyhash in signatories (param=datum instance mapping); simple_script.py:60-61,113-116
+  arg-sha: ab7cd0f98ed735011f2d3eaca80a6d2be7974ec1ddb73fb09c29c3df32467bd7
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row accept-sig-member-multi  expect=accept artifact=accept
+  why: Sig(A), A among [X, A]; simple_script.py:61
+  arg-sha: 502522e6218f50511560d32fa8a17cf238c695a7252e0b48bd7eda431c6efe74
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-sig-nonmember  expect=reject artifact=reject
+  why: Sig(A), A not among [X]; simple_script.py:61,114-116
+  arg-sha: 173ec19d269ed257ed332732698f3f63d7ddfa589208816cd8a9671d87eb2c50
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-sig-empty  expect=reject artifact=reject
+  why: Sig(A), empty signatories; simple_script.py:61
+  arg-sha: dfce84bf08b329da0a82570210b7dff219726bd3fd591efff0cce9bd4c7f7a5b
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row accept-sig-datum-hash  expect=accept artifact=accept
+  why: Sig(A), A signs, datum by hash: datum never read by source; simple_script.py:61
+  arg-sha: 2a4f994c3a4915a7a06d4748ef2eca70fc6170b545c14dd6e96f643338eedf88
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-anyof-unrendered  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): AnyOf(Sig X, Sig A), A signs; source any(...); simple_script.py:66-69 (recursive interpreter unrendered)
+  arg-sha: b225de185b74656c8f5e193f2f3b685850a4c96717f7b661b408a2da3895f669
+  default=reject o1=reject OK
+  encode: RequireAnyOf CONSTR_ID 2 [scripts:List], simple_script.py:17-20; this row uses Constr 2 [[Sig X, Sig A]]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-allof-unrendered  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): AllOf([]) with no signatories; source all([])=True; simple_script.py:62-65
+  arg-sha: 7a8cdef76c40543c3b9cda18690737a32569bb5d03ab116cb0d7f51a8dc56d03
+  default=reject o1=reject OK
+  encode: RequireAllOf CONSTR_ID 1 [scripts:List], simple_script.py:11-14; this row uses Constr 1 [[]]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-mof-unrendered  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): MOf(1, Sig X, Sig A), A signs; source 1-of-2; simple_script.py:70-79
+  arg-sha: e165fcd55fdd0a24d43c803c30838450cdd00cb5d6737174398bdbdc215c05b0
+  default=reject o1=reject OK
+  encode: RequireMOf CONSTR_ID 3 [num:int, scripts:List], simple_script.py:23-28; this row uses Constr 3 [I 1, [Sig X, Sig A]]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row accept-after-closed-at  expect=accept artifact=accept
+  why: After(10000), closed lower 10000 >= 10000; simple_script.py:93-99
+  arg-sha: d1e4c9d394c29461787c10198de398ef126f6db90751edff03998974ef9488b4
+  default=accept o1=accept OK
+  encode: RequireAfter CONSTR_ID 5 [punixtimestamp:int], simple_script.py:37-41; this row uses Constr 5 [I <t>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-after-closed-early  expect=reject artifact=reject
+  why: After(10001): closed lower 10000 >= 10001 false; simple_script.py:99
+  arg-sha: d2e1f05caba35ef23672fe3250585faf6662c5b35266e267b9c2091d8f4164ce
+  default=reject o1=reject OK
+  encode: RequireAfter CONSTR_ID 5 [punixtimestamp:int], simple_script.py:37-41; this row uses Constr 5 [I <t>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-before-unrendered  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): Before(20001), open upper 20000 < 20001; simple_script.py:80-88 (upper-bound view inexpressible)
+  arg-sha: 4f5f38c08f3804e9ba412d1dd71748ac4ceb05fb34d4ed263623880e4ae0b5b5
+  default=reject o1=reject OK
+  encode: RequireBefore CONSTR_ID 4 [punixtimestamp:int], simple_script.py:30-34; this row uses Constr 4 [I 20001]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-minting-purpose  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): minting purpose, Sig(A), A signs; source has no purpose check; simple_script.py:113-116 (Spending narrow rejects)
+  arg-sha: ce52d892133543e28048c4c4fe719b6caca9b3d1e3a01789950e2f30fb6b5975
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611)
+row reject-datumless  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): datumless spend, Sig(A), A signs; source ignores datum; simple_script.py:113-116 (required-Just datum rejects)
+  arg-sha: 2fd4cd73d5b49cb5f03128c8b900368a41a1b443a3832f66fe8b6dfe836d1ddf
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611)
+row accept-relocated-param  expect=reject artifact=accept
+  why: DISCLOSED KRD-19(3) relocation (artifact accepts, source rejects): datum Sig(B), B signs, but build-time parameter is RequireSignature(A); simple_script.py:61,113-116
+  arg-sha: 424f7bd04bdf368918c965a40f3ee33d886129a67b4165e6175faab5500105d6
+  default=accept o1=accept OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-extra-field  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts): Constr 0 [B A, I 7]; source isinstance checks tag only; simple_script.py:60-61 (exact-arity decode rejects)
+  arg-sha: 400e66688f285448102e3406097a5b8d5a774f7b577d87122f07fdb20326d88c
+  default=reject o1=reject OK
+  encode: RequireSignature CONSTR_ID 0 [vkeyhash:bytes], simple_script.py:5-8; this row uses Constr 0 [B <key>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row accept-after-open-at  expect=reject artifact=accept
+  why: DISCLOSED ledger-unreachable tick (artifact accepts, source rejects): After(10000), open lower 10000: source needs L > t (10000 > 10000 false); simple_script.py:93-99 (open finite lower bounds never built by the ledger)
+  arg-sha: 316b05a816f46940ddc339cff78e0b5c881821c063c62b6a44a1fadfeb66e7b2
+  default=accept o1=accept OK
+  encode: RequireAfter CONSTR_ID 5 [punixtimestamp:int], simple_script.py:37-41; this row uses Constr 5 [I <t>]; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row extra-after-extra-field  expect=accept artifact=reject
+  why: no arity check; closed lower 10000 >= 10000; source accepts, artifact exact-arity gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: 07846f7d65bc9295e73bc59fea7084fae6563e95f765a4fab6ca2f06639dfff8
+  default=reject o1=reject OK
+  encode: After datum with extra field (simple_script.py:37-41); this row uses an over-arity After; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row extra-allof-empty  expect=accept artifact=reject
+  why: all([]) is True (simple_script.py:62-65); source accepts, artifact unrendered-arm rejects — disclosed DIFF (fail-closed)
+  arg-sha: 7fce7df23ebd62d33963002abe96b5aeb4d4e82bdadf110489cbdbb1bce65155
+  default=reject o1=reject OK
+  encode: RequireAllOf [] (simple_script.py:62-65); this row uses an empty AllOf; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row extra-after-posinf-lower  expect=accept artifact=reject
+  why: PosInf lower -> True (simple_script.py:102-103); degenerate ledger-unreachable; source accepts, artifact rejects — disclosed DIFF (fail-closed)
+  arg-sha: 29f1acb5df114347682b28b11c5ebb8c59e2e0384ebb110a441e47328f0915db
+  default=reject o1=reject OK
+  encode: After with +inf lower (simple_script.py:102-103); this row uses a PosInf bound; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row extra-after-open-at-t-minus-1  expect=reject artifact=accept
+  why: open lower 9999 > 10000 false (simple_script.py:101); source rejects, artifact accepts — disclosed ledger-unreachable wrong-accept
+  arg-sha: 652b079a16437d9aebcda1a9bb83144dc56c480481cff5828524bf82e305064c
+  default=accept o1=accept OK
+  encode: After(10000) open lower 9999 (simple_script.py:93-99); this row uses deadline-1 open bound; def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+row reject-unknown-tag-121  expect=reject artifact=reject
+  why: Constr 121 [Sig]: unknown tags hit the source else-arm assert False (simple_script.py:106-107); the artifact dispatch misses (only tags 0 and 5 rendered) — both reject (MATCH). Corrects the r37 copied-false note that claimed line 35 accepts any tag (line 35 is blank).
+  arg-sha: 0cb47e21ca75f58698a6e2852be2d03f9c674e95a236374e9bb33eb7b371e640
+  default=reject o1=reject OK
+  encode: unknown tag 121 with Sig payload; spelled tags are Constr 0-5 (simple_script.py:5-40); def: RequireSignature / RequireAfter datums (simple_script.py:5-41); positional tag-only Sig cast via ConstantNthFieldFast (type_impls.py:596-611); Script Union, simple_script.py:44-51
+rows_tested=21 accepts_matched=14 rejects_matched=7
+
+RESULT: CLAIM-VERIFIED

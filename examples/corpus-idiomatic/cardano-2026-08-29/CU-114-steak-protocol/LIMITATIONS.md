@@ -158,3 +158,13 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Five StateRedeemer arm obligations over opaque chain records: value battery CU-114-steak-protocol.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `StakeChainArmObligationsHold` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-114-steak-protocol.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

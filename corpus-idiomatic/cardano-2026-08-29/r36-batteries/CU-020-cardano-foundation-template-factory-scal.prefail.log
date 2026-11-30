@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-020-cardano-foundation-template-factory-scal.prefail.log
+unit: CU-020-cardano-foundation-template-factory-scal  corpus-row: CC-0020
+oracle: {"blob_sha": "9d64adee0f21166d5258eaf2f3e846fa3fee650d", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending endpoint validateSpend (Factory.scala:172-191); conjunct 1 creator signs stated, conjuncts 2-3 (input token, burn) need input-value/mint views; PRE-GAP form battery", "path": "factory/fullstack/scalus/Factory.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_95_9984
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-create-burn  expect=accept
+  why: source accepts: creator signs and the spent product UTxO holds exactly one factory token burned at -1 (Factory.scala:88-127 validateCreate, 145-155 validateDestroy); artifact accepts: creator signs (conjunct 1, :179)
+  default=accept o1=accept OK
+  encode: 
+row probe-create-no-token  expect=reject
+  why: source rejects: creator signs but no factory token in input and no burn (Factory.scala:182-190 conjuncts 2-3); artifact ACCEPTS on the creator signature alone
+  default=accept o1=accept MISMATCH
+  encode: 
+row reject-spend-unsigned  expect=reject
+  why: source rejects: creator does not sign (Factory.scala:179 CreatorMustSign); artifact rejects: creator not in signatories
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=1 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-create-no-token mismatch (default=accept o1=accept)

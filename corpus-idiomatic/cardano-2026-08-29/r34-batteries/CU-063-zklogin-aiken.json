@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0063",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "ff0969befbac4b0ab8aa6f06622b370b4cf7edff",
+  "commit": "315893c64eb782634906992d47191489eb0f01c8",
+  "note": "fail closed: every conjunct inexpressible (redeemer-carried Groth16/ephemeral/validity legs, zk_login.ak:22-34; header :62-94); body admits nothing (header :96-107); converted form refuses instead of shipping the reject-all policy",
+  "path": "backend/validators/zk_login.ak",
+  "repo": "eryxcoop/zklogin-aiken",
+  "sha256": "78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .ZkGroth16ProofVerifies.",
+ "rows": [],
+ "unit": "CU-063-zklogin-aiken"
+}

@@ -70,3 +70,15 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-148-plutus-apps-use-case-pubkey.abas: lane `pilot-cu-0148-adabasic` -> `pilot-cu-148-adabasic`; CU-148-plutus-apps-use-case-pubkey.cabol: lane `pilot-cu-0148-cabol` -> `pilot-cu-148-cabol`; CU-148-plutus-apps-use-case-pubkey.clog: lane `pilot-cu-0148-cardalog` -> `pilot-cu-148-cardalog`; CU-148-plutus-apps-use-case-pubkey.karda: lane `pilot-cu-0148-karda` -> `pilot-cu-148-karda`; CU-148-plutus-apps-use-case-pubkey.pascard: lane `pilot-cu-0148-pascard` -> `pilot-cu-148-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## lane 90 r39 provenance
+
+- 2026-11-26 (lane 90 r39, review r38 N9, ADDENDUM 16): artifact rewritten to the review-r38 route probe (Spending-cast + constrTag datum/redeemer gates accept extra-field Constr 0 shapes exactly as the source's index-only () decode does, TH.hs:88-101). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 20-row original-shaped battery via pluc: 8 original accepts, 12 original rejects, 20 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at both levels. Header, LIMITATIONS.md karda + karda-r39 battery sections updated; ledger recounts from original verdicts. Claim: FAITHFUL.
+
+## lane 90 r37 provenance
+
+- 2026-11-25 (lane 90 r37, review r36 B4): no artifact change. Record corrected: the source's index-only () decode (TH.hs:88-101) accepts extra-field Constr 0 datums/redeemers, so the r36 battery's 2 source-accept rows are disclosed DIFFs, not matches. r37 battery carries the ORIGINAL's verdict in `expect`: 9 rows, 1 original accept, 8 original rejects, 7 MATCH + 2 disclosed DIFFs, 0 wrong-accepts at both levels. Header, LIMITATIONS.md karda + karda-r37 battery sections updated; ledger recounts from original verdicts. Claim: PARTIAL.
+
+## lane 90 r36 provenance
+
+- 2026-11-24 (lane 90 r36): artifact rewritten from the spendingValidator form (datum decode rejected the ()-shaped source datum, prior RECORDED-GAP) to the anyValidator + Spending-cast + on[redeemer] dispatch form (Unit Constr 0 [] arm with the exact () datum gate and the deployment-key instance literal; other arm rejects). Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; 9-row original-shaped battery via pluc: 7 MATCH + 2 disclosed source-accept/artifact-reject decoder-leniency rows at both levels, 0 wrong-accepts. LIMITATIONS.md karda section and battery section updated; header banner rewritten. Claim: PARTIAL (decoder-leniency corner disclosed).

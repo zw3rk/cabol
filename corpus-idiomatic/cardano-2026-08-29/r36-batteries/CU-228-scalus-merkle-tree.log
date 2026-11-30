@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-228-scalus-merkle-tree.log
+unit: CU-228-scalus-merkle-tree  corpus-row: CC-0228
+oracle: {"blob_sha": "60b7e8989da5e3c9bd24fcf0fdd57293ab04b411", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "note": "no purpose combinator applies: library/module shape outside the locked module form (E2832)", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala", "repo": "scalus3/scalus", "sha256": "8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

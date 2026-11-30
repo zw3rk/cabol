@@ -1,0 +1,10 @@
+battery: CU-104-opshin-example-lp-minting-policy.json
+unit: CU-104-opshin-example-lp-minting-policy  corpus-row: CC-0104
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/lp_minting_policy.py", "note": "minting policy over the pool-NFT backing check (lp_minting_policy.py:20-31); tx[`mint;`names] view unsanctioned; standing refusal"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2827 line 92, column 23-line 92, column 37: unknown TxInfo view `tx[`mint;`names]`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

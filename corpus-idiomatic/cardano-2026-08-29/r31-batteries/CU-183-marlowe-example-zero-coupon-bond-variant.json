@@ -1,0 +1,16 @@
+{
+ "unit": "CU-183-marlowe-example-zero-coupon-bond-variant",
+ "corpus_row": "CC-0183",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.karda",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml",
+  "note": "spend Marlowe ZCB delayed-timeout variant (yaml:1-202); the scenario drives the timeout close: an empty-input close before the fence fails (yaml:164-170 ShouldFail) and succeeds once the clock passes it (yaml:179-186); a timed-out When applies its continuation once the interval starts at/after the timeout (Semantics.hs:627); Close with empty accounts refunds nothing (Semantics.hs:527-539); state/contract payloads use the standard Marlowe V1 Data encoding (module-owned per schema); converted form refuses instead of shipping the reject-all bond"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `MarloweTimeoutClose."
+}

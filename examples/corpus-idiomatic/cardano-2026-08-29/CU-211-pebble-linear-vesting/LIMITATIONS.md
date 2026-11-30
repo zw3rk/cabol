@@ -88,3 +88,12 @@ Lane uncertainties for the reviewer: Fail-closed spelled as bare 0b result follo
 Lane uncertainties for the reviewer: Boundary reading: pebble extracts the RAW Finite bound and ignores isInclusive (pinned preludeTypesSrc.ts:221-232); the surface validity views expose the EFFECTIVE bound (open n -> n+1 ms, Phase 8 FC01 narrative lines 234-239). I spelled strict StartsAfter because the source's own math makes raw n>start necessary for acceptance; on open lower boundaries at exactly n=start the guard accepts one tick the source rejects (never over-rejects). A reviewer preferring the effective-bound reading outright could argue StartsAtOrAfter; strict is the conservative-for-the-beneficiary choice matching the source derivation. Parse status NOT run: the ask forbids running the parser; conformance is argued from the lexer keyword table (lexer.mll:14-105) and accepted precedents (CU-112 .pascard:45-56 shell+Datum access, FC06:23 StartsAfter). Parse verification is the controller's.
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(beneficiary), StartsAfter(start), SignedBy(nobody). Verdict battery pairs-3.json CU-211 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The clamped linear entitlement, amount asserts and continuation schedule (index.pebble:55-101). Value-proven by r31
+  battery CU-211-pebble-linear-vesting.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-vested-claim
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Redeemer amount carriage and output/continuation traversal cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard VestingScheduleContinues[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda line 134); no artifact
+  ships. Battery CU-211-pebble-linear-vesting.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

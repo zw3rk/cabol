@@ -1,0 +1,47 @@
+/ unit-id: CU-005-cardano-foundation-template-auction-aike
+/ corpus-row: CC-0005
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: auction/onchain/aiken/validators/auction.ak
+/ source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cu-005-karda
+/ reviewer: queued
+
+/ English auction, spending side. The source locks the auctioned NFT at the
+/ script address together with the current best bid; its datum carries
+/ seller, highest_bidder, highest_bid, expiration, asset_policy, and
+/ asset_name, and the redeemer drives mint=START, then BID*, then END
+/ after expiration. The locked Karda surface admits one spending entry
+/ with a required typed datum and no redeemer access or ledger traversal,
+/ so this artifact states the expressible guard set of the settlement
+/ path: the spend is forced strictly after the datum expiration, and the
+/ seller signature of the no-bid reclaim path is required. The mint
+/ purpose, the redeemer dispatch, and the output- and value-traversal
+/ guards (continuing output, refunds, asset movement) have no locked-
+/ surface form; they are recorded as campaign limitations, not dropped
+/ silently.
+imports:`PlutusV3`AuctionDatumV1;
+
+/ Pure business logic receives checked TxInfo and AuctionDatum values.
+/ The expiration is read from the datum, never written into the source,
+/ so one artifact serves every auction.
+settleLogic:{[tx;datum]
+  require["auction not expired";tx[`validity;`from]>datum`expiration];
+  require["seller must sign settlement";(datum`seller) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
+/ The source's spend handler expects the auction datum, so the required-
+/ Just datum of the combinator matches the source.
+compiledValidator:PlutusV3.spendingValidator[
+  AuctionDatumV1.AuctionDatum;
+  settleLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

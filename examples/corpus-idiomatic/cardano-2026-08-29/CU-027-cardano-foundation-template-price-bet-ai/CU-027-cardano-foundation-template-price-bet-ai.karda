@@ -10,6 +10,16 @@
 / date: 2026-09-29
 / lane: w5-cu-0027-karda
 / reviewer: queued
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form ACCEPTED owner-signed post-deadline spends the source Timeout REJECTS (no pot payout)
+/ (value-proven: r34 battery CU-027-cardano-foundation-template-price-bet-ai.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: output/value traversal (pot payout to the owner) has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-027-cardano-foundation-template-price-bet-ai.prefail (gap proof vs the pre-gap form) and
+/ CU-027-cardano-foundation-template-price-bet-ai.json (refusal, CLAIM-VERIFIED).
 
 / Oracle-resolved price bet (Cardano Foundation Aiken template, validator
 / bet -- the thin spend entry in validators/bet.ak delegating to
@@ -47,14 +57,16 @@
 / price_bet.ak:119-122 and :155-158) need the same missing
 / output/address/value views.
 
-/ Net acceptance relation against the source: neither weaker nor
-/ stronger. The policy accepts exactly the owner-signed spends whose
-/ effective validity start is strictly past the datum deadline.
+/ Net acceptance relation of the pre-gap form against the source (the
+/ shipped unit refuses instead of shipping either side): neither weaker
+/ nor stronger. The pre-gap policy accepted exactly the owner-signed
+/ spends whose effective validity start is strictly past the datum
+/ deadline.
 / Stronger: every source-accepted Join and Win spend rejects -- each
 / carries a finite validity upper bound at most the deadline, so its
 / effective lower bound cannot be strictly past it (a range whose
 / lower bound exceeds the deadline would contradict upper <= deadline).
-/ Weaker: an owner-signed spend past the deadline is accepted under any
+/ Weaker: an owner-signed spend past the deadline was accepted under any
 / redeemer and whatever its payout routing, where the source's Timeout
 / also demands the at-least-the-pot output to the owner. Time fence
 / exactness: an infinite lower bound rejects on access, matching the
@@ -105,6 +117,8 @@ imports:`PlutusV3`PriceBetDatumV1;
 betTimeoutLogic:{[tx;datum]
   require["timeout only after the deadline";tx[`validity;`from]>datum`deadline];
   require["timeout requires the owner";(datum`owner) in tx`signatories];
+  require["timeout pays the owner at least the pot (recorded gap: no output traversal)";
+    BetTimeoutPaysOwnerPot[tx;datum]];
   1b
  };
 

@@ -1,0 +1,131 @@
+/ unit-id: CU-213-cardano-masterpiece
+/ corpus-row: CC-0213
+/ source-repo: HarmonicLabs/the-cardano-masterpiece
+/ source-commit: 9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab
+/ source-path: src/masterpiece.pebble
+/ source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0213-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Cardano Masterpiece (HarmonicLabs/the-cardano-masterpiece, contract
+/ Masterpiece, masterpiece.pebble:91), translated onto the locked
+/ Karda surface. A collaborative canvas: 84 on-chain leaf chunks of 12
+/ pixel rows each (N_LEAFS, LINE_LENGTH, ROWS_PER_LEAF, :43-45) form a
+/ 1008x1008 8-bit BMP under one minting policy. The contract declares
+/ four endpoints: the one-shot MINTING genesis init (:103) mints the
+/ CIP-68 (100) reference NFT, the (222) user token, and 84 unnamed
+/ leaf markers into one Nursery UTxO; RootNft.commit (:176) spends the
+/ root, syncs the referenced leaves' CIDs, recomputes the whole-image
+/ CID, and repins the CIP-68 image URI; LeafNode.edit (:264) rewrites
+/ one leaf's pixels under Stewardship-NFT holder signatures;
+/ Nursery.hatch (:345) hatches leaf UTxOs one per transaction in index
+/ order.
+
+/ Subject choice: the locked surface fixes one spending datum type per
+/ combinator application, passes no redeemer (KRD-15(4)), and
+/ exportValidator explicitly selects exactly one compiled entry
+/ (authority LD-K3); the source's four endpoints span three datum
+/ types and two purposes. This artifact renders the spending
+/ RootNft.commit endpoint -- the contract's CIP-68 anchor -- as the
+/ subject. LeafNode.edit, Nursery.hatch, and the MINTING init are
+/ dropped decision paths with no render here; the separate-artifact
+/ idiom for decision paths (KRD-15(4)) is unavailable under this
+/ lane's one-file interlock. No purpose is swapped: the rendered
+/ endpoint is spending, three of the four source endpoints are
+/ spending, and no minting combinator exists under which init could
+/ be stated at all (KRD-15(2); the CU-084/CU-201 posture).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just
+/ inline-datum decode of the spent root -- the source finds its own
+/ input and decodes its datum (:181, :194-196); here the nominal
+/ decode IS the RootNft shape check. RootNft is deliberately the
+/ contract's first-declared state (:163-165) so readers resolve the
+/ (100) token's datum as Constr 0 [metadata, version, extra]: the
+/ module record below pins tag 0 with exactly those three fields in
+/ source order, carrying the CIP-68 constr-0 requirement. The one
+/ further leg this surface can state is the version pin: the source
+/ requires version 1 at genesis (:154) and on every continuing root
+/ (:244); the stated guard transposes that equality onto the spent
+/ datum, which the source's chain of custody implies (a root minted
+/ by init and kept by commits always carries version 1). The source
+/ commit is permissionless and timeless -- no signer or validity
+/ fence exists -- and none is invented (KRD-09, KRD-10).
+
+/ Inexpressible legs, recorded not silenced: the genuine-root token
+/ checks ((100) reference NFT on the spent and continuing outputs,
+/ :186, :189-193) and the leaf-marker value checks (:218, :274, :356)
+/ need input/output value traversal, unsanctioned views (KRD-15(5));
+/ the whole continuation logic -- filtering the single continuing
+/ root output, decoding its inline datum, walking commitRefIdxs
+/ against the referenced leaf datums in ascending order (:204-235),
+/ and the CIP-68 metadata lookups (:246-248) -- needs output,
+/ reference-input, inline-datum, map, and list-walking views this
+/ surface does not sanction; the CID arithmetic -- cidV1Raw,
+/ wholeImageCid, cidToIpfsUri imported from lib/ipfs.pebble (:40,
+/ :76-89) and the all-white chunk construction (:69-72) -- is
+/ byte-level computation with no locked counterpart (no foreign
+/ imports, A3); and the redeemer's commitRefIdxs never reaches the
+/ policy (KRD-15(6)). The init endpoint additionally needs the
+/ mint-value view (:113-117, KRD-15(6)); edit and hatch need the
+/ same traversal family (:269-335, :346-390). The CIP-67 labeled
+/ token names and the empty leaf-marker name (:48-59) are bytes
+/ literals with no locked spelling (KRD-15(1)).
+
+/ Posture (KRD-17(b)): fail closed. The two expressible legs are
+/ stated below; the 0b result rejects every spend of the root. Every
+/ source-admissible commit either syncs leaf CIDs or must reproduce
+/ the root datum verbatim -- a continuation this surface cannot
+/ verify either -- so no weaker posture
+/ admits only verified transitions. Net acceptance relation against
+/ the source: strictly stronger -- this artifact rejects every
+/ commit; it accepts nothing the source accepts and nothing it
+/ rejects. The dropped endpoints are unverifiable in their entirety
+/ on this surface too: a rendered edit or hatch would fail closed
+/ identically, and init has no render at all.
+
+/ MasterpieceDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ RootNft as constrType tag 0 -- the first-declared state and CIP-68
+/ Constr 0 (:163-165) -- with the fields metadata, version, extra in
+/ source order (:165-169): metadata mirrors the source's
+/ LinearMap<bytes, bytes>; version is the source's int; extra carries
+/ the nested RootState { leafsCids: List<bytes>; rawCid: bytes }
+/ (:62-65). The fixture module form attests only the PubKeyHash and
+/ POSIXTime field types, so the map, bare-integer, bytes,
+/ list-of-bytes, and nested-record field spellings are the product
+/ datum library's implementation contract, as with the CU-211 integer
+/ fields and the CU-006 module-record convention; the gap is
+/ recorded. The stated guard reads version as that arbitrary-
+/ precision integer (the POSIXTime family), squarely inside the
+/ attested read-and-compare operations.
+
+imports:`PlutusV3`MasterpieceDatumV1;
+
+/ Pure business logic receives checked TxInfo and RootNft values.
+commitLogic:{[tx;datum]
+  / masterpiece.pebble:154, :244 -- the root version is pinned to 1
+  / at genesis and on every continuing root; transposed here onto
+  / the spent datum (see the mapping above).
+  require["root version must be 1";(datum`version)=1];
+  / masterpiece.pebble:176-249 -- the CID sync, whole-image CID
+  / recomputation, and CIP-68 metadata pinning need output,
+  / reference-input, value, map, and byte views this surface does
+  / not sanction. Fail closed (KRD-17(b)): a 0b result rejects
+  / every commit of the root UTxO.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  MasterpieceDatumV1.RootNft;
+  commitLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

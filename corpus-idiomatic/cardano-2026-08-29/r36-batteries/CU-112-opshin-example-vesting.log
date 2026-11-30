@@ -1,0 +1,263 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-112-opshin-example-vesting.log
+unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
+oracle: {"blob_sha": "2f3f9bab877b85c0c7f505ced9beefb668dc355c", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "VestingParams datum (beneficiary, deadline); Spending assert; interval containment via make_from/contains", "path": "examples/smart_contracts/vesting.py", "repo": "OpShin/opshin", "sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"}
+claim: PARTIAL
+compile default exit=0
+  diag: 60 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 211 backend warnings [BE-UPLC-STRUCT-W]
+row own:can-ben-closed-at-D  expect=accept artifact=accept
+  why: lower tie, both closed -> 0 (interval.py:71-76,83)
+  arg-sha: 1f5a59a4c1c8aa1b79765c233c55459934894819c97f7daf77b8ae16e4acf18d
+  default=accept o1=accept OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, closed lower D; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-ben-closed-D-minus-1  expect=reject artifact=reject
+  why: D > D-1 -> -1 (interval.py:71,83)
+  arg-sha: 5c8c63814ed06ccd4dea87ee24d7713983bcb5656debfd63aa634c32f322f7fc
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, closed lower D-1; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-ben-late-upper-posinf  expect=accept artifact=accept
+  why: upper vs PosInf closed always ok (interval.py:55-64,82)
+  arg-sha: 5279d5ef7d061d1dcbed69cae658645b8fe43c5843a13fb723b72d8ff9cb32a8
+  default=accept o1=accept OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, closed lower D with +inf upper; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-stranger-late  expect=reject artifact=reject
+  why: beneficiary not in signatories (vesting.py:12,36)
+  arg-sha: 21017c45823fbb9a52a1c6e6db27d06e36f883a32e6ab9f8c6ca4a21f3d51a74
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, stranger signs, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-ben-and-stranger  expect=accept artifact=accept
+  why: membership (vesting.py:12)
+  arg-sha: 353229885177d7f19c4620aebca40eddfddab5a9e615266d7ed27058266d39c0
+  default=accept o1=accept OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, ben+stranger sign, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-neginf-lower  expect=reject artifact=reject
+  why: NegInf lower: compare(0,-1) -> -1 (interval.py:32-44,83)
+  arg-sha: fd7e088bea6cc3f4f46a02e369423e1482e3b9817258a7917a8aad53316d9ec9
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, -inf lower; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-open-lower-D  expect=accept artifact=accept
+  why: tie, a closed b open: compare(0,1)=1 (interval.py:72-76) [ledger-unreachable]
+  arg-sha: cb50b942add3f3b62c4517e839b64f4856155be4591463b68efc530a1b026451
+  default=accept o1=accept OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, open lower D [ledger-unreachable]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-open-lower-D-minus-1  expect=reject artifact=accept
+  why: limits differ: D > D-1 -> -1 (interval.py:71,83) [ledger-unreachable]
+  arg-sha: 8a94bfad4093470747eb48ca0198aa74d82b77987777ebec933158c122d26b23
+  default=accept o1=accept OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, open lower D-1 [ledger-unreachable]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-posinf-lower  expect=accept artifact=reject
+  why: Finite vs PosInf -> 1 (interval.py:32-44) [degenerate]
+  arg-sha: 6aca37118aa5ca34668ebd52dec6260b7f1723aa719739223eb60f088ce05949
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [B ben, I D], Spending, +inf lower [degenerate]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag0-ben-late  expect=accept artifact=accept
+  why: positional cast ignores the tag (vesting.py:35; type_impls.py:596-611)
+  arg-sha: a4aa9ad6463bb1fef704c1261e8476bbb74eb6a53b196b8bb1ad98c22cffe054
+  default=accept o1=accept OK
+  encode: datum Constr 0 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag1-ben-late  expect=accept artifact=accept
+  why: positional cast ignores the tag: Constr 1 [B ben, I D] reads the same fields (vesting.py:35)
+  arg-sha: 6f1cf3d2605d1bde71464f5e6d4fc4fec61a92cddfca47a3e134fd3b8f7bbd18
+  default=accept o1=accept OK
+  encode: datum Constr 1 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag121-ben-late  expect=accept artifact=accept
+  why: any tag (vesting.py:35)
+  arg-sha: 35302ba8f04c69caab740560c67ceb5c97798d6f094ae389778c7cbd0013b3b7
+  default=accept o1=accept OK
+  encode: datum Constr 121 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag-can-minus-1-ben-late  expect=accept artifact=accept
+  why: any tag (vesting.py:35)
+  arg-sha: 477caf96b2912d5404a2d0db0820a62c17789b4b9c2797fc4a8f14719538432c
+  default=accept o1=accept OK
+  encode: datum Constr 1441327541 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag2-ben-late  expect=accept artifact=accept
+  why: r37 new: any tag (vesting.py:35)
+  arg-sha: d2d1ccebd65306dac39a5db3ecefe0d7302477e497bf4549d01457b61c24ea3f
+  default=accept o1=accept OK
+  encode: datum Constr 2 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag1-ben-early  expect=reject artifact=reject
+  why: r37 new sanity: tag ignored, D > D-1 (interval.py:71,83)
+  arg-sha: cf4c899328c40c1e89781838da84ecfc5dc771898bf9c5a13978cb45e4224ac6
+  default=reject o1=reject OK
+  encode: datum Constr 1 [B ben, I D], Spending, closed lower D-1; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag1-datum-by-hash  expect=accept artifact=accept
+  why: r37 new: any tag, datum by hash (vesting.py:35; prelude.py:83-84)
+  arg-sha: 037e56c2e07bbfc2b014aa75f4614f442b17d8dc0f41ef288557ba7ace1789a6
+  default=accept o1=accept OK
+  encode: datum Constr 1 [B ben, I D] by hash via tx datums, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag1-extra-field  expect=accept artifact=accept
+  why: r37 new: any tag, extra field (no tag/arity check, type_impls.py:596-611)
+  arg-sha: a9665dedc3f1933e8245c9ec7b614110a539d51b804845d5de1f7aaf67e9dc49
+  default=accept o1=accept OK
+  encode: datum Constr 1 [B ben, I D, I 9], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:tag1-stranger  expect=reject artifact=reject
+  why: tag ignored, signature still checked (vesting.py:36)
+  arg-sha: b0b2bc418fc313d50b35eaf65ae42287990f99cb7f2701e7656a5f362bbf7bcf
+  default=reject o1=reject OK
+  encode: datum Constr 1 [B ben, I D], Spending, stranger signs, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-extra-field  expect=accept artifact=accept
+  why: no field-count check (type_impls.py:596-611)
+  arg-sha: 308641bd3aafe53dd168c91730a8348636f0a229de4b4a6113e24c8d28c6966d
+  default=accept o1=accept OK
+  encode: datum Constr 1441327542 [B ben, I D, I 9], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-ben-int  expect=reject artifact=reject
+  why: beneficiary via UnBData on I fails (type_impls.py:596-611)
+  arg-sha: 801c8b06a482581be0f878436f6ddc3551e3b397e4af89765a3c34e68698fb8d
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [I ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-deadline-bytes-ben  expect=reject artifact=reject
+  why: signed, then deadline UnIData on B fails (vesting.py:37)
+  arg-sha: 3eb887cdaa099178dcee4ebdf63d017fafe041e7ccf48ccae1409eac3dcb45a2
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#78))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: datum Constr 1441327542 [B ben, B deadline], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-one-field-ben  expect=reject artifact=reject
+  why: signed, then field 1 of a 1-element list fails (vesting.py:37)
+  arg-sha: 15dd043e680b643e4547ac9127a014b37b58abeffda2ece6e4ff87337728eeca
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [B ben], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:can-swapped-fields  expect=reject artifact=reject
+  why: UnBData on I D fails
+  arg-sha: efbabd32c2953d40b01498a51aafe922c4b823c3c99d8afdf2f87210b07f6f6f
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [I D, B ben], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:datum-list  expect=reject artifact=reject
+  why: UnConstrData on a List fails
+  arg-sha: c7446f524d5b4a40aec8dae378e2af7d78a9d2849f21a374ea58b958c5633d0d
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((List_[B_#a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1,_I_1700000000000]))_failed:_expected_Constr,_got_non-tagged_data
+  encode: datum is a List, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:datumless  expect=reject artifact=reject
+  why: resolve_datum_unsafe asserts on NoOutputDatum (prelude.py:86-89)
+  arg-sha: ca2522967a315eda0681a435c87a594e3baadee36b5d842655ffcd907a6f62ef
+  default=reject o1=reject OK
+  encode: NoOutputDatum on the spent output, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:datum-by-hash  expect=accept artifact=accept
+  why: SomeOutputDatumHash -> tx.datums lookup (prelude.py:83-84)
+  arg-sha: 2faa2857502f2eb0fa13f108b9307573df710919599ec1bf642461ecf8dbb7f2
+  default=accept o1=accept OK
+  encode: datum Constr 1441327542 [B ben, I D] by hash via tx datums, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:r38-tag0-posinf-lower  expect=accept artifact=reject
+  why: tag ignored; Finite(D) vs PosInf lower -> 1, contains True (interval.py:32-44,83) [degenerate]
+  arg-sha: 0b15ff800bbf969f8a624de70aed3cbf3435c07e923a452da5edb824e3afc841
+  default=reject o1=reject OK
+  encode: datum Constr 0 [B ben, I D], Spending, +inf lower [degenerate]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:r38-tag0-posinf-lower-stranger  expect=reject artifact=reject
+  why: signature checked first (vesting.py:36)
+  arg-sha: 89f5da5bb29ae0e28319d33904dd768f8eb10ca699d205534f249b98411b16fb
+  default=reject o1=reject OK
+  encode: datum Constr 0 [B ben, I D], Spending, +inf lower, stranger signs [degenerate]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:r38-tag0-extra-field  expect=accept artifact=accept
+  why: no field-count check, tag ignored (vesting.py:35; type_impls.py:596-611)
+  arg-sha: 3dd917896eacedb10a37a9546714e901670f15b6966d7072f4e40d891f978520
+  default=accept o1=accept OK
+  encode: datum Constr 0 [B ben, I D, I 9], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:r38-tag0-extra-bytes-field  expect=accept artifact=accept
+  why: extra field of any type unread (type_impls.py:596-611)
+  arg-sha: 97b450e8a82d37b5f891446abd3163826749bd4765dd6381189329a631d84ac7
+  default=accept o1=accept OK
+  encode: datum Constr 0 [B ben, I D, B extra], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:r38-tag0-extra-field-stranger  expect=reject artifact=reject
+  why: extra field unread; beneficiary missing (vesting.py:36)
+  arg-sha: 7fd9fcbe793bbeffd1064d73535133024e339f52a4b2d6b714010326ba142759
+  default=reject o1=reject OK
+  encode: datum Constr 0 [B ben, I D, I 9], Spending, stranger signs, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:r38-can-extra-field-early  expect=reject artifact=reject
+  why: extra field unread; D > D-1 (interval.py:71,83)
+  arg-sha: c4b5ff4f4ab7cdbdca524f354dd09c10cdf2a988f10e6efbcab3555266bc7fae
+  default=reject o1=reject OK
+  encode: datum Constr 1441327542 [B ben, I D, I 9], Spending, closed lower D-1; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row own:minting-purpose  expect=reject artifact=reject
+  why: assert isinstance(purpose, Spending) (vesting.py:33)
+  arg-sha: 8e23ab82307a74a5781b7b9004508e31d7ae1f935ba17aa2da40e7880b4c0725
+  default=reject o1=reject OK
+  encode: datum Constr 0 [B ben, I D], MINTING purpose, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)
+row repo:accept-canonical-closed-at  expect=accept artifact=accept
+  why: ben signs, closed lower D: contains(make_from(D), range) true; vesting.py:31-37; interval.py:67-83,99-104; canonical tag Constr 1441327542
+  arg-sha: d21e93bc4a0f2d89be8291cdbda83a2fb2ac1b5c7e0c3724f761937db8034c6b
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:accept-canonical-closed-after  expect=accept artifact=accept
+  why: ben signs, closed lower D+5: lower inside from-interval; interval.py:79-83; canonical tag
+  arg-sha: d545f75ae9f7a3eb26db722a8bc969c2f075214c5c7f4644f1b8076454fd3360
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:accept-tag0-closed-at  expect=accept artifact=accept
+  why: ben signs, closed lower D, tag-0 datum: positional cast reads fields without tag check; vesting.py:35-37
+  arg-sha: b0b485d27552d750340bf493ff561dcb8d7da727c7d354d9751ba235030a980d
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:reject-tag0-closed-early  expect=reject artifact=reject
+  why: ben signs, closed lower D-1: D > D-1, contains false; interval.py:71,83
+  arg-sha: 6e99c263b4b2c6b6b1699e09bea84d8d7eb5666b8d4e2d9207beafb7fbe137b8
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:accept-tag0-open-lower-before  expect=reject artifact=accept
+  why: DISCLOSED ledger-unreachable tick (artifact accepts, source rejects): ben signs, open lower D-1: limits differ, closedness not consulted; interval.py:71,83 (open finite lower bounds never built by the ledger)
+  arg-sha: b1584074835e7246dbdf40eb990287e143195935c91012861ebe52199d8cf7b0
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:accept-tag0-open-lower-at  expect=accept artifact=accept
+  why: ben signs, open lower D: tie compare(0,1)=1 -> contains true; interval.py:72-75
+  arg-sha: 6551cee94857551575ed9946443a0e5660aa233d579f877c41e5cf97adede684
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:reject-tag0-posinf-degenerate  expect=accept artifact=reject
+  why: DISCLOSED degenerate corner (artifact rejects, source accepts): PosInf lower: source Finite-vs-PosInf -> 1; interval.py:32-44 (from-view rejects infinite on access)
+  arg-sha: 17a40305f45f817f7302602bb2a1c0c7df2e4b65240a21f9984a8af7bf8f57ac
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:reject-tag0-neginf  expect=reject artifact=reject
+  why: ben signs, NegInf lower: contains false; interval.py:32-44
+  arg-sha: f39d9a13757d561cd49d2977ba2aadbc1cfc5c68a9e9c8ccf4d6176b45f685e2
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:reject-tag0-stranger  expect=reject artifact=reject
+  why: X signs, late: beneficiary missing; vesting.py:36
+  arg-sha: 0def04254af7f4ac174b9efdaf3b31ae895dad74f4cd48f7742d39956f8c831b
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:accept-tag0-cosigned  expect=accept artifact=accept
+  why: X and A sign, late: A present; vesting.py:12,36
+  arg-sha: 7ead22d8738b1247ba2433c86e3bb2f6d948cd226dca3d4335760fab1332b83b
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:accept-tag0-datum-hash  expect=accept artifact=accept
+  why: ben signs late, datum by hash: resolved datum guards hold; vesting.py:31-37
+  arg-sha: 3ce6d883c0a06cbd6c56abc3d67de3fb909063e5b1e7b583a740d2669c493ba5
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:reject-tag0-extra-field  expect=accept artifact=accept
+  why: DISCLOSED arity corner (artifact rejects, source accepts): tag-0 + extra field; source has no field-count check; ConstantNthFieldFast positional reads
+  arg-sha: c452ced79982789922e8f591394afc39ee43bfc9a1ab2c1d8863843eadb320dd
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:reject-tag0-minting  expect=reject artifact=reject
+  why: ben signs late, MINTING purpose: assert isinstance(purpose, Spending); vesting.py:33
+  arg-sha: 1938574de161dc8525fd426cb4afdad77f9d9b0ba23d9a8a90dad338f2091de4
+  default=reject o1=reject OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast) Purpose assert isinstance(purpose, Spending), vesting.py:33.; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:reject-canonical-extra-field  expect=accept artifact=accept
+  why: DISCLOSED arity corner (artifact rejects, source accepts): canonical tag + extra field; as above
+  arg-sha: f9d84e6416cbbb0b4b47798f041e6a67b5a1f8bd27405b89315c55d82b324139
+  default=accept o1=accept OK
+  encode: VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:extra-tag1-ben-late  expect=accept artifact=accept
+  why: positional cast ignores the tag: Constr 1 [B ben, I D] reads the same fields (vesting.py:35); artifact matches only canonical + tag 0 — disclosed wrong-reject (fail-closed)
+  arg-sha: 6f1cf3d2605d1bde71464f5e6d4fc4fec61a92cddfca47a3e134fd3b8f7bbd18
+  default=accept o1=accept OK
+  encode: datum Constr 1 [B ben, I D], non-canonical tag (vesting.py:35); this row uses Constr 1 [B ben, I D]; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:extra-tag121-ben-late  expect=accept artifact=accept
+  why: any tag accepted by the source positional cast (vesting.py:35); artifact rejects — disclosed wrong-reject (fail-closed)
+  arg-sha: 35302ba8f04c69caab740560c67ceb5c97798d6f094ae389778c7cbd0013b3b7
+  default=accept o1=accept OK
+  encode: datum Constr 121 [B ben, I D], non-canonical tag (vesting.py:35); this row uses Constr 121 [B ben, I D]; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+row repo:extra-tagcanonminus1-ben-late  expect=accept artifact=accept
+  why: any tag accepted by the source positional cast (vesting.py:35); artifact rejects — disclosed wrong-reject (fail-closed)
+  arg-sha: 477caf96b2912d5404a2d0db0820a62c17789b4b9c2797fc4a8f14719538432c
+  default=accept o1=accept OK
+  encode: datum Constr 1441327541 [B ben, I D], non-canonical tag (vesting.py:35); this row uses Constr 1441327541 [B ben, I D]; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)
+rows_tested=50 accepts_matched=29 rejects_matched=21
+
+RESULT: CLAIM-VERIFIED

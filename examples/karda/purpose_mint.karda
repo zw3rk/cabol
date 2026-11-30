@@ -1,0 +1,19 @@
+/ purpose_mint.karda — locked Karda module form (FAM-1 forward surface).
+/ Minting-purpose release evidence (ADDENDUM 12(4)): at most one "nft"
+/ (token name 6e6674) of the own policy may be minted in the transaction.
+/ The declared record BeneficiaryDatumV1.BeneficiaryDatum is the
+/ DATUM-DECLARED POLICY ID: the minting ScriptInfo is itself
+/ Constr 0 [CurrencySymbol], and the second policy parameter reads the
+/ declared fields off the ScriptInfo's own field list.
+imports:`PlutusV3`BeneficiaryDatumV1;
+mintNft:{[tx;policy]
+  require["mint cap";tx[`mint;`asset(`script;"6e6674")] <= 1];
+  1b
+ };
+/ The combinator fixes the minting purpose and the declared policy-id record.
+compiledValidator:PlutusV3.mintingValidator[
+  BeneficiaryDatumV1.BeneficiaryDatum;
+  mintNft
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

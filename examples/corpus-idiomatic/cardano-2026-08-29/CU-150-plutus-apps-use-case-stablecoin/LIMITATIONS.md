@@ -100,3 +100,12 @@ Lane uncertainties for the reviewer: The newtype IsData encoding of BC/SC/RC und
 ## r31 (lane 94 r31, B5)
 - Class: RECORDED-GAP stands, gapdemo PASS rows=4.
 - Re-verified on the locked compiler (agent-verify-w1w3 5-row table): ed25519, Rational math, mint settlement relock unspellable; delegation leg reject-all.
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Oracle-signed state-machine transition legs: value battery CU-150-plutus-apps-use-case-stablecoin.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `StablecoinTransitionValid` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-150-plutus-apps-use-case-stablecoin.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

@@ -92,17 +92,19 @@
 / relocate (KRD-19(3)) -- the key travels in the datum in the
 / source itself.
 
-/ Net acceptance relation against the source: neither weaker nor
-/ stronger -- each accepts a spend iff the transaction is signed by
-/ the datum-carried beneficiary key, with an ignored redeemer, an
-/ unread deadline, and no other constraint; given corresponding
-/ datum encodings the accept sets are identical. On malformed datum
-/ shapes both sides reject (source: the record decode at the typed
-/ entrypoint; artifact: the combinator's required-Just decode); on
-/ malformed signatory content the artifact is never more permissive
-/ -- membership validates every element (authority lines 969-971) --
-/ while the source-side behavior there is the JuLC runtime's own
-/ decode concern, not pinned by the example.
+/ Net acceptance relation against the source: PARTIAL. Each accepts a
+/ spend iff the transaction is signed by the datum-carried beneficiary
+/ key, with an ignored redeemer and no other constraint -- except a
+/ non-integer deadline (bytes, Constr, List): the source's PlutusData
+/ fields carry no guard (StrictBoundaryGenerator.java:166) so the source
+/ accepts while the artifact's POSIXTime carrier typing rejects
+/ (disclosed wrong-reject, fail-closed). On malformed datum shapes both
+/ sides reject (source: the record decode at the typed entrypoint;
+/ artifact: the combinator's required-Just decode); on malformed
+/ signatory content the artifact is never more permissive -- membership
+/ validates every element (authority lines 969-971) -- while the
+/ source-side behavior there is the JuLC runtime's own decode concern,
+/ not pinned by the example. Claim: PARTIAL.
 
 imports:`PlutusV3`VestingDatumV1;
 

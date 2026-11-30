@@ -1,0 +1,131 @@
+/ unit-id: CU-061-aiken-upgradable-multisig
+/ corpus-row: CC-0061
+/ source-repo: Anastasia-Labs/aiken-upgradable-multisig
+/ source-commit: 7cfc472dd01116ad36526ba92ad5d40ff1474458
+/ source-path: validators/multisig.ak
+/ source-sha256: 45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667
+/ license: Apache-2.0
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-23
+/ lane: w1-cu-061-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Upgradable multisig (Anastasia-Labs, validator multisig with mint and
+/ spend handlers, multisig.ak:11-41), translated onto the locked Karda
+/ surface. A multisig instance is one state UTxO locked at the script
+/ address, holding exactly one instance token and an inline MultisigDatum
+/ -- the configured signers, threshold, fund policy id, fund asset name,
+/ and spending limit (types.ak:7-13). INIT mints the one token, named
+/ blake2b_256 over the cbor serialisation of the input at input_index's
+/ output reference, into the output at output_index at the script
+/ address together with the validated datum (validation.ak:14-50,
+/ utils.ak:90-98); END burns every token minted under the own policy at
+/ exactly -1 each (validation.ak:52-57). SIGN spends within the datum's
+/ spending limit under threshold signatures, keeping datum and token on
+/ the continuation output (validation.ak:59-116); UPDATE reconfigures
+/ signers, threshold, and limit while preserving the fund pair and the
+/ values (validation.ak:118-187); REMOVE burns the token and consumes
+/ the UTxO under threshold signatures (validation.ak:189-223).
+
+/ Mapping, spending half. The locked spendingValidator hands the policy
+/ only the checked TxInfo and the decoded spent datum: no redeemer
+/ reaches the policy (KRD-15(4)), so the SIGN/UPDATE/REMOVE arms
+/ (types.ak:20-24) cannot be dispatched, and no sanctioned TxInfo view
+/ exposes inputs, outputs, values, or mint (KRD-15(5)/(6)). The
+/ singular-utxo indexer discipline and every token/value leg are
+/ therefore inexpressible: the continuation output's address and
+/ inline-datum identity (validation.ak:87-89), the one-token holding on
+/ both sides (validation.ak:91-95, 156-160), the spending-limit
+/ arithmetic over the fund pair (validation.ak:96-100), the update's
+/ datum/value preservation legs (validation.ak:149-170), and the
+/ remove's token-holding and burn checks (validation.ak:209-215). Of
+/ the source's spend guards exactly one conjunct -- shared by all three
+/ arms -- is expressible: signed_within_threshold (utils.ak:76-81),
+/ threshold-many of the datum's configured signers among the tx
+/ signatories. It is rendered as the policy's single guard with the
+/ CU-144 sibling's count idiom: membership of the configured signer
+/ list in the checked TxInfo signatory list broadcasts to one boolean
+/ per configured signer, and the plus-reduction is the present-signature
+/ count. For every lifecycle-reachable datum (threshold > 0 is forced
+/ at init and update, utils.ak:53) this equals the source's
+/ has_enough_signers recursion (utils.ak:56-74) exactly; the require
+/ message is an artifact-added diagnostic -- the source's legs fail
+/ without labels. The spent-input payment-credential leg
+/ (validation.ak:70-71: Script(own_policy)) is pinned by the combinator
+/ boundary itself, and the source's else(_) { fail } (multisig.ak:38-40)
+/ is the same boundary's purpose pinning. The source's own
+/ expect Some(d) = datum_option (multisig.ak:27) matches the
+/ combinator's required-Just datum: a spend here must carry a decodable
+/ MultisigDatum, exactly as the source demands.
+
+/ Net acceptance relation (KRD-17): neither weaker nor stronger.
+/ Spending half strictly weaker: every source SIGN/UPDATE/REMOVE
+/ acceptance satisfies this artifact's guards (the threshold leg is a
+/ conjunct of each arm), but the artifact also admits threshold-signed
+/ spends that violate the dropped token, continuation-datum,
+/ spending-limit, and burn legs. Minting half strictly stronger: no
+/ minting entry exists, so INIT and END reject at the script-info
+/ boundary. Edge divergence, recorded: a hand-crafted datum with
+/ threshold <= 0 -- unreachable through the source's own init/update
+/ discipline -- makes the source's has_enough_signers demand at least
+/ one signer present where the count idiom accepts zero.
+
+/ Mapping, minting half. No minting combinator is sanctioned on the
+/ locked surface (KRD-15(2)), so no minting endpoint is compiled and no
+/ entry is registered for INIT or END: both actions reject at the
+/ boundary. The obligations the dropped endpoint owed, for the record:
+/ INIT -- the output at output_index pays to the script address
+/ Script(own_policy) (validation.ak:32) and carries the minted token
+/ named blake2b_256 over the cbor serialisation of the input at
+/ input_index's output reference (validation.ak:34-39, utils.ak:90-98;
+/ no hash primitive exists on this surface, KRD-15(5)); its inline
+/ MultisigDatum passes validate_multisig_datum -- every configured
+/ signer among the tx signatories (a sorted-merge membership test,
+/ utils.ak:30-53), signer count at least the threshold, threshold > 0.
+/ END -- every token minted under the own policy burns at exactly -1
+/ (validation.ak:52-57).
+
+/ Datum module. MultisigDatumV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1) declares
+/ MultisigDatum as constrType tag 0 with the fields signers, threshold,
+/ fund_policy_id, fund_asset_name, spending_limit, in the source field
+/ order (types.ak:7-13): signers a list of PlutusV3.PubKeyHash (the
+/ CU-144 record), threshold and spending_limit arbitrary-precision
+/ integers (the CU-144 bare-integer and CU-211 records), fund_policy_id
+/ of type ScriptHash -- the Aiken PolicyId is a script hash, the CU-037
+/ record -- and fund_asset_name a byte-array asset name (the CU-207
+/ token-name record). The fixture module form attests only the
+/ PubKeyHash and POSIXTime field types; the concrete spellings of the
+/ other four are the product datum library's implementation contract;
+/ the gaps are recorded. fund_policy_id, fund_asset_name, and
+/ spending_limit have no in-policy consumer here: their only consumers
+/ are the inexpressible value/limit legs, and no surrogate guard is
+/ fabricated for them (the CU-025 posture).
+
+imports:`PlutusV3`MultisigDatumV1;
+
+/ Pure business logic receives checked TxInfo and MultisigDatum values.
+/ The single guard states the conjunct shared by the SIGN, UPDATE, and
+/ REMOVE arms; no redeemer dispatch exists on this surface.
+multisigLogic:{[tx;datum]
+  / signed_within_threshold (utils.ak:76-81): one membership boolean
+  / per configured signer, reduced to the present-signature count,
+  / held against the datum threshold.
+  signed:(datum`signers) in tx`signatories;
+  count:+/signed;
+  enough:count>=datum`threshold;
+  require["not enough signatures";enough];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's mint handler has no counterpart here:
+/ the minting half is recorded above, not re-rendered as a spend.
+compiledValidator:PlutusV3.spendingValidator[
+  MultisigDatumV1.MultisigDatum;
+  multisigLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

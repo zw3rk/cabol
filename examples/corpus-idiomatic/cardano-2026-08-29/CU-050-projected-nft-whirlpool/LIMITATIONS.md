@@ -123,3 +123,10 @@ Lane uncertainties for the reviewer: Header purpose 'spending/minting' follows t
 - No check/compile run from this lane (ask bars builds/parsers; controller verifies): locked forms fail today's check route per HARNESS.md baseline 2026-09-22 (exit 1, CLOG-LC2-E-PARSE) - accepted-pending-route (A6).
 
 Lane uncertainties for the reviewer: 1) Purpose token 'minting+spending' follows the same-wave CU-016 convention for multi-validator sources; the unit's pascard sibling records 'purpose: spending' - left for controller per-unit reconciliation. 2) Whether the future schema product accepts the three-level head nesting (just -> state -> owner_pkh/unlocking) is unverifiable from this lane (the route rejects locked forms; A6) - no canonical fixture nests three levels, though CU-017 dispatches on datum variants at two. 3) The source treats validity bounds as slots (hololocker.ak:37,74); the locked validity view is unit-agnostic and the translation compares bound-to-bound without conversion, so the source's unit comment survives only as header prose. 4) Constructor names owner_pkh/owner_nft/owner_receipt (vs exact lowercase PKH/NFT/Receipt) avoid the LD-D4 pkh/1 collision; one-to-one mapping disclosed in the header.
+
+
+## r34 battery appendix (lane 90 r31, recorded gap)
+
+- Value battery r34-batteries/CU-050-projected-nft-whirlpool.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the PKH-owner Unlocking claim the source accepts).
+- Converted form refuses: r34 battery r34-batteries/CU-050-projected-nft-whirlpool.log (expect_compiles false, refusal KARD-E2905 unknown function `HoloLockerUnlockingChecks`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Missing surface: output/value/credential/upper-bound traversal (owner dispatch, continuation datum, conservation).

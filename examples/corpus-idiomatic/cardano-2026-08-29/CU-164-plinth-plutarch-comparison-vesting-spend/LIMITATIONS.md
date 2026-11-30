@@ -94,3 +94,13 @@ Lane uncertainties for the reviewer: 1) No .q datum module tree exists in the re
 
 Lane uncertainties for the reviewer: Ask pins no shell, so I chose PAS-17 shell 2 following same-wave siblings CU-211/CU-041 (route register, expected to parse). StartsAfter vs StartsAtOrAfter: the source has no time-fence helper, so PAS-16 does not pin it; I followed CU-211's vested>0 => t>start rationale, but this source lacks an amount>0 assert, so the guard over-rejects a non-positive-release subclass (direction documented in header). Redeemer: no enum declared, following CU-211; PAS-18 does not trigger with a single constructor (no later wire position to protect) - a reviewer could prefer declaring `type VestingRedeemer = (Release);` unused. Parse gate not run (ask forbids running parsers); route-register parse expectation is unverified by me. Source types file VestingState.hs read only for field names/types.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(beneficiary), StartsAfter(startTimestamp), SignedBy(nobody). Verdict battery pairs-3.json CU-164 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Linear-schedule and payout-scan legs: value battery CU-164-plinth-plutarch-comparison-vesting-spend.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `VestingScheduleSatisfied` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-164-plinth-plutarch-comparison-vesting-spend.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

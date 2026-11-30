@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-205-donation.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0205",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "375c8c7c66af8ae42b90afce87ea2311cd559445",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "note": "spend Spend/Refund share only the admin-signature conjunct (donation.hl:63,72); exact merchant/donor/refund payment legs (:64-65,73) dropped, guard applies redeemer-blind; PRE-GAP form battery",
+  "path": "donation/contracts/donation.hl",
+  "repo": "lley154/helios-examples",
+  "sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #44444444444444444444444444444444444444444444444444444444)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (B #33333333333333333333333333333333333333333333333333333333), (B #44444444444444444444444444444444444444444444444444444444), (I 90), (I 1000000), (I 2000000), (B #6f7264657231), (I 2500)])])])]))",
+   "expect": "reject",
+   "name": "probe-spend-unpaid-admin-signed",
+   "why": "PROBE fail-open: artifact ACCEPTS (datum admin signs); source Spend REJECTS (no exact merchant/donor payments, donation.hl:64-65) and Refund REJECTS (no exact refund payment, donation.hl:73): teaching outputs pay 5 lovelace to bb"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (B #33333333333333333333333333333333333333333333333333333333), (B #44444444444444444444444444444444444444444444444444444444), (I 90), (I 1000000), (I 2000000), (B #6f7264657231), (I 2500)])])])]))",
+   "expect": "reject",
+   "name": "reject-spend-unpaid-unsigned",
+   "why": "source Spend rejects (DN1 admin signature, donation.hl:63) and Refund rejects (DN4, donation.hl:72); artifact rejects: admin not in signatories"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (B #33333333333333333333333333333333333333333333333333333333), (B #44444444444444444444444444444444444444444444444444444444), (I 90), (I 1000000), (I 2000000), (B #6f7264657231), (I 2500)])])])]))",
+   "expect": "reject",
+   "name": "reject-spend-unpaid-wrong-signer",
+   "why": "source rejects: signer is not the datum admin (Spend DN1 / Refund DN4, donation.hl:63,72); artifact rejects: admin not in signatories"
+  }
+ ],
+ "unit": "CU-205-donation"
+}

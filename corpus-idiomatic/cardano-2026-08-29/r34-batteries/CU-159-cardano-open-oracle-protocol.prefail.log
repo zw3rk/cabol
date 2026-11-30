@@ -1,0 +1,82 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-159-cardano-open-oracle-protocol.prefail.log
+unit: CU-159-cardano-open-oracle-protocol  corpus-row: CC-0159
+oracle: {"blob_sha": "9930fbad65536005a1ceffee0b29707495f5c86a", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "note": "fail closed: @FsV burn sinkhole (Plutus.hs:39-43) needs own-input/value/mint views with no locked form (header :57-66); body admits nothing; minting policies and consumer record their gaps (header :38-52); PRE-GAP form battery", "path": "coop-plutus/src/Coop/Plutus.hs", "repo": "mlabs-haskell/cardano-open-oracle-protocol", "sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: stamp=[RESIDUAL-SC] ok
+compile o1 exit=0
+  diag: stamp=[RESIDUAL-SC] ok
+row burn-1-of-1  expect=accept
+  why: source accepts: singleton burn -1 equals negated mint (Aux.hs:442-449); pre-gap form rejects (no own-input/value/mint views) — gap evidence
+  arg-sha: e324c76c795ea446aa341c13677ba4a79b5ff1b9c48afee6a771451c1e328c63
+  default=reject o1=reject MISMATCH
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row burn-3-of-3  expect=accept
+  why: source accepts: quantity 3 (Aux.hs:442-449); pre-gap form rejects — gap evidence
+  arg-sha: 18fbe12ffa623ed629233aff384cf1ebd2470f5a3292cac8c0a4e0d337ff1c72
+  default=reject o1=reject MISMATCH
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row burn-plus-unrelated-mint  expect=accept
+  why: source accepts: valueOf reads only (cs,tn) (Aux.hs:446); pre-gap form rejects — gap evidence
+  arg-sha: 31ecac0002fe7b9b76d0b336f508beb01287081d9b86830f69b84aec73786323
+  default=reject o1=reject MISMATCH
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row burn-any-datum  expect=accept
+  why: source accepts: fsV ignores datum and redeemer (Plutus.hs:41; Aux.hs:425-449); pre-gap form rejects — gap evidence
+  arg-sha: b882f09ec09cb35354e9b3d89514baec1eb9ed62501d261060a21934f09c3315
+  default=reject o1=reject MISMATCH
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row burn-no-signer  expect=accept
+  why: source accepts: fsV has no signer gate (that is FsMp's, Plutus.hs:82); pre-gap form rejects — gap evidence
+  arg-sha: 12727322ff3507bafa1daf2d1bf1d78242bef2dc81df7cafc03f18af9f1ef398
+  default=reject o1=reject MISMATCH
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row burn-before-gc  expect=accept
+  why: source accepts: fsV has no time gate (that is FsMp's, Plutus.hs:85); pre-gap form rejects — gap evidence
+  arg-sha: 84e7dad1c6b1c87cb5f7fd39af9a2895bfebebca67796ebaa501384682483dee
+  default=reject o1=reject MISMATCH
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row no-burn  expect=reject
+  why: source rejects: -1 /= 0 (Aux.hs:446-449); pre-gap form rejects
+  arg-sha: c4cc7050c00b921971d7fe8018e6db7561252915805d4c2cc9a483f5efe811bb
+  default=reject o1=reject OK
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row burn-2-of-1  expect=reject
+  why: source rejects: quantity mismatch (Aux.hs:446-449); pre-gap form rejects
+  arg-sha: 73193a5413903380294aa35c4ddcc7b0650688315945d80ba5959a651467351a
+  default=reject o1=reject OK
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row burn-other-name  expect=reject
+  why: source rejects: token name mismatch (Aux.hs:446-449); pre-gap form rejects
+  arg-sha: 5f59f303e99fca8775db22c349b1ada6cd626f7e1b98dca6c6530c437c324d11
+  default=reject o1=reject OK
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row two-token-names  expect=reject
+  why: source rejects: not a single TokenName (Aux.hs:439-451); pre-gap form rejects
+  arg-sha: cf7b8542ce51496cff86c8702fd6b556ccf747fc242da0109901961feaa2211c
+  default=reject o1=reject OK
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row two-currency-symbols  expect=reject
+  why: source rejects: not a single CurrencySymbol (Aux.hs:433-453); pre-gap form rejects
+  arg-sha: a555a9dc56ac48e139b9a0f8ea91c2cbbd70f79ff97711c103b63986235a012b
+  default=reject o1=reject OK
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row ada-only-input  expect=reject
+  why: source rejects: must spend at least 1 non-ADA token (Aux.hs:431); pre-gap form rejects (this is the old accept-burn arg shape, corrected to reject)
+  arg-sha: bb03227b026d0ad4f5a3fccee1785656a2c48684980362e1da9d433bdf300609
+  default=reject o1=reject OK
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+row minting-purpose  expect=reject
+  why: source rejects: not Spending (Aux.hs:137-144); pre-gap form rejects
+  arg-sha: ca8a22b6d1d4bc5089183b8b47fd39a453e6cde86e0408c1cd7110d4e4f7c35b
+  default=reject o1=reject OK
+  encode: fsV burn sinkhole (Plutus.hs:39-43) runs pmustBurnOwnSingletonValue (Aux.hs:419-453); def: fsV ignores datum and redeemer (Plutus.hs:41)
+rows_tested=13 accepts_matched=6 rejects_matched=7
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row burn-1-of-1 mismatch
+  - row burn-3-of-3 mismatch
+  - row burn-plus-unrelated-mint mismatch
+  - row burn-any-datum mismatch
+  - row burn-no-signer mismatch
+  - row burn-before-gc mismatch

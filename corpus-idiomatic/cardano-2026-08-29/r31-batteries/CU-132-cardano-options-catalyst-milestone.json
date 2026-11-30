@@ -1,0 +1,16 @@
+{
+ "unit": "CU-132-cardano-options-catalyst-milestone",
+ "corpus_row": "CC-0132",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.karda",
+ "oracle": {
+  "repo": "geniusyield/cardano-options-catalyst-m2",
+  "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5",
+  "path": "aiken/options/validators/option.ak",
+  "note": "spend Execute/Retrieve/CancelEarly (option.ak:131-333); Retrieve needs the derived NFT burnt once (option.ak:270-271, name recipe option.ak:44-47), the seller signature (273), validity lower bound >= end (276), and an output paying a seller-key credential (279-288); Retrieve redeemer is Constr 1 (types.ak:58-65); datum fields per CU-132 cabol :46-53; converted form refuses instead of shipping the reject-all option spend"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `OptionRetrieveChecks."
+}

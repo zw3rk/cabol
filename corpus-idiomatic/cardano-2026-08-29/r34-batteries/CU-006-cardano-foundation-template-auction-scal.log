@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-006-cardano-foundation-template-auction-scal.log
+unit: CU-006-cardano-foundation-template-auction-scal  corpus-row: CC-0006
+oracle: {"blob_sha": "b079f78ab25e857ee71e0b60283f20a576c376c5", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-006-cardano-foundation-template-auction-scal.prefail.karda", "path": "auction/fullstack/scalus/Auction.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 142, column 5-line 142, column 41: unknown function `BidContinuingOutputReflectsHigherBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 142, column 5-line 142, column 41: unknown function `BidContinuingOutputReflectsHigherBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

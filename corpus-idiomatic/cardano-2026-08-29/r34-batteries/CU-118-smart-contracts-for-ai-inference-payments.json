@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0118",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "4f9b77aea9e09d2dfcf7b9a5b9fbac7105ad82f1",
+  "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-118-smart-contracts-for-ai-inference-payments.prefail.karda",
+  "path": "onchain/contract.py",
+  "repo": "https://github.com/unboundedmarket/Smart-Contracts-for-AI",
+  "sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017"
+ },
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .SubscriptionUnlockPaysMaturedInstallment.",
+ "rows": [],
+ "unit": "CU-118-smart-contracts-for-ai-inference-payments"
+}

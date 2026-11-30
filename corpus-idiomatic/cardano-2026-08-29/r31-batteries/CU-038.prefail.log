@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-038.prefail.json
+unit: CU-038-cardano-foundation-template-upgradable-p  corpus-row: CC-0038
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala", "note": "spend Upgrade/Call (UpgradeableProxyValidator.scala:43-92); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_95_9984
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-owner-signed-no-continuation  expect=reject
+  why: PROBE fail-open: artifact owner-guard passes so artifact ACCEPTS; source Upgrade rejects: no continuation output preserving value/owner, no logic-script withdrawal (UpgradeableProxyValidator.scala:59-92)
+  default=accept o1=accept MISMATCH
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is not the proxy owner (:88); artifact membership fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: no owner signature for Upgrade (:88) and no logic invocation for Call (:79-80); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-owner-signed-no-continuation mismatch (default=accept o1=accept)

@@ -12,8 +12,9 @@ open OUnit2
 (** FAM-1: the publication-rollback scenarios compile a locked FC01 vesting
     claim (mirrors examples/family/contracts/FC01-vesting/karda/claim.karda,
     the forward surface) so compilation succeeds and the tests exercise the
-    publication path. The --beneficiary/--minimum/--deadline probe flags are
-    not honored on the locked route (stderr warning only). *)
+    publication path. Lane 90 r39 (review r38 N1): the retired
+    --beneficiary/--minimum/--deadline flags refuse with KARD-E2420, so the
+    scenarios compile flag-free (the artifact never depended on the flags). *)
 let fc01_source =
   "/ FC01 vesting claim — locked Karda module form (FAM-1 forward surface).\n\
    imports:`PlutusV3`VestingDatumV1;\n\
@@ -137,8 +138,7 @@ let compile_fc01_publish ~source_path ~uplc_path ~map_path ~stdout_path
     ~stderr_path =
   write_file source_path fc01_source;
   run_karda_cli ~stdout_path ~stderr_path
-    [ "compile"; source_path; "-o"; uplc_path; "--map-output"; map_path;
-      "--beneficiary"; "ox-publish-ben"; "--minimum"; "5"; "--deadline"; "10" ]
+    [ "compile"; source_path; "-o"; uplc_path; "--map-output"; map_path ]
 
 let test_publication_map_symlink_dir_uplc_below _ =
   with_publish_workspace

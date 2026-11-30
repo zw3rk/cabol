@@ -1,0 +1,139 @@
+/ unit-id: CU-016-cardano-foundation-template-editable-nft
+/ corpus-row: CC-0016
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: editable-nft/fullstack/scalus/EditableNftValidator.scala
+/ source-sha256: bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0016-karda
+/ reviewer: queued
+
+/ CIP-68 style editable NFT (Cardano Foundation Scalus template,
+/ EditableNftValidator), translated onto the locked Karda surface.
+/ The source declares two script purposes in one
+/ DataParameterizedValidator: a minting policy that creates the
+/ paired reference and user NFTs (source lines 51-112) and a
+/ spending validator that enforces edit-until-sealed on the
+/ reference NFT (lines 114-173). This artifact states the spending
+/ half; the minting half has no locked statement (below). The
+/ spending datum (the source's ReferenceNftDatum, lines 13-18)
+/ carries the token id byte string, the editable data byte string,
+/ and the isSealed flag.
+/
+/ Mapping: the spendingValidator combinator owns the required-Just
+/ datum decode (the source's d.getOrFail(DatumRequired), line 125)
+/ and the spent-input identification (the source's
+/ findOwnInputOrFail(ownRef), line 126), and it passes no redeemer,
+/ so the SpendRedeemer dispatch - Spend(userNftInputIndex,
+/ refNftOutputIndex) vs Burn(userNftInputIndex) (lines 34-37) - is
+/ inexpressible on this surface (KRD-15-class gap). One body serves
+/ both paths, and a redeemer-blind policy is sound only if it holds
+/ for every redeemer the transaction could carry; the two paths have
+/ disjoint obligations with no common conjunct, and the source has no
+/ signer check to fall back on - ownership is proven by presenting
+/ the user NFT, not by a signature (source doc, lines 45-46).
+/
+/ The Spend path's core needs unsanctioned views end to end: the
+/ indexed user input's value must hold exactly one user token
+/ (tx.inputs.at quantityOf check, lines 137-141), the indexed
+/ continuation output must return exactly one reference NFT to the
+/ same script address (lines 143-148), and that output must carry an
+/ inline datum (lines 150-152) - indexed input/output traversal and
+/ per-token value lookup are not sanctioned TxInfo views
+/ (KRD-15(5)/(6)). The seal leg then branches on datum.isSealed
+/ (lines 154-160): sealed requires the entire continuation datum to
+/ equal the spent one (SealedNftImmutable), unsealed requires only
+/ the token id to be carried over (TokenIdImmutable) - both
+/ comparisons need the continuation datum unreachable above, and the
+/ branch itself has no locked form (KRD-07).
+/
+/ The Burn path needs the mint value (quantityOf of the reference
+/ and user token names each exactly minus one, lines 162-169); the
+/ mint field is not sanctioned either (KRD-15(6)). Naming the tokens
+/ prepends the CIP-67/68 labels 000643b0 (reference) and 000de140
+/ (user) to the datum token id (refNftName/userNftName, lines
+/ 175-180): byte-string concatenation has no locked operation and
+/ the hex label literals have no frozen byte-literal spelling (the
+/ KRD-12 open-decision class).
+/
+/ No leg is enforceable soundly on this surface - enforcing any
+/ subset without its path's core admits source-rejected transactions,
+/ e.g. an edit that changes a sealed NFT's data, refused by the
+/ source with SealedNftImmutable - so the policy fails closed and
+/ never admits (KRD-17(b); the CU-006/CU-017/CU-040/CU-042 karda
+/ posture). Net acceptance relation against the source: strictly
+/ stronger - this artifact rejects every transaction; it accepts
+/ nothing the source accepts and nothing it rejects.
+/
+/ The source's minting endpoint has no locked statement: the frozen
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (KRD-15(2)), and registering a
+/ spendingValidator would swap the purpose the source declares, so
+/ no minting entry is stated or exported (the recorded
+/ CU-084/CU-201 disposition). Its obligations are kept as contract,
+/ not as code: under Mint(seedIndex, refNftOutIndex) the input at
+/ seedIndex must be exactly the parameterized seed UTxO - the
+/ one-shot guarantee, failing closed on a wrong index (line 67) -
+/ the reference output at refNftOutIndex must carry the inline
+/ ReferenceNftDatum (lines 73-75), sit at a script address whose
+/ credential hash equals the policy id, and hold exactly one
+/ reference NFT (lines 80-88), and the mint must carry exactly one
+/ reference NFT and exactly one user NFT over the names derived from
+/ the datum token id (lines 77-78 and 91-100); under Burn no token
+/ amount under the policy may be positive (lines 107-110), the
+/ side-door guard against minting fresh pairs under the Burn
+/ redeemer - while the both-tokens-burned check itself lives in the
+/ spend validator, which runs because the reference NFT is spent
+/ from the script (source comment, lines 105-106).
+/
+/ The source parameterizes the validator pair by a one-shot seed
+/ TxOutRef applied as Data (DataParameterizedValidator). The locked
+/ combinator takes no validator parameter, and the KRD-19 default
+/ relocation into the datum record would reshape the datum away from
+/ the source's ReferenceNftDatum while the parameter's only consumer
+/ - the Mint branch's seed binding (line 67) - sits in the
+/ inexpressible minting half (the spend endpoint's param copy,
+/ lines 118-124, is never read); the parameter is recorded as a
+/ gap, not relocated and not left an unresolved symbol.
+/
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the EscrowDatumV1 pattern: constructor
+/ tag 0 with fields tokenId, data, isSealed in that order. tokenId
+/ and data are byte strings (the source's ByteString fields, the
+/ token id and the editable payload respectively); isSealed mirrors
+/ the source's Boolean (true = Constr 1, false = Constr 0), which
+/ has no single-tag constrType spelling - the module owns that
+/ field's spelling, and the policy reads no datum field (the CU-006
+/ highestBidder precedent; the gap is recorded).
+
+imports:`PlutusV3`ReferenceNftDatumV1;
+
+/ Pure business logic receives checked TxInfo and ReferenceNftDatum values.
+editableNftLogic:{[tx;datum]
+  / Source obligations per SpendRedeemer (EditableNftValidator.scala),
+  / none enforceable soundly on this surface: Spend - the indexed
+  / user input carries exactly one user token (MustPresentUserToken);
+  / the indexed output returns exactly one reference NFT to the same
+  / script address (MustReturnRefNft) with an inline datum
+  / (ContinuationMustHaveInlineDatum) that is wholly unchanged when
+  / the spent datum is sealed (SealedNftImmutable) and keeps the
+  / token id otherwise (TokenIdImmutable); Burn - the mint carries
+  / exactly minus one of both the reference and the user token names
+  / (MustBurnRefNft, MustBurnUserNft). No admissible input can be
+  / verified without the redeemer and the unsanctioned input, output,
+  / and mint views, so admit nothing.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  ReferenceNftDatumV1.ReferenceNftDatum;
+  editableNftLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

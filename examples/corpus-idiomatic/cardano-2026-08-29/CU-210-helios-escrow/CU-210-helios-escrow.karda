@@ -11,6 +11,17 @@
 / lane: w2-cu-210-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): escrow path value legs hold  -- the path value-sent and fee legs (77-132),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-210-helios-escrow.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-210-helios-escrow.prefail
+/ (gap proof vs the pre-gap form) and CU-210-helios-escrow.json (refusal,
+/ CLAIM-VERIFIED).
+
 / Helios escrow (PiotrNap/escrow-smart-contract, EscrowContract.hl,
 / declared "spending escrow_contract" line 1), translated onto the
 / locked Karda surface (KRD-01). The source states seven requirements
@@ -135,7 +146,9 @@ escrowLogic:{[tx;datum]
   / Cancel, Complete and Recycle arms - redeemer dispatch, value
   / traversals, treasury and beta-tester identity constants: all
   / outside the locked surface - fail closed.
-  0b
+  require["recorded gap: escrow path value legs hold (Cancel 77-106, Complete 107-127, Recycle 128-132) (inexpressible operand)";
+    EscrowPathValueLegsHold[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,

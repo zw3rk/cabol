@@ -1,0 +1,16 @@
+{
+ "unit": "CU-056-cardano-swaps",
+ "corpus_row": "CC-0056",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.karda",
+ "oracle": {
+  "repo": "fallen-icarus/cardano-swaps",
+  "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9",
+  "path": "aiken/validators/two_way_swap.ak",
+  "note": "spending swap_script over SpendWithMint/SpendWithStake/TakeAsset1/TakeAsset2 (two_way_swap.ak:18-198) + beacon_script faces (no minting/certifying/rewarding combinator, no entry); every arm needs staking-approval subject, mint/withdrawal views, output/value traversal, price arithmetic; PARTIAL subset: rejection only (fail-closed 0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-056-cardano-swaps.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .TakeAssetSettlesBeaconsToContinuation.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

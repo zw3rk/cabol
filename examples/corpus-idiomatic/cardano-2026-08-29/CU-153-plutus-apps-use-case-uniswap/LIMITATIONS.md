@@ -98,3 +98,12 @@ Lane uncertainties for the reviewer: Syntax NOT checked: `dune exec karda -- che
 - Net acceptance: strictly stronger than source on the spending purpose (all six legs fail via no-clause carriers); on the minting purpose the entry never runs (head mismatch), so the source's 1-or-2-input accept has no spelled counterpart — recorded gap, not a claimed relation.
 
 Lane uncertainties for the reviewer: 1) Constructor tag numbers and datum field order come from the pinned sibling Types.hs (read this session, sha256 recorded in the artifact header) because OnChain.hs imports them — the same sibling-read precedent as CU-142/CU-150. 2) uniswap_datum_v1's name and the nested uniswap_pool(liquidity_pool/2,_)/1 mirror spelling are lane-declared (schema products unresolvable at base commit); the controller reconciles datum module names cross-language. 3) Carrier granularity (one per source validator function, the CU-142/CU-150 framing) is a lane choice; a per-conjunct split would not change the acceptance relation. 4) Close yields two clauses (Factory/Pool heads) sharing selected_close — the source itself has two Close rows (299-300).
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The Create/Swap/Close/Remove/Add output and reserve legs (OnChain.hs, Pool.hs). Value-proven by r31
+  battery CU-153-plutus-apps-use-case-uniswap.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-create-pool
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Output/value traversal cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard PoolInvariantHolds[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.karda line 268); no artifact
+  ships. Battery CU-153-plutus-apps-use-case-uniswap.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

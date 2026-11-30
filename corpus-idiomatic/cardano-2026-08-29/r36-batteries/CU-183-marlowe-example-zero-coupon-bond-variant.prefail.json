@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0183",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "39ef502950f8e610de90a25213a4990c88c2c93c",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "note": "spend Marlowe ZCB delayed-timeout variant (zero-coupon-bond-delayed-timeout.yaml:1-202); the scenario drives the timeout close: an empty-input close before the fence fails (zero-coupon-bond-delayed-timeout.yaml:164-170 ShouldFail) and succeeds once the clock passes it (zero-coupon-bond-delayed-timeout.yaml:179-186); a timed-out When applies its continuation once the interval starts at/after the timeout (Semantics.hs:627); Close with empty accounts refunds nothing (Semantics.hs:527-539); state/contract payloads use the standard Marlowe V1 Data encoding (module-owned per schema); PRE-GAP form battery",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml",
+  "repo": "marlowe-lang/marlowe-cardano",
+  "sha256": "0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 [(Map []), (List []), (Map []), (I 900000)]), (Constr 3 [(List [(Constr 0 [(Constr 0 [(Constr 0 [(Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)]), (I 53000000)]), (Constr 0 [])])]), (I 1000000), (Constr 0 [])])])])])]))",
+   "expect": "accept",
+   "name": "accept-timeout-close",
+   "why": "source timeout-close accepts: validity interval starts (2M) at/after the resolved fence (1M, zero-coupon-bond-delayed-timeout.yaml:179-186 success case; Semantics.hs:627) with empty accounts, so Close refunds nothing (Semantics.hs:527-539 vacuous); empty-input redeemer is the scenario's own successful input (zero-coupon-bond-delayed-timeout.yaml:179-186); artifact fails closed (0b) so it rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 500000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 900000)]), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 [(Map []), (List []), (Map []), (I 900000)]), (Constr 3 [(List [(Constr 0 [(Constr 0 [(Constr 0 [(Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)]), (I 53000000)]), (Constr 0 [])])]), (I 1000000), (Constr 0 [])])])])])]))",
+   "expect": "reject",
+   "name": "reject-early-close",
+   "why": "source rejects: empty-input close before the fence fails (zero-coupon-bond-delayed-timeout.yaml:164-170 ShouldFail; the When is still choosable and no case matches, ApplyNoMatchError); artifact rejects (0b)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 [(Map [((Constr 0 [(Constr 1 [(B #4c656e646572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (I 50000000))]), (List []), (Map []), (I 900000)]), (Constr 3 [(List [(Constr 0 [(Constr 0 [(Constr 0 [(Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)])]), (Constr 1 [(B #426f72726f776572526f6c65546f6b656e)]), (Constr 0 [(B #), (B #)]), (I 53000000)]), (Constr 0 [])])]), (I 1000000), (Constr 0 [])])])])])]))",
+   "expect": "reject",
+   "name": "reject-close-unfunded-refund",
+   "why": "source rejects: Close with a non-empty account (50M ada) and no refund outputs violates refundOne (Semantics.hs:527-539; zero-coupon-bond-delayed-timeout.yaml:1-202); artifact rejects (0b)"
+  }
+ ],
+ "unit": "CU-183-marlowe-example-zero-coupon-bond-variant"
+}

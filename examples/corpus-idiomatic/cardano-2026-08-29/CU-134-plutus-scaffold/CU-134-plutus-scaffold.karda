@@ -10,6 +10,14 @@
 / date: 2026-09-30
 / lane: w7-cu-0134-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the whole password gate consumes the redeemer, so the pre-gap form rejected every source-shaped input including the correct-preimage spend the source accepts (value-proven: r34 battery CU-134-plutus-scaffold.prefail, CLAIM-NOT-VERIFIED, default and -O1). The gate cannot be restored on the locked surface (no redeemer reach, no hash primitive), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-134-plutus-scaffold.prefail (gap proof vs
+/ the pre-gap form) and CU-134-plutus-scaffold.json (refusal, CLAIM-VERIFIED).
 
 / Licence caveat: the corpus licence record for this row is empty --
 / the pinned snapshot ships no licence file (the snapshot's own
@@ -208,6 +216,8 @@ passwordLogic:{[tx;datum]
   / :75-78 -- sha3_256 of the redeemer bytestring must equal the
   / embedded hash ("Incorrect password"); unspellable here, recorded
   / above with the passwordDigestMatches kernel.
+  require["sha3_256 of the redeemer bytestring equals the datum hash (recorded gap: no hash)";
+    PasswordPreimageMatchesHash[tx;datum]];
   0b
  };
 

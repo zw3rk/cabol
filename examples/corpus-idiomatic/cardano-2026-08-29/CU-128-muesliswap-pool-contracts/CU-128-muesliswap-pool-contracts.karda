@@ -11,6 +11,22 @@
 / lane: w7-cu-0128-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the DirectSwap/ApplyPool path below is guard-free on the source's
+/ pool checks (the fee inequality with positive reserves, NFT
+/ continuity, no mint, the batcher-signature and license legs), so
+/ the pre-gap form REJECTED source-shaped swap spends the source ACCEPTS
+/ (value-proven: r34 battery CU-128-muesliswap-pool-contracts.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no fee-arithmetic, reserve, NFT-continuity, batcher-dispatch or mint traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source DirectSwap/ApplyPool check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-128-muesliswap-pool-contracts.prefail (gap proof vs the pre-gap form) and CU-128-muesliswap-pool-contracts.json (refusal, CLAIM-VERIFIED).
+
+
+
 / MuesliSwap constant-product pool validator (dex/src/MuesliSwapPools/
 / ConstantProductPool/OnChain.hs), translated onto the locked Karda
 / surface (locked FC01 fixture layer: slash comments and q-shaped
@@ -230,6 +246,8 @@ poolLogic:{[tx;datum]
   / outside the locked contract (recorded gaps); a surrogate condition
   / would state a rule the source does not make, so the policy states
   / none.
+  require["swap meets the fee inequality with NFT continuity (recorded gap: no value/mint traversal)";
+    SwapSatisfiesFeeInvariant[tx;datum]];
   0b
  };
 

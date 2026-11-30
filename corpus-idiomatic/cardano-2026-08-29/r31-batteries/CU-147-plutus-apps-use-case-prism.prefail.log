@@ -1,0 +1,24 @@
+battery: conv-00/CU-147-plutus-apps-use-case-prism.prefail.json
+unit: CU-147-plutus-apps-use-case-prism  corpus-row: CC-0147
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "note": "spending credential-state machine (transition :62-77); redeemer dispatch, burn check, state/continuation legs inexpressible, policy fails closed (0b); datum carries relocated holder+authority; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9999
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-revoked-state-action  expect=reject
+  why: source rejects: (Revoked, _) returns Nothing, isFinal Revoked (StateMachine.hs:77,84-85); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row reject-present-unsigned  expect=reject
+  why: source PresentCredential rejects: holder must sign (mustBeSignedBy ucAddress, StateMachine.hs:68); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row reject-revoke-no-burn  expect=reject
+  why: source RevokeCredential rejects: authority must sign and the token must burn (mustMintValue inv ucToken, StateMachine.hs:73-74); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row accept-present  expect=accept
+  why: source accepts PresentCredential when the holder signs (mustBeSignedBy ucAddress, StateMachine.hs:68); the arg carries the holder (11..11) signature; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-present mismatch (default=reject o1=reject)

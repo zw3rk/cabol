@@ -81,3 +81,11 @@ Lane uncertainties for the reviewer: Two rulings belong to the queued senior rev
 - Class: PARTIAL, rows=6 accepts=0/1 rejects=5/5 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-026-cardano-foundation-template-payment-spli_battery.py.
 - Disclosure: CLG-17(b) reject-all artifact; 1 source-accepted equal split disclosed, 5 source rejects matched.
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The inputs fold, outputs fold and payee-classification legs (PaymentSplitterValidator.scala:56-126). Value-proven by r31
+  battery CU-026-cardano-foundation-template-payment-spli.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-equal-split
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Input/output/value traversal cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard EqualSplitPayoutHolds[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.karda line 82); no artifact
+  ships. Battery CU-026-cardano-foundation-template-payment-spli.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

@@ -11,6 +11,24 @@
 / lane: w6-cu-234-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Buy path below is guard-free on the source's payment check
+/ (some output pays the vendor address at least the datum price,
+/ check_paid, marketplace.py:29-36) and the shared single-contract-
+/ UTXO precondition needs input traversal the surface lacks
+/ (check_single_utxo_spent, marketplace.py:39-48), so the pre-gap
+/ form ACCEPTED source-shaped two-input Unlist spends the source
+/ REJECTS (value-proven: r34 battery CU-234.prefail,
+/ CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored
+/ on the locked surface (no output/value or input traversal), so the
+/ unit refuses instead of shipping: the honest guard below spells
+/ the source Buy check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the
+/ located KARD-E2905 unknown-function diagnostic and no artifact is
+/ written.
+/ Battery refs: r34 battery CU-234-hebi-example-contracts.prefail (gap proof vs the pre-gap form) and CU-234-hebi-example-contracts.json (refusal, CLAIM-VERIFIED).
+
+
 / Marketplace listing (the hebi example smart contracts collection,
 / marketplace.py, sha256 verified this session), translated onto the
 / locked Karda surface (locked FC01 fixture layer: slash comments,
@@ -98,6 +116,8 @@ marketplaceLogic:{[tx;datum]
   / (recorded gap).
   / Unlist conjunct: check_owner_signed -- the listing owner signs.
   require["Owner did not sign transaction";(datum`owner) in tx`signatories];
+  require["sale pays vendor at least price (recorded gap: no output/value traversal)";
+    MarketplaceSalePaysVendor[tx;datum]];
   1b
  };
 

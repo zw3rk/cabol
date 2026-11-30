@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0084",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "4d2a22ea00b9b96c7232719daae9d561999e121e",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "note": "standing refusal: the locked module form applies a purpose combinator and this artifact applies none",
+  "path": "lib/aiken-design-patterns/tx-level-minter.ak",
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "sha256": "b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2"
+ },
+ "reason": "standing refusal at check/compile default/-O1 with a located KARD-E2832 diagnostic; no artifact ships",
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "unit": "CU-084-transaction-level-minting"
+}

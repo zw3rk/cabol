@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-008.prefail.json
+unit: CU-008-cardano-foundation-template-bet-scalus  corpus-row: CC-0008
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "bet/fullstack/scalus/BettingValidator.scala", "note": "spend ANNOUNCE_WINNER; oracle signs + validity entirely after expiration; indexed payout + bet-token burn need output/mint traversal (BettingValidator.scala:161-199); one body serves Join/AnnounceWinner/Timeout; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_219_27321
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-announce-wrong-payout  expect=reject
+  why: source rejects: oracle-signed post-expiry ANNOUNCE accepted here, but the indexed payout pays 5 lovelace to bb, not the winner >= bet (BettingValidator.scala:176-184); artifact guards (oracle signs :185-188, from 1000>exp 500 :189-192) pass so artifact ACCEPTS
+  default=accept o1=accept MISMATCH
+row reject-announce-unsigned  expect=reject
+  why: source rejects: no oracle signature (BettingValidator.scala:185-188); artifact rejects: oracle not in signatories
+  default=reject o1=reject OK
+row reject-announce-early  expect=reject
+  why: source rejects: validity not entirely after expiration (BettingValidator.scala:189-192, from 100<=exp 500); artifact rejects: from > expiration fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-announce-wrong-payout mismatch (default=accept o1=accept)

@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-175-marlowe-example-guaranteed-coupon-bond.prefail.log
+unit: CU-175-marlowe-example-guaranteed-coupon-bond  corpus-row: CC-0175
+oracle: {"blob_sha": "84b5df6a13de29f2a04283171acb2a46eee9409b", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "spend Marlowe deposits/closes; all arms fail closed; PRE-GAP form battery", "path": "marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-timeout-close  expect=accept
+  why: source accepts the timeout close when validity starts after timeout 1929587625000 (coupon-bond-guaranteed.yaml:176; Semantics.hs:623-630); validity [1929587626000,+inf) starts after the timeout on the bond datum; the role-token value/mint legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-straddling-timeout  expect=reject
+  why: source rejects: validity interval straddling timeout 1929587625000 is the ambiguity error (Semantics.hs:630) under any input; artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+  encode: 
+row reject-deposit-no-role-token  expect=reject
+  why: source rejects: deposit authorization needs role-token presence in value/mint (Safety/Transaction.hs:167-171,241-247) - teaching ctx carries none - and no timeout continuation is reachable before 1929587625000 (coupon-bond-guaranteed.yaml:176); artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-timeout-close mismatch (default=reject o1=reject)

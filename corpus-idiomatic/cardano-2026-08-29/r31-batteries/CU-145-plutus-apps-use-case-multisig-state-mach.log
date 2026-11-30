@@ -1,0 +1,10 @@
+battery: conv-00/CU-145-plutus-apps-use-case-multisig-state-mach.json
+unit: CU-145-plutus-apps-use-case-multisig-state-mach  corpus-row: CC-0145
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs", "note": "fail closed: Cancel/Pay deadline fences contradict over one redeemer-blind body and every arm-specific leg is unsound alone (header :104-134); body admits nothing, strictly stronger (header :137-139); converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 217, column 5-line 217, column 34: unknown function `MultiSigCancelTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

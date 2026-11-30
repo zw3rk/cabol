@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-129-muesliswap-myield-contracts-spot.json
+unit: CU-129-muesliswap-myield-contracts  corpus-row: CC-0129
+oracle: {"commit": "ece98ab609a9c11f532f5532038fb33504aaa73", "note": "minting validateMint (84-105): MINT-SHAPE gate pins the own-policy map to exactly {MYIELD -> n} (97-102, r20 fix); BURN (n<0) needs the owner signature, no time condition (86); MINT (n>=0) needs owner sig AND the whole range strictly before mpDeadline 1661612400000 (87-90, Interval.after upperBound reading); SIGNER is txSignedBy over the parameter key hash (105)", "path": "src/MuesliSwapMYield/Minting.hs", "repo": "https://github.com/MuesliSwapTeam/muesliswap-myield-contracts"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_fmc_count_185_93956
+compile o1 exit=0
+  diag: CPS optimizations: 40 substitutions
+row spot-reject-mint-straddling-deadline  expect=reject
+  why: source MINT rejects: owner-signed mint of 100 MYIELD whose range [1650000000000,1661700000000] straddles mpDeadline 1661612400000 is not wholly strictly before it, so Interval.after fails (Minting.hs:87-90; unit header :62-69); not among child rows (child tested after-deadline mint, burn-unsigned, mint-unsigned, wrong-name)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

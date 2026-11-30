@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-05/CU-032-cardano-foundation-template-simple-walle.json
+unit: CU-032-cardano-foundation-template-simple-walle  corpus-row: CC-0032
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala", "note": "no on-chain contract: owner's signature is the only authorization (transfer/withdrawAll are off-chain TxBuilder orchestration); MultiSigWallet native m-of-n script is a separate credential, untranslated; PARTIAL subset: the single-owner authorization decision"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-owner  expect=accept
+  why: source authorizes: owner's signature present, the only authorization; artifact guard passes
+  default=accept o1=accept OK
+row reject-stranger  expect=reject
+  why: source never authorizes: owner signature absent, no TxBuilder flow signs; artifact rejects: owner not in signatories
+  default=reject o1=reject OK
+row reject-nosig  expect=reject
+  why: source never authorizes: empty signatory set carries no owner signature; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

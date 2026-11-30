@@ -1,0 +1,167 @@
+/ unit-id: CU-130-spectrum-finance-cardano-dex
+/ corpus-row: CC-0130
+/ source-repo: spectrum-finance/cardano-dex-contracts
+/ source-commit: c25c8ab7daf52871d29efd00d3dac236cc9d6a36
+/ source-path: cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs
+/ source-sha256: d938ba79bff5c4fde578b48f73fbaf72f66757b85ead18d7ff69064b28a63391
+/ license: CC0-1.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0130-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Spectrum Finance Cardano DEX AMM pool validator
+/ (cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs),
+/ translated onto the locked Karda surface. One pool UTxO carries the
+/ PoolConfig datum (34-48): poolNft, poolX, poolY, poolLq (asset
+/ classes, each a currency symbol with a token name), feeNum (integer),
+/ stakeAdminPolicy (a list of currency symbols), and lqBound (integer).
+/ The redeemer (91-100) carries action -- the PoolAction enum
+/ Deposit=0, Redeem=1, Swap=2, Destroy=3, ChangeStakingPool=4 (60-75)
+/ -- and selfIx, the positional index of the pool input in the
+/ transaction inputs (pelemAt, 198). Pool state is read from a UTxO
+/ value, never from the datum (readPoolState 141-162): reservesX and
+/ reservesY are the amounts of poolX and poolY held, and liquidity is
+/ maxLqCap (0x7fffffffffffffff, Contracts/Pool.hs:68) minus the poolLq
+/ amount held, because the pool holds its LQ supply negatively
+/ ("pool keeps only the negative part of LQ tokens", 233). The script
+/ purpose is spending: the validator pattern-matches PSpending (201)
+/ and is wrapped as a (datum, redeemer, ctx) V2 validator
+/ (PValidators.hs:25-31, 38-39), so the config travels as the on-chain
+/ datum of the pool UTxO, not as a compile-time parameter.
+/
+/ Purpose: spending -- the source's only entry matches the Spending
+/ purpose (201).
+/
+/ Validator obligations (poolValidatorT 186-282). First the
+/ self-identity gate: the self input is the input at the redeemer's
+/ selfIx (198) and its outRef must equal the spending purpose's own
+/ output reference (203-206, selfIdentity). Then, per redeemer arm:
+/
+/ Destroy (215): the liquidity of s0 read from the self input is at
+/ most burnLqInitial (= 1000, Contracts/Pool.hs:72) -- "all tokens
+/ except for permanetly locked ones are removed" (source comment, 215,
+/ sic). This arm's only obligation is that liquidity bound; no
+/ successor output is checked.
+/
+/ Every other arm first locates the successor output -- the first
+/ output, in output order, whose value holds exactly 1 poolNft
+/ (findPoolOutput 164-175, tracing "Pool output not found" when the
+/ scan exhausts) -- reads s1 from it, and forms dx = rx1-rx0,
+/ dy = ry1-ry0, dlq = lq1-lq0 (225-233), together with the shared
+/ conjuncts confPreserved (the self output datum equals the successor
+/ output datum, 246, "config preserved"), noMoreTokens (the two value
+/ lengths equal, 253-256), scriptPreserved (the two addresses equal,
+/ 261, "validator, staking cred preserved"), and swapAllowed
+/ (lqBound <= rx0 * 2, 247). Then:
+/
+/ Swap (263-274): with feeNum from the config and feeDen = 1000
+/ (PApi.hs:42), dxf = dx * feeNum and dyf = dy * feeNum (267-268);
+/ when 0 < dx the swap leg is -dy * (rx0 * feeDen + dxf) <= ry0 * dxf,
+/ otherwise -dx * (ry0 * feeDen + dyf) <= rx0 * dyf (269-273); valid
+/ is noMoreTokens and swapAllowed and confPreserved and
+/ scriptPreserved and dlq == 0 and that leg -- "liquidity left intact
+/ and swap is performed properly" (274).
+/
+/ ChangeStakingPool (275, poolCheckStakeChange 177-184): the tx mint
+/ field holds exactly 1 of the asset class built from the head of
+/ stakeAdminPolicy and the fixed token name 0x"746e"
+/ (PConstants.hs:32-39). This arm's only obligation is that mint
+/ check; the shared conjuncts are computed but not applied to it.
+/
+/ Deposit and Redeem (276-279, the pmatch default): dlq * rx0 <=
+/ dx * lq0 and dlq * ry0 <= dy * lq0 (278), plus noMoreTokens and
+/ confPreserved and scriptPreserved -- "either deposit or redeem is
+/ performed properly" (279). No arm has a signer check
+/ (containsSignature is imported at 31 but never used in this file),
+/ and no arm reads the validity range.
+/
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (the PSpending match at 201) and the required-Just decode of the
+/ pool datum, which matches the source's datum slot under
+/ wrapValidator. The redeemer is boundary-invisible: no redeemer
+/ reaches the policy (KRD-15(4), (6)), so the five arms are
+/ unreachable, and a redeemer-blind policy is sound only if it holds
+/ for every redeemer the transaction could carry. Every arm's
+/ decisive operands are also beyond the policy's reach: the self
+/ input is indexed out of the inputs view by the redeemer's selfIx and
+/ compared with the purpose's own output reference (unsanctioned input
+/ traversal and purpose reference, KRD-15(5), (6); the boundary's
+/ SpendingScript cast checks the purpose shape but deliberately
+/ ignores the output reference), reserves and liquidity come from
+/ per-asset-class value-of over input and output values, the successor
+/ is found by scanning the outputs view, value lengths and addresses
+/ are output views, confPreserved reads output datums, and the
+/ stake-change arm inspects the tx mint field (KRD-15(5), (6)).
+/ lqBound, feeNum, and stakeAdminPolicy are datum fields, but no
+/ source leg is completed by a datum field alone -- each is combined
+/ with value, mint, or ledger reads -- and no conjunct is common to
+/ all five arms (Destroy and ChangeStakingPool apply only their own
+/ bounds; the ledger conjuncts belong to Swap and Deposit and Redeem
+/ only), so no redeemer-blind rule is stateable and no surrogate is
+/ written. Per the KRD-17 ladder the policy states no rule and fails
+/ closed: a 0b result rejects every spend (the CU-103 sibling posture,
+/ same wave and base commit). The obligation each arm owes is stated
+/ in the policy comments below and in the lane limitations, not
+/ approximated by a surrogate.
+/
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend (empty acceptance set, liveness loss
+/ only), while the source admits self-identified,
+/ successor-preserving deposit, redeem, swap, destroy, and
+/ stake-change transitions over the pool UTxO.
+/
+/ PoolConfigV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PoolConfig as
+/ constrType tag 0 with the seven source fields in source order
+/ (34-48): poolNft, poolX, poolY, poolLq (asset classes), feeNum
+/ (integer), stakeAdminPolicy (currency-symbol list), lqBound
+/ (integer). Only PubKeyHash and POSIXTime field spellings are
+/ attested on the locked contract, and PoolConfig carries neither: the
+/ asset-class and token-list spellings are owned by the module record
+/ and the gaps are recorded in the lane limitations (the adjudicated
+/ CU-011/CU-019/CU-144 module convention, CU-103 sibling). The fields
+/ are declared for datum-shape fidelity only; no translated leg reads
+/ any of them.
+
+imports:`PlutusV3`PoolConfigV1;
+
+/ Pure business logic receives checked TxInfo and PoolConfig values.
+/ The source's five redeemer arms share no stateable conjunct, so no
+/ rule is stated and every spend rejects.
+poolLogic:{[tx;datum]
+  / SELF-ID (198-206): the input at the redeemer's selfIx is the
+  / spending purpose's own output reference. DESTROY (215): the self
+  / input's liquidity (maxLqCap minus the negatively held poolLq
+  / amount, 141-162) is at most burnLqInitial = 1000. SWAP (263-274):
+  / successor is the first output holding exactly 1 poolNft (164-175,
+  / "Pool output not found" when the scan exhausts); confPreserved
+  / (246), scriptPreserved (261), noMoreTokens (253-256),
+  / swapAllowed = lqBound <= rx0 * 2 (247), dlq == 0, and with
+  / dxf = dx * feeNum, dyf = dy * feeNum, feeDen = 1000: when 0 < dx,
+  / -dy * (rx0 * feeDen + dxf) <= ry0 * dxf, otherwise
+  / -dx * (ry0 * feeDen + dyf) <= rx0 * dyf. STAKE-CHANGE (275,
+  / 177-184): the tx mint holds exactly 1 of the asset class [head
+  / stakeAdminPolicy, token name 0x"746e"]. DEPOSIT and REDEEM
+  / (276-279): the shared conjuncts plus dlq * rx0 <= dx * lq0 and
+  / dlq * ry0 <= dy * lq0. The redeemer, the input, output, value,
+  / and mint traversals, the output-datum and address reads, and the
+  / purpose's own output reference are all outside the locked contract
+  / (recorded gaps); a surrogate condition would state a rule the
+  / source does not make, so the policy states none.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's config-travels-as-datum deployment
+/ (PValidators.hs:38-39) matches the required-Just decode; the selfIx
+/ input recovery and the selfIdentity outRef check (198-206) are
+/ policy legs the boundary does not cover.
+compiledValidator:PlutusV3.spendingValidator[
+  PoolConfigV1.PoolConfig;
+  poolLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

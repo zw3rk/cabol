@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-125-hydra-on-chain-scripts.log
+unit: CU-125-hydra-on-chain-scripts  corpus-row: CC-0125
+oracle: {"blob_sha": "d58d7aea68f91271f51bffd07b3d6f5eb86181ab", "commit": "59737ae56946d1acb57e3c1aa536e1ff3395285d", "note": "spending datum module DepositDatumV1 not declared anywhere (standing refusal, no overlay change)", "path": "hydra-plutus/validators/deposit.ak", "repo": "cardano-scaling/hydra", "sha256": "40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2810 line 85, column 18-line 85, column 33: unknown datum module `DepositDatumV1: no DepositDatumV1.karda beside the importing file, no embedded library, and the installed module set does not declare it; datum types come from imported modules, never inline declarations (KRD-14)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2810 line 85, column 18-line 85, column 33: unknown datum module `DepositDatumV1: no DepositDatumV1.karda beside the importing file, no embedded library, and the installed module set does not declare it; datum types come from imported modules, never inline declarations (KRD-14)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

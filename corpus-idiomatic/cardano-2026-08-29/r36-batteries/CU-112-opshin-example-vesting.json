@@ -1,0 +1,799 @@
+{
+  "unit": "CU-112-opshin-example-vesting",
+  "corpus_row": "CC-0112",
+  "oracle": {
+    "blob_sha": "2f3f9bab877b85c0c7f505ced9beefb668dc355c",
+    "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+    "note": "VestingParams datum (beneficiary, deadline); Spending assert; interval containment via make_from/contains",
+    "path": "examples/smart_contracts/vesting.py",
+    "repo": "OpShin/opshin",
+    "sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"
+  },
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.karda",
+  "expect_compiles": true,
+  "reason": "positional route: datum fields read with no tag/arity check (vesting.py:35); exact on all ledger-reachable shapes; 5 disclosed corners: open-bound one-tick wrong-accept x2 (ledger-unreachable, interval.py:71,83) and degenerate +inf lower fail-closed reject x3 (interval.py:32-44)",
+  "rows": [
+    {
+      "name": "own:can-ben-closed-at-D",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "lower tie, both closed -> 0 (interval.py:71-76,83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, closed lower D; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-ben-closed-D-minus-1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "D > D-1 -> -1 (interval.py:71,83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999999999], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, closed lower D-1; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-ben-late-upper-posinf",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "upper vs PosInf closed always ok (interval.py:55-64,82)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, closed lower D with +inf upper; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-stranger-late",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "beneficiary not in signatories (vesting.py:12,36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, stranger signs, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-ben-and-stranger",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "membership (vesting.py:12)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, ben+stranger sign, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-neginf-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "NegInf lower: compare(0,-1) -> -1 (interval.py:32-44,83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, -inf lower; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-open-lower-D",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "tie, a closed b open: compare(0,1)=1 (interval.py:72-76) [ledger-unreachable]",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, open lower D [ledger-unreachable]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-open-lower-D-minus-1",
+      "expect": "reject",
+      "artifact": "accept",
+      "why": "limits differ: D > D-1 -> -1 (interval.py:71,83) [ledger-unreachable]",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999999999], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, open lower D-1 [ledger-unreachable]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:can-posinf-lower",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "Finite vs PosInf -> 1 (interval.py:32-44) [degenerate]",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D], Spending, +inf lower [degenerate]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:tag0-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "positional cast ignores the tag (vesting.py:35; type_impls.py:596-611)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 0 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag1-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "positional cast ignores the tag: Constr 1 [B ben, I D] reads the same fields (vesting.py:35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag121-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "any tag (vesting.py:35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 121 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 121 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 121 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 121,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag-can-minus-1-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "any tag (vesting.py:35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327541 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327541 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327541 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327541,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag2-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "r37 new: any tag (vesting.py:35)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 2 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 2 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 2 [B ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 2,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag1-ben-early",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "r37 new sanity: tag ignored, D > D-1 (interval.py:71,83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999999999], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1 [B ben, I D], Spending, closed lower D-1; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag1-datum-by-hash",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "r37 new: any tag, datum by hash (vesting.py:35; prelude.py:83-84)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [(B #0000000000000000000000000000000000000000000000000000000000000000, Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000])], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1 [B ben, I D] by hash via tx datums, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag1-extra-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "r37 new: any tag, extra field (no tag/arity check, type_impls.py:596-611)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]]]]))",
+      "encoder": "datum Constr 1 [B ben, I D, I 9], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:tag1-stranger",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "tag ignored, signature still checked (vesting.py:36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1 [B ben, I D], Spending, stranger signs, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:can-extra-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "no field-count check (type_impls.py:596-611)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D, I 9], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; vesting.py:5-8"
+    },
+    {
+      "name": "own:can-ben-int",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "beneficiary via UnBData on I fails (type_impls.py:596-611)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [I 1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [I 1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [I ben, I D], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "field-kind; vesting.py:5-8"
+    },
+    {
+      "name": "own:can-deadline-bytes-ben",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "signed, then deadline UnIData on B fails (vesting.py:37)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #78]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #78]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, B deadline], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "field-kind; vesting.py:5-8"
+    },
+    {
+      "name": "own:can-one-field-ben",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "signed, then field 1 of a 1-element list fails (vesting.py:37)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field; vesting.py:5-8"
+    },
+    {
+      "name": "own:can-swapped-fields",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "UnBData on I D fails",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [I 1700000000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [I 1700000000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "encoder": "datum Constr 1441327542 [I D, B ben], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "field-kind; vesting.py:5-8"
+    },
+    {
+      "name": "own:datum-list",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "UnConstrData on a List fails",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum is a List, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": "List",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; vesting.py:5-8"
+    },
+    {
+      "name": "own:datumless",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "resolve_datum_unsafe asserts on NoOutputDatum (prelude.py:86-89)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
+      "encoder": "NoOutputDatum on the spent output, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)"
+    },
+    {
+      "name": "own:datum-by-hash",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "SomeOutputDatumHash -> tx.datums lookup (prelude.py:83-84)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [(B #0000000000000000000000000000000000000000000000000000000000000000, Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000])], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D] by hash via tx datums, Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "own:r38-tag0-posinf-lower",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "tag ignored; Finite(D) vs PosInf lower -> 1, contains True (interval.py:32-44,83) [degenerate]",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 0 [B ben, I D], Spending, +inf lower [degenerate]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:r38-tag0-posinf-lower-stranger",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "signature checked first (vesting.py:36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 0 [B ben, I D], Spending, +inf lower, stranger signs [degenerate]; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:r38-tag0-extra-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "no field-count check, tag ignored (vesting.py:35; type_impls.py:596-611)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]]]]))",
+      "encoder": "datum Constr 0 [B ben, I D, I 9], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:r38-tag0-extra-bytes-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "extra field of any type unread (type_impls.py:596-611)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, B #7a7a]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, B #7a7a]]]]))",
+      "encoder": "datum Constr 0 [B ben, I D, B extra], Spending, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:r38-tag0-extra-field-stranger",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "extra field unread; beneficiary missing (vesting.py:36)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]]]]))",
+      "encoder": "datum Constr 0 [B ben, I D, I 9], Spending, stranger signs, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "own:r38-can-extra-field-early",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "extra field unread; D > D-1 (interval.py:71,83)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999999999], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]]]]))",
+      "encoder": "datum Constr 1441327542 [B ben, I D, I 9], Spending, closed lower D-1; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; vesting.py:5-8"
+    },
+    {
+      "name": "own:minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "assert isinstance(purpose, Spending) (vesting.py:33)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 0], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 19000000)]), (B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #74, I 1)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #74, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "datum Constr 0 [B ben, I D], MINTING purpose, late; fields read positionally, no tag/arity check via ConstantNthFieldFast (vesting.py:35; type_impls.py:596-611); def: datum class VestingParams(PlutusData): beneficiary bytes, deadline POSIXTime (vesting.py:5-8)"
+    },
+    {
+      "name": "repo:accept-canonical-closed-at",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "ben signs, closed lower D: contains(make_from(D), range) true; vesting.py:31-37; interval.py:67-83,99-104; canonical tag Constr 1441327542",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "repo:accept-canonical-closed-after",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "ben signs, closed lower D+5: lower inside from-interval; interval.py:79-83; canonical tag",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "repo:accept-tag0-closed-at",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "ben signs, closed lower D, tag-0 datum: positional cast reads fields without tag check; vesting.py:35-37",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:reject-tag0-closed-early",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "ben signs, closed lower D-1: D > D-1, contains false; interval.py:71,83",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999999999], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:accept-tag0-open-lower-before",
+      "expect": "reject",
+      "artifact": "accept",
+      "why": "DISCLOSED ledger-unreachable tick (artifact accepts, source rejects): ben signs, open lower D-1: limits differ, closedness not consulted; interval.py:71,83 (open finite lower bounds never built by the ledger)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999999999], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:accept-tag0-open-lower-at",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "ben signs, open lower D: tie compare(0,1)=1 -> contains true; interval.py:72-75",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:reject-tag0-posinf-degenerate",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "DISCLOSED degenerate corner (artifact rejects, source accepts): PosInf lower: source Finite-vs-PosInf -> 1; interval.py:32-44 (from-view rejects infinite on access)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:reject-tag0-neginf",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "ben signs, NegInf lower: contains false; interval.py:32-44",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:reject-tag0-stranger",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "X signs, late: beneficiary missing; vesting.py:36",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:accept-tag0-cosigned",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "X and A sign, late: A present; vesting.py:12,36",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:accept-tag0-datum-hash",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "ben signs late, datum by hash: resolved datum guards hold; vesting.py:31-37",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #dadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadada], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [(B #dadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadada, Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000])], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:reject-tag0-extra-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "DISCLOSED arity corner (artifact rejects, source accepts): tag-0 + extra field; source has no field-count check; ConstantNthFieldFast positional reads",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:reject-tag0-minting",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "ben signs late, MINTING purpose: assert isinstance(purpose, Spending); vesting.py:33",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast) Purpose assert isinstance(purpose, Spending), vesting.py:33.; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)"
+    },
+    {
+      "name": "repo:reject-canonical-extra-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "DISCLOSED arity corner (artifact rejects, source accepts): canonical tag + extra field; as above",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 1441327542 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000, I 9]]]]))",
+      "encoder": "VestingParams{beneficiary:bytes, deadline:POSIXTime} with no CONSTR_ID, vesting.py:5-8 (default tag 1441327542); fields read positionally (ConstantNthFieldFast); def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; vesting.py:5-8"
+    },
+    {
+      "name": "repo:extra-tag1-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "positional cast ignores the tag: Constr 1 [B ben, I D] reads the same fields (vesting.py:35); artifact matches only canonical + tag 0 \u2014 disclosed wrong-reject (fail-closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1 [B ben, I D], non-canonical tag (vesting.py:35); this row uses Constr 1 [B ben, I D]; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:extra-tag121-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "any tag accepted by the source positional cast (vesting.py:35); artifact rejects \u2014 disclosed wrong-reject (fail-closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 121 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 121 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 121 [B ben, I D], non-canonical tag (vesting.py:35); this row uses Constr 121 [B ben, I D]; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 121,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    },
+    {
+      "name": "repo:extra-tagcanonminus1-ben-late",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "any tag accepted by the source positional cast (vesting.py:35); artifact rejects \u2014 disclosed wrong-reject (fail-closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327541 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000005], Constr 1 []], Constr 0 [Constr 1 [I 1700000900000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1441327541 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1700000000000]]]]))",
+      "encoder": "datum Constr 1441327541 [B ben, I D], non-canonical tag (vesting.py:35); this row uses Constr 1441327541 [B ben, I D]; def: VestingParams { beneficiary: bytes, deadline: POSIXTime } (vesting.py:5-8); positional cast resolve_datum_unsafe (prelude.py:77-90)",
+      "datum_shape": {
+        "tag": 1441327541,
+        "fields": [
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; vesting.py:5-8"
+    }
+  ],
+  "wire": {
+    "cite": "vesting.py:5-8",
+    "shapes": [
+      {
+        "tag": 1441327542,
+        "fields": [
+          "B",
+          "I"
+        ]
+      }
+    ]
+  }
+}

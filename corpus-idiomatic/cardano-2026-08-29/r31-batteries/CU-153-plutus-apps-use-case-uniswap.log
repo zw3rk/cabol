@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-153-plutus-apps-use-case-uniswap.json
+unit: CU-153-plutus-apps-use-case-uniswap  corpus-row: CC-0153
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs", "note": "Create/Swap/Close/Remove/Add arms (OnChain.hs, Pool.hs); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 268, column 104-line 268, column 122: unknown function `PoolInvariantHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -145,3 +145,12 @@ posture: concrete first-order instances, per-language spellings above.
 - Battery: test/cardalog/corpus_batteries/CU-013-cardano-foundation-template-decentralize_gapdemo.py (verify 8-row table).
 - Change: sibling identity_datum_v1 installed next to unit (E3102 stale, unit compiles); gap is semantic (delegate-list + value-preservation), not schema.
 - Disclosure: 4 over-accepts (continuing-cell, payload-blind tag). CAP-LOCAL-DATUM-SCHEMA retired.
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Owner-only identity transitions with delegate-list and value legs: value battery CU-013-cardano-foundation-template-decentralize.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `IdentityTransitionPreserved` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-013-cardano-foundation-template-decentralize.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

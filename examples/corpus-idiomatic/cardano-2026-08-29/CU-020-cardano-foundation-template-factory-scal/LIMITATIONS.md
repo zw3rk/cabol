@@ -139,3 +139,9 @@ posture: concrete first-order instances, per-language spellings above.
 - Battery: test/cardalog/corpus_batteries/CU-020-cardano-foundation-template-factory-scal_battery.py (verify 14-row table, sidecar factory_policy).
 - Change: sibling product_datum_v1 installed (E3102 retired); spend leg validateSpend exact (creator, one-pair, burn -1, Ref-isolation).
 - Disclosure: Create/Destroy mint legs fail-closed (no minting-purpose head). CAP-DATUM-PRODUCT retired.
+## karda r34 battery (CU-020)
+
+- RECORDED GAP (lane 90 r31): ACCEPTED creator-signed spends the source REJECTS when the product token is absent or unburned (Factory.scala:182-190); converted to a located
+  KARD-E2905 refusal (`SpentInputHoldsFactoryToken`), no artifact ships. Gap proof:
+  r34-batteries/CU-020-cardano-foundation-template-factory-scal.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-020-cardano-foundation-template-factory-scal.log (CLAIM-VERIFIED).

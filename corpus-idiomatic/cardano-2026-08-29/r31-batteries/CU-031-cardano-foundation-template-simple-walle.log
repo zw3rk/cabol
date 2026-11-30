@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-031-cardano-foundation-template-simple-walle.json
+unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-0031
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "note": "spend Withdraw (unconditional owner-only sweep, funds.ak:75) covers every owner-signed flow; ExecuteTx intent machinery (funds.ak:34-71) inexpressible, Withdraw admits the same flows"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-owner-sweep  expect=accept
+  why: source Withdraw accepts: owner signs, no other condition (funds.ak:75); artifact guard passes (owner in signatories)
+  default=accept o1=accept OK
+row reject-unsigned  expect=reject
+  why: source rejects: Withdraw needs the owner signature and ExecuteTx needs it too (funds.ak:34-71,75); artifact rejects: owner not in signatories
+  default=reject o1=reject OK
+row reject-non-owner-signer  expect=reject
+  why: source rejects: signer is not the owner (Withdraw fails; ExecuteTx owner leg fails, funds.ak:34-75); artifact rejects: datum owner not in signatories
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

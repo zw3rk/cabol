@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-058-adasouls-cardano-evm-bridge.prefail.log
+unit: CU-058-adasouls-cardano-evm-bridge  corpus-row: CC-0058
+oracle: {"blob_sha": "6678106b5f64949662673fc13d14bffd79d92d73", "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98", "note": "spend bridge: provided_owner_hash == datum owner (bridge.ak:20) AND owner-signed via must_be_signed_by (bridge.ak:17, :28-30); else branch fails (bridge.ak:23-25); PRE-GAP battery", "path": "validators/bridge.ak", "repo": "https://github.com/AdaSouls/cardano-evm-bridge", "sha256": "866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-echo-and-signed  expect=accept
+  why: source accepts: redeemer echo matches (provided_owner_hash == owner, bridge.ak:20) and the owner signed (bridge.ak:17); artifact accepts via the signer leg
+  default=accept o1=accept OK
+row probe-wrong-redeemer-signed  expect=reject
+  why: PROBE fail-open: owner-signed but the redeemer echo carries a stranger hash, which the source rejects (bridge.ak:20); artifact ACCEPTS on the signature alone, proving the gap
+  default=accept o1=accept MISMATCH
+row reject-unsigned-echo  expect=reject
+  why: source rejects: owner did not sign (bridge.ak:17); artifact rejects: signer leg fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-wrong-redeemer-signed mismatch (default=accept o1=accept)

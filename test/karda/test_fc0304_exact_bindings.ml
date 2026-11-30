@@ -260,57 +260,37 @@ let test_fc04_exact_public_route _ =
           (spending_ctx [ a1 ])))
 
 let test_keyhash_wrong_width_located _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let bad = String.make 55 '0' in
     assert_located_refusal ~label:"pkh wrong width" ~code:"KARD-SURFACE-RETIRED" ~line:1
-      (fc03_program bad)
-  ) else (
-
-    let bad = String.make 55 '0' in
-    assert_located_refusal ~label:"pkh wrong width" ~code:"KARD-E2501" ~line:1
       (fc03_program bad)
   )
 
 
 let test_keyhash_nonhex_located _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let bad = String.make 55 '0' ^ "g" in
     assert_located_refusal ~label:"pkh nonhex" ~code:"KARD-SURFACE-RETIRED" ~line:1
-      (fc03_program bad)
-  ) else (
-
-    let bad = String.make 55 '0' ^ "g" in
-    assert_located_refusal ~label:"pkh nonhex" ~code:"KARD-E2501" ~line:1
       (fc03_program bad)
   )
 
 
 let test_txid_wrong_width_located _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let bad = String.make 63 '1' in
     assert_located_refusal ~label:"txid wrong width" ~code:"KARD-SURFACE-RETIRED" ~line:1
-      (fc04_exact_program bad)
-  ) else (
-
-    let bad = String.make 63 '1' in
-    assert_located_refusal ~label:"txid wrong width" ~code:"KARD-E2502" ~line:1
       (fc04_exact_program bad)
   )
 
 
 let test_txid_nonhex_located _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let bad = String.make 63 '1' ^ "g" in
     assert_located_refusal ~label:"txid nonhex" ~code:"KARD-SURFACE-RETIRED" ~line:1
-      (fc04_exact_program bad)
-  ) else (
-
-    let bad = String.make 63 '1' ^ "g" in
-    assert_located_refusal ~label:"txid nonhex" ~code:"KARD-E2502" ~line:1
       (fc04_exact_program bad)
   )
 
@@ -334,40 +314,19 @@ let fc04_named_authority_program quoted_txid =
 (** FAM-1 item 5: the named-authority idiom is a retired canonical-array
     shape — the public route refuses it (no artifacts, no eval). *)
 let test_fc04_named_authority_txid_resolves _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_located_refusal ~label:"FC04-named-authority"
       ~code:"KARD-SURFACE-RETIRED" ~line:1
       (fc04_named_authority_program authority_txid_hex)
-  ) else (
-
-    let arts =
-      assert_public_arts ~label:"FC04-named-authority"
-        (fc04_named_authority_program authority_txid_hex)
-    in
-    let uplc = arts.Backend_artifacts.uplc_text in
-    assert_bool "named authority embeds decoded TxId hex"
-      (includes uplc authority_txid_hex);
-    assert_bool "named authority accepts one-shot mint"
-      (Eval_reference.is_unit_success
-         (Eval_reference.evaluate_validator_with_data arts
-            (minting_ctx ~policy:current_policy
-               ~entries:[ (current_policy, [ ("nft", 1) ]) ]
-               ~input_refs:[ (authority_txid, 0) ])))
   )
 
 
 let test_fc04_named_authority_wrong_width_located _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let bad = String.make 63 '1' in
     assert_located_refusal ~label:"named txid wrong width" ~code:"KARD-SURFACE-RETIRED"
-      ~line:1
-      (fc04_named_authority_program bad)
-  ) else (
-
-    let bad = String.make 63 '1' in
-    assert_located_refusal ~label:"named txid wrong width" ~code:"KARD-E2502"
       ~line:1
       (fc04_named_authority_program bad)
   )
@@ -376,140 +335,76 @@ let test_fc04_named_authority_wrong_width_located _ =
 (** FAM-1 item 5: the residual-vector SIGNER route is retired — the
     56-hex decode discipline below never runs; the route refuses. *)
 let test_vector_signer_56_hex_accepts_decoded_pkh _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src = Printf.sprintf "SIGNER \"%s\"\n" a1_hex in
     assert_located_refusal ~label:"vector SIGNER 56-hex"
       ~code:"KARD-SURFACE-RETIRED" ~line:1 src
-  ) else (
-
-    let src = Printf.sprintf "SIGNER \"%s\"\n" a1_hex in
-    let arts = assert_public_arts ~label:"vector SIGNER 56-hex" src in
-    assert_bool "56-hex SIGNER accepts the 28-byte signatory of that hash"
-      (Eval_reference.is_unit_success
-         (Eval_reference.evaluate_validator_with_data arts (spending_ctx [ a1 ])));
-    assert_bool "56-hex SIGNER rejects a teaching-label signatory"
-      (Eval_reference.is_failure
-         (Eval_reference.evaluate_validator_with_data arts
-            (spending_ctx [ "ben" ])))
   )
 
 
 (** − Near-digest widths are botched 56-hex attempts, not teaching labels. *)
 let test_vector_signer_near_width_refuses _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_located_refusal ~label:"SIGNER 55-hex" ~code:"KARD-SURFACE-RETIRED" ~line:1
       (Printf.sprintf "SIGNER \"%s\"\n" (String.make 55 '0'));
     assert_located_refusal ~label:"SIGNER 57-hex" ~code:"KARD-SURFACE-RETIRED" ~line:1
-      (Printf.sprintf "SIGNER \"%s\"\n" (String.make 57 '0'))
-  ) else (
-
-    assert_located_refusal ~label:"SIGNER 55-hex" ~code:"KARD-E2501" ~line:1
-      (Printf.sprintf "SIGNER \"%s\"\n" (String.make 55 '0'));
-    assert_located_refusal ~label:"SIGNER 57-hex" ~code:"KARD-E2501" ~line:1
       (Printf.sprintf "SIGNER \"%s\"\n" (String.make 57 '0'))
   )
 
 
 (** FAM-1 item 5: retired with the vector SIGNER route (no eval). *)
 let test_vector_signer_teaching_ben_unchanged _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_located_refusal ~label:"vector SIGNER ben"
       ~code:"KARD-SURFACE-RETIRED" ~line:1 "SIGNER \"ben\"\n"
-  ) else (
-
-    let arts = assert_public_arts ~label:"vector SIGNER ben" "SIGNER \"ben\"\n" in
-    assert_bool "SIGNER ben accepts ben"
-      (Eval_reference.is_unit_success
-         (Eval_reference.evaluate_validator_with_data arts
-            (spending_ctx [ "ben" ])));
-    assert_bool "SIGNER ben rejects another label"
-      (Eval_reference.is_failure
-         (Eval_reference.evaluate_validator_with_data arts
-            (spending_ctx [ "cust" ])))
   )
 
 
 let test_vector_signer_count_near_width_refuses _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let near = String.make 55 '0' in
     let src = Printf.sprintf "SIGNER-COUNT 1 OF \"%s\"\n" near in
     assert_located_refusal ~label:"vector SIGNER-COUNT 55-hex" ~code:"KARD-SURFACE-RETIRED"
       ~line:1 src
-  ) else (
-
-    let near = String.make 55 '0' in
-    let src = Printf.sprintf "SIGNER-COUNT 1 OF \"%s\"\n" near in
-    assert_located_refusal ~label:"vector SIGNER-COUNT 55-hex" ~code:"KARD-E2501"
-      ~line:1 src
   )
 
 
 (** FAM-1 item 5: retired with the vector PAID-TO route (no eval). *)
-let paid_ctx addr amount =
-  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
-    ~output_addrs:[ (addr, amount) ]
-    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
 
 (** − PAID-TO of an exact 56-hex PaymentKeyHash must decode to 28 bytes, so a
     ScriptContext whose output payment credential is that hash accepts. *)
 
 let test_vector_paid_to_56_hex_accepts_decoded_pkh _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src = Printf.sprintf "PAID-TO \"%s\" >= 1\n" a1_hex in
     assert_located_refusal ~label:"vector PAID-TO 56-hex"
       ~code:"KARD-SURFACE-RETIRED" ~line:1 src
-  ) else (
-
-    let src = Printf.sprintf "PAID-TO \"%s\" >= 1\n" a1_hex in
-    let arts = assert_public_arts ~label:"vector PAID-TO 56-hex" src in
-    assert_bool "56-hex PAID-TO accepts the 28-byte payment credential"
-      (Eval_reference.is_unit_success
-         (Eval_reference.evaluate_validator_with_data arts (paid_ctx a1 1)));
-    assert_bool "56-hex PAID-TO rejects a teaching-label address"
-      (Eval_reference.is_failure
-         (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)))
   )
 
 
 (** − Near-digest widths are botched 56-hex attempts, not teaching labels. *)
 let test_vector_paid_to_near_width_refuses _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_located_refusal ~label:"PAID-TO 55-hex" ~code:"KARD-SURFACE-RETIRED" ~line:1
       (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 55 '0'));
     assert_located_refusal ~label:"PAID-TO 57-hex" ~code:"KARD-SURFACE-RETIRED" ~line:1
-      (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 57 '0'))
-  ) else (
-
-    assert_located_refusal ~label:"PAID-TO 55-hex" ~code:"KARD-E2501" ~line:1
-      (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 55 '0'));
-    assert_located_refusal ~label:"PAID-TO 57-hex" ~code:"KARD-E2501" ~line:1
       (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 57 '0'))
   )
 
 
 (** FAM-1 item 5: retired with the vector PAID-TO route (no eval). *)
 let test_vector_paid_to_teaching_ben_unchanged _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_located_refusal ~label:"vector PAID-TO ben"
       ~code:"KARD-SURFACE-RETIRED" ~line:1 "PAID-TO \"ben\" >= 1\n"
-  ) else (
-
-    let arts =
-      assert_public_arts ~label:"vector PAID-TO ben" "PAID-TO \"ben\" >= 1\n"
-    in
-    assert_bool "PAID-TO ben accepts ben"
-      (Eval_reference.is_unit_success
-         (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)));
-    assert_bool "PAID-TO ben rejects another label"
-      (Eval_reference.is_failure
-         (Eval_reference.evaluate_validator_with_data arts (paid_ctx "cust" 1)))
   )
 
 
@@ -527,39 +422,21 @@ let family_paid_only addr need =
 (** FAM-1 item 5: the family paid-only idiom is a retired canonical-array
     shape — the 56-hex decode below never runs; the route refuses. *)
 let test_family_paid_56_hex_accepts_decoded_pkh _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src = family_paid_only a1_hex 1 in
     assert_located_refusal ~label:"family paid 56-hex"
       ~code:"KARD-SURFACE-RETIRED" ~line:1 src
-  ) else (
-
-    let src = family_paid_only a1_hex 1 in
-    let arts = assert_public_arts ~label:"family paid 56-hex" src in
-    assert_bool "family 56-hex paid accepts the 28-byte payment credential"
-      (Eval_reference.is_unit_success
-         (Eval_reference.evaluate_validator_with_data arts (paid_ctx a1 1)));
-    assert_bool "family 56-hex paid rejects a teaching-label address"
-      (Eval_reference.is_failure
-         (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)))
   )
 
 
 let test_family_paid_near_width_refuses _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_located_refusal ~label:"family paid 55-hex" ~code:"KARD-SURFACE-RETIRED"
       ~line:1
       (family_paid_only (String.make 55 '0') 1);
     assert_located_refusal ~label:"family paid 57-hex" ~code:"KARD-SURFACE-RETIRED"
-      ~line:1
-      (family_paid_only (String.make 57 '0') 1)
-  ) else (
-
-    assert_located_refusal ~label:"family paid 55-hex" ~code:"KARD-E2501"
-      ~line:1
-      (family_paid_only (String.make 55 '0') 1);
-    assert_located_refusal ~label:"family paid 57-hex" ~code:"KARD-E2501"
       ~line:1
       (family_paid_only (String.make 57 '0') 1)
   )

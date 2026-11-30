@@ -1,0 +1,142 @@
+/ unit-id: CU-139-plutus-apps-use-case-simple-escrow
+/ corpus-row: CC-0139
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs
+/ source-sha256: 04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-139-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use-case simple escrow (SimpleEscrow.hs, "This simple
+/ escrow contract facilitiates and exchange of currencies", :17),
+/ spending side. The file's only on-chain subject is the spending
+/ validator validate (:109-126), deployed through the typed instance
+/ escrowInstance (:101-107, untyped wrapper wrap :106); the endpoints
+/ lock (:130-136), redeem (:140-163), and refund (:166-182) are
+/ off-chain Contract-monad host code, not policy - translated onto
+/ the locked Karda surface (CU-144/CU-148 sibling precedent).
+
+/ The spent datum is the source's EscrowParams (:48-60): payee, the
+/ PaymentPubKeyHash that "needs to be paid the 'expecting' 'Value'"
+/ (:50-51) and that locked the value and refunds it; paying, the Value
+/ "to be paid out to the redeemer" (:52-53), read only by the
+/ off-chain lock endpoint (:133); expecting, the Value the payee is to
+/ receive (:54-55); deadline, the POSIXTime after which the contract
+/ expires (:56-57). The redeemer is the two-constructor Action
+/ Redeem | Refund (:67-68, ValidatorTypes :93-96).
+
+/ Source arms, validate (:109-126):
+/ Redeem (:112-118) - notLapsed: deadline `after` txInfoValidRange
+/   (:114), i.e. the deadline is later than the END of the validity
+/   range, so the range must lie entirely strictly before the deadline
+/   (vendored Plutus plutus-ledger-api
+/   src/PlutusLedgerApi/V1/Data/Interval.hs:557,
+/   `after h (Interval _ t) = upperBound h > t`); paid: valuePaidTo
+/   txInfo payee `geq` expecting (:116). Messages
+/   "escrow-deadline-lapsed" and "escrow-not-paid" (:117-118).
+/ Refund (:119-126) - signed: txSignedBy txInfo payee (:121); lapsed:
+/   (deadline - 1) `before` txInfoValidRange (:123), i.e. deadline - 1
+/   is earlier than the BEGINNING of the validity range, so the range
+/   starts strictly after deadline - 1, which over the integral
+/   POSIXTime milliseconds is exactly at-or-after the deadline
+/   (Interval.hs:550, `before h (Interval f _) = lowerBound h < f`).
+/   Messages "escrow-not-signed" and "refund-too-early" (:124-126; the
+/   commented duplicate at :125 is the source's own).
+
+/ Mapping: the raw ScriptContext decode, the required-Just
+/ EscrowParams datum handling, and the Boolean-to-Unit conversion are
+/ boundary work the spendingValidator combinator owns (purpose stated
+/ at the call site). No redeemer reaches the policy (KRD-15(4),(6)),
+/ so the Redeem | Refund dispatch and the arm structure have no
+/ carrier here. The expressible subset is the Refund arm, both of
+/ whose legs this surface spells exactly: the payee signature as
+/ membership in the complete checked signatory list (KRD-10, the
+/ CU-097/CU-148 precedent), and the lapsed fence as >= over the
+/ effective lower validity bound tx[`validity;`from] (KRD-09/KRD-16):
+/ the source helper's own reading - strictly after deadline - 1
+/ (Interval.hs:550) - is the inclusive-at-deadline family, so >= and
+/ not > (the CU-005/CU-041 vodka valid_after strict mapping would
+/ mis-spell this helper by one tick; the helper decides, KRD-16; the
+/ CU-112 inclusive precedent spells >=).
+
+/ The Redeem arm has no expressible leg: notLapsed needs a finite
+/ UPPER-bound validity projection, and only the effective lower bound
+/ tx[`validity;`from] is a documented checked view (KRD-15(5),(6); the
+/ CU-135 precedent), and paid needs an output/value traversal with a
+/ multi-asset `geq` over valuePaidTo (:116), traversal this surface
+/ does not sanction (KRD-15(5); the CU-097 treatment of identical
+/ proceeds legs). Both legs are dropped and recorded, not approximated
+/ - no surrogate condition states an obligation the source does not
+/ make.
+
+/ Why the refund guards may apply redeemer-blind: the redeemer label
+/ is the spender's choice, and the source's own Refund arm imposes
+/ exactly the two guards kept here, so every transaction this
+/ artifact admits is also admissible by the source itself under a
+/ Refund redeemer. Admission additionally requires the payee's
+/ signature - the payee is the party that locked the value and
+/ refunds it (:121, refundEp :166-174) - and the unverified
+/ Redeem-arm powers (spending near the deadline without paying the
+/ payee their due) are reachable only under that same payee
+/ signature, which the source already honors post-deadline via
+/ Refund. Net acceptance relation against the source: neither weaker
+/ nor stronger - the artifact rejects on-time third-party redeems the
+/ source accepts (they carry neither the payee signature nor the
+/ before-deadline validity the Redeem arm demands and this surface
+/ cannot even state), and accepts payee-signed at-or-after-deadline
+/ spends under a Redeem label the source rejects; at transaction
+/ level every admitted spend is source-admissible with the
+/ spender-chosen Refund redeemer.
+
+/ EscrowParamsV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; named for the
+/ source's own datum type) declares EscrowParams as constrType tag 0
+/ with the fields payee of type PubKeyHash (PaymentPubKeyHash is
+/ exactly the 28-byte payment-key hash), paying and expecting of
+/ multi-asset Value association types, and deadline of POSIXTime, in
+/ the source field order (:49-58). Only PubKeyHash and POSIXTime
+/ field spellings are attested on the locked contract: the module
+/ record owns the Value association-type spellings, and the gaps are
+/ recorded in the lane limitations (the adjudicated
+/ CU-011/CU-019/CU-097/CU-144 module convention). paying is declared
+/ for datum-shape fidelity; no policy leg reads it (its only read is
+/ the off-chain lock endpoint, :133). The combinator's required-Just
+/ datum matches the source, which already locks the value under the
+/ EscrowParams datum (mustPayToTheScriptWithDatumInTx, :133), so a
+/ decodable datum on the spent output is the source's own
+/ requirement, not an added one.
+
+imports:`PlutusV3`EscrowParamsV1;
+
+/ Pure business logic receives checked TxInfo and EscrowParams values.
+/ The two guards are the source's Refund arm, kept as the expressible
+/ subset; the Redeem arm's legs are inexpressible here (recorded
+/ above) and no surrogate stands in.
+escrowLogic:{[tx;datum]
+  / Refund - "Has to be the person that locked value requesting the
+  / refund" (:120-121).
+  require["escrow-not-signed";(datum`payee) in tx`signatories];
+  / Refund - "we only refund after the deadline has passed"
+  / (:122-123): the validity range begins at or after the deadline.
+  require["refund-too-early";tx[`validity;`from]>=datum`deadline];
+  / Redeem (:112-118) - the validity range strictly before the
+  / deadline ("escrow-deadline-lapsed") and the payee paid at least
+  / `expecting` ("escrow-not-paid") are an upper-bound validity
+  / projection and an output/value traversal outside the locked
+  / contract (KRD-15(5),(6)); recorded gaps, no surrogate.
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  EscrowParamsV1.EscrowParams;
+  escrowLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

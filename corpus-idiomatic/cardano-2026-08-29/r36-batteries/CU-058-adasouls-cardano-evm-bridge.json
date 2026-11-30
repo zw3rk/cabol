@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0058",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "6678106b5f64949662673fc13d14bffd79d92d73",
+  "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98",
+  "note": "owner gate with the redeemer echo conjunct (bridge.ak:20); the echo has no locked-surface carrier, so the retained signer leg alone is fail-open; converted form refuses instead of shipping the gap",
+  "path": "validators/bridge.ak",
+  "repo": "AdaSouls/cardano-evm-bridge",
+  "sha256": "866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80"
+ },
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .RedeemerEchoMatchesOwner.",
+ "rows": [],
+ "unit": "CU-058-adasouls-cardano-evm-bridge"
+}

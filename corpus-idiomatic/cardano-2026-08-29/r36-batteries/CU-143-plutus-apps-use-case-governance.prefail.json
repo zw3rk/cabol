@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-143-plutus-apps-use-case-governance.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0143",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "31cb6f3dbbf7ba653132691c8d5331fdf85af4af",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "spend MintTokens/ProposeChange/AddVote/FinishVoting (Governance.hs:185-208); FinishVoting from a vote-open state carries no constraints (Governance.hs:204-206 mempty); GovInput order MintTokens|ProposeChange|AddVote|FinishVoting|Check (Governance.hs:104-111) so FinishVoting is Constr 3; Check has no arm (:109); PRE-GAP form battery",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 3 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #4c4157), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (Constr 0 [(Constr 0 [(Constr 0 [(B #6e65776c6177), (B #746f6b), (I 5000)]), (Map [((B #7431), (Constr 1 [])), ((B #7432), (Constr 1 []))])])])])])])]))",
+   "expect": "accept",
+   "name": "accept-finish-voting",
+   "why": "source FinishVoting accepts from a vote-open state with no constraints (Governance.hs:204 transition, :206 mempty; tally off-chain); FinishVoting redeemer is Constr 3 (Governance.hs:104-111); artifact fails closed (0b) so it rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 3 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #4c4157), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (Constr 1 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-finish-closed",
+   "why": "source rejects: FinishVoting needs voting == Just (Governance.hs:204); a closed (Nothing) state falls to the catch-all (Governance.hs:208); artifact rejects (0b)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 4 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #4c4157), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (Constr 0 [(Constr 0 [(Constr 0 [(B #6e65776c6177), (B #746f6b), (I 5000)]), (Map [((B #7431), (Constr 1 [])), ((B #7432), (Constr 1 []))])])])])])])]))",
+   "expect": "reject",
+   "name": "reject-check-dead",
+   "why": "source rejects: Check has no transition arm (Governance.hs:109, catch-all :208, machinery S6 rejection); artifact rejects (0b)"
+  }
+ ],
+ "unit": "CU-143-plutus-apps-use-case-governance"
+}

@@ -88,3 +88,11 @@ Lane uncertainties for the reviewer: The None-arm fail-closed posture is a CLG-1
   The three source accepts are disclosed under-accepts; every source reject rejects
   on both sides. The r32 sentinel import (cu035_value_policy_v1, no such module) is
   removed; no fake E3102 import is reintroduced.
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+Target-branch value-inspection legs behind the receiver gate: value battery CU-035-cardano-foundation-template-token-transf.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `TokenTransferOutputsClean` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-035-cardano-foundation-template-token-transf.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

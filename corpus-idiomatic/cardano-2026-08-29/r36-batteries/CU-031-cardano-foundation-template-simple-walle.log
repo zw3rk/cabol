@@ -1,0 +1,63 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-031-cardano-foundation-template-simple-walle.log
+unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-0031
+oracle: {"blob_sha": "1d9fa58ef29fd8fce3f27e51bc67ac9cdb7c207e  # r37: was stale, pin fetched", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019", "source_lines": {"funds.ak": 82}}
+claim: PARTIAL
+compile default exit=0
+  diag: 55 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 196 backend warnings [BE-UPLC-STRUCT-W]
+row withdraw-owner  expect=accept artifact=accept
+  why: Withdraw accepts: key_signed(owner) over extra_signatories (funds.ak:75); datum ignored (funds.ak:22)
+  arg-sha: f010dacb47ea8192f55af84faa6c188b8c0567220c60de8b10adf485038f80b8
+  default=accept o1=accept OK
+  encode: datum FundsDatum tag 0 (owner), relocated per KRD-19(3) (source ignores datum funds.ak:22); redeemer Withdraw Constr 1 [] funds.ak:15-17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row executetx-owner-signed  expect=reject artifact=reject
+  why: PARTIAL-direction: source ExecuteTx rejects (no intent input, exact payment, or burn; funds.ak:36-67); artifact rejects fail-closed
+  arg-sha: 859eec65209224900a50aa59867d7969f23339e839efe784ea4be427dbed89fb
+  default=reject o1=reject OK
+  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-17; violated legs funds.ak:36-67; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row executetx-cosigned  expect=reject artifact=reject
+  why: source ExecuteTx rejects: co-signature supplies no intent, payment, or burn (funds.ak:36-67)
+  arg-sha: db67206ea7664ca3f900b1b327e25f619e03fde5f7392aadb9ac00498f23dc17
+  default=reject o1=reject OK
+  encode: datum as above; redeemer ExecuteTx Constr 0 [] funds.ak:15-17; violated legs funds.ak:36-67; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row withdraw-stranger  expect=reject artifact=reject
+  why: key_signed(owner) fails (funds.ak:75); ExecuteTx likewise needs owner (funds.ak:67)
+  arg-sha: 2844646115626c41b166a294f73a3203340c2e09d5e3ba3a2f766d2503ebf26f
+  default=reject o1=reject OK
+  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15-17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row junk-redeemer  expect=reject artifact=reject
+  why: I(7) is not Action-shaped (funds.ak:15-17); validator expects ExecuteTx | Withdraw
+  arg-sha: 09bbdcb85afb149d77317ccb9ff31b6d4d85964ab68a1f337e458723cb04794a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: datum as above; redeemer-shape negative: no Action encoder covers I data (funds.ak:15-17); def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row minting-purpose  expect=reject artifact=reject
+  why: non-spend purpose: else(_) { fail } (funds.ak:78-80)
+  arg-sha: ae23b7440b4744d59a1ff94455f07a865024ffe3482d6f9119b5999321282687
+  default=reject o1=reject OK
+  encode: datum as above; redeemer Withdraw Constr 1 [] funds.ak:15-17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row withdraw-none-datum  expect=accept artifact=reject
+  why: PARTIAL-direction: source accepts (datum ignored, funds.ak:22,75); artifact requires FundsDatum and rejects Artifact requires a decodable FundsDatum; source ignores the datum (funds.ak:22) and accepts the owner sweep -- disclosed PARTIAL deviation, fail-closed.
+  arg-sha: 307785be44dc07e90c4bd6a14e187fecc09fc89eb06b0ca11367a97719cbd164
+  default=reject o1=reject OK
+  encode: datum None (source ignores datum funds.ak:22); redeemer Withdraw Constr 1 [] funds.ak:15-17; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row extra-executetx-valid-intent  expect=accept artifact=reject
+  why: valid ExecuteTx intent: one marker input, exact payment, marker burned, owner signs (funds.ak:34-67); artifact ExecuteTx arm is fail-closed (no value/input views) — disclosed DIFF
+  arg-sha: 10f673b986b33bce754e0f4414bce587a69fb86fb82edc61ecee1e6a1159618f
+  default=reject o1=reject OK
+  encode: ExecuteTx valid intent (funds.ak:34-67); this row uses a fully valid intent; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row extra-withdraw-no-datum  expect=accept artifact=reject
+  why: _datum_opt ignored (funds.ak:22); owner-signed withdraw accepts; artifact datum gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: 99cd35a168d3c99e1901ae4ae3f6614a25d1f53188b21b581a2565232b7884cd
+  default=reject o1=reject OK
+  encode: no datum (funds.ak:22); this row omits the datum; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+row extra-withdraw-datum-I42  expect=accept artifact=reject
+  why: datum ignored (funds.ak:22); artifact datum gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: 3a16f60a70ac30a4a79cea9107600fea6aad0336df1abc4857c227b6f7570a66
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((I_42))_failed:_expected_Constr,_got_non-tagged_data
+  encode: datum I 42 (funds.ak:22); this row uses an Int datum; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
+rows_tested=10 accepts_matched=5 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED

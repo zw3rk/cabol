@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-143-plutus-apps-use-case-governance.log
+unit: CU-143-plutus-apps-use-case-governance  corpus-row: CC-0143
+oracle: {"blob_sha": "31cb6f3dbbf7ba653132691c8d5331fdf85af4af", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend MintTokens/ProposeChange/AddVote/FinishVoting (Governance.hs:185-208); FinishVoting from a vote-open state carries no constraints (Governance.hs:204-206 mempty); GovInput order MintTokens|ProposeChange|AddVote|FinishVoting|Check (Governance.hs:104-111) so FinishVoting is Constr 3; Check has no arm (:109); converted form refuses instead of shipping the reject-all governance", "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 244, column 5-line 244, column 30: unknown function `GovernanceFinishVotingLaw`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 244, column 5-line 244, column 30: unknown function `GovernanceFinishVotingLaw`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

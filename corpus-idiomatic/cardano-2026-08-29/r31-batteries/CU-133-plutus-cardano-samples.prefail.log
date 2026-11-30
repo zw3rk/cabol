@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-133-plutus-cardano-samples.prefail.json
+unit: CU-133-plutus-cardano-samples  corpus-row: CC-0133
+oracle: {"repo": "ernius/plutus-cardano-samples", "commit": "3b5476e45725578622889114e1b36d9a6cf56535", "path": "src/MathBounty.hs", "note": "spend valid exactly when redeemer x squares to datum target y (MathBounty.hs:56-62); deadline leg inactive in the source itself (:63-66); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_94_7572
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-correct-solution  expect=accept
+  why: source accepts: redeemer Integer 7 squares to datum target 49, the whole policy (MathBounty.hs:56-62, x*x==y, deadline leg commented out :63-66); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-wrong-guess  expect=reject
+  why: source rejects: 8*8 != 49, Wrong guess (MathBounty.hs:62); artifact 0b rejects
+  default=reject o1=reject OK
+row reject-wrong-target  expect=reject
+  why: source rejects: 7*7 != 50; artifact 0b rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-correct-solution mismatch (default=reject o1=reject)

@@ -77,7 +77,7 @@ let rec provenance_of_lexpr (env : cenv)
   | LSumVec _
   | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LDataKind _ | LByteLen _
   | LByteAt _
-  | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ ->
+  | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ | LSha3_256 _ ->
       User
   | LBytesList (elems, _) ->
       (* Extension D: a literal is ledger-derived when any element is. *)
@@ -168,6 +168,964 @@ let rec resolve_where_alias (env : cenv)
         | Some en -> resolve_where_alias env (n :: seen) en.cexpr)
   | _ -> e
 
+(** ADDENDUM 12 (8), lane 90 r30 (review r27 B1/B2): the txid
+    comparison as ONE semantic analysis over the checker's
+    resolved/normalised form. Every comparison or membership in which
+    either side's abstract value includes [Txid] is a txid comparison;
+    the ADDENDUM 12(8) strict rule is then applied by ONE function
+    ([judge_txid_side]) whose default arm REFUSES located [KARD-E2823].
+    The abstract value lattice ([txabs]):
+    - [A_Known bytes]: a compile-time-known byte literal (the
+      definition-site type decides it: a quoted string decodes only as
+      64-hex, a 0x key is never a txid, any other width refuses).
+    - [A_Txid]: a pure txid-source read — the per-input spent-txid view
+      ([LInputsTxid]), or field 0 of the script's own TxOutRef however
+      it is spelled (positional [field], [cast]/[$], [first] over
+      [constrFields], through bindings, helper parameters and results,
+      dispatch-arm cells) — normalised before matching, so no spelling
+      hides it. A pure read IS ledger data and passes the gate; the
+      OTHER side's literal-ness is judged strictly.
+    - [A_Ledger]: a pure non-txid ledger/datum/redeemer read path
+      (bindings, field projections, indexing, first/element selection
+      and casts only). Passes the gate.
+    - [A_Computed txid_inside]: byte/integer computation over visible
+      parts (concat, slice, sha256, lengths, arithmetic, counts,
+      data-shape readers, nested comparisons) or a literal list that is
+      not a pure read. NEVER passes the gate: with [txid_inside] it is
+      a known value derived from the txid; without, it is still not an
+      allowed side. There is no txid-typed constant or script-parameter
+      spelling in Karda today.
+    - [A_Unknown]: a name the checker cannot see (no definition-site
+      value) — keep comparing bytewise, as before: the rule judges a
+      definition-site value, never a runtime one.
+    Transfer rules: projections ([LField]/[LNominalField]), [first],
+    [constrFields] and casts propagate their subject's value; every
+    other form folds its parts ([txid_inside] when any part hides the
+    txid). The normaliser ([norm_txid]) resolves EVERY nested name
+    through the check env AND the checked prefixes (lane 90 r24 B1:
+    the dispatch-arm chain below) before classification, so an alias
+    one step further out still triggers the gate. Helper arguments
+    evaluate once into [$aN] cells and caller bindings ([SBind])
+    freshen to unique [$bN] internals ([check_call], lane 90 r15 B2);
+    every internal is globally unique, so following the links denotes
+    the definition-site value at any helper nesting depth. A quoted
+    literal is exactly a use-site [TString] value resolving to terminal
+    [LBytes] ([EStr] is the only [TString]-typed [LBytes] producer; a
+    [0x] key is [TPubKeyHash] and keeps its bytes). *)
+
+(** Lane 90 r24 (review r23 B1): the dispatch-arm prefix chain. An
+    [on[...]] arm checks against a fresh prefix, so resolving through
+    the arm's own prefix alone cannot reach cells defined before the
+    dispatch (caller bindings, helper-argument cells) — short literals
+    used to slip through in arms. [check_dispatch] pushes its outer
+    prefix here while its arms check and pops it afterwards, so
+    resolution searches the current prefix first, then the chain
+    innermost-out. Every route reachable inside dispatch arms — nested
+    dispatch, helpers called from arms — resolves origins exactly like
+    top-level code. The chain is per compile: [check_dispatch] restores
+    it under [Fun.protect], so sequential compiles never see a stale
+    entry. *)
+let outer_prefix_chain : checked_stmt list list ref = ref []
+
+let push_outer_prefix (outer : checked_stmt list) : unit =
+  outer_prefix_chain := outer :: !outer_prefix_chain
+
+let pop_outer_prefix () : unit =
+  match !outer_prefix_chain with
+  | _ :: rest -> outer_prefix_chain := rest
+  | [] -> ()
+
+let find_cell_in_chain (n : string)
+    (prefixes : checked_stmt list list) : (lexpr * ty) option =
+  let rec scan = function
+    | [] -> None
+    | cells :: rest -> (
+        match
+          List.find_opt
+            (function CBind (m, _, _) -> String.equal m n | _ -> false)
+            cells
+        with
+        | Some (CBind (_, lx, ty)) -> Some (lx, ty)
+        | _ -> scan rest)
+  in
+  scan prefixes
+
+let rec resolve_origin ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) : lexpr -> lexpr = function
+  | LName n ->
+      if List.mem n seen then LName n
+      else (
+        match env_find env n with
+        | Some en -> resolve_origin ~env ~prefix (n :: seen) en.cexpr
+        | None -> (
+            match
+              find_cell_in_chain n (!prefix :: !outer_prefix_chain)
+            with
+            | Some (lx, _) -> resolve_origin ~env ~prefix (n :: seen) lx
+            | None -> LName n))
+  | e -> e
+
+(** Typed twin of [resolve_origin]: bindings and cells carry the
+    definition-site type, so a resolved literal is judged by what its
+    definition produced (a quoted string is [TString], a 0x key is
+    [TPubKeyHash]) rather than by the use-site assumption. The returned
+    term is the resolved one; callers keep the original term when the
+    gate changes nothing (lane 90 r24 B2). *)
+let rec resolve_origin_typed ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) : lexpr * ty -> lexpr * ty = function
+  | LName n, ty ->
+      if List.mem n seen then (LName n, ty)
+      else (
+        match env_find env n with
+        | Some en ->
+            resolve_origin_typed ~env ~prefix (n :: seen)
+              (en.cexpr, en.cty)
+        | None -> (
+            match
+              find_cell_in_chain n (!prefix :: !outer_prefix_chain)
+            with
+            | Some lx_ty ->
+                resolve_origin_typed ~env ~prefix (n :: seen) lx_ty
+            | None -> (LName n, ty)))
+  | e -> e
+
+(** Lane 90 r24: the cell a [sp`txOutRef] read is rooted at. The
+    [Spending $ ...] desugar binds its shape-cast cell (a
+    [PlutusV3.SpendingScript] ledger cast); the Spending view exposes
+    the outref at field 0 as raw data ([datum] lives at field 1, so an
+    index-0 match never mistakes it for the txid). *)
+let is_spending_script_cell ~env ~(prefix : checked_stmt list ref)
+    (e : lexpr) : bool =
+  match resolve_origin ~env ~prefix [] e with
+  | LCast c -> String.equal c.cspelling "PlutusV3.SpendingScript"
+  | _ -> false
+
+(** Lane 90 r25 (review r24 B4): the spent-output-reference read
+    [[sp`txOutRef]] through the Spending view — [LNominalField (cell, 0)]
+    over the SpendingScript shape-cast cell, through bindings. The
+    Spending view exposes the outref at field 0 as raw data (the lane 90
+    r24 law above), so this is exactly the cell the TxOutRef cast reads. *)
+let is_spending_outref ~env ~(prefix : checked_stmt list ref)
+    (e : lexpr) : bool =
+  match resolve_origin ~env ~prefix [] e with
+  | LNominalField (cell, 0)
+    when is_spending_script_cell ~env ~prefix cell ->
+      true
+  | _ -> false
+
+(** Lane 90 r30 (review r27 B1/B2): the normalised txid-source
+    matchers. These run on NORMALISED terms ([norm_txid] below has
+    already resolved every nested name through the check env and the
+    checked prefixes), so a bound outref ([ref: sp`txOutRef]), a helper
+    parameter cell ([$aN]), or a dispatch-arm rebinding is already its
+    definition-site value before matching — no spelling hides the own
+    txid. One expression IS a transaction-id read: the per-row
+    spent-input txid view, or field 0 of the script's own TxOutRef —
+    positional [field[sp`txOutRef; 0]] (or [field] of that, the raw 32
+    bytes), [cast[PlutusV3.TxOutRef; sp`txOutRef]] then [r`id], or
+    [PlutusV3.TxOutRef $ sp`txOutRef] then [r`id] (lane 90 r25 N1: the
+    [$] form lowers to the same cast), or [first[constrFields[outref]]]
+    (field 0 of the outref Constr is the txid). Lane 90 r33 (review r30
+    B1): the cast spelling is irrelevant — the runtime cast checks only
+    the Constr tag and arity, both of which the spending outref
+    satisfies (tag 0, two fields), so field 0 of ANY cast (or nominal
+    view) whose subject normalises to the spending outref is the txid,
+    whatever the target type's name ([StakeDatumV1.StakeDatum],
+    [PlutusV3.TxOutRef] alike). The decision is by origin (the subject
+    chain), never by the spelling. *)
+let norm_is_spending_cell (cell : lexpr) : bool =
+  match cell with
+  | LCast c -> String.equal c.cspelling "PlutusV3.SpendingScript"
+  | _ -> false
+
+(** The normalised script's-own-output-reference data: the Spending
+    view's outref field, or a checked cast cell over it (the lane 90 r27
+    direct-cast form, or the [$]/[cast] desugar). Lane 90 r33 (review
+    r30 B1): any cast spelling counts — the match recurses into the
+    cast subject, so a user-module cast over outref data is outref
+    data; a cast over user data (a datum or redeemer cell, N8) is
+    not. *)
+let rec norm_is_outref_data (n : lexpr) : bool =
+  match n with
+  | LNominalField (cell, 0) -> norm_is_spending_cell cell
+  | LCast c -> norm_is_outref_data c.csubject
+  | _ -> false
+
+(** ADDENDUM 10 gate shared by both txid comparison shapes: a quoted
+    literal reaching the input-txid slot refuses located [KARD-E2823]
+    unless it is exactly 64 hex characters, which decode to 32 bytes
+    exactly as the direct form does. *)
+let refuse_or_decode_txid ~span (raw : bytes) : lexpr =
+  let s = Bytes.to_string raw in
+  let len = String.length s in
+  if len = 64 then
+    (match Cabol_common.Hex.decode s with
+    | Some b when Bytes.length b = 32 -> LBytes b
+    | _ ->
+        refuse code_cmp_types span
+          (Printf.sprintf
+             "quoted authority TxId must be exactly 64 \
+              hexadecimal characters (32 bytes), got a \
+              64-character string that does not decode"))
+  else
+    refuse code_cmp_types span
+      (Printf.sprintf
+         "quoted authority TxId must be exactly 64 \
+          hexadecimal characters (32 bytes), got %d characters"
+         len)
+
+(** Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1), lane 90
+    r38 (review r37 B1): the width the checker sees for
+    compile-time-known bytes. [Known z] is an exact width; [Fault] is a
+    value the builtin faults on at runtime — a slice whose start or take
+    length lies outside the builtin's 64-bit integer range (verified
+    against the pinned pluc: [sliceByteString] faults with "Start index
+    does not fit in a 64-bit integer" / "Length does not fit in a 64-bit
+    integer" — 2^63 and -2^63-1 fault, 2^63-1 and -2^63 pass, a
+    negative take length takes nothing). A faulting value never matches
+    at runtime, so every gate below treats [Fault] like a wrong width
+    (refuse located), never like unknown. [Unknown] is a value the
+    checker cannot see — a ledger or datum read, a name with no
+    definition-site value, a computed value with unknown inputs. Those
+    keep comparing bytewise, as before. *)
+type known_width =
+  | Known of Z.t
+  | Fault
+  | Unknown
+
+(** Lane 90 r38 (review r37 B1): the builtin's integer range. The
+    emitter lowers [bytes[`slice(x;from;to_)]] to [sliceByteString from
+    (to-from) x], so exactly [from] and the take length [to-from] must
+    fit a signed 64-bit integer — [to_] itself is never passed to the
+    builtin. *)
+let builtin_int_min = Z.of_string "-9223372036854775808"
+let builtin_int_max = Z.of_string "9223372036854775807"
+
+let fits_builtin_int (z : Z.t) : bool =
+  Z.leq builtin_int_min z && Z.leq z builtin_int_max
+
+(** Lane 90 r35 (review r33 B1), lane 90 r37 (review r36 B1), lane 90
+    r38 (review r37 B1): the width of [bytes[`slice(x;from;to_)]]. ONE
+    definition shared by the checker ([known_byte_len] below) and the
+    closed folder ([Locked_program.r1_slice]): the emitter lowers slice
+    as [from,to) — [sliceByteString from (to-from) x] — and pluc
+    evaluates the builtin as take-after-drop (verified against the
+    pinned pluc on every sign combination: a negative start drops
+    nothing, a negative take length takes nothing, an over-long take
+    clamps to the operand). A start or take length outside the builtin's
+    integer range is a FAULT (pluc rejects), never a clamp. So a
+    total slice holds [max 0 (min (to-from) (n - max 0 from))] bytes when
+    the operand is [n] bytes, for every sign of the bounds — for
+    non-negative bounds this equals the r35 formula. All arithmetic is
+    in [Z]: native-int folding wrapped [MAXI - -2] to a negative width
+    and folded [2147483648 * 2147483648 * 2] to 0. Callers pass through
+    negative bounds as well as non-negative ones. *)
+let slice_result_len ~n ~from ~to_ : known_width =
+  let len = Z.sub to_ from in
+  if not (fits_builtin_int from) || not (fits_builtin_int len) then Fault
+  else Known (Z.max Z.zero (Z.min len (Z.sub n (Z.max Z.zero from))))
+
+(** Lane 90 r39 (review r38 B1): the integer the checker sees. ONE
+    three-valued definition shared by every gate, exactly like
+    [known_width] for the byte half: [IKnown z] is an exact value;
+    [IFault] is a value whose evaluation faults at runtime — a [len] /
+    [at] / [int] view of a faulting byte value (the builtin's argument
+    is evaluated before the builtin runs, so a faulting subject faults
+    the view), or [+ *] with a faulting side; [IUnknown] is a value the
+    checker cannot see — a content-dependent [at] / [int] view, a count
+    of a non-literal list, a name with no definition-site value, a
+    computed value with unknown inputs. Every gate below treats
+    [IFault] like a fault (refuse located — the check can never match),
+    never like unknown. *)
+type known_int =
+  | IKnown of Z.t
+  | IFault
+  | IUnknown
+
+(** Lane 90 r24: the compile-time-known integer value. Lane 90 r25
+    (review r24 B1): integer leaves compute too — the byte views admit
+    integer expressions as bounds ([is_int_lowerable]), so a bound
+    spelled [1+2], [2*3] or [bytes[`len("abc")]] is still a known
+    length. Lane 90 r32: the integer half is a top-level mutual partner
+    ([known_int_of]) so the fixed-width gate can judge a known length
+    bound without changing this law. Lane 90 r38 (review r37 B1): all
+    bound arithmetic is in [Z], never native int — native folding
+    wrapped huge products to 0. A huge literal is still known
+    ([IKnown v]): the gates below compare it exactly, so
+    [bytes[`len(x)]] = 2^63+28] refuses like [... = 29]. Lane 90 r39
+    (review r38 B1): [LByteAt] / [LByteInt] of a faulting subject are
+    [IFault] (their subject is evaluated first); content-dependent
+    views stay [IUnknown]. Lane 90 r40 (review r39 B1): a known
+    out-of-range [LByteAt] index is [IFault] too (indexByteString
+    faults: a known negative index whatever the subject, a known index
+    at or past a known-width subject's end). Lane 90 r41 (review r40
+    B1): a known index outside the builtin's integer range is [IFault]
+    on an Unknown-width subject as well. *)
+let rec known_int_of ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) ((e', _) : lexpr * ty) : known_int =
+  match resolve_origin_typed ~env ~prefix seen (e', TInt) with
+  | LInt v, _ -> IKnown v
+  | LAdd (a, b), _ -> (
+      match
+        (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
+      with
+      | IKnown x, IKnown y -> IKnown (Z.add x y)
+      | IFault, _ | _, IFault -> IFault
+      | _ -> IUnknown)
+  | LMul (a, b), _ -> (
+      match
+        (known_int_of ~env ~prefix seen (a, TInt), known_int_of ~env ~prefix seen (b, TInt))
+      with
+      | IKnown x, IKnown y -> IKnown (Z.mul x y)
+      | IFault, _ | _, IFault -> IFault
+      | _ -> IUnknown)
+  | LByteLen x, _ -> (
+      match known_byte_len ~env ~prefix seen (x, TBytes) with
+      | Known z -> IKnown z
+      | Fault -> IFault
+      | Unknown -> IUnknown)
+  | LByteAt (s, i), _ -> (
+      match
+        ( known_byte_len ~env ~prefix seen (s, TBytes),
+          known_int_of ~env ~prefix seen (i, TInt) )
+      with
+      | Fault, _ | _, IFault -> IFault
+      (* Lane 90 r40 (review r39 B1): ONE fault rule for every byte/int
+         operator — a faulting input faults the view before any other
+         judgement. indexByteString faults on an out-of-range index, so
+         a known negative index faults whatever the subject, and a known
+         index at or past a known-width subject's end is [IFault].
+         Lane 90 r41 (review r40 B1): the index itself reaches the
+         builtin, so a known index outside the builtin's integer range
+         is [IFault] on an Unknown-width subject too (matching the
+         slice-start rule) — the dead check refuses instead of
+         compiling. *)
+      | _, IKnown j when Z.lt j Z.zero -> IFault
+      | _, IKnown j when not (fits_builtin_int j) -> IFault
+      | Known n, IKnown j when Z.geq j n -> IFault
+      | _ -> IUnknown)
+  | LByteInt s, _ -> (
+      match known_byte_len ~env ~prefix seen (s, TBytes) with
+      | Fault -> IFault
+      | Known _ | Unknown -> IUnknown)
+  | LCount s, _ -> (
+      match resolve_origin ~env ~prefix [] s with
+      | LBytesList (elems, _) -> IKnown (Z.of_int (List.length elems))
+      | _ -> IUnknown)
+  | _ -> IUnknown
+
+and known_byte_len ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) ((e, ty) : lexpr * ty) : known_width =
+  match resolve_origin_typed ~env ~prefix seen (e, ty) with
+  | LBytes raw, _ -> Known (Z.of_int (Bytes.length raw))
+  | LByteConcat (a, b), _ -> (
+      match
+        ( known_byte_len ~env ~prefix seen (a, TBytes),
+          known_byte_len ~env ~prefix seen (b, TBytes) )
+      with
+      | Known x, Known y -> Known (Z.add x y)
+      | Fault, _ | _, Fault -> Fault
+      | Unknown, _ | _, Unknown -> Unknown)
+  | LByteSlice (x, f, t), _ -> (
+      (* Lane 90 r37 (review r36 B1): every sign of the bounds resolves
+         through [slice_result_len], whose definition matches pluc's
+         take-after-drop law (a negative start drops nothing, a negative
+         take length takes nothing) — so a dead check with a negative
+         bound refuses exactly like its non-negative twin. Lane 90 r38
+         (review r37 B1): a bound the checker cannot see is [Unknown]
+         (the slice may be live); a bound outside the builtin's integer
+         range is [Fault] (pluc rejects, so the slice never matches) —
+         never a wrapped width. Lane 90 r40 (review r39 B1): ONE fault
+         rule for every byte/int operator — the operand is judged FIRST:
+         a faulting subject is itself a fault whatever the bounds are
+         (sliceByteString evaluates its subject before the bounds), and
+         a known start outside the builtin's integer range faults by
+         itself (the [from] argument reaches the builtin directly),
+         whatever the other bound is. *)
+      match known_byte_len ~env ~prefix seen (x, TBytes) with
+      | Fault -> Fault
+      | xw -> (
+          match
+            ( known_int_of ~env ~prefix seen (f, TInt),
+              known_int_of ~env ~prefix seen (t, TInt) )
+          with
+          | IFault, _ | _, IFault -> Fault
+          | IKnown from, _ when not (fits_builtin_int from) -> Fault
+          | IKnown from, IKnown to_ -> (
+              match xw with
+              | Fault -> Fault
+              | Known n -> slice_result_len ~n ~from ~to_
+              | Unknown ->
+                  let len = Z.sub to_ from in
+                  if not (fits_builtin_int len) then Fault else Unknown)
+          | _ -> Unknown))
+  | LSha256 x, _ | LSha3_256 x, _ -> (
+      match known_byte_len ~env ~prefix seen (x, TBytes) with
+      | Known _ -> Known (Z.of_int 32)
+      | Fault -> Fault
+      | Unknown -> Unknown)
+  | _ -> Unknown
+
+let byte_view_key : lexpr -> string = function
+  | LByteConcat _ -> "concat"
+  | LByteSlice _ -> "slice"
+  | LSha256 _ -> "sha256"
+  | LSha3_256 _ -> "sha3_256"
+  | _ -> "bytes"
+
+(** Lane 90 r30 (review r27 B1/B2): the txid abstract value
+    lattice. The trigger and the gate share ONE analysis over the
+    normalised form — every comparison or membership in which either
+    side's abstract value includes [Txid] is a txid comparison, and the
+    strict rule below is applied by ONE function whose default arm
+    REFUSES. Transfer rules:
+    - projections ([LField]/[LNominalField]), [first], [constrFields]
+      and casts propagate their subject's value;
+    - every other form folds its parts ([A_Computed true] when any part
+      hides the txid, [A_Computed false] for clean computations);
+    - a literal byte list is a computation for gate purposes (its
+      elements are judged individually at membership), so it never
+      classifies as a pure read even when an element hides the txid. *)
+type txabs =
+  | A_Known of bytes  (** a compile-time-known byte literal *)
+  | A_Txid  (** a pure txid-source read (per-input view or own-txid read) *)
+  | A_Ledger  (** a pure non-txid ledger/datum/redeemer read path *)
+  | A_Computed of bool  (** computation; flag = hides a txid read *)
+  | A_Unknown  (** invisible to the checker: no definition-site value *)
+
+(** A comparison or membership side (or haystack element) makes the
+    whole comparison a txid comparison exactly when its abstract value
+    includes [Txid]: a pure read, or a computation hiding one. *)
+let txid_inside (v : txabs) : bool =
+  match v with A_Txid | A_Computed true -> true | _ -> false
+
+(** Lane 90 r30 (review r27 B1): normalise before classifying. EVERY
+    nested name resolves through the check env AND the checked prefixes
+    (lane 90 r24 B1: the dispatch-arm chain), so a bound outref, a
+    helper-parameter cell ([$aN]), a caller-rebinding internal ([$bN])
+    or a dispatch-arm field is already its definition-site value before
+    the matchers run. Terminates: every binder freshens to a unique
+    internal denoting its definition ([check_call], lane 90 r15 B2),
+    so definition-site values never cycle back through the name being
+    resolved; the [seen] guard closes the loop defensively. *)
+let rec norm_txid ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) (e : lexpr) : lexpr =
+  let self = norm_txid ~env ~prefix in
+  match e with
+  | LName n ->
+      if List.mem n seen then e
+      else (
+        match env_find env n with
+        | Some en -> self (n :: seen) en.cexpr
+        | None -> (
+            match
+              find_cell_in_chain n (!prefix :: !outer_prefix_chain)
+            with
+            | Some (lx, _) -> self (n :: seen) lx
+            | None -> e))
+  | LField (s, i) -> LField (self seen s, i)
+  | LNominalField (s, i) -> LNominalField (self seen s, i)
+  | LFirst s -> LFirst (self seen s)
+  | LConstrFields s -> LConstrFields (self seen s)
+  | LCast c -> LCast { c with csubject = self seen c.csubject }
+  | LBytesList (elems, kind) ->
+      LBytesList (List.map (self seen) elems, kind)
+  | LIn (a, b, k) -> LIn (self seen a, self seen b, k)
+  | LInVec (a, b, k) -> LInVec (self seen a, self seen b, k)
+  | LEqVec (a, b, f, w) -> LEqVec (self seen a, self seen b, f, w)
+  | LAndVec (a, b) -> LAndVec (self seen a, self seen b)
+  | LWhere (a, b) -> LWhere (self seen a, self seen b)
+  | LAdd (a, b) -> LAdd (self seen a, self seen b)
+  | LMul (a, b) -> LMul (self seen a, self seen b)
+  | LAnd (a, b) -> LAnd (self seen a, self seen b)
+  | LOr (a, b) -> LOr (self seen a, self seen b)
+  | LEqBytes (a, b) -> LEqBytes (self seen a, self seen b)
+  | LNeBytes (a, b) -> LNeBytes (self seen a, self seen b)
+  | LEqBool (a, b) -> LEqBool (self seen a, self seen b)
+  | LNeBool (a, b) -> LNeBool (self seen a, self seen b)
+  | LCmpInt (op, a, b) -> LCmpInt (op, self seen a, self seen b)
+  | LByteConcat (a, b) -> LByteConcat (self seen a, self seen b)
+  | LByteAt (a, b) -> LByteAt (self seen a, self seen b)
+  | LByteSlice (x, f, t) ->
+      LByteSlice (self seen x, self seen f, self seen t)
+  | LSha256 s -> LSha256 (self seen s)
+  | LSha3_256 s -> LSha3_256 (self seen s)
+  | LSumVec s -> LSumVec (self seen s)
+  | LAllVec s -> LAllVec (self seen s)
+  | LNot s -> LNot (self seen s)
+  | LConstrTag s -> LConstrTag (self seen s)
+  | LCount s -> LCount (self seen s)
+  | LDataKind s -> LDataKind (self seen s)
+  | LByteLen s -> LByteLen (self seen s)
+  | LByteInt s -> LByteInt (self seen s)
+  | LMintAsset _ as leaf -> leaf
+  | LPaidTo k -> LPaidTo (self seen k)
+  | ( LBool _ | LInt _ | LBytes _ | LTxSignatories | LValidityFrom
+    | LValidityTo | LMintCountAt | LMintCount | LInputsTxid
+    | LInputsIndex | LMintPolicy | LMintQuantity ) as leaf ->
+      leaf
+
+(** Lane 90 r30 (review r27 B1/B2): classify the NORMALISED form. The
+    own-txid leaves ([norm_is_own_txid_read]) and the per-input view
+    match first; projections and casts propagate; every other form
+    folds. A literal byte list folds too: as a whole it is never a pure
+    read (membership judges its elements one by one), so a list hiding
+    the txid triggers as a computation and refuses as a whole. *)
+let rec txabs_of_norm (n : lexpr) : txabs =
+  let self = txabs_of_norm in
+  let fold2 a b =
+    if txid_inside (self a) || txid_inside (self b) then A_Computed true
+    else A_Computed false
+  in
+  let fold1 a = if txid_inside (self a) then A_Computed true else A_Computed false in
+  match n with
+  | LInputsTxid -> A_Txid
+  | LField (s, 0) when norm_is_outref_data s -> A_Txid
+  | LNominalField (s, 0) when norm_is_outref_data s -> A_Txid
+  | LFirst (LConstrFields s) when norm_is_outref_data s -> A_Txid
+  | LBytes b -> A_Known b
+  | LName _ -> A_Unknown
+  | LTxSignatories | LValidityFrom | LValidityTo | LMintCountAt
+  | LMintCount | LInputsIndex | LMintPolicy | LMintQuantity ->
+      A_Ledger
+  | LField (s, _) | LNominalField (s, _) | LFirst s | LConstrFields s ->
+      self s
+  | LCast c -> self c.csubject
+  | LBytesList (elems, _) ->
+      if List.exists (fun e -> txid_inside (self e)) elems then
+        A_Computed true
+      else A_Computed false
+  | LIn (a, b, _) | LInVec (a, b, _) | LEqVec (a, b, _, _)
+  | LAndVec (a, b) | LWhere (a, b) | LAdd (a, b) | LMul (a, b)
+  | LAnd (a, b) | LOr (a, b) | LEqBytes (a, b) | LNeBytes (a, b)
+  | LEqBool (a, b) | LNeBool (a, b) | LCmpInt (_, a, b)
+  | LByteConcat (a, b) | LByteAt (a, b) ->
+      fold2 a b
+  | LByteSlice (x, f, t) ->
+      if txid_inside (self x) || txid_inside (self f)
+         || txid_inside (self t) then A_Computed true
+      else A_Computed false
+  | LSha256 s | LSha3_256 s | LSumVec s | LAllVec s | LNot s | LConstrTag s | LCount s
+  | LDataKind s | LByteLen s | LByteInt s | LPaidTo s ->
+      fold1 s
+  | LBool _ | LInt _ | LMintAsset _ -> A_Computed false
+
+(** The abstract value of a CHECKED expression: normalise, then
+    classify. *)
+let txabs_of ~env ~(prefix : checked_stmt list ref) (e : lexpr) : txabs =
+  txabs_of_norm (norm_txid ~env ~prefix [] e)
+
+(** Lane 90 r30 (review r27 B1/B2/B4): the txid comparison's closed
+    rule, shared by every diagnostic below. A txid comparison takes a
+    64-hex literal (32 bytes) or a value read from the ledger — a
+    ledger, datum or redeemer cell reached only by bindings, field
+    projections, indexing, first/element selection and casts. Computed
+    bytes (concat, slice, sha256, arithmetic-dependent widths) are not
+    allowed, even when every leaf is ledger-read, and even in the shape
+    of the script's own txid. There is no txid-typed constant or
+    script-parameter spelling in Karda today. *)
+let txid_slot_rule =
+  "a txid comparison takes a 64-hex literal (32 bytes) or a value \
+   read from the ledger (Karda has no txid-typed constant or \
+   script-parameter spelling); computed bytes (concat, slice, sha256, \
+   arithmetic-dependent widths) are not allowed"
+
+(** Lane 90 r30 (review r27 B1/B2): the ONE judge for every value
+    reaching a txid comparison. Returns the term to lower: the decoded
+    bytes for a 64-hex literal — directly, or as the head of [first]
+    over a literal list — otherwise the ORIGINAL term when the abstract
+    value is a pure txid read ([A_Txid]: ledger data, judged strictly
+    on the other side), a pure ledger read ([A_Ledger]), or invisible
+    ([A_Unknown]: bytewise, as before). The default arm REFUSES located
+    [KARD-E2823]: a computed value (concat, slice, sha256,
+    arithmetic-dependent widths) refuses even when every leaf is read
+    from the ledger, and so does any other known non-txid value.
+    Callers substitute the result only when the judge changes it (lane
+    90 r24 B2). *)
+let rec judge_txid_side ~env ~(prefix : checked_stmt list ref) ~span
+    ((e, ty) : lexpr * ty) : lexpr =
+  let refuse_computed (resolved : lexpr) =
+    match resolved with
+    | LByteConcat _ | LByteSlice _ | LSha256 _ | LSha3_256 _ as view -> (
+        match known_byte_len ~env ~prefix [] (view, TBytes) with
+        | Known n ->
+            refuse code_cmp_types span
+              (Printf.sprintf
+                 "a compile-time-known bytes[`%s] result (%s bytes) is \
+                  not a transaction id: %s" (byte_view_key view)
+                 (Z.to_string n) txid_slot_rule)
+        | Fault ->
+            refuse code_cmp_types span
+              (Printf.sprintf
+                 "a compile-time-known bytes[`%s] result faults at runtime \
+                  (a slice bound outside the builtin's integer range) \
+                  and is not a transaction id: %s" (byte_view_key view)
+                 txid_slot_rule)
+        | Unknown ->
+            refuse code_cmp_types span
+              ("a compile-time-known value is not a transaction id: "
+              ^ txid_slot_rule))
+    | _ ->
+        refuse code_cmp_types span
+          ("a compile-time-known value is not a transaction id: "
+          ^ txid_slot_rule)
+  in
+  match resolve_origin_typed ~env ~prefix [] (e, ty) with
+  | LBytes raw, TString -> refuse_or_decode_txid ~span raw
+  | LBytes _, TPubKeyHash ->
+      refuse code_cmp_types span
+        ("a payment-key literal (0x followed by 56 hex characters, 28 \
+          bytes) is not a transaction id: " ^ txid_slot_rule)
+  | LBytes raw, _ ->
+      refuse code_cmp_types span
+        (Printf.sprintf "a %d-byte literal is not a transaction id: %s"
+           (Bytes.length raw) txid_slot_rule)
+  | LFirst subj, _ -> (
+      (* Lane 90 r25 (review r24 B2): [first] over a literal list is
+         its head element — a 64-hex head decodes to the same 32 bytes
+         as the direct form (one literal, one meaning), a key head
+         refuses as a key, any other known head refuses. A non-literal
+         list is judged by its abstract value below. *)
+      match resolve_origin ~env ~prefix [] subj with
+      | LBytesList (head :: _, kind) -> (
+          let assumed =
+            match kind with
+            | BEHash28 -> TPubKeyHash
+            | BEPlain | BERow -> TString
+          in
+          let g = judge_txid_side ~env ~prefix ~span (head, assumed) in
+          if g == head then e else g)
+      | _ -> (
+          match txabs_of ~env ~prefix e with
+          | A_Txid | A_Ledger | A_Unknown -> e
+          | A_Known _ | A_Computed _ -> refuse_computed e))
+  | resolved, _ -> (
+      match txabs_of ~env ~prefix e with
+      | A_Txid | A_Ledger | A_Unknown -> e
+      | A_Known _ | A_Computed _ -> refuse_computed resolved)
+
+(** ADDENDUM 12 (1), lane 90 r32: the fixed-width ledger field gate.
+    The r30 txid lattice stays exactly as it is (same trigger, same
+    judge, same messages): the txid slot is a strict allow-list (only a
+    64-hex literal or a pure ledger read passes). Every OTHER
+    fixed-width ledger field the locked surface reads is a pure width
+    rule instead: a comparison or membership between the field and
+    compile-time-known bytes of a DIFFERENT width can never match and
+    refuses located [KARD-E2823]; known bytes of the RIGHT width, a
+    ledger-vs-ledger pair, and a computed-from-ledger side of unknown
+    width keep compiling unchanged, byte-identical to before. One
+    analysis ([ledger_field_width_of] below, over the same normalised
+    form), one code, applied at every comparison and membership shape
+    after the txid gate. Key slots already strict by FAM-2 (a quoted
+    string against a key, the signatory-needle slot) keep their codes:
+    this gate never fires where FAM-2 already refused.
+
+    Widths, checked against the Plutus V3 ledger types (TxId and
+    DatumHash are Blake2b-256, 32 bytes; PubKeyHash, ScriptHash,
+    credentials, DRep/committee credentials and pool ids are
+    Blake2b-224, 28 bytes; AssetName is at most 32 bytes):
+    - input-txid rows and the script's own TxOutRef id: 32 (owned by
+      the r30 txid gate; reported here only so [bytes[`len]]] views
+      over the own txid judge the same 32);
+    - mint-policy rows ([tx[`mint;`policy]], currency symbols of minted
+      assets — the empty Ada symbol cannot be minted, so every minted
+      row is a 28-byte script hash): 28;
+    - signatory elements ([tx`signatories], PubKeyHashes): 28;
+    - declared [PlutusV3.PubKeyHash] field reads (datum, credential and
+      voter records, e.g. [cred`beneficiary]): 28 by definition-site
+      type ([Locked_prim.pub_key_hash_bytes]) when the value is
+      ledger-built.
+    No datum-hash byte view exists on the locked surface (inline datums
+    only), and DRep/committee credentials and pool ids reach the
+    surface only inside user-typed cells — their declared-PubKeyHash
+    subfields are covered above; anything else has unknown width and
+    keeps comparing. Token names are already capped at 32 bytes at the
+    mint-view argument (even-length hex up to 64 characters,
+    [KARD-E2827]), so no gate is needed there. Lane 90 r33 (review r30
+    B3): paid-to filter keys and list-left needles against key lists
+    are key slots too — a quoted string there ([paid_to("ben")],
+    [["ben"]] in signatories) is a dead check and refuses with the
+    FAM-2 key-slot code, exactly like the scalar slot. *)
+
+(** The known fixed width of a ledger field read: the field name for
+    the diagnostic and its width in bytes. Runs on the normalised form
+    (every nested binding resolved through the check env and the
+    dispatch-arm prefix chain, as in the r30 lattice), so a bound mint
+    walk, a helper-passed policy list, or an arm-rebinding resolves
+    before matching. The declared-key-hash fallback recovers the
+    definition-site type through bindings, helper cells and dispatch
+    arms ([resolve_origin_typed]); a direct (unbound) nominal read
+    keeps its use-site type, and a quoted/0x literal or user value is
+    never a field (they are the KNOWN side, judged by width). *)
+let ledger_field_width_of ~env ~(prefix : checked_stmt list ref)
+    ((e, ty) : lexpr * ty) : (string * int) option =
+  let n = norm_txid ~env ~prefix [] e in
+  match n with
+  | LMintPolicy -> Some ("a mint policy id", 28)
+  | LTxSignatories -> Some ("a transaction signatory", 28)
+  | (LField (s, 0) | LNominalField (s, 0)) when norm_is_outref_data s ->
+      Some ("the transaction id", 32)
+  | LFirst (LConstrFields s) when norm_is_outref_data s ->
+      Some ("the transaction id", 32)
+  | _ -> (
+      match resolve_origin_typed ~env ~prefix [] (e, ty) with
+      | _, TPubKeyHash -> (
+          (* A non-literal key-hash value is exactly 28 bytes on every
+             path that does not fault: a 0x literal by parse, a declared
+             [PlutusV3.PubKeyHash] field by the runtime Shape_bytes28
+             check — through bindings, helper cells and dispatch arms,
+             and across the user-cast datum boundary (the cast enforces
+             the width; the r30 datum/user provenance law is about the
+             txid allow-list, not about widths). A literal normalises to
+             [LBytes]: it is the KNOWN side, judged by width instead, so
+             pure user-literal pairs keep comparing as before. *)
+          match n with
+          | LBytes _ -> None
+          | _ -> Some ("a declared key hash", 28))
+      | _ -> None)
+
+(** The known width of the KNOWN side of a width comparison: what
+    [known_byte_len] sees, plus a [first] head over a literal list
+    (the r30 first-head law — one literal, one meaning: [first[["ab"]]]
+    IS the 2-byte "ab"). Lane 90 r37 (review r36 B2): the [first]/list
+    walk recurses on the abstract value — bindings, helper results and
+    [first] heads resolve at every level, so nesting depth cannot hide
+    a dead width ([first[[first[["ben"]]]]] judges like ["ben"]).
+    Terminates: each step either resolves a name (the threaded [seen]
+    closes cycles, as in [norm_txid]) or strips one [LFirst]/head
+    constructor off the resolved form. Never used by the txid judge, so
+    r30 messages do not move. *)
+let rec known_gate_width_seen ~env ~(prefix : checked_stmt list ref)
+    (seen : string list) ((e, ty) : lexpr * ty) : known_width =
+  match known_byte_len ~env ~prefix seen (e, ty) with
+  | (Known _ | Fault) as m -> m
+  | Unknown -> (
+      match resolve_origin ~env ~prefix seen e with
+      | LFirst subj -> known_gate_width_seen ~env ~prefix seen (subj, ty)
+      | LBytesList (head :: _, _) ->
+          known_gate_width_seen ~env ~prefix seen (head, ty)
+      | _ -> Unknown)
+
+let known_gate_width ~env ~(prefix : checked_stmt list ref)
+    ((e, ty) : lexpr * ty) : known_width =
+  known_gate_width_seen ~env ~prefix [] (e, ty)
+
+(** Lane 90 r35 (review r33 B2): whether a key-slot value is dead on
+    arrival. Runs on the ABSTRACT value, never the literal syntax: every
+    binding, helper result, dispatch-arm rebinding, [first] head and byte
+    computation resolves through [resolve_origin_typed] before judging
+    (one default-refuse analysis, as r30's txid lattice). [Dead_string]
+    is a quoted string (bytes, never a key, FAM-2, whatever its width);
+    [Dead_width m] is compile-time-known bytes of width [m] other than
+    28. [Live_key] is anything that may be a key: a 0x literal, a
+    declared key, a ledger read, invisible (unknown) bytes, or computed
+    bytes of exactly 28 (which still filter bytewise, as before). *)
+type key_slot_value =
+  | Dead_string
+  | Dead_width of Z.t
+  | Dead_fault
+      (** Lane 90 r38 (review r37 B1): a faulting computation in a key
+          slot — a slice whose start or length lies outside the builtin's
+          integer range. pluc rejects, so the membership never matches. *)
+  | Live_key
+
+let key_slot_value_of ~env ~(prefix : checked_stmt list ref)
+    ((e, ty) : lexpr * ty) : key_slot_value =
+  match resolve_origin_typed ~env ~prefix [] (e, ty) with
+  | LBytes _, TString -> Dead_string
+  | _ -> (
+      match known_gate_width ~env ~prefix (e, ty) with
+      | Known m when not (Z.equal m (Z.of_int 28)) -> Dead_width m
+      | Fault -> Dead_fault
+      | _ -> Live_key)
+
+(** Lane 90 r35 (review r33 B2): the declared type of a nominal
+    field read. A direct [LNominalField (se, i)] keeps the use-site dummy
+    type ([TBytes] under [bytes[`len]]), so the width gates cannot see it.
+    The subject's definition-site type (a lambda parameter or binding
+    holding the declared record) names the record, and field [i]'s
+    declared meaning is the definition-site type of the read — the same
+    projection the checker uses at [EKey]. *)
+let nominal_field_declared_ty ~env ~(prefix : checked_stmt list ref)
+    (se : lexpr) (i : int) : ty option =
+  let rse, sty = resolve_origin_typed ~env ~prefix [] (se, TUnknown) in
+  match sty with
+  | TNominal n -> (
+      match List.nth_opt n.nfields i with
+      | Some (_, NFChecked ty) -> Some ty
+      | Some (_, NFShape Shape_bytes28) -> Some TPubKeyHash
+      | Some (_, NFShape Shape_bytes) -> Some TBytes
+      | Some (_, NFShape Shape_int) -> Some TInt
+      | _ -> None)
+  | _ -> (
+      (* The definition-site chain degrades to [TUnknown] where it crosses
+         the library application boundary (the policy parameter carries
+         the argument's use-site type), but the resolved value is the
+         library's cast cell, whose [cshapes] are index-aligned with the
+         declared fields — a [Shape_bytes28] field reads exactly 28 bytes
+         on every path that does not fault, so it judges like a declared
+         key. Fields the cast does not shape stay unknown. *)
+      match rse with
+      | LCast c -> (
+          match List.nth_opt c.cshapes i with
+          | Some (Some Shape_bytes28) -> Some TPubKeyHash
+          | Some (Some Shape_bytes) -> Some TBytes
+          | Some (Some Shape_int) -> Some TInt
+          | _ -> None)
+      | _ -> None)
+
+(** Lane 90 r35 (review r33 B2), lane 90 r37 (review r36 B2): a
+    declared-key haystack — a key list every element of which is a
+    28-byte key: a declared (non-literal) key read (a datum, credential
+    or voter field, or a name, helper result or dispatch-arm rebinding
+    resolving to one) or a 28-byte literal (a 0x literal is exactly 28
+    bytes by parse, so it can only ever hold a key; a quoted string of
+    another width can never match it). A non-28-byte literal element can
+    never be a key, and an unresolvable name keeps the haystack
+    comparing bytewise, as does anything the checker cannot see. *)
+let declared_key_haystack ~env ~(prefix : checked_stmt list ref)
+    (elems : lexpr list) : bool =
+  List.for_all
+    (fun e ->
+      match resolve_origin_typed ~env ~prefix [] (e, TPubKeyHash) with
+      | LName _, _ -> false
+      | LBytes b, _ when Bytes.length b = 28 -> true
+      | LBytes _, _ -> false
+      | _, TPubKeyHash -> true
+      | _ -> false)
+    elems
+
+(** Refuse a width-dead byte check with the one KARD code. *)
+let refuse_width_mismatch ~span (fname : string) (w : int) (m : Z.t) =
+  refuse code_cmp_types span
+    (Printf.sprintf
+       "%s is %d bytes; this compile-time-known value is %s bytes, so \
+        the check can never match" fname w (Z.to_string m))
+
+(** Lane 90 r38 (review r37 B1): a faulting computation where a
+    fixed-width ledger field is expected — pluc rejects, so the check
+    can never match. *)
+let refuse_fault_mismatch ~span (fname : string) (w : int) =
+  refuse code_cmp_types span
+    (Printf.sprintf
+       "%s is %d bytes; this compile-time-known value faults at runtime \
+        (a slice start or length outside the builtin's integer range), \
+        so the check can never match" fname w)
+
+(** Gate one pair of byte-comparison sides: when exactly one side is a
+    fixed-width ledger field and the other is compile-time-known bytes
+    of a different width, refuse; right-width, ledger-vs-ledger and
+    unknown-width pairs pass through untouched. *)
+let gate_width_pair ~env ~(prefix : checked_stmt list ref) ~span
+    (((le, lty) as l : lexpr * ty)) (((re, rty) as r : lexpr * ty)) : unit =
+  match
+    ( ledger_field_width_of ~env ~prefix l,
+      ledger_field_width_of ~env ~prefix r )
+  with
+  | Some _, Some _ | None, None -> ()
+  | Some (fname, w), None -> (
+      match known_gate_width ~env ~prefix (re, rty) with
+      | Known m when not (Z.equal m (Z.of_int w)) ->
+          refuse_width_mismatch ~span fname w m
+      | Fault -> refuse_fault_mismatch ~span fname w
+      | _ -> ())
+  | None, Some (fname, w) -> (
+      match known_gate_width ~env ~prefix (le, lty) with
+      | Known m when not (Z.equal m (Z.of_int w)) ->
+          refuse_width_mismatch ~span fname w m
+      | Fault -> refuse_fault_mismatch ~span fname w
+      | _ -> ())
+
+(** Gate an integer comparison between a [bytes[`len]]] view and a
+    known bound: when the view reads a fixed-width ledger field and
+    the bound is a different width, the check is statically decided
+    and refuses ([=] can never match; [<>] can never fail, so the
+    clause it guards is silently ignored — both are ADDENDUM 12 (1)
+    dead checks). A bound equal to the width, an unknown bound, and a
+    non-field subject keep compiling. Ordering comparisons are out of
+    scope and unchanged. *)
+let gate_len_pair ~env ~(prefix : checked_stmt list ref) ~span
+    ((l : lexpr * ty)) ((r : lexpr * ty)) : unit =
+  let width_of_len_side (e, _) =
+    (* The len view itself may arrive bound: resolve one name layer to
+       the view, then judge its ORIGINAL subject — normalising the
+       subject first would erase the name its definition-site type
+       lives under. A direct nominal subject keeps the dummy type and
+       stays unknown (a recorded limitation). *)
+    let s0 =
+      match e with
+      | LByteLen s0 -> Some s0
+      | LName _ -> (
+          match resolve_origin ~env ~prefix [] e with
+          | LByteLen s0 -> Some s0
+          | _ -> None)
+      | _ -> None
+    in
+    match s0 with
+    | None -> None
+    | Some s0 ->
+        let ns0 = norm_txid ~env ~prefix [] s0 in
+        let _, sty = resolve_origin_typed ~env ~prefix [] (s0, TBytes) in
+        (* Lane 90 r35 (review r33 B2): a direct nominal read keeps the
+           use-site dummy type, so recover its declared type — a
+           [bytes[`len]] view of a declared key against a wrong bound is
+           statically decided, exactly like the bound spelling. *)
+        let sty =
+          match ns0, sty with
+          | LNominalField (se, i), (TBytes | TUnknown) -> (
+              match nominal_field_declared_ty ~env ~prefix se i with
+              | Some ty -> ty
+              | None -> sty)
+          | _ -> sty
+        in
+        ledger_field_width_of ~env ~prefix (ns0, sty)
+  in
+  let check (fname, w) (other_e, other_ty) =
+    match known_int_of ~env ~prefix [] (other_e, other_ty) with
+    | IKnown n when not (Z.equal n (Z.of_int w)) ->
+        refuse code_cmp_types span
+          (Printf.sprintf
+             "%s is %d bytes; this compile-time-known length is %s, so \
+              the check can never match" fname w (Z.to_string n))
+    | IFault ->
+        refuse code_cmp_types span
+          "this compile-time-known length faults at runtime (a slice \
+           bound or `at` index outside the builtin's integer range), so \
+           the check can never match"
+    | _ -> ()
+  in
+  (* Lane 90 r38 (review r37 B1): a [bytes[`len]]] view over a faulting
+     value faults too — the comparison never matches, on either side. *)
+  let len_subject_faults (e, _) =
+    let s0 =
+      match e with
+      | LByteLen s0 -> Some s0
+      | LName _ -> (
+          match resolve_origin ~env ~prefix [] e with
+          | LByteLen s0 -> Some s0
+          | _ -> None)
+      | _ -> None
+    in
+    match s0 with
+    | Some s0 -> (
+        match known_byte_len ~env ~prefix [] (s0, TBytes) with
+        | Fault -> true
+        | Known _ | Unknown -> false)
+    | None -> false
+  in
+  (* The fault check runs before the width gates: a len view over a
+     faulting value faults on either side of the comparison. *)
+  if len_subject_faults l || len_subject_faults r then
+    refuse code_cmp_types span
+      "this compile-time-known length faults at runtime (a slice start \
+       or length outside the builtin's integer range), so the check can \
+       never match"
+  else
+    match (width_of_len_side l, width_of_len_side r) with
+    | Some fw, _ -> check fw r
+    | _, Some fw -> check fw l
+    | None, None -> ()
+
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
     checked program never reaches an [invalid_arg] in code generation.
@@ -179,7 +1137,7 @@ let rec resolve_where_alias (env : cenv)
       expressions, bound names, and nominal fields (decode-at-the-use).
       Again the only check-passing gap is [`first[…]`]. *)
 let is_bytes_lowerable = function
-  | LBytes _ | LByteSlice _ | LByteConcat _ | LSha256 _ | LName _
+  | LBytes _ | LByteSlice _ | LByteConcat _ | LSha256 _ | LSha3_256 _ | LName _
   | LNominalField _ ->
       true
   | _ -> false
@@ -572,18 +1530,58 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         refuse code_lib span
           "the PlutusV3 library declares no outputs paid-to view: the \
            tx[`outputs;`paid_to(KEY)] view is unavailable";
-      (* The filter key is a bytewise value, not a key slot: a 0x literal,
-         a declared PubKeyHash field, a name bound to one, unchecked bytes,
-         or a quoted string — mirroring the older route's `credentials =
-         KEY` bytewise equality (the shared examples filter on "ben"). *)
+      (* Lane 90 r33 (review r30 B3, FAM-2): the paid-to filter key is
+         a key slot — a 0x literal (0x followed by 56 hex characters, 28
+         bytes), a declared PubKeyHash field or param, a name bound to
+         one, or a value read from the ledger (declared plain bytes and
+         computed byte values still filter bytewise, as before). A quoted
+         string is bytes, never a key: it can never match a payment
+         credential and refuses located (ADDENDUM 12 (1)). *)
       let (ke, kty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl key in
+      let quoted_string_key_refusal () =
+        refuse code_tx_view span
+          "the paid-to view filters on a payment key hash (KRD-10): \
+           the key here is a quoted string, not a key. A key is a 0x \
+           literal (0x followed by 56 hex characters, 28 bytes), a \
+           declared PubKeyHash field (as in datum`beneficiary), a name \
+           bound to one, or a value read from the ledger — a quoted \
+           string is bytes, never a key (FAM-2)"
+      in
       (match kty with
-       | TPubKeyHash | TUnknown | TBytes | TString -> (LPaidTo ke, TInt)
+       | TPubKeyHash | TUnknown | TBytes -> (
+           (* Lane 90 r35 (review r33 B2): the key slot judges the abstract
+              value — a bound name, helper result, [first] head or computed
+              bytes reaching the filter refuses exactly like the literal:
+              a quoted string is never a key, and known bytes of another
+              width can never match a payment credential (ADDENDUM 12
+              (1)). Real keys, declared key params and ledger reads keep
+              filtering bytewise, as does 28-byte computed bytes. *)
+           match key_slot_value_of ~env ~prefix (ke, kty) with
+           | Dead_string -> quoted_string_key_refusal ()
+           | Dead_fault ->
+               refuse code_tx_view span
+                 "the paid-to view filters on a payment key hash (KRD-10): \
+                  this compile-time-known key faults at runtime (a slice \
+                  start or length outside the builtin's integer range), so \
+                  it can never match a payment credential"
+           | Dead_width m ->
+               refuse code_tx_view span
+                 (Printf.sprintf
+                    "the paid-to view filters on a payment key hash (KRD-10): \
+                     this compile-time-known key is %s bytes, not 28, so it \
+                     can never match a payment credential. A key is a 0x \
+                     literal (0x followed by 56 hex characters, 28 bytes), \
+                     a declared PubKeyHash field (as in datum`beneficiary), \
+                     a name bound to one, or a value read from the ledger \
+                     (FAM-2)"
+                    (Z.to_string m))
+           | Live_key -> (LPaidTo ke, TInt))
+       | TString -> quoted_string_key_refusal ()
        | _ ->
            refuse code_tx_view span
-             "the paid-to view's key is a bytewise filter value (a 0x \
-              literal, a declared key field, or quoted bytes); this key \
-              is not a byte value"))
+             "the paid-to view's key is a payment key hash (a 0x literal, \
+              a declared key field, or a ledger read); this key is not a \
+              byte value"))
   | EList (elems, span) -> (
       (* Extension D: every element checks as data; the elements share one
          contract — all payment-key literals or names (BEHash28) or all
@@ -642,14 +1640,100 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
               element-wise with `=`"
        | _ -> ());
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
+      (* ADDENDUM 12 (8), lane 90 r30 (review r27 B1/B2): the txid
+         comparison as membership needle or haystack. The comparison
+         is a txid comparison when either side's abstract value — or
+         any haystack element's — includes [Txid] ([txid_inside] over
+         the normalised form: the input txid view, the own TxOutRef id
+         in any spelling, a name/helper/dispatch cell resolving to
+         one, even inside byte computations). Then EACH side is judged
+         by the ONE judge: the needle, and every haystack element (or
+         the haystack itself when it is not a list); any other value
+         refuses located KARD-E2823, and a 64-hex literal decodes to 32
+         bytes exactly as the direct form does. The span is the
+         membership operator, as in the direct route. Lane 90 r24 B2:
+         the original haystack (or needle) term is kept when the judge
+         changes nothing, so programs untouched by the rule lower
+         exactly as before. *)
+      let gate_haystack_elems elems kind =
+        let assumed =
+          match kind with
+          | BEHash28 -> TPubKeyHash
+          | BEPlain | BERow -> TString
+        in
+        let changed = ref false in
+        let gated =
+          List.map
+            (fun e ->
+              let g =
+                judge_txid_side ~env ~prefix ~span (e, assumed)
+              in
+              if g != e then changed := true;
+              g)
+            elems
+        in
+        (gated, kind, !changed)
+      in
+      let txid_side e = txid_inside (txabs_of ~env ~prefix e) in
+      let haystack_elems =
+        match resolve_origin ~env ~prefix [] re with
+        | LBytesList (elems, kind) -> Some (elems, kind)
+        | _ -> None
+      in
+      let haystack_derives =
+        match haystack_elems with
+        | Some (elems, _) -> List.exists txid_side elems
+        | None -> false
+      in
+      let (le, re) =
+        if txid_side le || txid_side re || haystack_derives then
+          let needle' =
+            match resolve_origin ~env ~prefix [] le with
+            | LBytesList (elems, kind)
+              when elems <> []
+                   && List.for_all
+                        (fun e ->
+                          match txabs_of ~env ~prefix e with
+                          | A_Known _ -> true
+                          | _ -> false)
+                        elems ->
+                (* Lane 90 r33 (review r30 N3): a needle list of fully
+                   compile-time-known bytes decodes element-wise — one
+                   literal, one meaning, exactly like the haystack side
+                   and [first] over a literal list — so a 64-hex needle
+                   against a txid haystack decodes to 32 bytes instead
+                   of refusing with the wrong message. A list hiding a
+                   txid read, a ledger read or a computation keeps the
+                   whole-list judge below, so [o] (or [o; "abc"]) in
+                   the signatories still refuses as before. *)
+                let gated, kind, changed = gate_haystack_elems elems kind in
+                if changed then LBytesList (gated, kind) else le
+            | _ -> judge_txid_side ~env ~prefix ~span (le, lty)
+          in
+          match haystack_elems with
+          | Some (elems, kind) ->
+              let gated, kind, changed =
+                gate_haystack_elems elems kind
+              in
+              let re' =
+                if changed then LBytesList (gated, kind) else re
+              in
+              (needle', re')
+          | None ->
+              (needle', judge_txid_side ~env ~prefix ~span (re, rty))
+        else (le, re)
+      in
       (* FAM-2: a payment-key list (the signatories, or a declared PubKeyHash
          list) never tests a quoted string — even when its characters are
          hex, and even through a binding. Computed or declared plain bytes
-         still test bytewise, as before. *)
+         still test bytewise, as before. Lane 90 r33 (review r30 B3): the
+         same rule covers list-left needles — every element of a needle
+         list against a key list is a key slot too. *)
       let key_slot_refusal () =
         let needle =
           match left with
           | EStr _ -> "a quoted string"
+          | EList _ -> "a quoted string in this list"
           | EName (n, _) -> Printf.sprintf "the value bound to `%s`" n
           | _ -> "this value"
         in
@@ -677,6 +1761,106 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         | LBytesList ([ _ ], _) as lit -> lit
         | _ -> le
       in
+      (* ADDENDUM 12 (1), lane 90 r32: a scalar needle against the
+         signatory list is a 28-byte slot — compile-time-known bytes of
+         another width can never match a signatory and refuse located
+         KARD-E2823. Quoted-string needles keep the FAM-2 key-slot code
+         (they never reach here). Lane 90 r33 (review r30 B3): a
+         list-left needle against a payment-key list is a key slot too —
+         a needle list of fully compile-time-known bytes holds no key
+         (a 0x key list checks BEHash28, never here) and no ledger read,
+         so it is a dead check and refuses located; lists holding a
+         name, a computation or a ledger read keep comparing, and
+         right-width, ledger and unknown needles pass through
+         untouched. *)
+      (match lty with
+       | TPubKeyHash | TUnknown | TBytes -> (
+           match norm_txid ~env ~prefix [] re with
+           | LTxSignatories -> (
+               match known_gate_width ~env ~prefix (le, lty) with
+               | Known m when not (Z.equal m (Z.of_int 28)) ->
+                   refuse_width_mismatch ~span "a transaction signatory" 28
+                     m
+               | Fault ->
+                   refuse_fault_mismatch ~span "a transaction signatory" 28
+               | _ -> ())
+           | _ -> ())
+       | _ -> ());
+      (* Lane 90 r35 (review r33 B2): a declared-key haystack is a 28-byte
+         slot like the signatories — a scalar needle of known bytes of
+         another width can never match a declared key and refuses located
+         KARD-E2823. Quoted-string needles keep the FAM-2 key-slot code
+         (they never reach here); right-width, ledger and unknown needles
+         pass through untouched. *)
+      (match lty with
+       | TPubKeyHash | TUnknown | TBytes -> (
+           match resolve_origin ~env ~prefix [] re with
+           | LBytesList (elems, BEHash28)
+             when declared_key_haystack ~env ~prefix elems -> (
+               match known_gate_width ~env ~prefix (le, lty) with
+               | Known m when not (Z.equal m (Z.of_int 28)) ->
+                   refuse_width_mismatch ~span "a declared key hash" 28 m
+               | Fault ->
+                   refuse_fault_mismatch ~span "a declared key hash" 28
+               | _ -> ())
+           | _ -> ())
+       | _ -> ());
+      (* Lane 90 r35 (review r33 B2): the list-left key-slot rule runs on
+         the abstract value, not the literal syntax. Every element of a
+         BEPlain needle list against a BEHash28 (payment-key) haystack is
+         judged like a key-slot value — a bound name, helper result,
+         dispatch-arm rebinding, [first] head or computed bytes that is a
+         quoted string or known bytes of another width is dead. The list
+         refuses only when every element is dead (a live element — a real
+         key, a declared key, a ledger read, unknown bytes — may still
+         match, so the membership keeps comparing). A dead list of quoted
+         strings keeps the FAM-2 key-slot code; a dead list of computed
+         bytes names the first wrong width. *)
+      (match lty with
+       | TBytesList _ when elem = BEHash28 -> (
+           match resolve_origin ~env ~prefix [] le with
+           | LBytesList (elems, BEPlain) -> (
+               (* Elements of a BEPlain list are quoted-string or
+                  plain-bytes values: assume TString so an unresolved
+                  literal keeps its stringness (a quoted string is dead
+                  whatever its width); resolved names carry their stored
+                  type. *)
+               let verdicts =
+                 List.map
+                   (fun e -> key_slot_value_of ~env ~prefix (e, TString))
+                   elems
+               in
+               let dead v =
+                 match v with
+                 | Live_key -> false
+                 | Dead_string | Dead_width _ | Dead_fault -> true
+               in
+               if List.for_all dead verdicts then
+                 if List.exists (( = ) Dead_string) verdicts then
+                   key_slot_refusal ()
+                 else (
+                   match verdicts with
+                   | Dead_fault :: _ ->
+                       refuse code_membership span
+                         "membership in a payment-key list tests a payment \
+                          key hash (KRD-10): this compile-time-known needle \
+                          faults at runtime (a slice start or length outside \
+                          the builtin's integer range), so it can never match \
+                          a payment key"
+                   | Dead_width m :: _ ->
+                       refuse code_membership span
+                         (Printf.sprintf
+                            "membership in a payment-key list tests a payment \
+                             key hash (KRD-10): this compile-time-known needle \
+                             is %s bytes, not 28, so it can never match a \
+                             payment key. A key is a 0x literal (0x followed \
+                             by 56 hex characters, 28 bytes), a declared \
+                             PubKeyHash field (as in datum`beneficiary), or a \
+                             name bound to one (FAM-2)"
+                            (Z.to_string m))
+                   | _ -> key_slot_refusal ()))
+           | _ -> ())
+       | _ -> ());
       (match lty with
        | TPubKeyHash | TUnknown | TBytes -> (LIn (le, re, elem), TBool)
        | TString when elem = BEPlain -> (LIn (le, re, elem), TBool)
@@ -708,62 +1892,57 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
          policies) and integers (input indexes, mint quantities); any
          other row pairing refuses here, before the like-units rule, so
          row lists never meet ordering comparisons or foreign widths. *)
-      (* The older route hex-decodes a 64-hex quoted authority txid
-         (decode_txid: exactly-64 decodes; hex-alphabet near-widths
-         refuse; anything else stays raw bytes). Mirror it for a
-         quoted-string scalar against the txid view (resolved through
-         names); every other scalar shape compares raw. Hoisted out of
-         the arms: both orders share one decode. *)
-      let rec list_is_txid_view env = function
-        | LInputsTxid -> true
-        | LName n -> (
-            match env_find env n with
-            | Some en -> list_is_txid_view env en.cexpr
-            | None -> false)
-        | _ -> false
-      in
+      (* ADDENDUM 12 (8), lane 90 r30 (review r27 B1/B2): the
+         txid slot is a strict allow-list by abstract value. A row
+         triggers when EITHER the row list or the scalar includes
+         [Txid] — a scalar computed from the own txid against the mint
+         policy rows is a txid comparison even though the list is
+         clean. When it fires, the scalar is judged by the ONE judge
+         (a 64-hex literal decodes to 32 bytes, a ledger/datum/redeemer
+         read passes through, any other value refuses located
+         KARD-E2823), and the row list must itself be a ledger read —
+         a computed row list is not a walk. Values the checker cannot
+         see keep comparing as before. Hoisted out of the arms: both
+         orders share one gate. *)
       let decode_txid_scalar ~list_e ~scalar_e ~scalar_ty =
-        match scalar_e, scalar_ty with
-        | LBytes raw, TString when list_is_txid_view env list_e ->
-            let s = Bytes.to_string raw in
-            let len = String.length s in
-            let is_hex =
-              len > 0
-              && String.for_all
-                   (function
-                     | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
-                     | _ -> false)
-                   s
-            in
-            if len = 64 then
-              (match Cabol_common.Hex.decode s with
-              | Some b when Bytes.length b = 32 -> LBytes b
-              | _ ->
-                  refuse code_cmp_types span
-                    (Printf.sprintf
-                       "quoted authority TxId must be exactly 64 \
-                        hexadecimal characters (32 bytes), got a \
-                        64-character string that does not decode"))
-            else if is_hex && len >= 62 && len <= 66 then
+        let list_abs = txabs_of ~env ~prefix list_e
+        and scalar_abs = txabs_of ~env ~prefix scalar_e in
+        if txid_inside list_abs || txid_inside scalar_abs then begin
+          (match list_abs with
+          | A_Ledger | A_Txid | A_Unknown -> ()
+          | A_Known _ | A_Computed _ ->
               refuse code_cmp_types span
-                (Printf.sprintf
-                   "quoted authority TxId must be exactly 64 \
-                    hexadecimal characters (32 bytes), got %d characters"
-                   len)
-            else scalar_e
-        | _ -> scalar_e
+                ("the row list of an element-wise txid comparison is not \
+                  a value read from the ledger: " ^ txid_slot_rule));
+          judge_txid_side ~env ~prefix ~span (scalar_e, scalar_ty)
+        end else begin
+          (* ADDENDUM 12 (1), lane 90 r32: mint-policy rows are 28-byte
+             ledger reads — a compile-time-known scalar of another width
+             can never match a row and refuses located KARD-E2823. The
+             list side is always a genuine row list here (the element-wise
+             arms fix it to [TBytesList BERow]); a right-width, ledger or
+             unknown-width scalar passes through untouched. *)
+          match ledger_field_width_of ~env ~prefix (list_e, TBytes) with
+          | Some (fname, w) -> (
+              match known_gate_width ~env ~prefix (scalar_e, scalar_ty) with
+              | Known m when not (Z.equal m (Z.of_int w)) ->
+                  refuse_width_mismatch ~span fname w m
+              | Fault -> refuse_fault_mismatch ~span fname w
+              | _ -> scalar_e)
+          | None -> scalar_e
+        end
       in
       let elem_eq =
         match op, lty, rty with
         | (Eq | Ne), TBytesList BERow, (TBytes | TString | TUnknown | TPubKeyHash) ->
-            (* The older route hex-decodes a 64-hex quoted authority txid
-               (decode_txid: exactly-64 decodes; hex-alphabet near-widths
-               refuse; anything else stays raw bytes). Mirror it for a
-               quoted-string scalar against the txid view (resolved through
-               names); every other scalar shape compares raw.
-               Lane 90 r10 F-A: a bare name denoting a where nest resolves
-               to the nest (the emitter materializes no where binding, so
-               the A2b inline path is the only sound lowering). *)
+            (* ADDENDUM 12 (8), lane 90 r30: the scalar is judged by the
+               ONE judge when either side includes [Txid]
+               ([decode_txid_scalar] above — the row list must be a
+               ledger read, the scalar a 64-hex literal or a ledger
+               read). Lane 90 r10 F-A: a bare name denoting a where
+               nest resolves to the nest (the emitter materializes no
+               where binding, so the A2b inline path is the only sound
+               lowering). *)
             let list_e = resolve_where_alias env [] le in
             let scalar_e = resolve_where_alias env [] re in
             let scalar_e' =
@@ -867,22 +2046,63 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                    fields (T_bool/T_data/T_value), so the locked surface \
                    refuses the equality instead of guessing a shape at \
                    runtime (KRD-09: like units only)"
-            (* A quoted string reads as bytes outside the key slots. *)
+            (* A quoted string reads as bytes outside the key slots —
+               except at the txid slot (ADDENDUM 12 (8), lane 90 r30,
+               review r27 B1/B2): when either side's abstract value
+               includes [Txid], EACH side is judged by the ONE judge —
+               a 64-hex literal or a pure read passes, anything else
+               (including a computed form of the script's own txid)
+               refuses located KARD-E2823. *)
             | (TBytes | TString | TUnknown), (TBytes | TString | TUnknown) ->
+                let (le, re) =
+                  if txid_inside (txabs_of ~env ~prefix le)
+                     || txid_inside (txabs_of ~env ~prefix re)
+                  then
+                    ( judge_txid_side ~env ~prefix ~span (le, lty),
+                      judge_txid_side ~env ~prefix ~span (re, rty) )
+                  else (le, re)
+                in
+                (* ADDENDUM 12 (1), lane 90 r32: after the txid gate, a
+                   fixed-width ledger field against known bytes of another
+                   width refuses located KARD-E2823. *)
+                gate_width_pair ~env ~prefix ~span (le, lty) (re, rty);
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
             (* FAM-2: key-to-key (or key-to-unchecked) equality stays
                bytewise equality, and so does key-to-computed-bytes: only
-               a quoted string in a key slot refuses. *)
+               a quoted string in a key slot refuses — except at the
+               txid slot, where a key literal is a known non-txid byte
+               value and refuses like any other (ADDENDUM 12 (8), lane
+               90 r30: either side including [Txid] triggers the ONE
+               judge). *)
             | (TPubKeyHash, TPubKeyHash)
             | (TPubKeyHash, TUnknown)
             | (TUnknown, TPubKeyHash)
             | (TPubKeyHash, TBytes)
             | (TBytes, TPubKeyHash) ->
+                let (le, re) =
+                  if txid_inside (txabs_of ~env ~prefix le)
+                     || txid_inside (txabs_of ~env ~prefix re)
+                  then
+                    ( judge_txid_side ~env ~prefix ~span (le, lty),
+                      judge_txid_side ~env ~prefix ~span (re, rty) )
+                  else (le, re)
+                in
+                (* ADDENDUM 12 (1), lane 90 r32: after the txid gate, a
+                   declared key hash (28 bytes, ledger-built) against
+                   known bytes of another width refuses located
+                   KARD-E2823. Quoted strings never reach here (FAM-2
+                   refuses them first); right-width, ledger-vs-ledger and
+                   unknown-width pairs pass through untouched. *)
+                gate_width_pair ~env ~prefix ~span (le, lty) (re, rty);
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
             | _ ->
                 check_int_shape ();
+                (* ADDENDUM 12 (1), lane 90 r32: integer views of
+                   fixed-width fields — [bytes[`len(x)]] against a known
+                   bound of another width refuses located KARD-E2823. *)
+                gate_len_pair ~env ~prefix ~span (le, lty) (re, rty);
                 (if op = Eq then (LCmpInt (IEq, le, re), TBool)
                  else (LNot (LCmpInt (IEq, le, re)), TBool)))
         | Ge | Gt | Le | Lt ->
@@ -1752,6 +2972,24 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                     type %s.%s (as in HtlcDatumV1.HtlcDatum $ s`datum); this \
                     cell is %s" mname tname (ty_name other)));
           let nominal = nominal_of_ref mname tname mspan tspan in
+          (* Lane 90 r27 (review r25 B3): the direct (no-unwrap)
+             cast applies when the subject is the ledger-built non-Maybe
+             spending outref ([is_spending_outref]), whatever the target
+             type's spelling (lane 90 r33, review r30 B1: a user-module
+             cast over the outref binds the outref Constr exactly as
+             [cast[M.T; sp`txOutRef]] does — the runtime cast checks only
+             tag and arity). Every other subject, including a datum or
+             redeemer cell under a PlutusV3 ledger-typed target
+             ([PlutusV3.TxOutRef $ s`datum]), takes the datum cast with
+             the Just unwrap, exactly as on BASE: the Maybe wrap is a
+             datum-pipeline shape, and unwrapping a ledger-typed datum
+             is the BASE behaviour. *)
+          if is_spending_outref ~env ~prefix slx then
+            let (cast_lx, cast_ty) =
+              cast_cells ~scope ~stack ~env nominal slx
+            in
+            bind_cell cast_lx cast_ty
+          else begin
           (* Mirror unwrapJust: the Just tag, exactly one field, then the
              datum-type cast of the payload. *)
           require "Expected Just"
@@ -1762,7 +3000,8 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           let (cast_lx, cast_ty) =
             cast_cells ~scope ~stack ~env nominal (LFirst fields_lx)
           in
-          bind_cell cast_lx cast_ty))
+          bind_cell cast_lx cast_ty
+          end))
   | ETypeRef ((module_name, module_span), (type_name, type_span)) -> (
       (* M2: a static type argument resolves like a combinator's declared
          type (KRD-14); M4: PlutusV3.* resolves through the adapter
@@ -1951,19 +3190,33 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 "`first` reads the head of a data list; this argument is %s"
                 (ty_name other)))
    | "sha256" -> (
-       (* Extension B: the only hash the karda surface supports. The
-          operand gate mirrors the byte views' byte domain (a declared
-          bytes-shaped datum field, a quoted-string byte operand, a key
-          hash, or another byte view's byte result; unchecked decodes
-          fail-closed at the use). The result is raw 32-byte-digest
-          bytes (TBytes, repr RBytes), compared bytewise like any byte
-          view result. *)
+       (* Extension B: SHA-256. The operand gate mirrors the byte
+          views' byte domain (a declared bytes-shaped datum field, a
+          quoted-string byte operand, a key hash, or another byte view's
+          byte result; unchecked decodes fail-closed at the use). The
+          result is raw 32-byte-digest bytes (TBytes, repr RBytes),
+          compared bytewise like any byte view result. *)
        match ty with
        | TBytes | TString | TPubKeyHash | TUnknown -> (LSha256 lx, TBytes)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
                 "`sha256` hashes a byte value — a declared bytes-shaped \
+                 datum field, a quoted-string byte operand, or another \
+                 byte view's byte result; this argument is %s"
+                (ty_name other)))
+   | "sha3_256" -> (
+       (* Lane 90 r37 (review r36 B4, CU-022): SHA3-256 (FIPS-202), the
+          htlc hash leg — Plutus V3 exposes sha3_256 on chain and the
+          backend lowers it, so the locked surface exposes it as a byte
+          view twin of sha256 with the same operand gate and the same
+          raw 32-byte-digest result. *)
+       match ty with
+       | TBytes | TString | TPubKeyHash | TUnknown -> (LSha3_256 lx, TBytes)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`sha3_256` hashes a byte value — a declared bytes-shaped \
                  datum field, a quoted-string byte operand, or another \
                  byte view's byte result; this argument is %s"
                 (ty_name other)))
@@ -2499,12 +3752,20 @@ and check_dispatch ~(ctor_name : string) ~(ctor_fields : FD.field list)
             in
             let arm_env = List.map fst arm_binds @ env in
             let fields = List.map snd arm_binds in
+            (* Lane 90 r24 (review r23 B1): the arm resolves origins
+               through the outer prefix chain, so caller bindings and
+               helper-argument cells defined before the dispatch stay
+               visible. The arm's own cells still land in its private
+               prefix. *)
+            push_outer_prefix !prefix;
             let arm_prefix = ref [] in
-            let (_, _) =
-              check_body ~ctor_name ~ctor_fields ~noun ~lambdas ~scope
-                ~stack ~prefix:arm_prefix ~statetbl arm_env astmts
-            in
-            (aname, entry.centry.cdtag, fields, List.rev !arm_prefix))
+            Fun.protect ~finally:pop_outer_prefix (fun () ->
+                let (_, _) =
+                  check_body ~ctor_name ~ctor_fields ~noun ~lambdas
+                    ~scope ~stack ~prefix:arm_prefix ~statetbl arm_env
+                    astmts
+                in
+                (aname, entry.centry.cdtag, fields, List.rev !arm_prefix)))
       arms
   in
   COn

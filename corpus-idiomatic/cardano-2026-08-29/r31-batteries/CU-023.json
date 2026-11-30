@@ -1,0 +1,16 @@
+{
+ "unit": "CU-023-cardano-foundation-template-lottery-aike",
+ "corpus_row": "CC-0023",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "lottery/onchain/aiken/validators/lottery.ak",
+  "note": "spend Timeout1 claim path; converted form refuses instead of shipping the guard-free Timeout1 claim path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function `Timeout1BurnsLotteryToken`",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Timeout1 claim path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

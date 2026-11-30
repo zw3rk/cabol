@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-060.json
+unit: CU-060-pyth-crosschain-cardano-components  corpus-row: CC-0060
+oracle: {"repo": "pyth-network/pyth-crosschain", "commit": "465e8dcb5592c57b490a6cb938d58d6d6b50a43", "path": "lazer/contracts/cardano/validators/pyth_price.ak", "note": "publish/withdraw endpoints (pyth_price.ak:16-44); no locked spending, certifying, or rewarding combinator exists, so no entry is registered (KRD-15(2), KRD-17 no-export posture)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

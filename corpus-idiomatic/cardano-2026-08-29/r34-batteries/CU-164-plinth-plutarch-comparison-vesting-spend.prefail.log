@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-164-plinth-plutarch-comparison-vesting-spend.prefail.log
+unit: CU-164-plinth-plutarch-comparison-vesting-spend  corpus-row: CC-0164
+oracle: {"blob_sha": "9deadefccac70c49a6a52f7b79003bb2cf21302f", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "spend mkVestingValidator: beneficiary signature (Vesting.hs:199), declaredAmount == linearVesting(start, duration, amount, t) - released with released = amount - own input lovelace (211-220), beneficiary net ADA == declaredAmount - fee (46-99), full claims need no continuation (223-238); PRE-GAP battery", "path": "src/Vesting/Contracts/Vesting.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_132_10274
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-fully-vested-full-claim  expect=accept
+  why: source accepts: beneficiary-signed full claim after full vesting (t=2000000 > start+duration), declaredAmount 1000000 == amount - released (1000000 - 0, own input carries the whole 1000000), beneficiary net 990000 == declaredAmount - fee 10000, no continuation needed (199, 211-220, 46-99, 223-238); artifact reads the beneficiary leg then rejects (0b), proving the gap
+  default=reject o1=reject MISMATCH
+row reject-unsigned-vested  expect=reject
+  why: source rejects: beneficiary signature missing (199); artifact rejects: signer leg fails
+  default=reject o1=reject OK
+row reject-premature-claim  expect=reject
+  why: source rejects: before the start the schedule pays 0, so declaredAmount 1000000 fails the linear-vesting equation (143-153, 211-220); artifact rejects: 0b
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-fully-vested-full-claim mismatch (default=reject o1=reject)

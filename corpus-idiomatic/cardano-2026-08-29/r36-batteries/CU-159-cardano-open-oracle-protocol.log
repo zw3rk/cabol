@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-159-cardano-open-oracle-protocol.log
+unit: CU-159-cardano-open-oracle-protocol  corpus-row: CC-0159
+oracle: {"blob_sha": "9930fbad65536005a1ceffee0b29707495f5c86a", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "note": "fail closed: @FsV burn sinkhole (Plutus.hs:39-43) needs own-input/value/mint views with no locked form (header :57-66); body admits nothing; minting policies and consumer record their gaps (header :38-52); converted form refuses instead of shipping the reject-all policy", "path": "coop-plutus/src/Coop/Plutus.hs", "repo": "mlabs-haskell/cardano-open-oracle-protocol", "sha256": "48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 142, column 5-line 142, column 37: unknown function `SingletonBurnQuantityMatchesMint`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 142, column 5-line 142, column 37: unknown function `SingletonBurnQuantityMatchesMint`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

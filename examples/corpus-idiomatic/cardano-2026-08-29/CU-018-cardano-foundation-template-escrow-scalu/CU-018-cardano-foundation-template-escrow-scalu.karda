@@ -11,6 +11,21 @@
 / lane: w2-cu-018-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Deposit/Pay paths below are guard-free on the source's balance,
+/ output-collection, and inline-datum checks (exactly one contract and
+/ buyer output, exact lovelace sums, datum preservation), so the pre-gap
+/ form ACCEPTED source-shaped buyer-signed spends the source REJECTS
+/ (value-proven: r34 battery CU-018.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no output, value-sum, or inline-datum traversal), so the unit refuses
+/ instead of shipping: the honest guard below spells the source
+/ payment check, but the operand is inexpressible, so `karda check`
+/ and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-018-cardano-foundation-template-escrow-scalu.prefail (gap proof vs the pre-gap form) and CU-018-cardano-foundation-template-escrow-scalu.json (refusal, CLAIM-VERIFIED).
+
+
 / Two-party ada escrow (Cardano Foundation Scalus template, object
 / EscrowValidator carrying the spend handler, EscrowValidator.scala),
 / translated onto the locked Karda surface. Lifecycle: Deposit -- the
@@ -88,6 +103,8 @@ escrowLogic:{[tx;datum]
   / All balance, output-collection, and inline-datum legs of the three
   / arms have no locked-surface view (recorded gaps, above).
   require["Buyer must sign deposit transaction";(datum`buyer) in tx`signatories];
+  require["release pays seller full balance (recorded gap: no output/value traversal)";
+    EscrowPaysSellerFullBalance[tx;datum]];
   1b
  };
 

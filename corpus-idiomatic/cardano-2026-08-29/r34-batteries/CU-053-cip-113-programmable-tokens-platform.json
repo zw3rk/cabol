@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0053",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "001e468b387860ad7c776ce3b7ab87ccf039d65d",
+  "commit": "e63fa0af433ee39b2069521c2dd7579e1c919f89",
+  "note": "standing check refusal; no artifact ships",
+  "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak",
+  "repo": "cardano-foundation/cip113-programmable-tokens-platform",
+  "sha256": "77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327"
+ },
+ "reason": "in-repo form refused by karda check with a located diagnostic; no overlay change",
+ "refusal_re": "KARD-E2827.*unknown TxInfo view .tx.inputs.",
+ "rows": [],
+ "unit": "CU-053-cip-113-programmable-tokens-platform"
+}

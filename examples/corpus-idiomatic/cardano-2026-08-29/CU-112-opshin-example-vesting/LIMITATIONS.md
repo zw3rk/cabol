@@ -39,14 +39,11 @@ Lane uncertainties for the reviewer: Datum module naming: I followed the sibling
 
 ## karda
 
-- Source beneficiary: bytes (opshin bytearray) carried as the locked PubKeyHash field of VestingDatumV1.VestingDatum - the locked datum vocabulary has no plain bytes field; equality/membership semantics against signatories preserved.
-- Source datum type VestingParams mapped onto installed locked module VestingDatumV1.VestingDatum (identical single-constructor shape, tag 0, beneficiary+deadline; name-only difference) - KRD-14 forbids inline datum declarations.
-- Source helper-function structure (signed_by_beneficiary, is_after, deadline_reached) inlined into two require guards per the locked fixture idiom (KRD-07); policy decisions and assert messages preserved verbatim.
-- Parser/route check NOT run (ask forbids builds/parsers; controller verifies) - locked-form artifact is accepted-pending-route per the style-guide verification note (base-commit route rejects locked surface, evidence 2026-09-22).
+- PARTIAL (lane 90 r39 artifact, ADDENDUM 16): the positional route reads the datum fields with no tag/arity check (vesting.py:35), so every tag the source accepts is accepted here: canonical CONSTR_ID 1441327542, tag 0/1/2/121/canonical-minus-1, extra-field and field-kind variants. Dispatched under anyValidator (Spending narrow + Maybe-cell peel + `on[`). Battery r36-batteries/CU-112-opshin-example-vesting.log pins the rows at default and -O1 (pinned pluc).
+- Net acceptance relation: 45 MATCH across 50 rows, 0 ledger-reachable wrong-accepts. 5 disclosed DIFFs: 2 ledger-unreachable open-bound one-tick wrong-accepts (source rejects open lower at deadline-1, artifact accepts; interval.py:71,83) and 3 degenerate +inf-lower fail-closed rejects (source contains() returns True; interval.py:32-44).
+- Non-wire datum shapes are disclosed per row (tag-variant / extra-field / field-kind / bare-datum classes against the original wire Constr 1441327542 [B I], vesting.py:5-8).
+- Source beneficiary: bytes carried as the arm-bound ByteString (equality/membership semantics against signatories preserved); deadline: Integer fence against the Posix_time view.
 - opshin test/usage harness absent from the source file; nothing to translate there.
-
-- Deadline-guard net relation (T-31 corrected; was 'verdict-equivalent including open/closed and infinite-bound cases'): the tx[`validity;`from] checked view (closed t -> t, open t -> t+1, infinite bounds reject) is EXACT for closed finite lower bounds and for open bounds with limit >= deadline; it ACCEPTS where opshin contains() rejects when the validity range has an open lower bound whose limit is exactly deadline-1 (one-tick fail-open; opshin/ledger/interval.py:67-83), and it REJECTS on a degenerate +inf lower bound where contains() returns True. Net acceptance relation: at least as strong on closed-bound windows (exact on closed finite windows) — strictly stronger only on the degenerate +inf lower bound — and one tick weaker in the disclosed deadline-1 open-bound corner (KRD-17).
-
 ## pascard
 
 - Datum wire shape: the source VestingParams serialises as Constr 1441327542 [beneficiary, deadline] (OpShin hash tag; sha256 of the record-type string mod 2^32, value-verified against the pinned compiler in lane l88 r31). The record declares that tag (`record constr 1441327542`), so the typed decode accepts exactly the on-chain shape (lane l88 r31, review r30 B1; the retired r27 form decoded tag 0 only and rejected every source-shaped datum — superseded).
@@ -72,3 +69,15 @@ Lane uncertainties for the reviewer: none open — the hash-tag decode, the off-
 - Class: FAITHFUL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-112-opshin-example-vesting_battery.py.
 - Disclosure: ADDENDUM 16 rewrite (batch copy): missing vesting_params_v1 swapped for shipped vesting_datum_v1, functor renamed; 6/6 rows agree with the pinned vesting.py.
+## karda-r34 battery (CU-112-opshin-example-vesting)
+- Proven subset: closed-finite-lower-bound subset: beneficiary-signed spends at/after the deadline accept; early and unsigned spends reject.
+- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-112-opshin-example-vesting.log).
+- Unmodeled: open lower bound at exactly deadline-1 is one tick permissive (effective-bound view spells t+1 where the source falls back differently); infinite lower bounds reject on access where the source falls back to time 0.
+## karda-r37 battery (CU-112-opshin-example-vesting)
+- Supersedes the karda-r36 battery record (14 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 17 rows (14 carried + 3 new any-tag rows), 9 original accepts, 8 original rejects, 13 MATCH + 3 disclosed DIFFs (tag 1, tag 121, tag canonical-minus-1, all fail-closed) + 1 disclosed ledger-unreachable wrong-accept (open-lower at deadline-1, counted as a reject), 0 ledger-reachable wrong-accepts at default and -O1.
+- Texts corrected per the executed source decoder: the source's positional cast accepts any datum tag (vesting.py:35); the artifact matches only canonical and tag 0.
+## karda-r39 battery (CU-112-opshin-example-vesting)
+- Supersedes the karda-r37 battery record (17 rows, PARTIAL): the r39 translation takes the ADDENDUM-16 positional route. 50 rows (33 own + 17 repo), 29 original accepts, 21 original rejects, 45 MATCH + 5 disclosed DIFFs (2 unreachable one-tick wrong-accepts, 3 degenerate +inf-lower fail-closed), 0 ledger-reachable wrong-accepts at default and -O1 (regenerated r39 battery log).
+- Proven: closed-finite-lower-bound subset on every spelled tag; beneficiary-signed spends at/after the deadline accept; early, unsigned and stranger spends reject (vesting.py:31-37,39).
+# lane-90-r36 addendum for CU-112-opshin-example-vesting
+- PARTIAL (canonical + tag-0 datums; tick/degenerate/arity corners disclosed, 14 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-112-opshin-example-vesting/verdict.md; the rewritten `## karda` section above supersedes the prior section.

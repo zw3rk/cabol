@@ -11,6 +11,23 @@
 / lane: w7-cu-0082-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Evolve path below is guard-free on the source's request-batch
+/ checks (unique request indices, at-least-one parsed request, the
+/ validity-end deadline fence, the output-tail oil-floor reads and the
+/ datums-dict/credential/sha3_256 naming legs), so
+/ the pre-gap form REJECTED source-shaped Evolve spends the source ACCEPTS
+/ (value-proven: r34 battery CU-082-wingriders-parsing-comparison.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no request-indexing, output-tail, datum-dict, credential or validity-end traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source Evolve check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-082-wingriders-parsing-comparison.prefail (gap proof vs the pre-gap form) and CU-082-wingriders-parsing-comparison.json (refusal, CLAIM-VERIFIED).
+
+
+
 / WingRiders parsing-education pool validator (aiken/validators/
 / pool.ak:19-37), translated onto the locked Karda surface (locked
 / FC01 fixture layer: slash comments and q-shaped bindings). The
@@ -196,6 +213,8 @@ poolLogic:{[tx;datum]
   / projection are all outside the locked contract (recorded gaps); a
   / surrogate condition would state a rule the source does not make,
   / so the policy states none.
+  require["evolve applies the indexed request batch within the deadline (recorded gap: no request/output traversal)";
+    EvolveAppliesIndexedRequestBatch[tx;datum]];
   0b
  };
 

@@ -67,8 +67,7 @@ let has_error diagnostics =
    (lane r7 probe: empty refuses "karda vector: empty", the vector success
    source compiles, MODE conflicts with KARD-E2470). *)
 let expect_auto ~label ~shape ~legacy ?(path = "client.karda") ?mode src =
-  if !Surface.retirement_enabled then
-    (try
+  (try
        ignore (Surface.compile_auto ~path ?residual_mode:mode src);
        prerr_endline ("ox_fl_w2_karda: " ^ label ^ " retired route compiled");
        exit 1
@@ -78,52 +77,12 @@ let expect_auto ~label ~shape ~legacy ?(path = "client.karda") ?mode src =
         | Invalid_argument s ->
             prerr_endline ("ox_fl_w2_karda: " ^ label ^ " wrong retirement: " ^ s);
             exit 1)
-  else
-    match legacy with
-    | Exact exact -> (
-        try
-          ignore (Surface.compile_auto ~path ?residual_mode:mode src);
-          prerr_endline ("ox_fl_w2_karda: " ^ label ^ " legacy compiled");
-          exit 1
-        with Invalid_argument s when s = exact -> ()
-          | Invalid_argument s ->
-              prerr_endline
-                ("ox_fl_w2_karda: " ^ label ^ " legacy mismatch: " ^ s);
-              exit 1)
-    | Includes sub -> (
-        try
-          ignore (Surface.compile_auto ~path ?residual_mode:mode src);
-          prerr_endline ("ox_fl_w2_karda: " ^ label ^ " legacy compiled");
-          exit 1
-        with Invalid_argument s
-          when contains_sub ~sub s
-               && not (contains_sub ~sub:"KARD-SURFACE-RETIRED" s) -> ()
-          | Invalid_argument s ->
-              prerr_endline
-                ("ox_fl_w2_karda: " ^ label ^ " legacy mismatch: " ^ s);
-              exit 1)
-    | Compiles -> (
-        match
-          try Ok (Surface.compile_auto ~path ?residual_mode:mode src)
-          with Invalid_argument s -> Error s
-        with
-        | Error s ->
-            prerr_endline ("ox_fl_w2_karda: " ^ label ^ " legacy refused: " ^ s);
-            exit 1
-        | Ok outcome -> (
-            match outcome.Compile.artifacts with
-            | Some arts when String.length arts.Artifacts.uplc_text > 0 -> ()
-            | _ ->
-                prerr_endline
-                  ("ox_fl_w2_karda: " ^ label ^ " legacy no UPLC");
-                exit 1))
 
 (* FAM-1: compile_located reports the retired route as one located
    KARD-SURFACE-RETIRED diagnostic with no artifacts. With retirement OFF
    the older route runs and the legacy expectation pins its behavior. *)
 let expect_located ~label ~shape ~path ~legacy src =
-  if !Surface.retirement_enabled then
-    (match Surface.compile_located ~path src with
+  (match Surface.compile_located ~path src with
      | { Compile.artifacts = None; diagnostics = [ d ]; _ }
        when d.code = "KARD-SURFACE-RETIRED"
             && contains_sub ~sub:shape (Cabol_backend.Diagnostic.to_string d) ->
@@ -135,35 +94,10 @@ let expect_located ~label ~shape ~path ~legacy src =
            ^ String.concat "; "
                (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
          exit 1)
-  else
-    match legacy with
-    | Code code -> (
-        match Surface.compile_located ~path src with
-        | { Compile.artifacts = None; diagnostics = [ d ]; _ }
-          when d.code = code -> ()
-        | out ->
-            prerr_endline
-              ("ox_fl_w2_karda: " ^ label ^ " expected one " ^ code
-             ^ " diagnostic, got: "
-              ^ String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
-            exit 1)
-    | Compiles -> (
-        match Surface.compile_located ~path src with
-        | { Compile.artifacts = Some arts; diagnostics; _ }
-          when String.length arts.Artifacts.uplc_text > 0
-               && not (has_error diagnostics) -> ()
-        | out ->
-            prerr_endline
-              ("ox_fl_w2_karda: " ^ label
-             ^ " expected legacy artifacts, got: "
-              ^ String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
-            exit 1)
 
 let () =
   print_endline
-    ("installed retirement=" ^ string_of_bool !Surface.retirement_enabled);
+    "installed retirement=true";
   (* FAM-1: the empty source retires before the legacy vector diagnostic. *)
   expect_auto ~label:"empty" ~shape:"not the locked module form"
     ~legacy:(Exact legacy_empty) "";

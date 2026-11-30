@@ -20,7 +20,8 @@
 / credential machinery they run on.
 /
 / mkProgrammableLogicBase (:1037-1058) takes the programmable
-/ token's stake credential as its parameter and accepts exactly when
+/ token's stake credential as its parameter and in the source accepts
+/ exactly when
 / that credential appears among the transaction's withdrawal entries
 / (hasCred :1045-1057: the first withdrawal's credential compared,
 / then a recursion over the tail -- head-or-rest, i.e. membership;

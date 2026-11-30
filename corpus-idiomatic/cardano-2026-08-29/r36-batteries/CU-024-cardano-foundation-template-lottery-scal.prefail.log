@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-024-cardano-foundation-template-lottery-scal.prefail.log
+unit: CU-024-cardano-foundation-template-lottery-scal  corpus-row: CC-0024
+oracle: {"blob_sha": "cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Action dispatch RevealPlayerOne/RevealPlayerTwo/Lose/Timeout; Empty+Reveal checks sha2_256(preimage) and needs exactly one continuation output with the advanced State (LotteryValidator.scala:86-128); Timeout needs validity entirely after the deadline (LotteryValidator.scala:221-237); PRE-GAP battery", "path": "lottery/fullstack/scalus/LotteryValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_103_10347
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-empty-reveal  expect=accept
+  why: source accepts: Empty-state RevealPlayerOne with a preimage whose sha2_256 equals the committed secret, one continuation output at the script address carrying the advanced PlayerOneRevealed(32, revealer) state with secrets and deadline unchanged (LotteryValidator.scala:86-128, karda header :20-24); artifact rejects (fail-closed 0b), proving the gap
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-lose-in-empty  expect=reject
+  why: source rejects: every non-reveal Action fails in Empty state (LotteryValidator.scala:174-175); artifact rejects: 0b
+  default=reject o1=reject OK
+  encode: 
+row reject-early-timeout  expect=reject
+  why: source rejects: Timeout from a revealed state needs validity entirely after the deadline (LotteryValidator.scala:227-230), here the range closes before it; artifact rejects: 0b
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-empty-reveal mismatch (default=reject o1=reject)

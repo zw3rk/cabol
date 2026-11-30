@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-116-muesliswap-on-chain-token-verification.prefail.log
+unit: CU-116-muesliswap-on-chain-token-verification  corpus-row: CC-0116
+oracle: {"blob_sha": "21a4e606ea5ef14668a02200f190631ce4187b78", "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7", "note": "spend Spending arm (token_trust.py:20-48); PRE-GAP form battery", "path": "onchain_token_verification/contracts/token_trust.py", "repo": "MuesliSwapTeam/onchain-token-verification", "sha256": "cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_101_10845
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-signer-signed-no-home-return  expect=reject
+  why: PROBE fail-open: artifact signer-gate passes so artifact ACCEPTS; source Spending rejects: teaching outputs return no trusted token to the contract address (token_trust.py:32-33)
+  default=accept o1=accept MISMATCH
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is not the designated signer (:21-23); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: designated signer absent from signatories (:21-23); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-signer-signed-no-home-return mismatch (default=accept o1=accept)

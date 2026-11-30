@@ -1,0 +1,23 @@
+battery: /tmp/r31-batch-06/corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-208.json
+unit: CU-208-helios-time-lock  corpus-row: CC-0208
+oracle: {"repo": "wowica/helios-time-lock", "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973", "path": "validator.hl", "note": "spend beneficiary arm; owner arm dropped fail-closed"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_234_25278
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-beneficiary-after-lock  expect=accept
+  why: source accepts: tx starts after lockUntil and the beneficiary signs (validator.hl:20,24); artifact accepts: both guards pass
+  default=accept o1=accept OK
+row accept-beneficiary-plus-other-signer  expect=accept
+  why: source accepts: beneficiary among signatories after the lock (validator.hl:24 is_signed_by membership); artifact accepts: membership + fence pass
+  default=accept o1=accept OK
+row reject-beneficiary-early  expect=reject
+  why: source rejects: beneficiary arm needs after-lock (validator.hl:20) and the owner arm needs the owner signature (validator.hl:27); artifact rejects: from > lockUntil fails
+  default=reject o1=reject OK
+row reject-owner-only-late  expect=reject
+  why: source rejects: beneficiary arm needs the beneficiary signature (validator.hl:24) and the owner arm needs before-lock (validator.hl:27); artifact rejects: beneficiary membership fails
+  default=reject o1=reject OK
+rows_tested=4 accepts_matched=2 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

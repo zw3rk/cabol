@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-013-cardano-foundation-template-decentralize.prefail.log
+unit: CU-013-cardano-foundation-template-decentralize  corpus-row: CC-0013
+oracle: {"blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend TransferOwner/AddDelegate/RemoveDelegate, owner-only, value never moves (identity.ak:15-18); TransferOwner needs owner sig + new_state.owner == new_owner with delegates/value unchanged (identity.ak:75-82); AddDelegate needs valid_before(validity_range, expires) (identity.ak:94); PRE-GAP battery", "path": "decentralized-identity/onchain/aiken/validators/identity.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-owner-transfer  expect=accept
+  why: source accepts: owner-signed TransferOwner rotating owner to a new key with delegates (empty) and value (2M lovelace) carried unchanged into the single continuing output whose inline datum is the new IdentityDatum (identity.ak:75-82); the teaching continuation output stands in for the source's own-address output (identity.ak:57-63); artifact rejects (fail-closed 0b), proving the gap
+  default=reject o1=reject MISMATCH
+row reject-stranger-transfer  expect=reject
+  why: source rejects: stranger-signed rotation fails owner_signed (identity.ak:70, identity.ak:75-82); artifact rejects: 0b
+  default=reject o1=reject OK
+row reject-expired-delegate-add  expect=reject
+  why: source rejects: AddDelegate anchoring an already-expired delegate fails valid_before(validity_range, expires) (identity.ak:94, identity.ak:86-97); artifact rejects: 0b
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-owner-transfer mismatch (default=reject o1=reject)

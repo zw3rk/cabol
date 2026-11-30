@@ -1,0 +1,28 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-225-hydrozoa.prefail.log
+unit: CU-225-hydrozoa  corpus-row: CC-0225
+oracle: {"blob_sha": "aac22e8a1253a7881532929785938ae55a71ef17", "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d", "note": "fail closed: vote/tally/resolve arms need reference inputs, multisig verification and output preservation with no locked form (header :29-80; DisputeResolutionScript.scala:188-206); body admits nothing; PRE-GAP form battery", "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala", "repo": "cardano-hydrozoa/hydrozoa", "sha256": "ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-unsigned-vote  expect=reject
+  why: AwaitingVote with no peer signature: the named peer must sign (DisputeResolutionScript.scala:191); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-stale-version  expect=reject
+  why: Voted status whose minor version does not increase: the open-phase ratchet rejects (DisputeResolutionScript.scala:192-198); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-missing-beacon  expect=reject
+  why: no headMp treasury beacon among reference inputs (teaching ctx carries none): the beacon check rejects (DisputeResolutionScript.scala:214-227); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row accept-abstain  expect=accept
+  why: source accepts Abstain with the AwaitingVote peer signature and the Abstain output (DisputeResolutionScript.scala:191 and the abstain arm); the arg carries the peer signatory; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+  encode: 
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-abstain mismatch (default=reject o1=reject)

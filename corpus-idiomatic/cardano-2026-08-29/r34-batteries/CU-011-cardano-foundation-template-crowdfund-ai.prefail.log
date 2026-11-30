@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-011-cardano-foundation-template-crowdfund-ai.prefail.log
+unit: CU-011-cardano-foundation-template-crowdfund-ai  corpus-row: CC-0011
+oracle: {"blob_sha": "e2e8577a7ad95113d481ecdbe973bf56cc627802", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend WITHDRAW/RECLAIM/DONATE; WITHDRAW needs strictly-after-deadline + pot>=goal + beneficiary sig (crowdfund.ak:46-50); RECLAIM ledger-sum/drain discipline (ak:53-94); DONATE continuation+ledger discipline (ak:100-116); PRE-GAP form battery", "path": "crowdfund/onchain/aiken/validators/crowdfund.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_105_25980
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-below-goal-drain  expect=reject
+  why: PROBE fail-open: artifact guards (from 2000>deadline 500, beneficiary signs) pass so artifact ACCEPTS; source WITHDRAW rejects: spent pot (10 lovelace input) < goal 6000000 (crowdfund.ak:48)
+  default=accept o1=accept MISMATCH
+row reject-early  expect=reject
+  why: source rejects: valid_after fence (lower 100 <= deadline 500); artifact rejects: from > deadline fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: beneficiary absent from signatories on a beneficiary-paid settlement (crowdfund.ak:49); artifact rejects: beneficiary not in signatories
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-below-goal-drain mismatch (default=accept o1=accept)

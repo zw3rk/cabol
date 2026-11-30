@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-094-mesh-marketplace.json
+unit: CU-094-mesh-marketplace  corpus-row: CC-0094
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b75a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak", "note": "converted form refuses instead of shipping the guard-free Buy path (redeemer-blind Close guard fail-open, marketplace.ak:32-56)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 106, column 5-line 106, column 34: unknown function `SellerProceedsAndOwnerFeePaid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

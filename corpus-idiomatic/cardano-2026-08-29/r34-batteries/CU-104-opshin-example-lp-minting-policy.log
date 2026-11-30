@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-104-opshin-example-lp-minting-policy.log
+unit: CU-104-opshin-example-lp-minting-policy  corpus-row: CC-0104
+oracle: {"blob_sha": "7dd2b790fea3f36b439083aa04f6c66f4cddbd76", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "minting policy over the pool-NFT backing check (lp_minting_policy.py:20-31); tx[`mint;`names] view unsanctioned; standing refusal", "path": "examples/smart_contracts/lp_minting_policy.py", "repo": "OpShin/opshin", "sha256": "5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2827 line 92, column 23-line 92, column 37: unknown TxInfo view `tx[`mint;`names]`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2827 line 92, column 23-line 92, column 37: unknown TxInfo view `tx[`mint;`names]`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

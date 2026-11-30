@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0043",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "efe23ee4db9df32ce0219c436640f1317a023ad5",
+  "commit": "be33466b7dbe0f8e6c0e0f46ff23737897f45835",
+  "note": "spending endpoint references datum key marketOpen the declared PoolDatum does not declare (standing refusal, no overlay change)",
+  "path": "validators/pool.ak",
+  "repo": "https://github.com/SundaeSwap-finance/sundae-contracts",
+  "sha256": "ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a"
+ },
+ "reason": "standing refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2826.*unknown datum key .marketOpen.",
+ "rows": [],
+ "unit": "CU-043-sundaeswap-v3-contracts"
+}

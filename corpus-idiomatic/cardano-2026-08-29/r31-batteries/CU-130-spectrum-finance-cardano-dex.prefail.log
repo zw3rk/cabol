@@ -1,0 +1,24 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-130-spectrum-finance-cardano-dex.prefail.json
+unit: CU-130-spectrum-finance-cardano-dex  corpus-row: CC-0130
+oracle: {"repo": "spectrum-finance/cardano-dex-contracts", "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36", "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs", "note": "spend pool arms SELF-ID/DESTROY/SWAP/STAKE-CHANGE/DEPOSIT/REDEEM (PPool.hs); input/output/value/mint traversals inexpressible, policy fails closed (0b); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_112_12639
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-swap-no-pool-output  expect=reject
+  why: source SWAP rejects: no output holds the pool NFT (PPool.hs:164-175, 263-274, Pool output not found); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row reject-stakechange-no-mint  expect=reject
+  why: source STAKE-CHANGE rejects: tx mint holds no [stakeAdminPolicy, 0x746e] token (PPool.hs:177-184, 275); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row reject-selfid-wrong-input  expect=reject
+  why: source rejects: input at selfIx is not the purpose's own outref (PPool.hs:198-206); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row accept-destroy-self-liquid  expect=accept
+  why: source DESTROY accepts: the self input (selfIx 0) is the purpose's own outref and its liquidity (maxLqCap minus the negatively held poolLq, 141-162) is 500 <= burnLqInitial 1000, the arm's only obligation (PPool.hs:198-206,215, Contracts/Pool.hs:68,72); no successor output is required on this arm; artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-destroy-self-liquid mismatch (default=reject o1=reject)

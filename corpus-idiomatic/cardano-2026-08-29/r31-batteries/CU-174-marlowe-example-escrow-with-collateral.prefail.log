@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-174-marlowe-example-escrow-with-collateral.prefail.json
+unit: CU-174-marlowe-example-escrow-with-collateral  corpus-row: CC-0174
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml", "note": "spending Marlowe escrow-with-collateral When ladder (yaml:38-149 + applied Semantics.hs): contradicting upper/lower time fences, role-token value/mint authorization, interpreter equality/payout/re-lock machinery; no signer leg exists; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-timeout-close  expect=accept
+  why: source accepts the Marlowe timeout-close when no choosable case applies and the timeout continuation is reachable (Semantics.hs:623-630; escrow-with-collateral.yaml:38-149); this spend carries the escrow datum on a timeout-close-shaped input; the role-token value/mint and interpreter re-lock legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-timeout-not-reached  expect=reject
+  why: source When rejects: pre-timeout input matches no choosable case and no timeout continuation applies (Semantics.hs:623-630); artifact 0b rejects
+  default=reject o1=reject OK
+row reject-role-token-missing  expect=reject
+  why: source rejects: required role tokens absent from value and mint (Transaction.hs:167-175,241-247); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-timeout-close mismatch (default=reject o1=reject)

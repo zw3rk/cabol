@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0123",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "042f85ad5902ab6762fc9ed8ae5967cd46edbb5c",
+  "commit": "af68a89b968f5978758047f6da855ba57553f447",
+  "note": "fail closed: both fences parameter-relative, redeemer dispatch and output/value legs inexpressible (AuctionValidator.hs:113-131; header :61-88); body admits nothing, strictly stronger (header :90-99); converted form refuses instead of shipping the reject-all policy",
+  "path": "template/src/AuctionValidator.hs",
+  "repo": "IntersectMBO/plinth-template",
+  "sha256": "c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .AuctionSettlementOutputsPreserved.",
+ "rows": [],
+ "unit": "CU-123-plinth-template-auction"
+}

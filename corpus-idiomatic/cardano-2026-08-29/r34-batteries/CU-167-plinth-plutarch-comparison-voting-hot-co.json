@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0167",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "0a6545162ea8d66ef17e8c33e24ddfd6295b8130",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "note": "standing refusal at check/compile; the artifact applies no purpose combinator (voting purpose has no locked entry); the locked module form requires one",
+  "path": "src/Voting/Contracts/Voting.hs",
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed"
+ },
+ "reason": "standing refusal, no overlay change; no artifact ships",
+ "refusal_re": "KARD-E2832.*locked module form applies a purpose combinator",
+ "rows": [],
+ "unit": "CU-167-plinth-plutarch-comparison-voting-hot-co"
+}

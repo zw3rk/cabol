@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form ACCEPTED creator-signed spends the source REJECTS when the product token is absent or unburned (Factory.scala:182-190)
+/ (value-proven: r34 battery CU-020.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-020.prefail (gap proof vs the pre-gap form) and CU-020-cardano-foundation-template-factory-scal.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-020-cardano-foundation-template-factory-scal
 / corpus-row: CC-0020
 / source-repo: cardano-foundation/cardano-templates
@@ -106,6 +118,11 @@ validateSpend:{[tx;datum]
   / 3. that token's name is burned with quantity -1 in this
   /    transaction ("Product NFT must be burned to spend") -- needs the
   /    tx.mint view, not exposed by any sanctioned view.
+  / RECORDED GAP honest guard: the source check "spent product UTxO holds exactly one factory token (recorded gap: no own-input value view)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["spent product UTxO holds exactly one factory token (recorded gap: no own-input value view)";
+    SpentInputHoldsFactoryToken[tx;datum]];
   1b
  };
 

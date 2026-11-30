@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-021-cardano-foundation-template-htlc-aiken-spot.json
+unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
+oracle: {"commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend WITHDRAW (strict post-expiry fence + owner sig, htlc.ak:30-32); GUESS preimage leg (:26-29) inexpressible, fails closed", "path": "htlc/onchain/aiken/validators/htlc.ak", "repo": "cardano-foundation/cardano-templates"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_222_23967
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row spot-reject-withdraw-at-expiry-boundary  expect=reject
+  why: source WITHDRAW rejects: valid_after pins tx strictly after expiration, lower bound 500 == exp 500 is not strictly after (htlc.ak:30-32; unit header :34-37 STRICT, KRD-16 >); not among child rows (child tested pre-expiry 100, unsigned, guess-claim-unsigned)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

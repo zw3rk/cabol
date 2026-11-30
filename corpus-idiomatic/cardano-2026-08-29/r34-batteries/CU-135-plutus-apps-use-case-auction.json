@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0135",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "0dfa558eb939fff1ca411b4a89e4b9fee6dc65b1",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "converted form refuses instead of shipping the guard-free path (Auction.hs:131-148 Bid/Payout transition)",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae"
+ },
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .PayoutPaysHighestBid.",
+ "rows": [],
+ "unit": "CU-135-plutus-apps-use-case-auction"
+}

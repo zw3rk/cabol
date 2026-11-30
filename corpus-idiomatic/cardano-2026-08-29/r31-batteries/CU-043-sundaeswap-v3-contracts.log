@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-043-sundaeswap-v3-contracts.json
+unit: CU-043-sundaeswap-v3-contracts  corpus-row: CC-0043
+oracle: {"repo": "https://github.com/SundaeSwap-finance/sundae-contracts", "commit": "be33466b7dbe0f8e6c0e0f46ff23737897f45835", "path": "validators/pool.ak", "note": "spending endpoint references datum key marketOpen the declared PoolDatum does not declare (standing refusal, no overlay change)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2826 line 300, column 54-line 300, column 65: unknown datum key `marketOpen`: the declared datum type PoolDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

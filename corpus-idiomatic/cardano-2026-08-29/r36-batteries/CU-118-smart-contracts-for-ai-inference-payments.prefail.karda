@@ -1,0 +1,263 @@
+/ unit-id: CU-118-smart-contracts-for-ai-inference-payments
+/ corpus-row: CC-0118
+/ source-repo: https://github.com/unboundedmarket/Smart-Contracts-for-AI
+/ source-commit: 85fd9d2bf2632e517fcfc701291a37e3a7c84bf0
+/ source-path: onchain/contract.py
+/ source-sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017
+/ license: GPL-3.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0118-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ License caveat (W7 law): GPL-3.0 is recorded exactly as the user
+/ license ruling states, and the pinned tree itself carries the GNU
+/ General Public License, Version 3, verbatim (LICENSE, "Version 3,
+/ 29 June 2007"); the corpus stayed read-only (read and hash only).
+
+/ AI-inference payment subscription (unboundedmarket/
+/ Smart-Contracts-for-AI, onchain/contract.py), translated onto the
+/ locked Karda surface (locked FC01 fixture layer: slash comments and
+/ q-shaped bindings). One script UTxO holds one subscription escrow:
+/ the datum SubscriptionDatum (contract.py:44-52) names the
+/ subscription owner, the model owner, the next payment date, the
+/ payment interval and amount, the payment token, and the pause
+/ state; the redeemer is the three-constructor union PaymentRedeemer
+/ (contract.py:8-40) -- UnlockPayment(input_index; output_index)
+/ (payload at 16-18), UpdateSubscription, PauseResumeSubscription
+/ (pause) (payload at 37) -- under an opshin Spending validator: the
+/ isinstance-Spending assert (contract.py:66) is the purpose pinning,
+/ and the final assert False (contract.py:178-179) rejects every
+/ redeemer outside the three declared constructors, as the source
+/ does. The imports of opshin.prelude, opshin.std.builtins and
+/ onchain.utils (contract.py:2-5) are cited as sibling facts only,
+/ off-surface (the CU-083/CU-095 helper-citation convention);
+/ onchain/utils.py grounds the after_ext fence recorded below. The
+/ source docstrings and the assert messages (contract.py:73, 85, 88,
+/ 100, 124, 135, 149, 170, 175, 179) travel with their legs as
+/ commentary.
+
+/ Purpose mapping: the source is a single-purpose spending validator,
+/ so the spending combinator applies and the entry below is stated --
+/ purpose fixed at the call site (LD-K3; the CU-043/CU-164 posture),
+/ and the combinator's required-Just decode mirrors the source's
+/ typed entry datum (contract.py:58-60).
+
+/ Redeemer dispatch (KRD-15(4)): no redeemer reaches a locked policy,
+/ the union has no constrType spelling, and the family idiom of
+/ separate artifacts per decision path (the FC06 refund shape) cannot
+/ be applied either -- the locked combinator passes no redeemer to
+/ any policy -- so one exported policy carries all three arms' fate.
+/ Unlike the unit's PasCard/AdaBasic siblings, whose surfaces dispatch
+/ on the redeemer, a redeemer-blind policy is sound only if it holds
+/ for every redeemer the transaction could carry (the CU-142/CU-149
+/ rule), and the arms contradict: the per-arm obligations are
+/ recorded below as contracts, never rendered as weaker surrogates
+/ (the CU-094/CU-062 no-surrogate law).
+/
+/ UPDATESUBSCRIPTION (contract.py:68-73): the subscription owner's
+/   signature is the WHOLE check -- no time fence, no pause gate, no
+/   value leg; the owner may raise the payment, cancel, add funds or
+/   otherwise restructure or consume the escrow at will. Expressible
+/   in isolation (membership, KRD-10), but rendered nowhere: alone it
+/   would admit source-rejected UnlockPayment and PauseResume spends
+/   (both require the model owner's distinct signature), while the
+/   source itself admits owner-signed updates that fail every other
+/   arm's fence.
+/
+/ UNLOCKPAYMENT (contract.py:75-116): the model owner collects one
+/   matured installment. (1) the model owner signs (82-85); (1.5) the
+/   subscription is not paused (88); (2) the whole validity range
+/   lies after next_payment_date (91-92) -- after_ext is the STRICT
+/   helper: onchain/utils.py:17-22 compares the payment time as a
+/   closed upper bound against the range's lower bound and passes
+/   only when the lower bound is strictly above it (equal-and-closed
+/   compares 0 = False, utils.py:3-15), so on the documented
+/   effective finite lower bound (closed t -> t, open t -> t+1;
+/   KRD-09) every finite arm reduces to F > next_payment_date -- the
+/   KRD-16 strict > family, NOT opshin's inclusive contains >=
+/   family (the CU-112 spelling); (3) the continuation output keeps
+/   strictly more of the payment token than input_amount -
+/   payment_amount (95-100, strict >: the withdrawal stays strictly
+/   below one installment), the token quantities read by the
+/   (policy_id, token_name) walk with empty-name/0 defaults
+/   (55-56) -- a value traversal this surface does not spell
+/   (KRD-15(5)); the subtraction is scalar arithmetic outside the
+/   locked contract (the CU-105/CU-164 scalar-arithmetic record); the
+/   own-input/own-output pair is indexed by the REDEEMER-carried
+/   input_index/output_index (78-79) -- inputs/outputs views and
+/   positional indexing, KRD-15(5), unreachable without a redeemer;
+/   (4)-(5) the arm computes new_payment_date (103) and builds
+/   new_subscription_datum (106-115) and resolves the output datum
+/   (116) but asserts NOTHING with them -- the equality check the
+/   constructed datum was built for is absent upstream; the faithful
+/   translation carries no datum-equality leg here (a recorded
+/   source-side no-op, not a dropped check).
+/
+/ PAUSERESUMESUBSCRIPTION (contract.py:118-175): the model owner
+/   pauses or resumes (121-124); the input/output pair is positional
+/   inputs[0]/outputs[0] (127-128, the source's own
+/   single-script-input assumption); current_time is the validity
+/   lower bound's time (131). pause=True (133-146): the datum must
+/   not already be paused (135), and the expected continuation datum
+/   is the old one with is_paused=True and
+/   pause_start_time=current_time (137-146). pause=False (147-166):
+/   the datum must be paused (149); pause_duration = current_time -
+/   pause_start_time (152); the expected datum extends
+/   next_payment_date by pause_duration (155) and resets
+/   is_paused=False, pause_start_time=0 (157-166) -- the subtraction,
+/   extension and reset arithmetic outside the locked contract. The
+/   output's resolved datum must equal the expected datum (169-170)
+/   -- another output's datum read (KRD-15(3), KRD-15(5)) plus a
+/   full-record equality (per-field scalar cores only, the CU-045
+/   fieldUnchanged note) -- and the payment-token amount must be
+/   unchanged across the pair (173-175, equality). The two branches
+/   contradict on the datum's own is_paused field (pause requires
+/   False, resume True), so no redeemer-blind condition can imply
+/   acceptance under both pause flags: the soundness kill for any
+/   accepting policy.
+/
+/ No subset of the three arms' conditions holds for every redeemer
+/ the transaction could carry, so no sound accepting policy exists
+/ on this surface (the CU-106/CU-062 reasoning). Both model-owner
+/ arms are load-bearing -- they authorize movement of the escrow's
+/ funds -- so documented fail-open is barred. Posture (KRD-17(b)):
+/ fail closed.
+
+/ Datum module: SubscriptionDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1;
+/ named for the source's datum type -- the same stand-in the unit's
+/ AdaBasic artifact names) declares subscription_datum as constrType
+/ tag 0 with the eight source fields in order (contract.py:44-52):
+/ owner_pubkeyhash and model_owner_pubkeyhash of PubKeyHash
+/ (attested), next_payment_date and pause_start_time of POSIXTime
+/ (attested; the source's FinitePOSIXTime is the POSIXTime family
+/ with the finite pin), payment_intervall and payment_amount of bare
+/ integers, is_paused of Boolean, and payment_token as the source's
+/ Token pair (policy_id bytes, token_name bytes -- the walk keys of
+/ contract.py:55-56). The fixture module form attests only the
+/ PubKeyHash and POSIXTime field spellings (authority lines 947-959),
+/ so the integer, Boolean and nested-pair spellings are the product
+/ datum library's implementation contract (the CU-164/CU-165 datum
+/ note; the CU-062 wording); the gap is recorded. The policy reads no
+/ datum field (the CU-142/CU-149 precedent).
+
+/ What the surface does express: the decision cores of the three
+/ arms, rendered as pure Boolean kernels over relocated operands (the
+/ CU-165 wave convention; the CU-083 device -- every operand arrives
+/ in an already-comparable spelling by parameter, because the
+/ exported policy can fetch none of them soundly). The kernels are
+/ contract records, not entries: the exported policy below is
+/ self-contained and touches only its checked tx and datum.
+
+imports:`PlutusV3`SubscriptionDatumV1;
+
+/ signedBy: the signer-membership core served three ways --
+/ UpdateSubscription's owner leg (contract.py:71-73), UnlockPayment's
+/ model-owner leg (82-85) and PauseResume's model-owner leg (121-124):
+/ the key hash arrives by parameter beside the signatory list (the
+/ datum field and the signatories are fetchable views, but no
+/ in-policy render is sound -- see the arm notes). 1b: the key
+/ signed; 0b: it did not.
+signedBy:{[signatories;who]
+  present:(who) in signatories;
+  present };
+
+/ unlockDue: UnlockPayment's due-date fence (contract.py:91-92), the
+/ after_ext helper pinned STRICT (onchain/utils.py:17-22): on the
+/ documented effective finite lower bound (KRD-09) every finite arm
+/ reduces to F > next_payment_date -- the KRD-16 strict > spelling,
+/ keeping the source's own direction and operand order; the lower
+/ bound and the datum's payment date arrive by parameter. 1b: the
+/ installment is matured; 0b: it is not.
+unlockDue:{[lowerBound;paymentDate]
+  due:lowerBound>paymentDate;
+  due };
+
+/ minReturned: UnlockPayment's retention floor (contract.py:95-100):
+/ the continuation output must hold strictly more of the payment
+/ token than input_amount - payment_amount -- the withdrawal stays
+/ strictly below one installment. The floor arrives precomputed (the
+/ subtraction and the token-quantity walk are outside the locked
+/ contract, KRD-15(5)); the source's strict > is kept, operands in
+/ the source's order. 1b: enough funds returned; 0b: not enough.
+minReturned:{[outputAmount;minimum]
+  ok:outputAmount>minimum;
+  ok };
+
+/ stateIs: the pause-state gates -- UnlockPayment's not-paused
+/ requirement (contract.py:88), PauseResume's pause-branch
+/ not-already-paused (135) and resume-branch is-paused (149): the
+/ datum's Boolean is_paused field and the expected state arrive by
+/ parameter (1b paused, 0b active; no Boolean field spelling is
+/ attested on the locked contract -- the datum module record owns
+/ it, the gap recorded). 1b: the state matches; 0b: it does not.
+stateIs:{[state;expected]
+  ok:state=expected;
+  ok };
+
+/ fundsUnchanged: PauseResume's balance gate (contract.py:173-175):
+/ the payment-token amount is equal across the spent input and the
+/ continuation output -- the quantities arrive by parameter (the
+/ value walk is unspellable, KRD-15(5)); the source's equality is
+/ kept. 1b: the funds are unchanged; 0b: they moved.
+fundsUnchanged:{[before;after]
+  same:before=after;
+  same };
+
+/ fieldEquals: the per-field cores of PauseResume's expected-datum
+/ equality (contract.py:169-170): owner and model owner, interval,
+/ amount and token unchanged; next_payment_date carried (137-146) or
+/ extended by the pause duration (155, arriving precomputed);
+/ is_paused set to the branch's flag; pause_start_time set to the
+/ current time (145) or reset to 0 (165). Every expected/actual pair
+/ arrives by parameter (the continuation output's datum is
+/ unreadable, KRD-15(3), KRD-15(5)). 1b: the field matches; 0b: it
+/ does not.
+fieldEquals:{[expected;actual]
+  ok:expected=actual;
+  ok };
+
+/ Pure business logic receives checked TxInfo and SubscriptionDatum
+/ values. No acceptance leg of any redeemer relates only the checked
+/ tx and the spent datum soundly: the arms contradict (recorded
+/ above), the redeemer dispatch has no carrier (KRD-15(4)), and the
+/ load-bearing arms move the escrow's funds, so a partial guard
+/ would state a rule no arm makes and admit source-rejected spends
+/ (the CU-062 recorded decision). Fail closed, as the CU-033 shape:
+/ the policy is a guard no admissible input satisfies.
+subscriptionLogic:{[tx;datum]
+  / contract.py:58-179 -- the three redeemer arms and every
+  / acceptance leg recorded above are unspellable as one sound
+  / policy on this surface; tx and datum carry the combinator's
+  / checked types. Fail closed: a 0b result rejects every spend of
+  / the subscription UTxO.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type -- the required-Just decode mirrors the source's
+/ typed entry datum (contract.py:58-60).
+compiledValidator:PlutusV3.spendingValidator[
+  SubscriptionDatumV1.subscription_datum;
+  subscriptionLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+
+/ Net acceptance relation: the spending entry rejects every spend --
+/ strictly stronger than the source, which admits the three redeemer
+/ arms passing the legs recorded above (the source's own line-66
+/ Spending assert already rejects every non-spending purpose, so the
+/ artifact covers the source's whole on-chain surface and is never
+/ weaker). The disclosed cost is the model owner's installment
+/ withdrawal and pause/resume liveness, and the subscription owner's
+/ update liveness, on this artifact. The six kernels are contract
+/ records, not entries.
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22); this lane ran no route check (the
+/ work order forbids running the compiler), and the controller
+/ verifies the route at the integration gate.

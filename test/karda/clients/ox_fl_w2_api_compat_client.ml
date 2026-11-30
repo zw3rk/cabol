@@ -1,7 +1,10 @@
 (* Installed API compatibility + legacy compile pins for FL-W2.
    Built only inside a fresh temp directory by test_fl_w2_installed_client.
-   Pins exact base 334beefb2 public types (optional labels included) and
-   Narrowing/Script_argument.compile Invalid_argument strings. *)
+   Pins exact base 334beefb2 public types (optional labels included).
+   FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the narrowing / constr-case /
+   script-argument compile entries are deleted, so their type pins and legacy
+   Invalid_argument-string pins are gone with the route; split classifiers
+   stay pinned. *)
 
 module Surface = Cabol_karda.Surface
 module Narrowing = Cabol_karda.Narrowing
@@ -27,20 +30,9 @@ let (_ : string -> (Surface.vector_sc_legs, string) result) =
 
 let (_ : string -> (Surface.vector_sc, string) result) = Surface.parse_vector_sc
 
-let (_ :
-      ?name:string ->
-      ?residual_mode:Arts.residual_mode ->
-      Surface.vector_sc ->
-      Compile.compile_outcome) =
-  Surface.compile_vector_sc
-
-let (_ :
-      ?name:string ->
-      ?residual_mode:Arts.residual_mode ->
-      ?path:string ->
-      Surface.vector_sc_legs ->
-      Compile.compile_outcome) =
-  Surface.compile_vector_sc_legs
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the vector compile entries
+   (compile_vector_sc[_legs]) are deleted with the vector route; their type
+   pins are gone. The parse_vector_sc classifier pin above stays. *)
 
 (* R4P1K capability flip (KRD-29): the deployment sidecar option joined
        compile_auto — this pin names the new exact installed type. *)
@@ -71,7 +63,9 @@ let (_ : string -> bytes option) = Surface.decode_hex
 
 let (_ : string) = Surface.vector_shape_error
 
-let (_ : Syntax.program -> Family_policy.legs option) = Surface.family_policy_of
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): family_policy_of and the
+   legs compile entries (minting/redeemer/datum-deadline/family-datum-bound)
+   are deleted with the vector route; their type pins are gone. *)
 
 let (_ :
       ?name:string ->
@@ -84,51 +78,10 @@ let (_ :
       Compile.compile_outcome) =
   Surface.compile_without_header
 
-let (_ :
-      path:string ->
-      residual_mode:Arts.residual_mode ->
-      Surface.vector_sc_legs ->
-      Compile.compile_outcome) =
-  Surface.compile_minting_legs
-
-let (_ :
-      path:string ->
-      residual_mode:Arts.residual_mode ->
-      Surface.vector_sc_legs ->
-      Compile.compile_outcome) =
-  Surface.compile_redeemer_legs
-
-let (_ :
-      path:string ->
-      residual_mode:Arts.residual_mode ->
-      Surface.vector_sc_legs ->
-      Compile.compile_outcome) =
-  Surface.compile_datum_deadline_legs
-
-let (_ :
-      ?residual_mode:Arts.residual_mode ->
-      path:string ->
-      Family_policy.legs ->
-      Compile.compile_outcome) =
-  Surface.compile_family_datum_bound
-
 let (_ : string -> (Narrowing.split option, Typed.error) result) = Narrowing.split
-
-let (_ :
-      ?redeemer_fields:Narrowing.constr_field list ->
-      Narrowing.split ->
-      Syntax.program ->
-      (unit, Typed.error) result) =
-  Narrowing.typecheck_program
-
-let (_ : path:string -> Narrowing.split -> Compile.compile_outcome) =
-  Narrowing.compile
 
 let (_ : string -> (Script_argument.split option, Typed.error) result) =
   Script_argument.split
-
-let (_ : path:string -> Script_argument.split -> Compile.compile_outcome) =
-  Script_argument.compile
 
 (* Construct/pattern-match public record and variant shapes.
    Every variant payload and every vector_sc_legs field is constructed and
@@ -574,22 +527,7 @@ let (_ : Family_policy.legs) =
 
 let (_ : Syntax.program -> Family_policy.legs option) = Family_policy.recognise
 
-let legacy_n_compile =
-  "KARD-E2615 line 4, column 14-line 4, column 15: this route lowers signer \
-   membership over the signatories path and validity bounds over the \
-   lower-bound path, with literals or narrowed names as operands; the \
-   conjunct is not one of them"
-
-let legacy_a_compile =
-  "KARD-E2511 line 5, column 14-line 5, column 15: this route lowers signer \
-   membership and validity bounds over the declared datum and redeemer \
-   fields; the conjunct is not one of them"
-
 let legacy_empty = "karda vector: empty"
-
-let legacy_redeemer_paid =
-  "karda vector redeemer: REDEEMER-IS composes with ASSERT ... IN SIGNERS \
-   and VALID-LOWER; PAID-TO and SIGNER-COUNT are not yet wired to this route"
 
 let legacy_narrow_split =
   "KARD-E2601 line 1, column 1-line 1, column 1: a narrowing source must \
@@ -605,11 +543,6 @@ let legacy_table =
    which the public Karda route no longer accepts. Karda is an APL/K/q-inspired \
    array language; rewrite this program with array syntax. A SQL-like table \
    language (CardaSQL) is separate future work and is not part of Karda."
-
-let legacy_datum_deadline =
-  "karda vector datum deadline: VALID-LOWER >= DATUM-DEADLINE composes with \
-   ASSERT ... IN SIGNERS only; PAID-TO and SIGNER-COUNT are not yet wired to \
-   this route"
 
 let legacy_e2215_digest = "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
 
@@ -632,20 +565,8 @@ let legacy_a_split_nope =
   "KARD-E2502 line 2, column 10-line 2, column 10: unknown purpose `nope`; \
    this route lowers spending and minting"
 
-let empty_legs : Surface.vector_sc_legs =
-  {
-    signers = [];
-    valid = None;
-    paid = None;
-    signer_count = None;
-    redeemer_message = None;
-    redeemer_sha256 = None;
-    valid_from_datum = false;
-    mint_one = None;
-    authority = None;
-    vacuous = false;
-    mode = None;
-  }
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): empty_legs fed the deleted
+   vector compile entries; gone with the route. *)
 
 let expect_ia ~label ~exact f =
   try
@@ -678,8 +599,7 @@ type legacy_located = Code of string | Compiles
    the empty and headerless sources refuse "karda vector: empty", the
    hashlock refuses KARD-E2215, MODE conflicts with KARD-E2470). *)
 let expect_auto ~label ~shape ~legacy f =
-  if !Surface.retirement_enabled then
-    try
+  try
       ignore (f ());
       prerr_endline (label ^ " retired route compiled");
       exit 1
@@ -697,49 +617,12 @@ let expect_auto ~label ~shape ~legacy f =
        | exn ->
            prerr_endline (label ^ " leaked " ^ Printexc.to_string exn);
            exit 1
-  else
-    match legacy with
-    | Exact exact -> (
-        try
-          ignore (f ());
-          prerr_endline (label ^ " legacy compiled");
-          exit 1
-        with Invalid_argument s when s = exact -> ()
-          | Invalid_argument s ->
-              prerr_endline (label ^ " legacy mismatch: " ^ s);
-              exit 1
-          | Typed.Refuse e ->
-              prerr_endline
-                (label ^ " legacy refused: " ^ Typed.string_of_error e);
-              exit 1
-          | exn ->
-              prerr_endline (label ^ " legacy leaked " ^ Printexc.to_string exn);
-              exit 1)
-    | Includes sub -> (
-        try
-          ignore (f ());
-          prerr_endline (label ^ " legacy compiled");
-          exit 1
-        with Invalid_argument s
-          when contains_sub s sub
-               && not (contains_sub s "KARD-SURFACE-RETIRED") -> ()
-          | Invalid_argument s ->
-              prerr_endline (label ^ " legacy mismatch: " ^ s);
-              exit 1
-          | Typed.Refuse e ->
-              prerr_endline
-                (label ^ " legacy refused: " ^ Typed.string_of_error e);
-              exit 1
-          | exn ->
-              prerr_endline (label ^ " legacy leaked " ^ Printexc.to_string exn);
-              exit 1)
 
 (* FAM-1: compile_located reports the retired route as one located
    KARD-SURFACE-RETIRED diagnostic with no artifacts. With retirement OFF
    the older route runs and the legacy expectation pins its behavior. *)
 let expect_located ~label ~shape ~path ~legacy src =
-  if !Surface.retirement_enabled then
-    (match Surface.compile_located ~path src with
+  (match Surface.compile_located ~path src with
      | { Compile.artifacts = None; diagnostics = [ d ]; _ }
        when d.code = "KARD-SURFACE-RETIRED"
             && contains_sub (Cabol_backend.Diagnostic.to_string d) shape ->
@@ -750,34 +633,11 @@ let expect_located ~label ~shape ~path ~legacy src =
            ^ String.concat "; "
                (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
          exit 1)
-  else
-    match legacy with
-    | Code code -> (
-        match Surface.compile_located ~path src with
-        | { Compile.artifacts = None; diagnostics = [ d ]; _ }
-          when d.code = code -> ()
-        | out ->
-            prerr_endline
-              (label ^ " expected one " ^ code ^ " diagnostic, got: "
-              ^ String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
-            exit 1)
-    | Compiles -> (
-        match Surface.compile_located ~path src with
-        | { Compile.artifacts = Some arts; diagnostics; _ }
-          when String.length arts.Arts.uplc_text > 0
-               && not (Cabol_backend.Diagnostic.has_error diagnostics) -> ()
-        | out ->
-            prerr_endline
-              (label ^ " expected legacy artifacts, got: "
-              ^ String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string out.diagnostics));
-            exit 1)
 
 let () =
   (* FAM-1: the empty source retires before the legacy vector diagnostic. *)
   print_endline
-    ("installed retirement=" ^ string_of_bool !Surface.retirement_enabled);
+    "installed retirement=true";
   expect_auto ~label:"empty auto" ~shape:"not the locked module form"
     ~legacy:(Exact legacy_empty)
     (fun () -> ignore (Surface.compile_auto ""));
@@ -841,78 +701,14 @@ let () =
    | exception Invalid_argument s ->
        prerr_endline ("A.split nope unexpected IA: " ^ s);
        exit 1);
-  let nsrc =
-    "plutus: v3\nctx: ScriptContext\ns: Spending $ ctx`script\nrequire[\"x\"] 1\n"
-  in
-  (match Narrowing.split nsrc with
-   | Ok (Some sp) -> (
-       try
-         ignore (Narrowing.compile ~path:"n.karda" sp);
-         prerr_endline "N.compile missing IA";
-         exit 1
-       with Invalid_argument s when s = legacy_n_compile -> ()
-          | Invalid_argument s ->
-              prerr_endline ("N.compile mismatch: " ^ s);
-              exit 1)
-   | _ ->
-       prerr_endline "N.split expected Some";
-       exit 1);
-  let asrc =
-    "plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
-  in
-  (match Script_argument.split asrc with
-   | Ok (Some sp) -> (
-       try
-         ignore (Script_argument.compile ~path:"a.karda" sp);
-         prerr_endline "A.compile missing IA";
-         exit 1
-       with Invalid_argument s when s = legacy_a_compile -> ()
-          | Invalid_argument s ->
-              prerr_endline ("A.compile mismatch: " ^ s);
-              exit 1)
-   | exception Invalid_argument s ->
-       prerr_endline ("A.split unexpected IA: " ^ s);
-       exit 1
-   | _ ->
-       prerr_endline "A.split expected Some";
-       exit 1);
-  (* Surface helper: VALID-LOWER now composes with REDEEMER-IS on the shipped
-     redeemer route. PAID-TO still fail-closes with the exact KARD-E2400 IA. *)
-  (match
-     Surface.compile_redeemer_legs ~path:"r.karda" ~residual_mode:Arts.Residual
-       { empty_legs with redeemer_message = Some "x"; valid = Some 1 }
-   with
-   | { Compile.artifacts = Some arts; diagnostics }
-     when not (Cabol_backend.Diagnostic.has_error diagnostics)
-          && String.length arts.uplc_text > 0 ->
-       ()
-   | _ ->
-       prerr_endline "compile_redeemer_legs+valid must emit artifacts";
-       exit 1);
-  (match
-     Surface.compile_vector_sc_legs ~path:"v.karda"
-       { empty_legs with redeemer_message = Some "x"; valid = Some 1 }
-   with
-   | { Compile.artifacts = Some arts; diagnostics }
-     when not (Cabol_backend.Diagnostic.has_error diagnostics)
-          && String.length arts.uplc_text > 0 ->
-       ()
-   | _ ->
-       prerr_endline "compile_vector_sc_legs+valid must emit artifacts";
-       exit 1);
-  expect_ia ~label:"compile_redeemer_legs_paid" ~exact:legacy_redeemer_paid
-    (fun () ->
-      Surface.compile_redeemer_legs ~path:"r.karda" ~residual_mode:Arts.Residual
-        { empty_legs with redeemer_message = Some "x"; paid = Some ("addr", 1) });
-  expect_ia ~label:"compile_vector_sc_legs_paid" ~exact:legacy_redeemer_paid
-    (fun () ->
-      Surface.compile_vector_sc_legs ~path:"v.karda"
-        { empty_legs with redeemer_message = Some "x"; paid = Some ("addr", 1) });
-  expect_ia ~label:"compile_datum_deadline_legs" ~exact:legacy_datum_deadline
-    (fun () ->
-      Surface.compile_datum_deadline_legs ~path:"d.karda"
-        ~residual_mode:Arts.Residual
-        { empty_legs with paid = Some ("addr", 1) });
+  (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the narrowing and
+     script-argument compile entries are deleted, so their legacy
+     Invalid_argument-string pins are gone with the route. The split
+     classifiers above stay pinned by their type signatures. *)
+  (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): the vector legs compile
+     entries (redeemer/minting/datum-deadline/vector-sc/family-datum-bound)
+     are deleted with the vector route, so their artifact and legacy-string
+     pins are gone. *)
   (* FAM-1: the headerless canonical route retires on compile_without_header. *)
   expect_auto ~label:"compile_without_header"
     ~shape:"not the locked module form" ~legacy:(Exact legacy_empty)
@@ -921,47 +717,9 @@ let () =
       match Syntax.parse "x: 1 = 1\nrequire[\"x\"] x\n" with
       | Error _ -> failwith "parse"
       | Ok prog -> ignore (Surface.canonical_route prog));
-  (* compile_minting_legs: public inputs that reach Controlled are unreachable;
-     empty and mint-one both compile successfully (structural invariant). *)
-  (match
-     Surface.compile_minting_legs ~path:"m.karda" ~residual_mode:Arts.Residual
-       empty_legs
-   with
-   | { Compile.artifacts = Some _; _ } -> ()
-   | _ ->
-       prerr_endline "minting_legs empty must succeed";
-       exit 1);
-  (match
-     Surface.compile_minting_legs ~path:"m.karda" ~residual_mode:Arts.Residual
-       { empty_legs with mint_one = Some (1, "policy") }
-   with
-   | { Compile.artifacts = Some _; _ } -> ()
-   | _ ->
-       prerr_endline "minting_legs mint_one must succeed";
-       exit 1);
-  (* compile_family_datum_bound: empty legs always lower (structural invariant). *)
-  (match
-     Surface.compile_family_datum_bound ~path:"f.karda"
-       {
-         authorized = [];
-         threshold = 0;
-         deadline = None;
-         signer_datum_field = None;
-         validity_datum_field = None;
-         datum_fields = [];
-         message = None;
-         sha256 = None;
-         authority = None;
-         mints_one = false;
-         paid = None;
-         always = false;
-         dispatch = None;
-       }
-   with
-   | { Compile.artifacts = Some _; _ } -> ()
-   | _ ->
-       prerr_endline "family_datum_bound empty must succeed";
-       exit 1);
+  (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): compile_minting_legs and
+     compile_family_datum_bound are deleted with the vector route; their
+     structural-invariant pins are gone. *)
   expect_ia ~label:"TABLE" ~exact:legacy_table (fun () ->
       ignore (Surface.compile_auto ~path:"t.karda" "TABLE t\n"));
   let out = Surface.compile_located ~path:"t.karda" "TABLE t\n" in

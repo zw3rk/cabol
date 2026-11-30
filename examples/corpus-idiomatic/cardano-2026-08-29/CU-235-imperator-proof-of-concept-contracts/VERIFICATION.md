@@ -37,11 +37,16 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.karda
+## karda
 
+- command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
+  `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
+- exit: 0 at default and -O 1
+- mechanical state: parsed-clean
+- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
+- lane 90 r36: full 7-row original-wire battery run through the pinned pluc at both levels (spec.json +
+  verdict.md in T/l90-karda/r36/CU-235-imperator-proof-of-concept-contracts/): 7/7 MATCH; every source verdict
+  independently corroborated by the original PlutusScriptV1 program under pluc.
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
@@ -56,3 +61,7 @@
 ## RC N-1 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## lane 90 r37 provenance
+
+- lane 90 r37: battery schema migrated to ORIGINAL-verdict expects (no verdict change); r37 battery: 7 rows, 2/5, all MATCH, 0 wrong-accepts at both levels.

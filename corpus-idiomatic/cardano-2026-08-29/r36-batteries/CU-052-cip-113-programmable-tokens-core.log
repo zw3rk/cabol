@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-052-cip-113-programmable-tokens-core.log
+unit: CU-052-cip-113-programmable-tokens-core  corpus-row: CC-0052
+oracle: {"blob_sha": "7d3297e80bc0375355d5dc7a1de0354501316bc2", "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173", "note": "standing refusal: locked module form applies no purpose combinator (KRD-03): file carries no locked entry, no overlay change", "path": "validators/issuance_mint.ak", "repo": "cardano-foundation/cip113-programmable-tokens", "sha256": "eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

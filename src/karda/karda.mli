@@ -1,10 +1,12 @@
-(** Karda frontend package — canonical array language for Cardano.
+(** Karda frontend package — locked module language for Cardano.
 
-    The {b product surface} is canonical array syntax: immutable bindings,
-    typed projections, [&/] / [|/] reductions, and [require] guards.  Family
-    FC01/FC03/FC05 ports compile through the same typed route; vector-leg
-    sugar ([SIGNER], [PAID-TO], [VALID-LOWER], …) lowers to the same residual
-    builders when a source is not canonical array form.
+    The {b product surface} is the locked module form (FAM-1): an
+    [imports:] header, a policy lambda over checked values, the purpose
+    combinator for the script's purpose, and a
+    [PlutusV3.exportValidator] entry.  The older canonical array surface
+    is retired (ADDENDUM 12(3)(7)): retired sources refuse with the
+    located [KARD-SURFACE-RETIRED] diagnostic naming the locked forward
+    surface and write no artifact.
 
     {2 Tabular dialect retired}
 
@@ -12,14 +14,12 @@
     public source route rejects it at the first significant tabular token with
     the stable located diagnostic [KARD-E1008] owned by {!Migration}.
 
-    {2 Installed API}
+    {2 No installed API}
 
-    External callers see the smoke helpers, the {!Surface} compile route
-    (guarded — no unguarded vector parser export), {!Syntax} / {!Typed} for
-    tooling, {!Migration} for the retirement boundary, {!Compatibility} for
-    immutable checked-program metadata, and {!Karda_tooling} for plan /
-    audit-normalize.  Host algebra ([Array_core], internal FC builders, …)
-    remains in the library for tests but is not part of this [.mli]. *)
+    The Karda OCaml library is internal and unsupported; use the [karda]
+    executable.  The modules below exist for the executable and its
+    tests; no stability, compatibility, or support promise attaches to
+    any of them. *)
 
 (** Language id stamped into [Backend_input] / [Backend_config]. *)
 val language_id : string

@@ -117,33 +117,9 @@ type split = {
 
 (** [split source] is [Ok None] when the source is not this surface (no
     argument declaration, record declaration or narrowing line precedes the
-    program — the older routes keep those sources), [Ok (Some …)] when it
-    opens with this surface's declarations, and [Error _] — located — when
-    the header or the narrowings are malformed or internally inconsistent. *)
+    program), [Ok (Some …)] when it opens with this surface's declarations,
+    and [Error _] — located — when the header or the narrowings are
+    malformed or internally inconsistent. The narrowing compile route is
+    retired (ADDENDUM 12): [split] survives only as the retired-surface
+    classifier. *)
 val split : string -> (split option, Typed.error) result
-
-(** Path/type-check a body in the environment of [split]. Optional
-    [redeemer_fields] extend the root environment with Constr field names. *)
-val typecheck_program :
-  ?redeemer_fields:constr_field list ->
-  split ->
-  Syntax.program ->
-  (unit, Typed.error) result
-
-(** Compile a split source through [Residual_sc_fragment] bindings and
-    [Compile.compile_from_cps].
-
-    The script narrowing lowers to [declare_purpose] outermost — it is what
-    states the purpose, and the outermost declared purpose is the program's —
-    with the field bindings the body reads nested inside and the legs
-    innermost. The declared target flows into [Backend_config.target], so a
-    V1/V2 declaration surfaces the backend's own BE-E011. Refusals are raised
-    as [Invalid_argument] carrying a located [Typed.string_of_error] message,
-    the established [Surface.compile_auto] contract that
-    [Surface.compile_located] converts back into diagnostics. *)
-val compile : path:string -> split -> Cabol_backend.Compile.compile_outcome
-
-(** [compile] with an explicit optimization request for this call. *)
-val compile_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  path:string -> split -> Cabol_backend.Compile.compile_outcome

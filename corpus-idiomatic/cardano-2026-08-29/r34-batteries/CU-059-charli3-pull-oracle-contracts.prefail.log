@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-059-charli3-pull-oracle-contracts.prefail.log
+unit: CU-059-charli3-pull-oracle-contracts  corpus-row: CC-0059
+oracle: {"blob_sha": "482b509f15b47dbb1931266cd5125ddbacb2d67d", "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335", "note": "spend oracle_manager (validators/oracle.ak:209-541) over (redeemer, datum) arms (:250-535); all legs inexpressible, policy fails closed (0b); PRE-GAP form battery", "path": "validators/oracle.ak", "repo": "https://github.com/Charli3-Official/charli3-pull-oracle-contracts", "sha256": "4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_121_15294
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-node-multisig-valid  expect=accept
+  why: source accepts a node-multisig-signed valid (OracleRedeemer, datum) arm meeting required_node_signatures_count 2 with the platform auth NFT roundtrip and continuing aggstate/manager outputs (validators/oracle.ak:250-535, :65-107); nodes 11 and 22 both sign here (2-of-2) on a shaped arm; the NFT-roundtrip and value-conservation legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-unmatched-pair  expect=reject
+  why: source E3 rejects: bare-int redeemer matches no (OracleRedeemer, in_datum) arm (validators/oracle.ak:534); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row reject-no-signer  expect=reject
+  why: source rejects: no signer for the node multisig (required_node_signatures_count) and no platform auth NFT roundtrip for ManageSettings (validators/oracle.ak:250-535); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-node-multisig-valid mismatch (default=reject o1=reject)

@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-05/CU-137-plutus-apps-use-case-currency.json
+unit: CU-137-plutus-apps-use-case-currency  corpus-row: CC-0137
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs", "note": "currency minting policy: tx`mint view unknown on the locked surface (E2827)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2827 line 101, column 17-line 101, column 22: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, 
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

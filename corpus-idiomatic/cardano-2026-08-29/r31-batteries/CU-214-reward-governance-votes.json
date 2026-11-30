@@ -1,0 +1,16 @@
+{
+ "unit": "CU-214-reward-governance-votes",
+ "corpus_row": "CC-0214",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.karda",
+ "oracle": {
+  "repo": "HarmonicLabs/reward-gov-votes",
+  "commit": "84b7c677d4c7e31f06b0f7019b2c656addcb",
+  "path": "src/index.pebble",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-214-reward-governance-votes.prefail.karda"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .RewardVotesMapApprovesProposal."
+}

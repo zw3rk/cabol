@@ -11,6 +11,17 @@
 / lane: w7-cu-0046-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): multisig approval tree satisfied  -- the datum-carried MultisigScript satisfied walk (21-33),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-046-sundaeswap-yield-farming-v2-freezer.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-046-sundaeswap-yield-farming-v2-freezer.prefail
+/ (gap proof vs the pre-gap form) and CU-046-sundaeswap-yield-farming-v2-freezer.json (refusal,
+/ CLAIM-VERIFIED).
+
 / SundaeSwap Yield Farming v2 -- the freezer validator
 / (SundaeSwap-finance/sundae-yield-v2,
 / contracts/freezer/validators/freezer.ak), translated onto the
@@ -216,7 +227,9 @@ credInWithdrawals:{[scriptCred;withdrawalCreds]
 / require. The policy fails closed (KRD-17(b)): 0b rejects every
 / spend of a frozen UTxO.
 canUnlockLogic:{[tx;datum]
-  0b
+  require["recorded gap: multisig approval tree satisfied (satisfied walk, multisig.ak:21-63) (inexpressible operand)";
+    MultisigTreeSatisfied[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,

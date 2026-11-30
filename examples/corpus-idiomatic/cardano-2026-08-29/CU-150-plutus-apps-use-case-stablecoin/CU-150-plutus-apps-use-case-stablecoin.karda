@@ -11,6 +11,17 @@
 / lane: w4-cu-0150-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): stablecoin transition valid  -- the state-machine transition legs (288-314),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-150-plutus-apps-use-case-stablecoin.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-150-plutus-apps-use-case-stablecoin.prefail
+/ (gap proof vs the pre-gap form) and CU-150-plutus-apps-use-case-stablecoin.json (refusal,
+/ CLAIM-VERIFIED).
+
 / plutus-apps use-case stablecoin (module docstring :15-57: a bank keeps
 / a reserve of a base cryptocurrency, issues and redeems stablecoins
 / pegged to an off-chain peg currency through an oracle rate, and
@@ -210,7 +221,9 @@ stablecoinLogic:{[tx;datum]
   / verification, the observation-time fence, the Rational
   / arithmetic, the mint views, and the new-state construction are
   / all outside the sanctioned surface - fail closed.
-  0b
+  require["recorded gap: stablecoin transition valid (applyInput/step 288-314) (inexpressible operand)";
+    StablecoinTransitionValid[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,

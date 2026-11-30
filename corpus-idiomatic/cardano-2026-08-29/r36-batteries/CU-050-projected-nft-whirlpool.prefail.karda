@@ -1,0 +1,156 @@
+/ unit-id: CU-050-projected-nft-whirlpool
+/ corpus-row: CC-0050
+/ source-repo: PaimaStudios/projected-nft-whirlpool
+/ source-commit: 53f8840c25350cbe7509e02e935e801d31ff762e
+/ source-path: cardano/validators/hololocker.ak
+/ source-sha256: b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0050-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Projected NFT whirlpool lock (Paima Studios projected-nft-whirlpool,
+/ hololocker.ak), translated onto the locked Karda surface. One script
+/ hash hosts two endpoints: spend (hololocker.ak:85-198) runs the
+/ Locked -> Unlocking state machine over a State datum and is the
+/ file's primary policy; mint (hololocker.ak:203-247) exists only to
+/ mint and burn the uniquely named Receipt owner tokens. This artifact
+/ states the spending half; the minting half has no locked statement
+/ (below). The spending datum is the source's State
+/ (hololocker.ak:18-24): owner - a public key hash, an NFT (policy id
+/ and asset name) whose presence in a spent input authorises
+/ unlocking, or a uniquely minted Receipt token whose burning
+/ authorises unlocking - and status - Locked, or Unlocking with the
+/ originating output reference and a slot-count deadline.
+
+/ Mapping: the spendingValidator combinator owns the required-Just
+/ datum decode and the spent output reference, and it passes no
+/ redeemer. The source's spend endpoint requires its State datum
+/ (hololocker.ak:85), so datum presence matches the source; but its
+/ Redeem redeemer (partial_withdraw, nft_input_owner,
+/ new_receipt_owner, hololocker.ak:59-64) never reaches the policy
+/ (KRD-15(4)), so the partial vs full withdrawal dispatch
+/ (hololocker.ak:181-186), the NFT-owner input hint
+/ (hololocker.ak:121), and the successor receipt name
+/ (hololocker.ak:145) are all redeemer-carried and inexpressible. A
+/ redeemer-blind policy is sound only if it holds for every redeemer
+/ the transaction could carry.
+
+/ No leg of the spend endpoint is enforceable soundly on this
+/ surface. Owner dispatch (hololocker.ak:110-158) is in-policy
+/ constructor dispatch over the owner variant (KRD-15(4), KRD-07):
+/ the PKH signature leg (expect list.has(extra_signatories, signer),
+/ hololocker.ak:114) is membership in form, but its operand is the
+/ byte payload inside the owner variant field, the module owns that
+/ structure, and the policy reads no datum field; the NFT leg needs
+/ input traversal plus a per-token quantity check
+/ (hololocker.ak:119-131) and the Receipt leg needs the spent
+/ address's script credential, the transaction mint field, and
+/ receipt burn/mint quantities (hololocker.ak:134-157) - output,
+/ value, mint, and credential views are attested only on the
+/ pre-lock route (KRD-15(5), KRD-15(6)). The Locked branch requires
+/ a finite upper validity bound (hololocker.ak:164-166); the only
+/ documented validity view is the effective lower bound
+/ tx[`validity;`from] (KRD-06) and no upper-bound view exists
+/ (KRD-15(6)). It then builds the Unlocking continuation datum
+/ (for_how_long = upper + minimum_lock_time, 300000 slots,
+/ hololocker.ak:75,169-176), finds the first output carrying it
+/ inline - datum equality implicitly checks the embedded output
+/ reference (hololocker.ak:178-179,252-264) - and enforces ADA and
+/ native-asset conservation across the unlocking and remainder
+/ outputs against the "" ada policy and token name constants
+/ (hololocker.ak:77-79,266-325), with the min-UTXO tolerance
+/ in_ada <= rem_ada + out_ada, the exact native-asset split, and
+/ every continuation at the lock address (partial withdrawals keep
+/ the remainder under a Locked datum, hololocker.ak:283-286). All of
+/ that is output/value traversal this surface does not sanction. The
+/ Unlocking branch reads the deadline from the status variant and
+/ requires for_how_long <= the finite lower bound
+/ (hololocker.ak:189-196): for_how_long sits inside the unreadable
+/ status field, and accessing the lower-bound view unconditionally
+/ would add a rejection the source's Locked path does not make (it
+/ never reads its lower bound), so no validity view is referenced.
+/ No weaker surrogate is written in any dropped leg's place (the
+/ CU-016/CU-201 posture): enforcing the PKH signature for NFT and
+/ Receipt owners, or a validity bound for the Locked path, would
+/ state rules the source does not have.
+
+/ Posture (KRD-17(b)) fail-closed: the policy never admits. Net
+/ acceptance relation against the source: strictly stronger - this
+/ artifact rejects every transaction; it accepts nothing the source
+/ accepts and nothing it rejects. Accepting unconditionally would
+/ authorise spending locked funds with no owner proof, the exact
+/ state transition the source exists to gate.
+
+/ The minting endpoint has no locked statement: the frozen extension
+/ list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (KRD-15(2)), and registering a
+/ spendingValidator would swap the purpose the source declares, so
+/ no minting entry is stated or exported (the recorded
+/ CU-084/CU-201 disposition). Its obligations are kept as contract,
+/ not as code. Under BurnTokens (hololocker.ak:219-226) every token
+/ minted under this policy burns exactly one (amount == -1 for
+/ each). Under MintTokens{total} (hololocker.ak:227-245) the
+/ uniqueness base is the cbor serialisation of the first spent
+/ input's output reference (hololocker.ak:228-231); the expected
+/ receipt names are blake2b_256 of that base with the counters
+/ total..1 appended (hololocker.ak:420-435); each token minted under
+/ the policy must have quantity exactly 1, appear in the expected
+/ list, and lock an output carrying the inline
+/ State{owner: Receipt(name), status: Locked} datum at this script's
+/ own address (hololocker.ak:364-416); quantities of -1 are skipped,
+/ not failed, because the minted value is transaction-global and one
+/ unlocking transaction may burn the old receipt and mint the new
+/ one under this same policy (hololocker.ak:400-411); any other
+/ quantity fails. On the spend side the Receipt owner path mirrors
+/ this: the spent address's payment credential must be this script's
+/ own (ScriptCredential(policy), hololocker.ak:135-137), the
+/ previous receipt must burn (-1, hololocker.ak:142), and a
+/ Locked-state rotation must mint the redeemer-named successor (+1,
+/ hololocker.ak:145-151) - implicitly constrained to names the mint
+/ endpoint admits.
+
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the EscrowDatumV1 pattern:
+/ HoloLockerStateV1 declares State as constrType tag 0 with fields
+/ owner, status in source order - the source's State
+/ (hololocker.ak:18-24). Both fields are the source's own variant
+/ types: owner is PKH(ByteArray) / NFT(PolicyId, AssetName) /
+/ Receipt(AssetName) (hololocker.ak:44-53) and status is Locked /
+/ Unlocking{out_ref, for_how_long} (hololocker.ak:28-40). A sum of
+/ constructors has no single-tag constrType field spelling; the
+/ module owns both structures and the policy reads no datum field
+/ (the CU-040 Status precedent; the gap is recorded).
+
+imports:`PlutusV3`HoloLockerStateV1;
+
+/ Pure business logic receives checked TxInfo and State values.
+holoLockerLogic:{[tx;datum]
+  / Source obligations per status and owner variant (hololocker.ak),
+  / none enforceable soundly on this surface: Locked - the owner
+  /   proof (signature, spent NFT, or burned receipt with
+  /   rotation), a finite upper bound, and the inline Unlocking
+  /   continuation output at for_how_long = upper + 300000 slots
+  /   holding the withdrawn part (the whole value, or the remainder
+  /   staying Locked beside it), with ADA and native-asset
+  /   conservation and every continuation at the lock address;
+  / Unlocking - the owner proof and for_how_long <= the finite
+  /   validity lower bound.
+  / Owner-variant dispatch, redeemer dispatch, continuation-output
+  / datum reads, value/mint/credential traversal, and the
+  / upper-bound view are all outside the sanctioned surface, so no
+  / transaction can be admitted soundly. Fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  HoloLockerStateV1.State;
+  holoLockerLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

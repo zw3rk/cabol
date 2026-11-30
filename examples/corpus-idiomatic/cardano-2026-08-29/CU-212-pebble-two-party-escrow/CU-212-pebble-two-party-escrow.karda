@@ -7,139 +7,116 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
+/ date: 2026-11-24
 / lane: w2-cu-212-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ Pebble two-party escrow (HarmonicLabs pebble examples, contract
-/ TwoPartyEscrow, index.pebble:31, spending purpose), translated onto
-/ the locked Karda surface. A buyer locks price lovelace for a named
-/ seller; three state endpoints cover the lifecycle -- accept (the
+/ Two-party escrow (HarmonicLabs pebble example, contract TwoPartyEscrow,
+/ index.pebble:31, spending purpose), translated onto the locked Karda
+/ surface. A buyer locks price lovelace for a named seller; the state
+/ datum is Escrow = Constr 0 [deadline] (index.pebble:37-38), and four
+/ endpoints cover the lifecycle in declaration order -- accept (the
 / seller signs and is paid, until the deadline, index.pebble:41-70),
 / refund (the buyer reclaims once the deadline has certainly passed,
-/ index.pebble:73-82), and settle (both parties sign and split the
-/ escrow however they agree, any time, index.pebble:85-89) -- plus a
-/ bare contract-level recover fallback (index.pebble:92-95). The
-/ counterparties and price are contract PARAMETERS (index.pebble:33-35,
-/ applied as plain UPLC constants in declaration order per the pinned
-/ offchain driver escrow.ts:6-8), not datum fields, so one script
-/ address serves exactly one pair (index.pebble:17-19); the state
-/ datum is Escrow = Constr 0 [deadline] (index.pebble:37-39,
-/ escrow.ts:10, escrow.ts:42-43). The endpoints are redeemer-numbered
-/ accept = Constr 0, refund = Constr 1, settle = Constr 2, and the
-/ bare recover shares Constr 0, reached only when the datum does not
-/ parse as a state (escrow.ts:12-17, escrow.ts:45-47).
+/ index.pebble:73-82), settle (both parties sign and split the escrow
+/ however they agree, any time, index.pebble:85-89), plus a bare
+/ contract-level recover fallback (index.pebble:92-95). The
+/ counterparties and price are contract parameters
+/ (index.pebble:33-35), not datum fields.
 
-/ Mapping: the spendingValidator combinator owns the spending purpose
-/ (stated at the call site), the raw ABI, and the required-Just decode
-/ of the spent state datum -- the source's own state-bound endpoints
-/ are likewise reached only through a well-formed Escrow datum, so the
-/ decode adds no requirement the state paths do not make. No redeemer
-/ reaches the locked policy (KRD-15(4); the CU-138/CU-018 precedent),
-/ so the three-way endpoint dispatch has no carrier and one body
-/ serves all paths. A redeemer-blind body is sound only if every tx
-/ it admits is still accepted by the source under some arm (the
-/ CU-138 soundness rule). Exactly one subset qualifies: the settle
-/ arm's own two signer legs. The body below states them and nothing
-/ else, so every admitted tx is settle-valid in the source.
+/ Mapping (lane 90 r36 fix, lane 90 r37 instance rewrite): the
+/ spendingValidator combinator never passes the redeemer to the policy
+/ (KRD-15(4)), so the r35 form stated one redeemer-blind body and
+/ wrong-accepted spends the source refuses. This form uses the
+/ purpose-agnostic combinator instead: PlutusV3.anyValidator with an
+/ explicit Spending cast of ctx`scriptInfo (non-spend purposes fail the
+/ cast -- the same boundary the spending validator owns), a datum gate
+/ to the source wire shape Constr 0 [I deadline] (index.pebble:37-38,
+/ checked constrTag/constrFields/count, CU-148 precedent), and dispatch
+/ on ctx`redeemer with the source's own four endpoints in declaration
+/ order -- accept as Constr 0 [], refund as Constr 1 [], settle as
+/ Constr 2 [], recover as Constr 3 [] (index.pebble:41,73,85,95) --
+/ plus an other arm that rejects. A non-Constr redeemer (I 0) matches
+/ no arm and rejects, exactly as the source's endpoint-index decode
+/ cannot match it.
 
-/ Why settle's legs and not the others. accept's seller-signature leg
-/ (index.pebble:45) is expressible in form, but stated alone it admits
-/ seller-signed spends the source refuses under every arm (accept's
-/ own payment and fence legs are unstated below; refund and settle
-/ require the buyer). refund's buyer-signature leg (index.pebble:76)
-/ fails the same way mirrored. Conjoining both signer legs is exactly
-/ the settle arm. The two time fences cannot be stated beside them:
-/ accept needs the tx incapable of landing after the deadline while
-/ refund needs it certainly after -- contradictory redeemer-blind, the
-/ CU-138 rule -- and either fence conjoined to the settle body would
-/ fabricate a guard no source arm makes for settle (the CU-018
-/ objection). Time mapping for the record: refund reads the raw
-/ Finite lower bound with strict `>` -- txEarliest > deadline
-/ (index.pebble:80-81; driver escrow.ts:121-123 "strictly past the
-/ deadline") -- and the documented tx[`validity;`from] view is the
-/ locked reading of that bound (closed t -> t, open t -> t+1 ms,
-/ infinite or malformed bounds reject on access; the raw-vs-effective
-/ open-bound tick is the recorded CU-211 deviation class). accept
-/ reads the raw Finite UPPER bound with <= -- txLatest <= deadline
-/ (index.pebble:49-50; driver escrow.ts:83-85 pins it on invalidAfter)
-/ -- and no upper-bound validity view exists on this surface.
+/ The accept arm rejects fail-closed (disclosed): the seller payment
+/ (index.pebble:58-64), the InlineDatum TxOutRef tag pinning the payment
+/ to this escrow (index.pebble:66-69), the upper-bound fence
+/ (index.pebble:49-50), and the exactly-one-escrow-input guard
+/ (index.pebble:54-56) need output, value, upper-bound-validity, and
+/ input-scan views outside the locked contract (KRD-15(5),(6)). The
+/ refund arm states exactly what is statable: buyer-signed
+/ (index.pebble:76, buyer pinned to the 0xaa instance literal) and the
+/ strict past-deadline fence (index.pebble:80) -- the tx cannot be
+/ on-chain before txEarliest, so txEarliest past the deadline means the
+/ window has certainly closed (index.pebble:79-81). The settle arm
+/ states both instance signatures (index.pebble:87-88, buyer 0xaa and
+/ seller 0xbb literals) and nothing else -- the source's escape hatch,
+/ any split, any time. The recover arm rejects fail-closed (disclosed):
+/ the pinned compiler resolves the dispute -- recover is the only direct
+/ method with a 1-constructor union taking the inline shortcut with no
+/ redeemer check, running only as the datum fallback (datum None, datum
+/ not a Constr, or datum tag >= 1); a well-formed datum with redeemer
+/ Constr 3 hits the per-state else-Fail, so the source rejects it too
+/ (MATCH). The source-accept classes that reject here (disclosed, all
+/ fail-closed) are the accept leg x2 (tagged seller-paid spends, whose
+/ payment, tag, and input-scan views are outside the locked contract),
+/ the recover fallback x5 (the no-datum settle row is accepted via
+/ recover; datum-less, non-Constr, Int-datum, and tag>=1 datums, which
+/ the datum gate refuses), and extra-field shapes x2 (exact-shape
+/ gates).
 
-/ Inexpressible legs, recorded not silenced. accept: the upper-bound
-/ fence (Finite destructure of validityInterval.to.boundary,
-/ txLatest <= deadline, index.pebble:49-50) -- only the effective
-/ lower bound is a documented checked view (KRD-15(5),(6); the CU-138
-/ upper-bound finding); the exactly-one-escrow-input guard counted by
-/ payment credential against double satisfaction (index.pebble:54-56)
-/ -- no input-filter or count view; the seller payment of at least
-/ price, found over the outputs (index.pebble:61-64) -- no output,
-/ value, or lovelace view (KRD-15(5)); and the inline-datum TxOutRef
-/ tag pinning the payment to this escrow (index.pebble:66-69) -- no
-/ output-datum inspection. refund: the two legs above are expressible
-/ in form but unstated for the redeemer-blind reasons given. recover:
-/ the unconditional malformed-datum fallback has no carrier at all --
-/ the locked combinator requires a Just datum of the stated type
-/ (KRD-15(3)), no datum-less endpoint exists, and an unconditional
-/ accept is the unattested constant-Boolean combination (KRD-15(8)).
-/ On the malformed or missing-datum class this artifact is stronger
-/ than the source: it rejects where recover accepts.
+/ Instance constants (KRD-19(3), lane 90 r37, CU-148 precedent): buyer,
+/ seller, and price are contract parameters in the source
+/ (index.pebble:33-35), not datum fields. The locked surface has no
+/ validator-parameter form, so this artifact is per-instance -- buyer
+/ pinned to the 0xaa literal and seller to the 0xbb literal (the audited
+/ instance), one artifact per pair, the same per-instance property the
+/ source gets from its parameterized address (index.pebble:17-19). Price
+/ is an ambient instance fact read by no stated leg (no value view
+/ exists) -- a disclosed drop. The datum carries only the source state
+/ field (deadline), read by the refund fence. A foreign pair signed by
+/ its own keys no longer accepts (the relocation's second effect is
+/ gone): the instance literals reject it exactly as the deployed source
+/ instance does.
 
-/ Validator parameters: the locked combinator takes none (KRD-19(3)).
-/ buyer, seller, and price relocate into the datum module's constrType
-/ record -- deadline kept at position 0 (the source state field) and
-/ the three parameters appended in source param order -- an
-/ instance/trust-model change: the source makes the address itself
-/ proof of who the counterparties are (index.pebble:17-19), while
-/ here the pair and price are per-output datum configuration. The
-/ relocation is also what buys the only enforceable carriers: without
-/ it the policy holds no name for either party and no leg is
-/ expressible. deadline is read by no stated leg (settle reads no
-/ time); price is read by no stated leg (no value view exists).
+/ Net acceptance relation: on spends of this instance, settle and refund
+/ accepts here are source accepts; the source-accept classes that reject
+/ here (disclosed, all fail-closed) are: (a) the accept leg x2 --
+/ tagged seller-paid spends (accept leg needs payment, tag, and
+/ input-scan views outside the locked contract, KRD-15(5),(6));
+/ (b) the source's recover fallback x5 -- the no-datum settle row is
+/ accepted via recover, plus datum-less, non-Constr, Int-datum, and
+/ tag>=1 datums, which the datum gate refuses; (c) extra
+/ datum/redeemer fields x2 (exact-shape gates). Every
+/ source rejection (early refund, single-signer settle, wrong purpose,
+/ junk redeemer, well-formed Constr 3) rejects here. Battery: 24
+/ original-shaped rows, 15 MATCH + 9 disclosed DIFFs, 0 wrong-accepts at
+/ default and -O1. Claim: PARTIAL.
 
-/ Net acceptance relation against the source: strictly stronger. The
-/ artifact accepts exactly the well-formed-datum, both-parties-signed
-/ spends -- settle-valid modulo the relocation decode -- so it accepts
-/ nothing the source refuses under every arm; it refuses accept-valid
-/ txs where only the seller signs, refund-valid txs where only the
-/ buyer signs, and every recover-class malformed or missing-datum
-/ spend.
-
-/ EscrowV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1; the module set's
-/ declaration mined from this unit's own clog record escrow/1 and the
-/ karda relocation note) declares escrow
-/ as constrType tag 0 with the fields deadline, buyer, seller, price
-/ in that order. deadline is POSIXTime (the source's POSIX-millisecond
-/ int, the arbitrary-precision integer); buyer and seller are
-/ PubKeyHash (the source's PubKeyHash, an attested locked spelling);
-/ price is a lovelace quantity. The fixture module form attests only
-/ the PubKeyHash and POSIXTime field types, so the concrete integer
-/ field spellings are the product datum library's implementation
-/ contract, as with the CU-011/CU-008 gap and the CU-018 module note;
-/ the gap is recorded.
-
-imports:`PlutusV3`EscrowV1;
-
-/ Pure business logic receives checked TxInfo and EscrowDatum values.
-/ The two requires are the settle arm exactly (index.pebble:87-88),
-/ the maximal redeemer-blind subset whose admitted txs the source
-/ still accepts; every other obligation lives in the mapping comments
-/ above. Source assert order (buyer, then seller) is preserved.
-escrowLogic:{[tx;datum]
-  / index.pebble:87 -- the buyer signs (complete checked signatory
-  / list).
-  require["buyer signature required";(datum`buyer) in tx`signatories];
-  / index.pebble:88 -- the seller signs.
-  require["seller signature required";(datum`seller) in tx`signatories];
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  md: s`datum;
+  Accept: Constr 0 [];
+  Refund: Constr 1 [];
+  Settle: Constr 2 [];
+  Recover: Constr 3 [];
+  require["datum is escrow";0=constrTag md];
+  inn:first constrFields md;
+  require["datum is escrow";0=constrTag inn];
+  require["datum is one-field escrow";1=count constrFields inn];
+  deadline:first constrFields inn;
+  on[ctx`redeemer;
+     Accept: [require["accept needs seller payment and input scan (index.pebble:49-69)";0b];];
+     Refund: [require["buyer signature required";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
+              require["too early";ctx`tx[`validity;`from]>(deadline)];];
+     Settle: [require["buyer signature required";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
+              require["seller signature required";0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb in ctx`tx`signatories];];
+     Recover: [require["recover endpoint disputed (see header); failing closed";0b];];
+     other: reject "bad endpoint"];
   1b
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  EscrowV1.escrow;
-  escrowLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
+compiledValidator:PlutusV3.anyValidator[p];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

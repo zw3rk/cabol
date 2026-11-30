@@ -145,3 +145,11 @@ posture: concrete first-order instances, per-language spellings above.
   @hyperionbt/helios 0.12.12; 2022/11/25 changelog). The r31 Constr-0
   declaration and fed rows were the same B1 class as CU-208/CU-204.
   REJECT-ALL preserved (5 rows, disclosed=3).
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The AddAda/Mint/Burn continuation-output, value and mint legs (lcValidator.hl:57-160). Value-proven by r31
+  battery CU-131-littercoin.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-owner-burn
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Output/value/mint traversal and inline-datum decode cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard LittercoinTransitionHolds[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.karda line 163); no artifact
+  ships. Battery CU-131-littercoin.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

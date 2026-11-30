@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-085-merkleized-validator.log
+unit: CU-085-merkleized-validator  corpus-row: CC-0085
+oracle: {"blob_sha": "d6c7fc1048b26c45d1e01faa3c3c8804990f2efd", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "library module with no validator entry (merkelized-validator.ak); locked form states no purpose combinator; standing refusal", "path": "lib/aiken-design-patterns/merkelized-validator.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

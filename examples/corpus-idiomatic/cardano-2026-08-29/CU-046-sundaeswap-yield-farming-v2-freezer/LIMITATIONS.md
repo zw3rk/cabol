@@ -84,3 +84,13 @@ Lane uncertainties for the reviewer: sha256 of the pinned source verified equal 
 - Net acceptance relation: equal on the Signature-leaf datum class, strictly stronger on every composite-owner class, never weaker (stated in the artifact header).
 
 Lane uncertainties for the reviewer: sundae/multisig is an unpinned dependency (aiken.lock pins SundaeSwap-finance/aicone at "main", no commit): the variant set is grounded in the pinned repo's own Go mirror (types/multisig.go:12-19) and the Signature-leaf semantics in the corpus's same-library copy (extracted-contracts/GH-0147/lib/sundae/multisig.ak:27-28, which carries a 4-arg satisfied + Script variant the Go mirror lacks) - cited off the pinned path/hash, ABI facts only. Composite-arm semantics of the exact pinned version are uncertain but cannot affect the artifact, which rejects the whole composite class at the typed datum binding. License is a W7 user-ruling promotion with an empty corpus record, recorded exactly as 'unknown'. Unit posture: the pascard sibling took the same Signature-leaf subset; the abas sibling took full fail-closed (its surface lacks a key-hash-typed datum field) - a disclosed cross-language split for the controller to reconcile. The cardalog check route was NOT run (lane law: no builds/parsers/compilers); artifact is accepted-pending-route per A6.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Datum-carried multisig approval-tree walk: value battery CU-046-sundaeswap-yield-farming-v2-freezer.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `MultisigTreeSatisfied` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-046-sundaeswap-yield-farming-v2-freezer.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

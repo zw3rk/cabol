@@ -107,3 +107,7 @@ Lane uncertainties for the reviewer: (r32 correction: the shipped TearDown rende
   credential: split payouts accept there and reject here (disclosed
   under-accept direction). The Micropayments leg stays fail-closed
   (ed25519/nonce/continuation inexpressible as before).
+## r34 battery appendix (lane 90 r31, recorded gap)
+- Value battery r34-batteries/CU-106-opshin-example-micropayments.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the party-signed TearDown the source accepts).
+- Converted form refuses: r34 battery r34-batteries/CU-106-opshin-example-micropayments.log (expect_compiles false, refusal KARD-E2905 unknown function `ChannelTearDownPayouts`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Missing surface: output/credential/value traversal (per-party payout floors).

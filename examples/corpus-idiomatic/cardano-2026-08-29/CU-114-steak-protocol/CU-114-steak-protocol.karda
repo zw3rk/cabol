@@ -11,6 +11,17 @@
 / lane: w7-cu-0114-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): stakechain arm obligations hold  -- the five StateRedeemer arm obligations (538-728),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-114-steak-protocol.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-114-steak-protocol.prefail
+/ (gap proof vs the pre-gap form) and CU-114-steak-protocol.json (refusal,
+/ CLAIM-VERIFIED).
+
 / STEAK Protocol stake chain (steak_protocol/onchain/stakechain/
 / stakechain_v1.py), translated onto the locked Karda surface
 / (locked FC01 fixture layer: slash comments and q-shaped bindings).
@@ -227,7 +238,9 @@ stakechainLogic:{[tx;datum]
   / locked contract (recorded gaps); a surrogate condition would
   / state a rule the source does not make, so the policy states
   / none.
-  0b
+  require["recorded gap: stakechain arm obligations hold (538-728) (inexpressible operand)";
+    StakeChainArmObligationsHold[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,

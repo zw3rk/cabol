@@ -59,7 +59,7 @@ let contains ~sub s =
     artifact; the outcome carries the located KARD-SURFACE-RETIRED refusal
     naming the retired shape and the locked forward surface. *)
 let assert_retired ?shape ~path src =
-  if !Surface.retirement_enabled then (
+  (
 
     let out = compile_source ~path src in
     match out.Compile.artifacts with
@@ -77,20 +77,7 @@ let assert_retired ?shape ~path src =
             assert_bool
               ("retirement names the retired shape (" ^ phrase ^ "): " ^ d.message)
               (contains ~sub:phrase d.message))
-  ) else (
-
-    (* Retirement OFF: the older route runs as on main — it compiles, or
-       refuses with its own legacy diagnostic, but never retires. Callers
-       with main counterparts pin the exact legacy behaviour in their own
-       OFF branches; this generic pin covers the lane-new callers. *)
-    (let out = compile_source ~path src in
-     if List.exists
-          (fun d -> d.Diagnostic.code = "KARD-SURFACE-RETIRED")
-          out.Compile.diagnostics then
-       assert_failure
-         (path ^ ": older route must not retire with retirement OFF, got: "
-          ^ String.concat "; "
-              (List.map Diagnostic.to_string out.Compile.diagnostics))))
+  )
 
 let data_i n = U.I (Z.of_int n)
 let data_constr tag fields = U.Constr (Z.of_int tag, fields)
@@ -207,8 +194,7 @@ let test_strict_gt_rejects_equality _ =
    assert_accept ~msg:"> must accept deadline+1" arts
      (fc06_refund_ctx ~deadline ~lower:(deadline + 1))
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~shape:"constr-case surface" ~path:fc06_port
+  assert_retired ~shape:"constr-case surface" ~path:fc06_port
       (read_file fc06_port)
 
 
@@ -235,8 +221,7 @@ let test_ge_accepts_equality _ =
               () ]
         ~signatories:[ ben ] ~lower:5000)
   );
-  if !Surface.retirement_enabled then
-    assert_retired ~shape:"constr-case surface" ~path:fc05_port
+  assert_retired ~shape:"constr-case surface" ~path:fc05_port
       (read_file fc05_port)
 
 
@@ -348,7 +333,7 @@ other: reject "unknown"
 (* ---------- 4. exact paths ---------- *)
 
 let test_suffix_signatories_unreachable_after_typecheck _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (* Ledger_v3 exposes exactly one PubKeyHash list field named `signatories`
        (TxInfo). After Narrowing path resolve, the only type-valid haystack
@@ -378,38 +363,6 @@ other: reject "unknown"
     in
     assert_retired ~shape:"constr-case surface"
       ~path:"suffix-sig-unreachable.karda" src
-  ) else (
-
-    (* Ledger_v3 exposes exactly one PubKeyHash list field named `signatories`
-       (TxInfo). After Narrowing path resolve, the only type-valid haystack
-       ending in that name is `<arg>`tx`signatories` — already the exact
-       canonical path. No public-syntax look-alike reaches Constr_case's
-       path_ends_with matcher, so the suffix weakness is unreachable after
-       typecheck for signatories. The `from` case below exercises the same
-       helper via a same-typed datum field. *)
-    let src =
-      {|plutus: v3
-ctx: ScriptContext
-VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]
-Claim: Constr 0 []
-Cancel: Constr 1 []
-
-s: Spending $ ctx`script
-d: VaultDatum $ s`datum
-
-on Claim:
-  signed: d`beneficiary in d`signatories
-  require["claim"] signed
-on Cancel:
-  signed: d`custodian in ctx`tx`signatories
-  require["cancel"] signed
-other: reject "unknown"
-|}
-    in
-    let out = compile_source ~path:"suffix-sig-unreachable.karda" src in
-    let d = assert_no_artifact ~msg:"undeclared d`signatories fails before matcher" out in
-    assert_bool "refused before Constr-case suffix match (path/type)"
-      (d.code = "KARD-E2613" || d.code = "KARD-E2612" || d.code = "KARD-E2626")
   )
 
 
@@ -483,22 +436,10 @@ other: reject "unknown"
    Layout (no duplicate Spending / datum lines):
      1 plutus  2 ctx  3 VaultDatum  4 Claim  5 Cancel  6 blank
      7 s: Spending  8 d: VaultDatum  9 blank  10 on Claim: junk *)
-let assert_diag ~code ~origin ~message ~line ~col ~end_line ~end_col ~filename
-    (d : Diagnostic.t) =
-  assert_equal ~msg:"diagnostic code" ~printer:(fun s -> s) code d.code;
-  assert_equal ~msg:"diagnostic origin" origin d.origin;
-  assert_equal ~msg:"diagnostic message" ~printer:(fun s -> s) message d.message;
-  match d.primary with
-  | None -> assert_failure "expected primary location"
-  | Some loc ->
-      assert_equal ~msg:"filename" ~printer:(fun s -> s) filename loc.filename;
-      assert_equal ~msg:"line" ~printer:string_of_int line loc.line_start;
-      assert_equal ~msg:"column" ~printer:string_of_int col loc.col_start;
-      assert_equal ~msg:"end line" ~printer:string_of_int end_line loc.line_end;
-      assert_equal ~msg:"end column" ~printer:string_of_int end_col loc.col_end
+
 
 let test_trailing_after_on_colon_refused _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src =
       "plutus: v3\n"
@@ -529,46 +470,11 @@ let test_trailing_after_on_colon_refused _ =
     assert_equal ~msg:"junk column" ~printer:string_of_int 11
       (String.index "on Claim: junk" 'j' + 1);
     assert_retired ~shape:"constr-case surface" ~path:"on-junk.karda" src
-  ) else (
-
-    let src =
-      "plutus: v3\n"
-      ^ "ctx: ScriptContext\n"
-      ^ "VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]\n"
-      ^ "Claim: Constr 0 []\n"
-      ^ "Cancel: Constr 1 []\n"
-      ^ "\n"
-      ^ "s: Spending $ ctx`script\n"
-      ^ "d: VaultDatum $ s`datum\n"
-      ^ "\n"
-      ^ "on Claim: junk\n"
-      ^ "  signed: d`beneficiary in ctx`tx`signatories\n"
-      ^ "  require[\"claim\"] signed\n"
-      ^ "on Cancel:\n"
-      ^ "  signed: d`custodian in ctx`tx`signatories\n"
-      ^ "  require[\"cancel\"] signed\n"
-      ^ "other: reject \"unknown\"\n"
-    in
-    assert_equal ~msg:"on-junk layout: junk on line 10"
-      ~printer:string_of_int 10
-      (match List.find_mapi
-         (fun i line -> if String.equal line "on Claim: junk" then Some (i + 1) else None)
-         (String.split_on_char '\n' src)
-       with
-       | Some n -> n
-       | None -> assert_failure "missing on Claim: junk line");
-    assert_equal ~msg:"junk column" ~printer:string_of_int 11
-      (String.index "on Claim: junk" 'j' + 1);
-    let out = compile_source ~path:"on-junk.karda" src in
-    let d = assert_no_artifact ~msg:"text after on colon" out in
-    assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Parser
-      ~message:"no text is allowed after `on <ConstrName>:`"
-      ~line:10 ~col:11 ~end_line:10 ~end_col:15 ~filename:"on-junk.karda" d
   )
 
 
 let test_trailing_after_other_refused _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src =
       {|plutus: v3
@@ -591,40 +497,11 @@ extra: 1
 |}
     in
     assert_retired ~shape:"constr-case surface" ~path:"other-trail.karda" src
-  ) else (
-
-    let src =
-      {|plutus: v3
-ctx: ScriptContext
-VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]
-Claim: Constr 0 []
-Cancel: Constr 1 []
-
-s: Spending $ ctx`script
-d: VaultDatum $ s`datum
-
-on Claim:
-  signed: d`beneficiary in ctx`tx`signatories
-  require["claim"] signed
-on Cancel:
-  signed: d`custodian in ctx`tx`signatories
-  require["cancel"] signed
-other: reject "unknown"
-extra: 1
-|}
-    in
-    let out = compile_source ~path:"other-trail.karda" src in
-    let d = assert_no_artifact ~msg:"content after other:" out in
-    (* Absolute layout: `other:` is line 16; first significant trailer `extra: 1`
-       is line 17 (not 18 — there is no blank line between them). *)
-    assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Parser
-      ~message:"no significant content is allowed after `other: reject \"...\"`"
-      ~line:17 ~col:1 ~end_line:17 ~end_col:9 ~filename:"other-trail.karda" d
   )
 
 
 let test_blank_comment_padding_preserves_span _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (* Blank + comment inside Claim arm; decoy equality on absolute line 14.
        Well-typed same-type decoy so refusal is Equality_each, not units. *)
@@ -652,46 +529,6 @@ other: reject "unknown"
 |}
     in
     assert_retired ~shape:"constr-case surface" ~path:"pad-span.karda" src
-
-  (* ---------- 7. rename arm-local bindings; identical artifact bytes ---------- *)
-
-  (* Same-length renames, applied longest-first so substrings do not collide.
-     Line layout must match the FC05 port byte-for-byte except binding idents. *)
-  ) else (
-
-    (* Blank + comment inside Claim arm; decoy equality on absolute line 14.
-       Well-typed same-type decoy so refusal is Equality_each, not units. *)
-    let src =
-      {|plutus: v3
-ctx: ScriptContext
-VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]
-Claim: Constr 0 []
-Cancel: Constr 1 []
-
-s: Spending $ ctx`script
-d: VaultDatum $ s`datum
-
-on Claim:
-  signed: d`beneficiary in ctx`tx`signatories
-
-  % comment inside arm
-  decoy: d`beneficiary = d`custodian
-  ok: signed & decoy
-  require["claim"] ok
-on Cancel:
-  signed: d`custodian in ctx`tx`signatories
-  require["cancel"] signed
-other: reject "unknown"
-|}
-    in
-    let out = compile_source ~path:"pad-span.karda" src in
-    let d = assert_no_artifact ~msg:"unsupported equality with padded spans" out in
-    (* Policy: point at the equality expression (`d`beneficiary…`), which begins
-       at column 10 after `  decoy: `, not at the binding name (column 3). *)
-    assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing
-      ~message:
-        "unsupported equality conjunct in Constr arm (only sha256 preimage = datum digest is lowered)"
-      ~line:14 ~col:10 ~end_line:14 ~end_col:37 ~filename:"pad-span.karda" d
 
   (* ---------- 7. rename arm-local bindings; identical artifact bytes ---------- *)
 
@@ -786,7 +623,7 @@ let test_rename_arm_locals_identical_bytes _ =
    assert_artifact_identity ~msg:"arm-local rename" original renamed
   );
   (* ---------- 8. negative coverage: tags / arms / fields ---------- *)
-  if !Surface.retirement_enabled then (
+  (
     (* Same synthetic path for both compiles; layout preserved via same-length
        token renames. *)
     let path = "rename-identity.karda" in
@@ -826,7 +663,7 @@ other: reject "unknown"
   ()
 
 let test_missing_arm_refused _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src =
       {|plutus: v3
@@ -845,34 +682,11 @@ other: reject "unknown"
 |}
     in
     assert_retired ~shape:"constr-case surface" ~path:"missing-arm.karda" src
-  ) else (
-
-    let src =
-      {|plutus: v3
-ctx: ScriptContext
-VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]
-Claim: Constr 0 []
-Cancel: Constr 1 []
-
-s: Spending $ ctx`script
-d: VaultDatum $ s`datum
-
-on Claim:
-  signed: d`beneficiary in ctx`tx`signatories
-  require["claim"] signed
-other: reject "unknown"
-|}
-    in
-    let out = compile_source ~path:"missing-arm.karda" src in
-    let d = assert_no_artifact ~msg:"missing Cancel arm" out in
-    assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Typing
-      ~message:"declared Constr `Cancel` has no `on` arm"
-      ~line:5 ~col:1 ~end_line:5 ~end_col:1 ~filename:"missing-arm.karda" d
   )
 
 
 let test_duplicate_arm_refused _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src =
       {|plutus: v3
@@ -897,35 +711,6 @@ other: reject "unknown"
 |}
     in
     assert_retired ~shape:"constr-case surface" ~path:"dup-arm.karda" src
-  ) else (
-
-    let src =
-      {|plutus: v3
-ctx: ScriptContext
-VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]
-Claim: Constr 0 []
-Cancel: Constr 1 []
-
-s: Spending $ ctx`script
-d: VaultDatum $ s`datum
-
-on Claim:
-  signed: d`beneficiary in ctx`tx`signatories
-  require["claim"] signed
-on Cancel:
-  signed: d`custodian in ctx`tx`signatories
-  require["cancel"] signed
-on Claim:
-  signed: d`beneficiary in ctx`tx`signatories
-  require["claim2"] signed
-other: reject "unknown"
-|}
-    in
-    let out = compile_source ~path:"dup-arm.karda" src in
-    let d = assert_no_artifact ~msg:"duplicate on Claim arm" out in
-    assert_diag ~code:"KARD-E2603" ~origin:Diagnostic.Typing
-      ~message:"duplicate `on Claim:` arm"
-      ~line:19 ~col:1 ~end_line:19 ~end_col:1 ~filename:"dup-arm.karda" d
   )
 
 
@@ -977,7 +762,7 @@ let test_typed_check_program_refuses_greater_than _ =
 
 (* Arm body parse errors keep Syntax.parse spans (padding makes them absolute). *)
 let test_malformed_arm_expression_located _ =
-  if !Surface.retirement_enabled then (
+  (
 
     let src =
       "plutus: v3\n"
@@ -998,31 +783,6 @@ let test_malformed_arm_expression_located _ =
       ^ "other: reject \"unknown\"\n"
     in
     assert_retired ~shape:"constr-case surface" ~path:"arm-parse.karda" src
-  ) else (
-
-    let src =
-      "plutus: v3\n"
-      ^ "ctx: ScriptContext\n"
-      ^ "VaultDatum: [beneficiary: PaymentKeyHash; custodian: PaymentKeyHash; deadline: PosixTime; minimum: Lovelace]\n"
-      ^ "Claim: Constr 0 []\n"
-      ^ "Cancel: Constr 1 []\n"
-      ^ "\n"
-      ^ "s: Spending $ ctx`script\n"
-      ^ "d: VaultDatum $ s`datum\n"
-      ^ "\n"
-      ^ "on Claim:\n"
-      ^ "  signed: !!!\n"
-      ^ "  require[\"claim\"] signed\n"
-      ^ "on Cancel:\n"
-      ^ "  signed: d`custodian in ctx`tx`signatories\n"
-      ^ "  require[\"cancel\"] signed\n"
-      ^ "other: reject \"unknown\"\n"
-    in
-    let out = compile_source ~path:"arm-parse.karda" src in
-    let d = assert_no_artifact ~msg:"malformed arm expression" out in
-    assert_diag ~code:"KARD-E2626" ~origin:Diagnostic.Parser
-      ~message:"unexpected character"
-      ~line:11 ~col:11 ~end_line:11 ~end_col:14 ~filename:"arm-parse.karda" d
   )
 
 

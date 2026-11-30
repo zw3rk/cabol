@@ -33,10 +33,11 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.karda
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r39, verified this session)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- mechanical state: compiled-clean
+- diagnostic: clean (constant-reject route decides; prior SourceStandInKeySigns gap refusal superseded)
+- battery: 12 original-shaped rows via pluc, 3 original accepts, 9 original rejects, 9 MATCH + 3 disclosed DIFFs (ledger-unreachable 4-byte woop-signatory accepts), 0 wrong-accepts at default and -O1
 
 ## cardalog
 

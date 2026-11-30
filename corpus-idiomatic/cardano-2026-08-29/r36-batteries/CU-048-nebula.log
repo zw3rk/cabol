@@ -1,0 +1,88 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-048-nebula.log
+unit: CU-048-nebula  corpus-row: CC-0048
+oracle: {"blob_sha": "31881ce5a2cff4b95cc73ce5016289b4c8a10838", "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1", "note": "spending validator spend; TradeDatum/TradeAction sum types; Cancel arm owner-signature only", "path": "contract/src/nebula/validators/nebula.ak", "repo": "spacebudz/nebula", "sha256": "090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae", "source_lines": {"nebula.ak": 57}}
+claim: PARTIAL
+compile default exit=0
+  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 234 backend warnings [BE-UPLC-STRUCT-W]
+row accept-cancel-listing-owner  expect=accept artifact=accept
+  why: Cancel with Listing(vk O), O signs: owner is ListingDetails.owner, VK arm -> keyhash in extra_signatories; nebula.ak:48-53; utils.ak:44-46
+  arg-sha: 1b6dcc3622826e86f97d14983a4e9c2539aa120a8b2b8ea67aa6879294329828
+  default=accept o1=accept OK
+  encode: TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
+row accept-cancel-bid-owner  expect=accept artifact=accept
+  why: Cancel with Bid(vk O), O signs: owner is BiddingDetails.owner, VK arm; nebula.ak:48-53; utils.ak:44-46
+  arg-sha: 534d3fbe11af9ebf6e430905804f57c3d672f58f7691c5bcd40a9145470965c9
+  default=accept o1=accept OK
+  encode: TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
+row reject-cancel-stranger  expect=reject artifact=reject
+  why: Cancel with Listing(vk O), X signs: owner O not among signatories; nebula.ak:53; utils.ak:46
+  arg-sha: b840c862a9957771549c863ce602b5128401ac359e6b464a2abf37341b6fe187
+  default=reject o1=reject OK
+  encode: TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
+row disclosed-cancel-script-owner-input  expect=accept artifact=reject
+  why: DISCLOSED DIVERGENCE (artifact rejects, source accepts; r38 rebuild): Cancel with Listing(script S) + same-script input; source accepts via script-credential arm (nebula.ak:53; utils.ak:47,51-66); the artifact inputs traversal is dropped fail-closed. Rebuilt with the extra input address un-double-wrapped (the wrapped arg the original refuses is gone).
+  arg-sha: a3481056f450b945942c9cbf935b61caf35589f18fd8b649518575f0306f978a
+  default=reject o1=reject OK
+  encode: TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Cancel = Constr 2 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
+row reject-sell-listing  expect=reject artifact=reject
+  why: Sell with Listing datum: expect Bid(...) = datum fails on tag 0; nebula.ak:22
+  arg-sha: a5474c77563866f9ee091ac9ed19dcac9fccca4478e971d8e1e391a1481f494d
+  default=reject o1=reject OK
+  encode: TradeDatum Listing(ListingDetails{owner:Address, requested_lovelace:Int, private_listing:Option}) = Constr 0 [Address,I,Option], types.ak:16-20,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
+row reject-sell-bid  expect=reject artifact=reject
+  why: ARTIFACT rejects at Sell dispatch (payment legs dropped); source rejects on this context (paid_fee expect fails, no royalty settlement); nebula.ak:23-27
+  arg-sha: 443bfd2e0228bbef0cfbd0b3091b145eeeecf46f723d8337473f383713e87bfe
+  default=reject o1=reject OK
+  encode: TradeDatum Bid(BiddingDetails{owner:Address, requested_option:BidOption}) = Constr 1 [Address,BidOption], types.ak:22-25,71-74; TradeAction Sell = Constr 0 [], types.ak:76-80 Decoded at nebula.ak:49-50 (Listing details.owner field access) and nebula.ak:14-20 (Bid/Listing expects).; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48)
+row reject-artifact-single-field-cancel  expect=reject artifact=reject
+  why: Constr 0 [B O] + Cancel: datum matches no TradeDatum constructor; source cannot decode it; nebula.ak:49-50; types.ak:16-20,71-74
+  arg-sha: 7c2cea0d7924cb40426717dca36b65fc1899e432319e637de3dfc72acfc43b13
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((B_#0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c))_failed:_expected_Constr,_got_non-tagged_data
+  encode: TradeDatum constructors (types.ak:71-74) need variant payloads; Constr 0 [B O] matches none: Listing details.owner is a field access on bytes (nebula.ak:49-50); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row reject-artifact-single-field-sell  expect=reject artifact=reject
+  why: Constr 0 [B O] + Sell: datum shape as above; Sell additionally expects Bid; nebula.ak:22
+  arg-sha: df9139ad39219d05d4a6dd64c48541a846ee8684afad3c6ad985bad47511d825
+  default=reject o1=reject OK
+  encode: TradeDatum constructors (types.ak:71-74) need variant payloads; Constr 0 [B O] matches none: Listing details.owner is a field access on bytes (nebula.ak:49-50); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row reject-artifact-single-field-int-redeemer  expect=reject artifact=reject
+  why: Constr 0 [B O] + redeemer I 0: I 0 is not a TradeAction (when action is); nebula.ak:20
+  arg-sha: d3cd1ec0275aa8f0c292f88ccebe3d27b926aabf38ad4a33ef1598f51bcc173e
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: TradeDatum constructors (types.ak:71-74) need variant payloads; Constr 0 [B O] matches none: Listing details.owner is a field access on bytes (nebula.ak:49-50); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row extra-redeemer-constr3-owner  expect=accept artifact=reject
+  why: oracle accepts: TradeAction index 3 falls through the last when-branch Cancel, which is not index-checked (nebula.ak:20,48; types.ak:76-80); artifact rejects (other arm) — disclosed decoder DIFF (fail-closed)
+  arg-sha: 2f1889fc8a1e7433545a8eb9cfff61dea232976f0a00d7d2d50cf525125a22da
+  default=reject o1=reject OK
+  encode: redeemer Constr 3 [] (types.ak:76-80); oracle: index-3 fall-through to Cancel; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row extra-redeemer-cancel-field  expect=accept artifact=reject
+  why: oracle accepts: Cancel with a field (types.ak:79); old-Aiken decoder does not check arity; artifact exact-shape gate rejects — disclosed DIFF
+  arg-sha: a2c2c58f090b75a0a9d2919c832d80c865090aa5e1655cd55fb239ca3d44de38
+  default=reject o1=reject OK
+  encode: redeemer Constr 2 [I 0] (types.ak:79); oracle: extra field ignored; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row extra-datum-tag2  expect=accept artifact=reject
+  why: oracle accepts: TradeDatum index 2 (types.ak:71-74); artifact shape gate rejects — disclosed DIFF
+  arg-sha: 4826b0376720ef30bd85370770157fc42345f0265aacba74a39373df9b314841
+  default=reject o1=reject OK
+  encode: datum Constr 2 [ListingDetails] (types.ak:71-74); oracle: Bid-branch fall-through (nebula.ak:49-52); def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row extra-datum-listing-arity  expect=accept artifact=reject
+  why: oracle accepts: ListingDetails arity 4 (types.ak:16-20); artifact arity gate rejects — disclosed DIFF
+  arg-sha: 66f50a1233b1408240a5c873da31b788b13e66173a1096219c4bc7f777a1d95e
+  default=reject o1=reject OK
+  encode: datum ListingDetails arity 4 (types.ak:16-20); oracle: extra field ignored; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row extra-datum-address-arity  expect=accept artifact=reject
+  why: oracle accepts: owner Address arity 3; artifact arity gate rejects — disclosed DIFF
+  arg-sha: 81518a170e3be4f566121bff07744a30607d8aa7d3eb478b6a1305d47cbdd488
+  default=reject o1=reject OK
+  encode: datum Address arity 3; oracle: extra field ignored; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+row extra-datum-bid-arity  expect=accept artifact=reject
+  why: oracle accepts: BiddingDetails arity 3; artifact arity gate rejects — disclosed DIFF
+  arg-sha: 83e8e3750684357d9e17a05c2fef6f5b90899e6231f9454dc671446b756e5efb
+  default=reject o1=reject OK
+  encode: datum BiddingDetails arity 3; oracle: extra field ignored; def: TradeDatum = Listing | Bid, TradeAction = Sell | Cancel | Buy (types.ak:71-80); spend dispatch nebula.ak:20-52; Cancel arm owner-signature only (nebula.ak:48); datum TradeDatum ascription, nebula.ak:14
+rows_tested=15 accepts_matched=9 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED

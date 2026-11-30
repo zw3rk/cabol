@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-042.prefail.json
+unit: CU-042-cardano-foundation-template-vesting-scal  corpus-row: CC-0042
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/fullstack/scalus/VestingValidator.scala", "note": "spending vesting withdraw (VestingValidator.scala:47-121); redeemer amount, linear vesting math, continuing-output checks inexpressible; fail-closed 0b; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_103_10914
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-beneficiary-withdraw  expect=accept
+  why: source accepts: beneficiary withdraws requestedAmount <= availableAmount with signature (VestingValidator.scala:47-121, NoBeneficiarySignature/AmountExceedsAvailable); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+row reject-stranger-withdraw  expect=reject
+  why: source rejects: non-beneficiary signature (VestingValidator.scala NoBeneficiarySignature); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-beneficiary-withdraw mismatch (default=reject o1=reject)

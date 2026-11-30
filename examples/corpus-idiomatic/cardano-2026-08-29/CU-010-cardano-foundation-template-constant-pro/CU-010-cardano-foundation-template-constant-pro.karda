@@ -10,6 +10,14 @@
 / date: 2026-09-28
 / lane: w4-cu-0010-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): redeemer, output and value legs are inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the ratio-holding Deposit the source accepts (value-proven: r34 battery CU-010-cardano-foundation-template-constant-pro.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no redeemer, output-datum or value views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-010-cardano-foundation-template-constant-pro.prefail (gap proof vs
+/ the pre-gap form) and CU-010-cardano-foundation-template-constant-pro.json (refusal, CLAIM-VERIFIED).
 
 / Constant-product AMM pool (Cardano Foundation Scalus template,
 / AmmValidator), translated onto the locked Karda surface. One script
@@ -122,6 +130,8 @@ ammLogic:{[tx;datum]
   / guarding the datum against undelivered reserves. No admissible
   / input can be verified without the redeemer and the output,
   / value, and datum views, so admit nothing.
+  require["deposit amounts are positive with x0*r1==x1*r0 and the continuation datum advances (recorded gap: no redeemer/output views)";
+    AmmDepositRatioAndContinuationHold[tx;datum]];
   0b
  };
 

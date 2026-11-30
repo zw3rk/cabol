@@ -79,3 +79,12 @@ Lane uncertainties for the reviewer: Not run: any parser/compiler check — the 
 - Locked-form artifact is accepted-pending-route (A6): today's check route rejects the locked surface; per the work order this lane ran no builds, parsers, or compilers - the controller verifies.
 
 Lane uncertainties for the reviewer: Shared-fixture twin row: units.jsonl rows 172 and 182 pin the SAME source file (both this lane's shasum and the registry confirm). The same-wave CU-172 cardalog sibling renders an identical policy reading under its own names; this artifact discloses the twin in its header and keeps its own module/entry/datum identities, consistent with the unit's pascard/abas siblings which make the same disclosure - controller reconciles per unit. Fence-edge residual: applicability is tested against the interval END in Semantics.hs:623 while the artifact spells the lower-bound view; the yaml pins no interval edges, so the one-tick/edge class is disclosed, not resolved. Reviewer field left 'queued' per CLG-19.1.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The deposit/settlement legs of the financial-swap contract (swap-of-ada-for-ada.yaml). Value-proven by r31
+  battery CU-182-marlowe-example-financial-swap.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-ada-deposit
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Output datum/value traversal and upper-bound fences cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard SwapDepositApplies[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.karda line 217); no artifact
+  ships. Battery CU-182-marlowe-example-financial-swap.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

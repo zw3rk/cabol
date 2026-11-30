@@ -1,0 +1,18 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-135-plutus-apps-use-case-auction.prefail.log
+unit: CU-135-plutus-apps-use-case-auction  corpus-row: CC-0135
+oracle: {"blob_sha": "0dfa558eb939fff1ca411b4a89e4b9fee6dc65b1", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "auction Bid/Payout (Auction.hs:131-148); redeemer bid, upper-bound fence, output/value traversal inexpressible; fail-closed 0b; PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_106_12060
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-valid-bid  expect=accept
+  why: source accepts: Bid refunding the previous bidder and locking the new bid before apEndTime (Auction.hs:131-140 Bid leg); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+row reject-late-bid  expect=reject
+  why: source rejects: Bid past apEndTime (Auction.hs:131-134 Bid leg); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-valid-bid mismatch (default=reject o1=reject)

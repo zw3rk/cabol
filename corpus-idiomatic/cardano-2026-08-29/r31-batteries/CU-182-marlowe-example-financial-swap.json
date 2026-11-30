@@ -1,0 +1,16 @@
+{
+ "unit": "CU-182-marlowe-example-financial-swap",
+ "corpus_row": "CC-0182",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.karda",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml",
+  "note": "deposit/settlement legs of the financial-swap contract (swap-of-ada-for-ada.yaml); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .SwapDepositApplies.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

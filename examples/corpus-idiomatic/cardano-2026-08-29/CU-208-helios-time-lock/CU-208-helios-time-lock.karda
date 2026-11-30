@@ -11,82 +11,45 @@
 / lane: w1-cu-208-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ Helios time lock (wowica/helios-time-lock, validator.hl, spending
-/ purpose), translated onto the locked Karda surface. The datum
-/ carries a time fence lockUntil (a Helios Time, i.e. POSIX
-/ milliseconds) and two payment-key hashes, owner and beneficiary.
-/ A spend after the time lock has passed must be signed by the
-/ beneficiary; a spend before it has passed must be signed by the
-/ owner (validator.hl main, lines 18-29). Each failing check traces
-/ its message and rejects through the source's traceIfFalse helper
-/ (lines 9-16).
+/ RECORDED GAP (lane 90 r36): the source datum is the Helios struct
+/ Datum{lockUntil, owner, beneficiary} (validator.hl:3-7), and a Helios
+/ 0.10.6 multi-field struct encodes as a Data LIST
+/ [lockUntil, owner, beneficiary] (field getters read
+/ headList(unListData(self)); validator.hl:20). A Constr 0
+/ (lockUntil, owner, beneficiary) datum is source-rejected (unListData of
+/ a Constr errors at validator.hl:20), yet the pre-gap Constr form
+/ admitted such spends (value-proven: r36 prefail battery CU-208.prefail,
+/ CLAIM-NOT-VERIFIED, default and -O1). A constrType record always decodes
+/ Constr tag 0 (KRD-14), and no locked view reads a List datum past its
+/ head (`first`/`count` exist; no tail/index prim, `field` is Constr-only),
+/ so the owner/beneficiary positions are unreachable and the guard cannot
+/ be restored on the locked surface: the unit refuses instead of shipping.
+/ The honest guard below names the inexpressible list-datum decode, and
+/ `karda check` / `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905 unknown-function
+/ diagnostic and no artifact is written.
 
-/ Mapping: the combinator owns the raw ABI, the spending purpose
-/ (stated at the call site), and the required-Just decode of the
-/ spent datum (the source's mandatory datum argument); the policy
-/ receives checked TxInfo and TimeLockDatum values. The source's
-/ traceIfFalse helper is this surface's require primitive: one
-/ scalar Boolean, aborts on false, preserves statement order, and
-/ keeps the trace message (LD-K3). Signature checks are plain
-/ membership over the complete decoded signatory list (the source's
-/ is_signed_by, validator.hl lines 24 and 27).
-/
-/ Time fence: the source's hasTimeLockPassed is
-/ tx.time_range.is_after(datum.lockUntil) (validator.hl line 20).
-/ The pinned library is @hyperionbt/helios 0.10.6
-/ (package-lock.json line 17); its __helios__timerange__is_after
-/ (Helios src/ir-defs.js lines 3103-3130, tag v0.10.6) reads the
-/ range's lower bound: negative infinity is false; a finite closed
-/ bound b requires t < b; a finite open bound b requires t <= b.
-/ Over the effective lower bound F returned by the documented
-/ tx[`validity;`from] checked view (closed t -> t, open t -> t+1 ms,
-/ infinite or malformed bounds reject on access), both finite arms
-/ reduce to F > lockUntil -- strict -- the same reduction KRD-16
-/ pins for the vodka valid_after helper (pilot review F-1/F-2,
-/ thread (a)). It is spelled with > as in the accepted CU-041 karda
-/ artifact line 44. The source traces only the two arm messages;
-/ the fence itself carries no trace, so the fixture's "too early"
-/ message stands in for the time guard.
-/
-/ Branch gap: the source accepts iff (after the lock and signed by
-/ the beneficiary) or (before the lock and signed by the owner).
-/ The locked surface has no branching, no dyadic or, and no negation
-/ (KRD-07, KRD-15; the CU-041 disjunction precedent), so the arms
-/ cannot be combined, and the owner arm cannot be scoped: a require
-/ guard holds for every spend, so spelling the owner signature as a
-/ second unconditional guard would state a both-signatures policy
-/ the source does not make. Posture ladder KRD-17(a): the
-/ beneficiary claim arm is translated faithfully below; the
-/ before-lock owner arm is dropped fail-closed -- owner-signed
-/ spends before lockUntil reject. Net acceptance relation against
-/ the source: strictly stronger -- this artifact accepts exactly
-/ the source's beneficiary arm and rejects every owner-reclaim
-/ spend the source accepts.
-/
-/ Datum module: TimeLockDatumV1 (the locked module form, resolved
-/ from the installed module set like the fixture's VestingDatumV1;
-/ the source names the struct Datum inside script time_lock)
-/ declares TimeLockDatum as constrType tag 0 with the fields
-/ lockUntil, owner, and beneficiary, in source order, over
-/ PlutusV3.POSIXTime and two PlutusV3.PubKeyHash -- all three field
-/ types are attested in the locked authority (lines 947-959), so no
-/ field-type spelling gap remains.
-/
-/ Template constants: the source's TIME_LOCK, OWNER, and
-/ BENEFICIARY consts (validator.hl lines 31-41) are build-time
-/ placeholders injected by the off-chain driver validator.js via
-/ changeParam (which also emits the sample datum); they have no
-/ on-chain counterpart. The source validator itself reads every
-/ value from the datum, and so does this artifact: no parameter
-/ relocation under KRD-19(3), and no identity literal is needed
-/ (KRD-12).
+/ Helios time lock (wowica/helios-time-lock, validator.hl, spending
+/ purpose), translated onto the locked Karda surface as far as it reaches.
+/ The datum carries a time fence lockUntil (a Helios Time, i.e. POSIX
+/ milliseconds) and two payment-key hashes, owner and beneficiary. A spend
+/ after the time lock has passed must be signed by the beneficiary; a spend
+/ before it has passed must be signed by the owner (validator.hl main,
+/ lines 18-29). Each failing check traces its message and rejects through
+/ the source's traceIfFalse helper (lines 9-16).
 
 imports:`PlutusV3`TimeLockDatumV1;
 
-/ Pure business logic receives checked TxInfo and TimeLockDatum values.
 timeLockLogic:{[tx;datum]
-  require["After time-lock but not signed by beneficiary";(datum`beneficiary) in tx`signatories];
-  require["too early";tx[`validity;`from]>datum`lockUntil];
+  / hasTimeLockPassed is tx.time_range.is_after(datum.lockUntil)
+  / (validator.hl:20), but datum.lockUntil reads headList(unListData(datum))
+  / and the datum here must be a List; no List-datum decode exists on this
+  / surface (constrType always decodes Constr, KRD-14; no tail/index
+  / prim, no List positional read past the head), so the honest guard
+  / below names the inexpressible decode and the unit refuses with located
+  / KARD-E2905.
+  require["time lock holds over list datum (recorded gap: no list-datum decode)";
+    ListDatumTimeLockHolds[tx;datum]];
   1b
  };
 

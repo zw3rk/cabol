@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-232.prefail.json
+unit: CU-232-purus-example-contracts  corpus-row: CC-0232
+oracle: {"repo": "mlabs-haskell/purus", "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692", "path": "tests/purus/passing/CoreFn/Validator/Validator.purs", "note": "spend signature gate (Validator.purs:42-43); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-datum-key-signed  expect=reject
+  why: PROBE fail-open: artifact datum-key guard passes so artifact ACCEPTS; source rejects: the woop stand-in is absent from signatories (Validator.purs:43)
+  default=accept o1=accept MISMATCH
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is neither woop nor the pinned key (Validator.purs:43); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: empty signatory set; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-datum-key-signed mismatch (default=accept o1=accept)

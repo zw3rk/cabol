@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-105.json
+unit: CU-105-opshin-example-marketplace  corpus-row: CC-0105
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/marketplace.py", "note": "spend Buy/Unlist (marketplace.py:64-75); converted form refuses instead of shipping the guard-free path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 111, column 5-line 111, column 27: unknown function `VendorPaidAtLeastPrice`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

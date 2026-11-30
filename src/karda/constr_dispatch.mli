@@ -76,18 +76,7 @@ type plan = {
   arms : arm list;
 }
 
+(** [build_fragment] is the live lowering backend shared with the FC01/FC03/FC05
+    family cores. The constr-case compile plan entries are retired with the
+    constr-case route (ADDENDUM 12). *)
 val build_fragment : plan -> (F.fragment, F.error) result
-
-val compile_plan :
-  path:string ->
-  name:string ->
-  plan ->
-  Cabol_backend.Compile.compile_outcome
-
-(** [compile_plan] with an explicit optimization request for this call. *)
-val compile_plan_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  path:string ->
-  name:string ->
-  plan ->
-  Cabol_backend.Compile.compile_outcome

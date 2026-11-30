@@ -38,10 +38,11 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 0
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r37, verified this session)
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
 - mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.karda
+- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
+- lane 90 r37 (review r36 B4): RECORDED-GAP converted to PARTIAL via the ADDENDUM-16 positional-nest route. Gates run by this lane: `karda check` exit 0; `karda compile` exit 0 at default and -O1; r37 21-row original-shaped battery via the pinned pluc: 7 original accepts, 14 original rejects, 1 disclosed DIFF (FullMatch proper), 0 wrong-accepts at both levels. The r36 KARD-E2905 refusal stub is replaced by the shipping artifact (the refusal diagnostic stays recorded in the r36 battery section as history).
 
 ## cardalog
 

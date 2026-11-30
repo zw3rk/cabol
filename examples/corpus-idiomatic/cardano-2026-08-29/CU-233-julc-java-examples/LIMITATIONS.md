@@ -37,15 +37,15 @@ Lane uncertainties for the reviewer: The parse route (dune exec adabasic -- pars
 
 ## karda
 
-- The pinned file's effective policy has NO deadline leg — isPastDeadline (source:7-9) is dead code; translated as dropped with header disclosure, no guard added (adding one would reject spends the source accepts; net relation: neither weaker nor stronger, identical accept sets on corresponding datum encodings).
-- Datum fields typed by role (PlutusV3.PubKeyHash; PlutusV3.POSIXTime) over the source's raw PlutusData — the locked typed constrType module form is the only sanctioned datum shape (KRD-14); encoding refinement recorded in the header, not silent.
+- The pinned file's effective policy has NO deadline leg — isPastDeadline (source:7-9) is dead code; translated as dropped with header disclosure, no guard added (adding one would reject spends the source accepts).
+- Datum fields typed by role (PlutusV3.PubKeyHash; PlutusV3.POSIXTime) over the source's raw PlutusData — the locked typed constrType module form is the only sanctioned datum shape (KRD-14); encoding refinement recorded in the header, not silent. Verdict consequence (PARTIAL direction): a non-integer deadline (bytes, Constr, List) is source-accepted (PlutusData fields carry no guard, StrictBoundaryGenerator.java:166) and rejected here (disclosed wrong-reject, fail-closed; 3 r37 battery rows).
 - VestingDatumV1 is the locked campaign stand-in resolved from the installed module set; no schema products exist to machine-verify field typing at this base commit.
 - No time-fence guard exists to spell: had the dead helper been live, its strict currentTime > deadline reading (source:8-9) would map to the KRD-16 strict family (> over the effective validity view).
 - Route/parser check not run per lane law (ask forbids builds/parsers; controller verifies) — locked-form artifact is accepted-pending-route.
 - Off-chain halves of the julc playground (julc-examples tests, e.g. VestingValidatorTest.java's own inline simplified validators) have no on-chain locked-surface representation and are not translated.
 
 Lane uncertainties for the reviewer: 1) require message "unauthorized" is adopted from the locked fixture (fixture:4) since the Java source states no failure message; a reviewer may prefer a vesting-specific string. 2) Route check NOT run (ask forbids parsers/builds; controller verifies) — locked-form artifact is accepted-pending-route per the style-guide verification note (base-commit route rejects the locked fixture, evidence 2026-09-22). 3) Raw-PlutusData → PubKeyHash/POSIXTime field typing is the role reading (ContextsLib.java:107-117; README.md:212; authority's own datum example lines 947-953); unverifiable until schema products exist. 4) Source-side behavior on malformed signatory elements is the JuLC runtime's decode concern, not pinned by the example — the artifact's net-relation sentence scopes malformed-input strictness accordingly.
-
+- Datum probe shapes Constr 1 [bytes, int] (tag-1) and Constr 0 [bytes, int, int] (three-field) reject on both sides (battery rows datum-tag-1, datum-three-fields; fail-closed on the strict decode).
 ## cardalog
 
 - Dead source helper isPastDeadline (src:7-9, never invoked by validate) untranslated as policy; wiring it in would strengthen acceptance (source admits any beneficiary-signed spend regardless of deadline); its strict comparison is recorded in the artifact header only.
@@ -60,3 +60,6 @@ Lane uncertainties for the reviewer: Entry atom vesting_claim/1 is free vocabula
 - Class: FAITHFUL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-233-julc-java-examples_battery.py.
 - Disclosure: Exact signer policy; deadline helper dead in source; no drops.
+## karda-r37 battery (CU-233-julc-java-examples)
+- The r37 battery carries the ORIGINAL's verdict in `expect` -- 12 rows (11 carried + 1 new deadline-list row), 5 original accepts, 7 original rejects, 9 MATCH + 3 disclosed DIFFs (deadline bytes/Constr/List, all fail-closed), 0 wrong-accepts at default and -O1.
+- Texts corrected: the unit no longer claims identical accept sets -- the non-integer-deadline source-accept drop is stated in the header and here. Claim: PARTIAL.

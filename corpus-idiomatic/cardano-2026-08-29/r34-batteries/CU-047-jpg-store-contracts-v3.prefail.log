@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-047-jpg-store-contracts-v3.prefail.log
+unit: CU-047-jpg-store-contracts-v3  corpus-row: CC-0047
+oracle: {"blob_sha": "b50aa863a85ed0d5e42d03f11d625672b24dba54", "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e", "note": "spend ask (validators/ask.ak): WithdrawOrUpdate owner-signature path stated; Buy payout legs unmodeled; PRE-GAP form battery", "path": "validators/ask.ak", "repo": "jpg-store/contracts-v3", "sha256": "e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_98_10839
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-owner-withdraw  expect=accept
+  why: source WithdrawOrUpdate accepts: the listing owner cancels/updates at any time on their own signature (validators/ask.ak WithdrawOrUpdate arm); artifact admits on the identical signature
+  default=accept o1=accept OK
+row reject-withdraw-stranger  expect=reject
+  why: source WithdrawOrUpdate rejects: stranger is not the listing owner (validators/ask.ak); artifact rejects: owner not in signatories
+  default=reject o1=reject OK
+row reject-withdraw-unsigned  expect=reject
+  why: source WithdrawOrUpdate rejects: no owner signature (validators/ask.ak); artifact rejects: owner not in signatories
+  default=reject o1=reject OK
+row failopen-buy-owner-signed-no-payouts  expect=reject
+  why: FAIL-OPEN probe: byte-identical context to accept-owner-withdraw, read as the Buy arm (redeemer 0 = Buy by Aiken declaration-order convention, validators/ask.ak:41 dispatch), signed by the owner (11..11) with no payout outputs (outputs pay 5 lovelace to bb: no per-output payout match against the datum payouts, no datum-tag envelope ask.ak:45-50, no marketplace fee ask.ak:76); source Buy REJECTS (payout_outputs_offset ask.ak:27, find_payout_outputs utils.ak:23-44, check_payouts utils.ak:198-280); artifact ACCEPTS on the owner signature alone (CU-107 pattern)
+  default=accept o1=accept MISMATCH
+rows_tested=4 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row failopen-buy-owner-signed-no-payouts mismatch (default=accept o1=accept)

@@ -1,0 +1,18 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-064-cardano-ambassador-tool-validators.prefail.log
+unit: CU-064-cardano-ambassador-tool-validators  corpus-row: CC-0064
+oracle: {"blob_sha": "4d1b30df511d642e45e1f13f0b5d6b6aedad7df8", "commit": "77297436704b93ba53887a0284203a4b264e64ad", "note": "proposal spend burn gate (spend.ak:14-23); reference-input scan, own-input value, mint field inexpressible; fail-closed 0b; PRE-GAP form battery", "path": "on-chain/validators/proposal/spend.ak", "repo": "cardano-foundation/cardano-ambassador-tool", "sha256": "ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_94_7572
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-proposal-burn  expect=accept
+  why: source accepts: spend burning exactly the proposal token at -1 with the oracle legs satisfied (spend.ak:14-23 burn gate); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+row reject-no-burn  expect=reject
+  why: source rejects: mint field does not consist solely of the proposal token at -1 (spend.ak:23); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-proposal-burn mismatch (default=reject o1=reject)

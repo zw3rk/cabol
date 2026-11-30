@@ -1,0 +1,24 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-153-plutus-apps-use-case-uniswap.prefail.json
+unit: CU-153-plutus-apps-use-case-uniswap  corpus-row: CC-0153
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs", "note": "Create/Swap/Close/Remove/Add arms (OnChain.hs, Pool.hs); battery covers source-rejected inputs only (KRD-17(b)); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-swap-breaking-invariant  expect=reject
+  why: source Swap rejects: the teaching tx carries no reserves satisfying the fee invariant (:47, Pool.hs:64-90); artifact rejects: 0b fail-closed body
+  default=reject o1=reject OK
+row reject-create-zero-output  expect=reject
+  why: source Create rejects: no continuing output with outA>0 and outB>0 (:115-116); artifact rejects
+  default=reject o1=reject OK
+row reject-remove-unbacked  expect=reject
+  why: source Remove rejects: teaching mint burns nothing of the LP token (:196); artifact rejects
+  default=reject o1=reject OK
+row accept-create-pool  expect=accept
+  why: source Create accepts a continuing pool output with outA>0 and outB>0 (OnChain.hs:115-116) under the fee invariant (Pool.hs:64-90); teaching ctx models positive pool deposits, the continuing-output datum and reserve legs are beyond teaching shape (disclosed); artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-create-pool mismatch (default=reject o1=reject)

@@ -1,0 +1,83 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-021-cardano-foundation-template-htlc-aiken.log
+unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
+oracle: {"blob_sha": "afd432fa42b9b01d26f6078507d25f4a024ee38a", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "htlc/onchain/aiken/validators/htlc.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca", "source_lines": {"htlc.ak": 43}}
+claim: PARTIAL
+compile default exit=0
+  diag: 61 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 280 backend warnings [BE-UPLC-STRUCT-W]
+row withdraw-owner-lower-E+1  expect=accept artifact=accept
+  why: WITHDRAW: closed lower E+1 > E (vodka valid_after htlc.ak:14) and owner signs (key_signed); htlc.ak:33-36
+  arg-sha: ca96593e2d687e61c8378b390e4ca3f2145a8e46a4a76522ca7a470517394641
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row withdraw-owner-lower-E  expect=reject artifact=reject
+  why: WITHDRAW: closed lower E, E > E false (vodka htlc.ak:14); htlc.ak:34
+  arg-sha: cb327ed32afeb9ea318802104539b925dea6c4cbcd3806bdcc2698e770337610
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row withdraw-owner-open-lower-E  expect=accept artifact=accept
+  why: WITHDRAW: open lower E, E >= E true (vodka valid_after htlc.ak:15); htlc.ak:34
+  arg-sha: 07ba6e24e14a6eff8aaab064e28cf55a744395be98dd7a055081c4105dcee3f3
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row withdraw-owner-neginf-lower  expect=reject artifact=reject
+  why: WITHDRAW: non-finite lower -> False (cocktail valid_after helper; withdraw arm htlc.ak:33-36)
+  arg-sha: 4450bfe7ff4314d3468cba772f7a9d24338b32a420fd12b135186a8a5efabf7f
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row withdraw-unsigned-post-expiry  expect=reject artifact=reject
+  why: WITHDRAW: owner not in extra_signatories (key_signed false); htlc.ak:35
+  arg-sha: 13f2973a3c1f57a4b17e17518ad7122e69b4d53c2be10c550672175a3cd9f6e0
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row guess-correct-preimage-pre-expiry-unsigned  expect=accept artifact=accept
+  why: GUESS: sha2_256(answer) == secret, no other constraint; htlc.ak:29
+  arg-sha: 531faf0c303990a338a669e048548f284e589e7a6600af1b633330167faa83ff
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row guess-correct-preimage-post-expiry-stranger  expect=accept artifact=accept
+  why: GUESS: sha2_256(answer) == secret; htlc.ak:29
+  arg-sha: 108446cafd30000e81ab0f9c4474e06bd36a46757530c06869bafdae4c013c2c
+  default=accept o1=accept OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row guess-correct-preimage-no-datum  expect=accept artifact=reject
+  why: artifact requires a decodable HtlcDatum (Maybe-cell peel rejects datum-less spends); source ignores the datum (htlc.ak:19) and accepts this row -- disclosed PARTIAL deviation, fail-closed
+  arg-sha: f56bea2794cd2ae28c4485ec8c5af2a3f4a898c35e369767ac379b94788f3469
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row guess-WRONG-preimage-post-expiry-owner-signed  expect=reject artifact=reject
+  why: GUESS arm selected: sha2_256('wrong guess') != secret -> False; htlc.ak:29 (WITHDRAW arm not taken)
+  arg-sha: e00bcddcf535ff9df0f67ba3f80b7c98a3956c7e816efa160a2c86d61ab22f39
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row redeemer-I0-post-expiry-owner-signed  expect=reject artifact=reject
+  why: redeemer I 0 is not an Htlc constructor: `when redeemer is` (htlc.ak:20,25) cannot match a non-Constr; the repo battery's accept row uses this redeemer
+  arg-sha: eea35604ca312b32bc2a79e344ef660f4a73d1210df9640a6c63541b5cb9a8c9
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: non-Constr redeemer matches no Htlc arm (`when redeemer is`, htlc.ak:20,25); constructors htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row withdraw-owner-post-expiry-no-datum  expect=accept artifact=reject
+  why: artifact requires a decodable HtlcDatum; source ignores the datum (htlc.ak:19,33-36) and accepts -- disclosed PARTIAL deviation, fail-closed
+  arg-sha: d207d79dd4f59af2115c4d30b18912fcf973cb0c26a99a416a7eef6bd6c0402a
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row minting-purpose-withdraw  expect=reject artifact=reject
+  why: non-spend purpose: else(_) { fail }; htlc.ak:40-42
+  arg-sha: a76901977f688c7bdfc1bdb4e811c56a43591706ae33d788c03f11efc91624bf
+  default=reject o1=reject OK
+  encode: Htlc GUESS{answer}=Constr 0 [B] / WITHDRAW=Constr 1 [], htlc.ak:12-15; datum Option<Data> ignored, htlc.ak:19 (instance pinned via artifact HtlcDatum Constr 0 [I E, B O]); def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row extra-guess-datum-I42  expect=accept artifact=reject
+  why: any datum ignored on GUESS (htlc.ak:19); sha matches; artifact datum gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: 8ee0829fe28e05200986a88a0b4edfbc2e0a11be80a5c840f3e6bdd300984614
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((I_42))_failed:_expected_Constr,_got_non-tagged_data
+  encode: datum I 42 (htlc.ak:19); this row uses an Int datum; def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+row extra-withdraw-datum-tag1  expect=accept artifact=reject
+  why: datum ignored on WITHDRAW except deadline/owner reads (htlc.ak); Constr 1 [I E, B O] accepted by source; artifact tag gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: 03c50e3e19fa76d276425d10119cd47de55185de225c15247504efef2a272dee
+  default=reject o1=reject OK
+  encode: datum Constr 1 [I E, B O] tag-1 (htlc.ak); this row uses a tag-1 datum; def: HtlcDatum datum; _datum: Option<Data> ignored (htlc.ak:19); GUESS branch ignores the datum; WITHDRAW branch reads deadline/owner (htlc.ak)
+rows_tested=14 accepts_matched=8 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED

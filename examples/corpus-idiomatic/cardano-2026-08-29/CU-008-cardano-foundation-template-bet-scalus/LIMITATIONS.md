@@ -156,3 +156,10 @@ languages. Unreachable in this campaign by law: SUB-PARAM-1 fixes the
 parameter channel DATA ONLY, and the goal forbids inventing the interpreter
 surface. Until then the terminal state is the recorded re-derivation
 posture: concrete first-order instances, per-language spellings above.
+
+## karda r34 battery (CU-008)
+
+- RECORDED GAP (lane 90 r31): ACCEPTED oracle-signed post-expiry settlements the source REJECTS on payout/burn checks (BettingValidator.scala:176-184,194-199); converted to a located
+  KARD-E2905 refusal (`PayoutPaysWinnerBetAmount`), no artifact ships. Gap proof:
+  r34-batteries/CU-008-cardano-foundation-template-bet-scalus.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-008-cardano-foundation-template-bet-scalus.log (CLAIM-VERIFIED).

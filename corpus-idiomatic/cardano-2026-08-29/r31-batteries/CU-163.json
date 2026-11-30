@@ -1,0 +1,16 @@
+{
+ "unit": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
+ "corpus_row": "CC-0163",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.karda",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Crowdfund/Contracts/Crowdfund.hs",
+  "note": "spend Withdraw settlement path; converted form refuses instead of shipping the guard-free Withdraw settlement path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function `ContractAmountMeetsGoal`",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Withdraw settlement path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

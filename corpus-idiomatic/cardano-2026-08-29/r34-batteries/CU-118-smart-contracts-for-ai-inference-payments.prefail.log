@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-118-smart-contracts-for-ai-inference-payments.prefail.log
+unit: CU-118-smart-contracts-for-ai-inference-payments  corpus-row: CC-0118
+oracle: {"blob_sha": "4f9b77aea9e09d2dfcf7b9a5b9fbac7105ad82f1", "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0", "note": "UpdateSubscription/UnlockPayment/PauseResume dispatch (contract.py:8-40,178-179); update needs only owner sig; unlock needs model-owner sig + matured + unpaused; PRE-GAP form battery", "path": "onchain/contract.py", "repo": "https://github.com/unboundedmarket/Smart-Contracts-for-AI", "sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_122_15895
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-update-projection  expect=accept
+  why: source UpdateSubscription accepts (projection): the owner signature is the whole check, no fence or value leg (contract.py:68-73); owner AA signs; redeemer UpdateSubscription assumed Constr 1 by union order; artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-unlock-unmatured  expect=reject
+  why: source UnlockPayment rejects: validity start 1000 not strictly above next_payment_date 5000 (contract.py:91-92); artifact 0b rejects
+  default=reject o1=reject OK
+row reject-paused-unlock  expect=reject
+  why: source UnlockPayment rejects: garbage redeemer matches no PaymentRedeemer arm (contract.py:178-179); artifact 0b rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-update-projection mismatch (default=reject o1=reject)

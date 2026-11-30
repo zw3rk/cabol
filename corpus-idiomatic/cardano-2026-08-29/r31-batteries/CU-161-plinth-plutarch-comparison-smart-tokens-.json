@@ -1,0 +1,16 @@
+{
+ "unit": "CU-161-plinth-plutarch-comparison-smart-tokens-",
+ "corpus_row": "CC-0161",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.karda",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/SmartTokens/Contracts/ProgrammableLogicBase.hs",
+  "note": "both source endpoints are rewarding validators; no locked combinator entry registered, artifact applies none (standing refusal, no overlay change)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal; no artifact ships at check/compile default/-O1"
+}

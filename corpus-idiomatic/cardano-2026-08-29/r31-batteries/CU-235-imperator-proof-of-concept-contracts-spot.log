@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-235-imperator-proof-of-concept-contracts-spot.json
+unit: CU-235-imperator-proof-of-concept-contracts  corpus-row: CC-0235
+oracle: {"commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2", "note": "whole policy is one beneficiary-signature gate: valid_sigs counts signatories data-equal to pkh, rejects when < 1 (validator.imp:6-16, header :22-27)", "path": "examples/validator/validator.pluto", "repo": "OpShin/imperator"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row spot-reject-nearmiss-pkh  expect=reject
+  why: source rejects: signatory ab+aa..aa is not data-equal to pkh aa..aa so valid_sigs = 0 < 1 (validator.imp:6-16, header :22-27); not among child rows (child tested bb..bb stranger, empty sigs)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

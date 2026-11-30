@@ -97,3 +97,10 @@ Lane uncertainties for the reviewer: Purpose recorded as spending: the source's 
 
 Lane uncertainties for the reviewer: Parse gate NOT run (ask forbids parsers/compilers); shell-1 form is the byte-shape of accepted CU-005 (r1 ACCEPT) and same-wave CU-123, expected to parse per the style-gate note — controller verifies. ValuePaidToAtLeast semantics at amount 0 (first-bid flatten) were not exercised: if vacuous, the flatten is a no-op on first bids; if it requires an output to Datum.highest_bidder, it fails closed as recorded. The work order did not pin a shell; I chose PAS-17(1) over shell 2 for sibling consistency — reviewer may prefer otherwise. Datum field names are snake_case mirroring the source ABI (highest_bid, end_time), following accepted CU-005/CU-123 against PAS-14's single-word lowercase DON'T — flagged for reviewer adjudication. Semantics grounded by reading, not executing, ValidityInterval.hs and Auction.hs.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: StartsAtOrAfter(end_time); 2-arm constr dispatch. Verdict battery pairs-4.json CU-135 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 19 contexts.
+
+## karda r34 battery (CU-135)
+
+- RECORDED GAP (lane 90 r31): REJECTED valid Bids and Payouts the source ACCEPTS (Auction.hs); converted to a located
+  KARD-E2905 refusal (`PayoutPaysHighestBid`), no artifact ships. Gap proof:
+  r34-batteries/CU-135-plutus-apps-use-case-auction.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-135-plutus-apps-use-case-auction.log (CLAIM-VERIFIED).

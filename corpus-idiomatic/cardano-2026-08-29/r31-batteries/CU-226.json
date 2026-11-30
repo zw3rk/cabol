@@ -1,0 +1,16 @@
+{
+ "unit": "CU-226-bifrost-bridge",
+ "corpus_row": "CC-0226",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.karda",
+ "oracle": {
+  "repo": "FluidTokens/ft-bifrost-bridge",
+  "commit": "3a6f29eb7c3458a73b67df632d2be902760e",
+  "path": "onchain/validators/bitcoin/peg-in.ak",
+  "note": "standing check refusal; no artifact ships"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "in-repo form refused by karda check with a located diagnostic; no overlay change"
+}

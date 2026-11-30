@@ -1,0 +1,102 @@
+/ unit-id: CU-133-plutus-cardano-samples
+/ corpus-row: CC-0133
+/ source-repo: ernius/plutus-cardano-samples
+/ source-commit: 3b5476e45725578622889114e1b36d9a6cf56535
+/ source-path: src/MathBounty.hs
+/ source-sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0133-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Math bounty (ernius/plutus-cardano-samples, module comment :16
+/ "Simple implementation of a math bounty contract"), translated onto
+/ the locked Karda surface (locked FC01 fixture layer: slash comments
+/ and q-shaped bindings). The file's only authored on-chain subject is
+/ the spending validator validateSolution (:56-62, its own comment:
+/ "This method is the spending validator"): the datum carries the
+/ bounty's target y (MathBountyDatum{mTarget :: Integer}, :49-52) and
+/ the redeemer is the proposed solution x (a plain Integer,
+/ RedeemerType MathBounty = Integer, :76); the spend is valid exactly
+/ when x*x == y, stated as traceIfFalse "Wrong guess" (:62). The
+/ deadline leg is commented out in the source itself -- the mDeadline
+/ datum field (:51) and the deadlineReached conjunction (:63-66) are
+/ both inactive -- so the square check is the whole policy; it is not
+/ resurrected here. The typed-wrapper plumbing (ValidatorTypes
+/ instance :74-77, mkTypedValidator with wrapValidator :80-85) is
+/ boundary machinery the combinator replaces.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site, LD-K3), the raw ABI, the required-Just
+/ decode of the spent datum, and the Boolean-to-Unit conversion; the
+/ untyped wrapper of :85 is the same boundary. The locked policy
+/ receives only the checked TxInfo and the decoded datum -- no
+/ redeemer reaches the policy (the adapter's
+/ result:userFunc[ctx`tx;typedDatum], authority line 922; redeemer
+/ inspection is pre-lock route only, KRD-15(4), KRD-15(6)) -- and the
+/ source's single leg consumes the redeemer x. The datum-side operand
+/ y is readable, but the equation x*x == y has no expressible subset:
+/ no guard over tx and datum alone approximates it, and the checked
+/ TxInfo views (KRD-06) carry no proposed solution. Nothing is
+/ spellable as code; the source's "Wrong guess" reject message has no
+/ require carrier (KRD-07) and stays recorded in this comment.
+
+/ Posture (KRD-17(b)): fail closed. Accepting without the leg would
+/ let any transaction spend the bounty UTxO -- a payout with no
+/ verified solution, the exact class the source exists to gate -- so
+/ the body admits nothing.
+/
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts (a spend whose redeemer Integer squares to the datum
+/ target) and nothing it rejects.
+
+/ Datum module: MathBountyDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1;
+/ named for the source's own datum type) declares MathBountyDatum as
+/ constrType tag 0 -- the source's single-constructor record :49-52
+/ -- with the single field mTarget. mTarget is an arbitrary-precision
+/ integer (source Integer), declared with the POSIXTime spelling --
+/ the attested arbitrary-precision-integer field type (authority line
+/ 958); mTarget is not a time, so the module owns that field-type
+/ mapping and the stretch is recorded (the CU-063, CU-013 and CU-056
+/ module convention). The required-Just datum is acceptance-moot
+/ here: the policy rejects every input, so the datum type never
+/ changes an acceptance decision (the CU-063 note). The validator has
+/ no build-time parameters (mkTypedValidator @MathBounty, :81-85), so
+/ nothing relocates (KRD-19(3)).
+
+/ The rest of the file is off-chain host code with no locked-surface
+/ counterpart: the address projections (:91-99), the endpoint
+/ parameter types and schema (:102-123), the "bounty" endpoint that
+/ locks amt lovelace at the script under datum target t
+/ (mustPayToTheScript datum (lovelaceValueOf amt), :126-133), the
+/ "solution" endpoint that spends the script output with
+/ Redeemer (toBuiltinData theProposal) (:151-172), the endpoint loop
+/ (:177-181), and the emulator trace (target 4, amount 10_000_000
+/ lovelace, solution 2 -- 2*2 == 4, :188-204). The on-chain validator
+/ subset is what is translated. No minting policy ships in the file,
+/ so no dual-purpose disclosure is owed (the CU-084 disposition).
+
+imports:`PlutusV3`MathBountyDatumV1;
+
+/ Pure business logic receives checked TxInfo and MathBountyDatum
+/ values. The source's single leg -- the redeemer squares to the
+/ datum target ("Wrong guess") -- consumes the redeemer, which has no
+/ carrier on this surface, so no expressible guard admits a spend;
+/ the body admits nothing (KRD-17(b)).
+mathBountyLogic:{[tx;datum]
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  MathBountyDatumV1.MathBountyDatum;
+  mathBountyLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

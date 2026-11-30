@@ -11,6 +11,23 @@
 / lane: w7-cu-0059-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the oracle-settings path below is guard-free on the source's
+/ authorization checks (the node-multisig count, the platform auth
+/ NFT roundtrip, the continuing aggstate/manager outputs and value
+/ conservation), so
+/ the pre-gap form REJECTED source-shaped oracle spends the source ACCEPTS
+/ (value-proven: r34 battery CU-059-charli3-pull-oracle-contracts.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no (redeemer, datum) dispatch, multisig-count, NFT-roundtrip or continuing-output traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source oracle-settings check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-059-charli3-pull-oracle-contracts.prefail (gap proof vs the pre-gap form) and CU-059-charli3-pull-oracle-contracts.json (refusal, CLAIM-VERIFIED).
+
+
+
 / Charli3 pull-oracle contracts (validators/oracle.ak, sha-verified),
 / translated onto the locked Karda surface. The file ships the two
 / on-chain endpoints of one pull-oracle deployment. oracle_nfts (lines
@@ -218,6 +235,8 @@ oracleManagerLogic:{[tx;datum]
   / Redeemer dispatch, the ledger traversals, the value and pair-map
   / arithmetic, and the reference-input reads are all outside the
   / sanctioned surface -- fail closed.
+  require["node multisig authorizes the settings update with NFT roundtrip (recorded gap: no output/value traversal)";
+    NodeMultisigAuthorizesSettingsUpdate[tx;datum]];
   0b
  };
 

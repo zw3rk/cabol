@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-025-cardano-foundation-template-payment-spli.json
+unit: CU-025-cardano-foundation-template-payment-spli  corpus-row: CC-0025
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak", "note": "spend split_payment (payment-splitter.ak); closed payee set (38-41) plus equal fee-corrected nets (43-94) inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-025-cardano-foundation-template-payment-spli.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 83, column 5-line 83, column 30: unknown function `SplitPaymentPaysEqualNets`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

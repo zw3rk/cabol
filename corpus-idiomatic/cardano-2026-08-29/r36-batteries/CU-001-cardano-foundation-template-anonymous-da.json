@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0001",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "d1eeb83398c6327f2880228ddeebf0fa4b265791",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "standing refusal at check/compile; commit-reveal mint checks the minted marker token name (blake2b_256(pkh||nonce) token in tx mint); the locked TxInfo views expose mint.asset/count but not the raw mint field the policy reads (anonymous-data.ak:17-37, karda :90)",
+  "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09"
+ },
+ "reason": "standing refusal, no overlay change; no artifact ships",
+ "refusal_re": "KARD-E2827.*unknown TxInfo view `tx`mint`",
+ "rows": [],
+ "unit": "CU-001-cardano-foundation-template-anonymous-da"
+}

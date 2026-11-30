@@ -122,3 +122,4 @@ Controller unit-level reconciliation (T-31 final review, 2026-09-30 — discharg
 - The recoverExpired clock is exact via the recover_lower_bound/2 raw-bound helper
   (finite raw bound, open or closed; non-finite fails fail-closed as .finite() aborts),
   closing the r31 open-lower-at-expiry disclosed tick (row 8 now rejects on both sides).
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The votes-map double lookup and the single-owner-output legs are unspellable on the locked surface; the stated expiry require is kept verbatim in the converted body but the unit refuses as a whole. Battery CU-214-reward-governance-votes.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-214-reward-governance-votes.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 RewardVotesMapApprovesProposal).

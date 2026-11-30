@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-055-cardano-options.log
+unit: CU-055-cardano-options  corpus-row: CC-0055
+oracle: {"blob_sha": "97b37c5c542db1b5b0e7e782ec5bb536957db8d3", "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8", "note": "spending options_script five arms (cardano-options.ak:33-226); writer-approval/beacon/redeemers-map legs inexpressible, policy fails closed (0b); datum is the module-owned two-variant OptionsDatum sum; converted form refuses instead of shipping the reject-all policy", "path": "aiken/validators/cardano-options.ak", "repo": "fallen-icarus/cardano-options", "sha256": "0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 152, column 5-line 152, column 38: unknown function `PurchaseBeaconRedeemerPairPresent`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 152, column 5-line 152, column 38: unknown function `PurchaseBeaconRedeemerPairPresent`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

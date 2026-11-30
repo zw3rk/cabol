@@ -70,3 +70,10 @@ Lane uncertainties for the reviewer: All Semantics.hs/Types.hs/Safety-Transactio
 - Checks run this ask: shasum -a 256 source verification (matches d0df1d14...), forbidden-construct grep (none), percent-comment sweep (clean), textual paren balance 101/101 and 4 entry clauses. NOT run: the cardalog check/parse route, builds, or any compiler — prohibited by the work order; artifact is accepted-pending-route per A6, controller verifies.
 
 Lane uncertainties for the reviewer: Same-wave cardalog siblings CU-169/CU-170 are themselves unreviewed (reviewer queued); their header conventions were followed and cross-checked against accepted prior-wave artifacts for the contested spellings — `<` via CU-204 (W1 ACCEPT), `>=` via the locked fixture, `>` via CLG-16/CU-166 — with acceptance states verified in coverage.jsonl. The spelled fences test the validity lower bound where the source tests interval end (cases) and interval start (waits); the residual edge/ambiguity class (AmbiguousTimeIntervalReductionError, :630) is disclosed in the header, not silently resolved. The .abas/.pascard siblings pre-existed; cross-language claims were read from them this session (one initial misstatement about the adabasic posture was corrected after reading it).
+
+## karda r34 battery (CU-171)
+
+- RECORDED GAP (lane 90 r31): REJECTED valid margin deposits the source ACCEPTS (contract-for-differences.yaml); converted to a located
+  KARD-E2905 refusal (`CfdPaysPriceDifference`), no artifact ships. Gap proof:
+  r34-batteries/CU-171-marlowe-example-contract-for-difference.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-171-marlowe-example-contract-for-difference.log (CLAIM-VERIFIED).

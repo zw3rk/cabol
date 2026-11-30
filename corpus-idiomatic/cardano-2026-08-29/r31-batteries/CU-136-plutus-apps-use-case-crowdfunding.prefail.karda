@@ -1,0 +1,179 @@
+/ unit-id: CU-136-plutus-apps-use-case-crowdfunding
+/ corpus-row: CC-0136
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+/ source-sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-136-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use-case crowdfunding (the fully parallel version that
+/ collects all contributions in a single transaction, module header
+/ :1-4), spending side, translated onto the locked Karda surface.
+/ The file's only on-chain subject is the contribution validator
+/ mkValidator (:170-175) with its typed wrapper (:134-144); the
+/ campaign clients (crowdfunding :188-189, contribute :203-230,
+/ scheduleCollection :235-254), the emulator traces (startCampaign
+/ :258-263, makeContribution :265-270, successfulCampaign :272-279),
+/ and the helpers mkCampaign (:116-122), theCampaign (:192-197), and
+/ campaignAddress (:184-185) are off-chain Contract-monad and
+/ emulator host code, not policy.
+
+/ Source policy. The validator instance is parameterized by a
+/ Campaign record (campaignDeadline :84, campaignCollectionDeadline
+/ :86, campaignOwner :88) applied at compile time (typedValidator
+/ :139-142), so the Campaign definition is part of the script
+/ address and different campaigns have different addresses
+/ (:163-169). The spent datum is the contributor's PaymentPubKeyHash
+/ (DatumType Crowdfunding, :137); the redeemer is CampaignAction
+/ (:99), Collect or Refund, dispatched at :171-175. Refund - the
+/ transaction's validity range lies within the refund range,
+/ Interval.contains over Interval.from collectionDeadline
+/ (refundRange :130-132, checked at :150), and the contributor named
+/ by the datum signed (txSignedBy, :152). Collect - the validity
+/ range lies within the half-open collection window
+/ ValidityInterval.interval deadline collectionDeadline —
+/ [deadline, collectionDeadline), the upper bound open after
+/ toPlutusInterval (collectionRange :125-127;
+/ ValidityInterval.hs:66-70,103-110; checked at :158) and the
+/ campaign owner signed (:160).
+/ Neither arm checks any output, value, or input beyond these time
+/ and signature legs (:146-160).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ScriptContext decode, the
+/ required-Just datum handling, and the Boolean-to-Unit conversion;
+/ the untyped wrapper Scripts.mkUntypedValidator (:144) is boundary
+/ machinery the combinator replaces. The locked policy receives only
+/ the checked TxInfo and the decoded datum; no redeemer reaches it,
+/ so the Collect/Refund dispatch has no carrier here (KRD-15(4)),
+/ and one redeemer-blind body serves both paths.
+
+/ Stated arm, the Refund path - both of its legs are expressible, so
+/ the body is that arm's full conjunction in source order
+/ (:147-152). The range containment over Interval.from
+/ collectionDeadline is the inclusive lower-fence family: Interval.from
+/ carries a closed lower bound (from s = Interval (lowerBound s)
+/ (UpperBound PosInf True), lowerBound a = LowerBound (Finite a)
+/ True, pinned plutus c3077e3665ff Interval.hs:296-299,353-356), so
+/ containment means the whole validity range at or after the
+/ collection deadline, which reduces over the documented effective
+/ finite lower-bound view tx[`validity;`from] (closed t becomes t,
+/ open t becomes t+1 ms) to the inclusive
+/ tx[`validity;`from] >= collectionDeadline - the KRD-16
+/ contains(make_from(d), r) family, the same helper reading the
+/ accepted W1 sibling pinned for this repo's Interval.from (CU-154,
+/ Vesting.hs:109-116). The contributor signature is the KRD-10
+/ membership idiom over the complete signatory list (txSignedBy is
+/ exactly membership in txInfoSignatories, plutus Contexts.hs:247-250).
+
+/ Inexpressible leg, recorded not silenced: the Collect window's
+/ upper fence - the validity range must also end strictly before
+/ the collection deadline (Interval.contains over the half-open
+/ ValidityInterval.interval, open upper bound per
+/ ValidityInterval.hs:103-110, checked at :158) - needs a finite
+/ UPPER-bound validity projection, and only the effective lower
+/ bound tx[`validity;`from] is a documented checked view
+/ (KRD-15(5), KRD-15(6); the CU-123 and CU-135 disposition).
+/ The Collect arm can
+/ therefore never be stated next to the refund fence: its remaining
+/ expressible guards (the lower fence F >= deadline via the
+/ relocated parameter, and the owner signature) would hold
+/ redeemer-blind without the upper fence and admit owner sweeps
+/ outside the collection window, where the source grants
+/ contributors only refunds - a materially fail-open posture, so
+/ the Collect arm is not stated. The stated Refund arm by contrast
+/ is complete: both of its source legs spell, and neither arm
+/ constrains outputs, so nothing is load-bearing-missing behind the
+/ stated guards.
+
+/ Posture and net acceptance relation against the source (KRD-17):
+/ the artifact's accepted set is exactly the source's Refund-arm
+/ accepted set - it accepts a spend of a UTxO iff the source accepts
+/ that spend under Refund, since the two guards are that arm's full
+/ conjunction. Against the source's union over both redeemers it is
+/ neither weaker nor stronger: stronger, in refusing every
+/ source-accepted Collect-only spend (an owner collection whose
+/ validity starts before the collection deadline or that lacks the
+/ contributor's signature); weaker, in admitting a contributor-signed
+/ spend starting at or after the collection deadline under any
+/ redeemer, including Collect, a (transaction, redeemer) pair the
+/ source refuses under Collect (no owner signature, range not
+/ within the window). The funds movement such an admitted spend
+/ performs is one the source itself grants the same signer at that
+/ time under Refund - the source's Refund arm constrains no outputs
+/ (:147-152) - so the residual gap is the redeemer label and the
+/ unverified upper fence, not a capability the source's own refund
+/ authority lacks.
+
+/ Validator parameters (KRD-19(3)): the locked combinator takes
+/ none, and the Campaign record has a locked construct for every
+/ field, so the parameter relocates into the spending datum -
+/ deadline and collectionDeadline as PlutusV3.POSIXTime, owner as
+/ PlutusV3.PubKeyHash, in the source field order (:84-88) - followed
+/ by the source's own datum payload, the contributor
+/ PaymentPubKeyHash (:137), as contributor, also PlutusV3.PubKeyHash.
+/ Disclosed instance/trust-model change: per-campaign script
+/ addresses do not survive - the applyCode parameterization made the
+/ Campaign part of the script address (:139-142, :163-169) - and
+/ campaign selection moves to output-datum configuration; each
+/ locked UTxO is governed by the campaign record its own datum
+/ carries, the record its locker chose, where the source fixed the
+/ campaign per address. The sample campaign values (theCampaign,
+/ +20000/+30000, wallet 1, :192-197) are off-chain harness data and
+/ are not written into the policy - the deadlines are read from the
+/ datum, never written into the source (KRD-09).
+
+/ CrowdfundingDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1; named for
+/ the contract - the source's own datum type is the bare newtype
+/ PaymentPubKeyHash, so no source record name carries the folded
+/ shape) declares CrowdfundingDatum as constrType tag 0 with the
+/ four fields deadline and collectionDeadline (PlutusV3.POSIXTime)
+/ and owner and contributor (PlutusV3.PubKeyHash). Both field type
+/ spellings are attested on the locked contract (authority lines
+/ 947-958); no synthesized field type is needed. The required-Just
+/ decode matches the source's always-present typed datum
+/ (mustPayToTheScriptWithDatumInTx, :209), so no datum-presence gap
+/ arises.
+
+/ Off-chain machinery - the contribute endpoint with its
+/ lessThan-deadline contribution window (:208) and its refund-claim
+/ watch over the collection deadline (:214-230), the
+/ scheduleCollection endpoint (:235-254), the three emulator traces
+/ (:258-279), and mkCampaign/theCampaign/campaignAddress
+/ (:116-122, :184-197) - has no representation on a surface that
+/ expresses on-chain validators only; the on-chain validator subset
+/ is translated faithfully.
+
+imports:`PlutusV3`CrowdfundingDatumV1;
+
+/ Pure business logic receives checked TxInfo and CrowdfundingDatum
+/ values. The body states the source's Refund arm, its full
+/ conjunction, in source order (:147-152); no Collect arm exists on
+/ this surface.
+crowdfundLogic:{[tx;datum]
+  / Refund conjunct 1 (:150): refundRange contains the validity
+  / range - Interval.from collectionDeadline, inclusive at the
+  / fence.
+  require["refund window not open";tx[`validity;`from]>=datum`collectionDeadline];
+  / Refund conjunct 2 (:152): the contributor named by the datum
+  / signed the transaction.
+  require["refund not signed by contributor";(datum`contributor) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's Collect/Refund redeemer stays at the
+/ boundary and never reaches the policy.
+compiledValidator:PlutusV3.spendingValidator[
+  CrowdfundingDatumV1.CrowdfundingDatum;
+  crowdfundLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

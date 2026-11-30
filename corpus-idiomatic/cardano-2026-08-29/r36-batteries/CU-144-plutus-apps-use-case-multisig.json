@@ -1,0 +1,695 @@
+{
+  "unit": "CU-144-plutus-apps-use-case-multisig",
+  "corpus_row": "CC-0144",
+  "oracle": {
+    "blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf",
+    "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs",
+    "repo": "IntersectMBO/plutus-apps",
+    "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"
+  },
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.karda",
+  "expect_compiles": true,
+  "reason": "constrTag redeemer gate coincides with the source's index-0-only () decode (MultiSig.hs:74-76) and the N-of-M threshold gate coincides (MultiSig.hs:62-65); PARTIAL for the disclosed datum-shape corner (extra-field / original-() datum rejects, fail-closed) and the disclosed KRD-19(3) relocation (signer set / threshold read from the spent output datum, trust-model change)",
+  "rows": [
+    {
+      "name": "own:2of3-k2",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "present 2 >= 2 (MultiSig.hs:64-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:3of5-k3-unordered",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "present 3 >= 3; order irrelevant (MultiSig.hs:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, B #44444444444444444444444444444444444444444444444444444444, B #55555555555555555555555555555555555555555555555555555555], I 3]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555, B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, B #22222222222222222222222222222222222222222222222222222222, B #44444444444444444444444444444444444444444444444444444444], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, B #44444444444444444444444444444444444444444444444444444444, B #55555555555555555555555555555555555555555555555555555555], I 3]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:2of5-k3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "present 2 < 3 (MultiSig.hs:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, B #44444444444444444444444444444444444444444444444444444444, B #55555555555555555555555555555555555555555555555555555555], I 3]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #55555555555555555555555555555555555555555555555555555555, B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, B #44444444444444444444444444444444444444444444444444444444, B #55555555555555555555555555555555555555555555555555555555], I 3]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:k0-empty-sigs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "0 >= 0 (MultiSig.hs:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 0]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-unit-extra-int",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "redeemer Constr 0 [I 1]: () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76); validate ignores it (MultiSig.hs:62)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [I 1])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-unit-extra-bytes-list",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "redeemer Constr 0 [B, List []]: () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [B #78, List []])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #78, List []], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-unit-extra-constr",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "r37 new: redeemer Constr 0 [Constr 5 []]: () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [Constr 5 []])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 5 []], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-constr1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "index 1 != 0: constr index != 0 fails the () decode (DatumType/RedeemerType () MultiSig.hs:68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-int0",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "non-Constr I fails the () decode (MultiSig.hs:68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-list",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "non-Constr List fails the () decode (MultiSig.hs:68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], List [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-map",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "non-Constr Map fails the () decode (MultiSig.hs:68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Map [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Map [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:red-bytes",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "non-Constr B fails the () decode (MultiSig.hs:68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], B #)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], B #, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:datum-tag1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "relocated datum with Constr index 1: the source's () datum decode rejects index 1 (typed-validator wrap MultiSig.hs:74-76; MultiSig.hs:69,76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 1 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:datum-extra-field",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "relocated datum Constr 0 [List, I, I 9]: source () decode accepts index 0 regardless of fields (typed-validator wrap MultiSig.hs:74-76); threshold met",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1, I 9]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:datum-int",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "datum I 0: () decode fails on non-Constr (MultiSig.hs:68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [I 0], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [I 0]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:datum-unit-original-shape",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "the source's own datum () = Constr 0 [] with instance [S1,S2] k=1 and S1 signing: source accepts (MultiSig.hs:62-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 []]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": []
+      }
+    },
+    {
+      "name": "own:datumless",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "PlutusV2 spend of a datum-less output cannot run the validator (ledger; MultiSig.hs:69 typed datum ())",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)"
+    },
+    {
+      "name": "own:datum-by-hash",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "datum resolved by hash; same decision (MultiSig.hs:62-65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:reloc-strangers-config",
+      "expect": "reject",
+      "artifact": "accept",
+      "why": "instance MultiSig [S1,S2] k=2 (lifted param); spender X writes datum [X] k=1 -> source counts only S1/S2 -> 0 < 2",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:reloc-threshold-zero",
+      "expect": "reject",
+      "artifact": "accept",
+      "why": "instance [S1,S2] k=2; datum says k=0 -> source still demands 2 signatures",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 0]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:r38-red-unit-extra-map",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "redeemer Constr 0 [Map []] (a field kind LIMITATIONS:48 says Karda cannot spell): () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [Map []])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Map []], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:r38-red-unit-extra-below-threshold",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "redeemer Constr 0 [I 1] decodes (() decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)) but 0 < 1 (MultiSig.hs:65)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [I 1])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:r38-red-constr121",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "index 121 != 0 fails the () decode (MultiSig.hs:68-69)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 121 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 121 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:r38-dup-configured-k2",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "filter over the configured list counts [S1,S1] twice (MultiSig.hs:64)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:r38-reloc-dup-configured-k2",
+      "expect": "reject",
+      "artifact": "accept",
+      "why": "instance [S1,S2] k=2 (lifted param); a datum [S1,S1] k=2 with only S1 signing -> source counts 1 < 2",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "own:mint-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a PlutusV2 spending validator (V2.mkTypedValidatorParam, MultiSig.hs:72) is not run for minting; the 3-arg wrapper cannot validate a mint",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 0], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 19000000)]), (B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #74, I 1)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #74, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)"
+    },
+    {
+      "name": "repo:2of3-k2",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "present=2 >= 2; MultiSig.hs:64-65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:3of3-k2-plus-stranger",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "present=3 >= 2; MultiSig.hs:64-65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, B #33333333333333333333333333333333333333333333333333333333, B #22222222222222222222222222222222222222222222222222222222, B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:1of3-k2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "present=1 < 2; MultiSig.hs:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:strangers-only-k1",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "present=0 < 1; MultiSig.hs:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:k0-no-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "present=0 >= 0; MultiSig.hs:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 0]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:k-negative",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "0 >= -1; MultiSig.hs:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I -1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111], I -1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:k-exceeds-m",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "present=2 < 3 (docstring invariant not enforced); MultiSig.hs:51-52,65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 3]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 3]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:dup-configured-signer-k2",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "filter counts each list element: [S1,S1] with S1 signing -> 2 >= 2; MultiSig.hs:64",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:dup-tx-signatory-k2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "configured [S1,S2], signatories [S1,S1]: filter over configured list -> 1 < 2; MultiSig.hs:64",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:empty-config-k0",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "0 >= 0; MultiSig.hs:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [], I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [], I 0]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:redeemer-unit-extra-field",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "() decode checks constructor index 0 only (TH-derived unsafeFromBuiltinData) (boundary MultiSig.hs:74-76) Artifact rejects on the exact Constr 0 [] gate (disclosed PARTIAL deviation, fail-closed).",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [I 1])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:redeemer-I0-2of3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "unsafeFromBuiltinData @() on I 0 fails (mkUntypedValidator, MultiSig.hs:74-76); repo battery uses this redeemer",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:redeemer-constr1-2of3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "unsafeFromBuiltinData @() requires index 0 (MultiSig.hs:68,74-76)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333], I 2]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:extra-red-unit-bytes-list",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "source index-only () decode accepts extra-field redeemer; artifact exact gate rejects \u2014 disclosed DIFF (fail-closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [B #78, List []])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #78, List []], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:extra-datum-extra-field",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "source accepts extra-field datum; artifact shape gate rejects \u2014 disclosed DIFF (fail-closed)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 1, I 9]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:extra-reloc-strangers-config",
+      "expect": "reject",
+      "artifact": "accept",
+      "why": "foreign configured keys: source rejects (instance-matched comparison); artifact accepts via relocation \u2014 disclosed KRD-19(3) relocation wrong-accept",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], I 1]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    },
+    {
+      "name": "repo:extra-reloc-threshold-zero",
+      "expect": "reject",
+      "artifact": "accept",
+      "why": "threshold-zero config: source rejects (instance-matched); artifact accepts via relocation \u2014 disclosed KRD-19(3) relocation wrong-accept",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], I 0]]]]))",
+      "encoder": "probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "List",
+          "I"
+        ]
+      },
+      "non_wire": "extra-field; MultiSig.hs:67-69"
+    }
+  ],
+  "wire": {
+    "cite": "MultiSig.hs:67-69",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": []
+      }
+    ]
+  }
+}

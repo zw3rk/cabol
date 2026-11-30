@@ -2,9 +2,9 @@
 ; Dep on karda_main.exe so K4 CLI binary tests do not Skip (mirrors cardalog).
 
 (tests
-(names test_datum_bound test_family_policy test_fc05_datum_envelope test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_params_spelling test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_pluc_value_battery test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure test_gen2_datum_records test_gen3_aliases_control test_gen5_nested_mint test_gen6_hashlock test_gen7_purposes test_kar_m36 test_kar_m37 test_kar_l42 test_kar_m38 test_kar_m39 test_kar_m40 test_kar_m41 test_kar_m42 test_karda_rk_payload test_value_views test_ik_own_script test_datum_views test_karda_validity_upper test_kar_arith_mk test_karda_locked_route test_karda_rewarding_route test_karda_mint_view_route test_karda_minting_route test_karda_certifying_route test_karda_voting_route test_karda_proposing_route
+(names test_datum_bound test_family_policy test_fc05_datum_envelope test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_params_spelling test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_fc01_scalar test_fc01_residual test_fc01_live test_pluc_value_battery test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure test_gen2_datum_records test_gen3_aliases_control test_gen5_nested_mint test_gen6_hashlock test_gen7_purposes test_kar_m36 test_kar_m37 test_kar_l42 test_kar_m38 test_kar_m39 test_kar_m40 test_kar_m41 test_kar_m42 test_karda_rk_payload test_value_views test_ik_own_script test_datum_views test_karda_validity_upper test_kar_arith_mk test_karda_locked_route test_karda_rewarding_route test_karda_mint_view_route test_karda_minting_route test_karda_certifying_route test_karda_voting_route test_karda_proposing_route
   test_karda_byte_views_route test_karda_count_route)
-(modules test_datum_bound test_family_policy test_fc05_datum_envelope test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_params_spelling test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_output_mask_residual test_fc01_scalar test_fc01_residual test_fc01_live test_pluc_value_battery test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure test_gen2_datum_records test_gen3_aliases_control test_gen5_nested_mint test_gen6_hashlock test_gen7_purposes test_kar_m36 test_kar_m37 test_kar_l42 test_kar_m38 test_kar_m39 test_kar_m40 test_kar_m41 test_kar_m42 test_karda_rk_payload test_value_views test_ik_own_script test_datum_views test_karda_validity_upper test_kar_arith_mk test_karda_locked_route test_karda_rewarding_route test_karda_mint_view_route test_karda_minting_route test_karda_certifying_route test_karda_voting_route test_karda_proposing_route
+(modules test_datum_bound test_family_policy test_fc05_datum_envelope test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_params_spelling test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_fc01_scalar test_fc01_residual test_fc01_live test_pluc_value_battery test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure test_gen2_datum_records test_gen3_aliases_control test_gen5_nested_mint test_gen6_hashlock test_gen7_purposes test_kar_m36 test_kar_m37 test_kar_l42 test_kar_m38 test_kar_m39 test_kar_m40 test_kar_m41 test_kar_m42 test_karda_rk_payload test_value_views test_ik_own_script test_datum_views test_karda_validity_upper test_kar_arith_mk test_karda_locked_route test_karda_rewarding_route test_karda_mint_view_route test_karda_minting_route test_karda_certifying_route test_karda_voting_route test_karda_proposing_route
   test_karda_byte_views_route test_karda_count_route)
  (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
    digestif ounit2 unix)
@@ -27,6 +27,19 @@
   audit_fc03.text.golden
   audit_fc05.json.golden
   audit_fc05.text.golden)
+ (package cabol))
+
+;; Lane 90 r40 (work order item (0)): the reviewer-probe regression
+;; suite. Two modules form one OUnit exe: the GENERATED rows
+;; (test_karda_reviewer_probe_rows.ml, 1552 probes r22..r39 with
+;; expected check/default/-O1 outcomes) and the hand-written runner
+;; with the live accept/reject sample
+;; (test_karda_reviewer_probes.ml).
+(test
+ (name test_karda_reviewer_probes)
+ (modules test_karda_reviewer_probes test_karda_reviewer_probe_rows)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
  (package cabol))
 
 (copy_files# ../family/family_frozen_data.ml)
@@ -159,6 +172,17 @@
  (name test_installed_source_truth_client)
  (modules test_installed_source_truth_client ox_install_ready)
  (libraries unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 90 r30 B3: installed entry-point table over every public entry.
+(test
+ (name test_installed_entry_points)
+ (modules test_installed_entry_points)
+ (libraries unix ounit2)
+ (deps clients/ox_entry_point_table_client.ml)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential
@@ -317,14 +341,6 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
-
-; K1: actual residual operations and operands own separate checked origins.
-(test
- (name test_residual_operation_origins)
- (modules test_residual_operation_origins)
- (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.cps cabol.uplc ounit2)
- (package cabol)
- (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
 ; GEN-4: public `karda compile FILE` owns the product path. Dedicated stanza
 ; so KARDA_GEN4_CLI is set (do not rely on bare `dune exec` env).
@@ -500,6 +516,37 @@
  (wrapped false)
  (modules ep_karda_purpose)
  (libraries cabol.common cabol.uplc cabol.kernel))
+
+; ADDENDUM 12(4) release evidence: one tracked examples/karda/ program per
+; Plutus V3 purpose plus the R1 always-accept row, compiled with the CLI
+; (no CABOL_DEBUG_* vars) at default and -O1 and evaluated with the pinned
+; pluc on real ScriptContext fixtures (accept = (con unit ()), reject =
+; evaluation failure). Runs in the full gate via dune test.
+(test
+ (name test_karda_purpose_evidence)
+ (modules test_karda_purpose_evidence)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (deps ../../src/karda/karda_main.exe
+   ../../examples/karda/shared_signer.karda
+   ../../examples/karda/purpose_mint.karda
+   ../../examples/karda/purpose_certify.karda
+   ../../examples/karda/purpose_reward.karda
+   ../../examples/karda/purpose_vote.karda
+   ../../examples/karda/purpose_propose.karda
+   ../../examples/karda/always_accept.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_PURPOSE_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv KARDA_PURPOSE_SRC_SHARED_SIGNER %{dep:../../examples/karda/shared_signer.karda}
+    (setenv KARDA_PURPOSE_SRC_MINT %{dep:../../examples/karda/purpose_mint.karda}
+     (setenv KARDA_PURPOSE_SRC_CERTIFY %{dep:../../examples/karda/purpose_certify.karda}
+      (setenv KARDA_PURPOSE_SRC_REWARD %{dep:../../examples/karda/purpose_reward.karda}
+       (setenv KARDA_PURPOSE_SRC_VOTE %{dep:../../examples/karda/purpose_vote.karda}
+        (setenv KARDA_PURPOSE_SRC_PROPOSE %{dep:../../examples/karda/purpose_propose.karda}
+         (setenv KARDA_PURPOSE_SRC_ALWAYS_ACCEPT %{dep:../../examples/karda/always_accept.karda}
+          (setenv OUNIT_RUNNER sequential
+           (run %{test}))))))))))))
 
 (test
  (name test_ep_karda_m1)
@@ -723,3 +770,14 @@
      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda}
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
+
+; Lane 90 r28 (ADDENDUM 13(6)): R1 always-accept warning KARD-W001.
+(test
+ (name test_karda_r1_warning)
+ (modules test_karda_r1_warning)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

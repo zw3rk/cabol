@@ -29,11 +29,16 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.karda
+## karda
 
+- command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
+  `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
+- exit: 0 at default and -O 1
+- mechanical state: parsed-clean
+- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
+- lane 90 r36: full 16-row original-wire battery run through the pinned pluc at both levels (spec.json +
+  verdict.md in T/l90-karda/r36/CU-111-opshin-example-simple-script/): all rows hold as specified; 0
+  undisclosed wrong-accepts (RELOC relocation disclosed; after-open-at confined to the ledger-unreachable shape).
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
@@ -67,3 +72,7 @@
 ## RC H-3 provenance
 
 - 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-111-opshin-example-simple-script.abas: lane `w1-cu-0111-adabasic` -> `w1-cu-111-adabasic`; CU-111-opshin-example-simple-script.clog: lane `w1-cu-0111-cardalog` -> `w1-cu-111-cardalog`; CU-111-opshin-example-simple-script.karda: lane `w1-cu-0111-karda` -> `w1-cu-111-karda`; CU-111-opshin-example-simple-script.pascard: lane `w1-cu-0111-pascard` -> `w1-cu-111-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 20 rows, 9 original accepts, 11 original rejects, all MATCH except disclosed DIFFs, 0 ledger-reachable wrong-accepts at both levels.

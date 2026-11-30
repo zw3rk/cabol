@@ -1,0 +1,54 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0129",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "999fcc0df621db66a1b625f9941c2028963d4013",
+  "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73",
+  "note": "minting validateMint (Minting.hs:84-105): MINT-SHAPE gate pins the own-policy map to exactly {MYIELD -> n} (Minting.hs:97-102, r20 fix); BURN (n<0) needs the owner signature, no time condition (Minting.hs:86); MINT (n>=0) needs owner sig AND the whole range strictly before mpDeadline 1661612400000 (Minting.hs:87-90, Interval.after upperBound reading); SIGNER is txSignedBy over the parameter key hash (Minting.hs:105)",
+  "path": "src/MuesliSwapMYield/Minting.hs",
+  "repo": "https://github.com/MuesliSwapTeam/muesliswap-myield-contracts",
+  "sha256": "0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616"
+ },
+ "reason": "every row matches at default and -O1; the only divergence is the disclosed degenerate zero-quantity foreign-name corner, which is non-canonical ledger data (unreachable on chain) and is excluded from the battery but disclosed in the header and LIMITATIONS",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #abababababababababababababababababababababababababababab), (Map [((B #4d5949454c44), (I -50))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1661700000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 0 [(B #abababababababababababababababababababababababababababab)])]))",
+   "expect": "accept",
+   "name": "accept-burn-owner-signed",
+   "why": "source accepts: burn of 50 MYIELD with the owner signature and no time condition (BURN arm, Minting.hs:86); artifact burn_ok"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #abababababababababababababababababababababababababababab), (Map [((B #4d5949454c44), (I 100))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1650000000000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1660000000000)]), (Constr 1 [])])]), (List [(B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 0 [(B #abababababababababababababababababababababababababababab)])]))",
+   "expect": "accept",
+   "name": "accept-mint-before-deadline",
+   "why": "source accepts: mint of 100 MYIELD with the owner signature and the whole validity range strictly before mpDeadline 1661612400000 (MINT arm, Minting.hs:87-90); the in-window single 100,000,000 MYIELD mint is the recorded mainnet instance (README line 3); artifact mint_ok"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #abababababababababababababababababababababababababababab), (Map [((B #4d5949454c44), (I 100))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1661700000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 0 [(B #abababababababababababababababababababababababababababab)])]))",
+   "expect": "reject",
+   "name": "reject-mint-after-deadline",
+   "why": "source rejects: mint range starts after mpDeadline, so `after` is false (Minting.hs:87-90); artifact rejects: before_deadline fence fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #abababababababababababababababababababababababababababab), (Map [((B #4d5949454c44), (I -50))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1661700000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 0 [(B #abababababababababababababababababababababababababababab)])]))",
+   "expect": "reject",
+   "name": "reject-burn-unsigned",
+   "why": "source rejects: burn without the owner signature fails the SIGNER leg (Minting.hs:105); artifact rejects: owner_signed fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #abababababababababababababababababababababababababababab), (Map [((B #4d5949454c44), (I 100))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1650000000000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1660000000000)]), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 0 [(B #abababababababababababababababababababababababababababab)])]))",
+   "expect": "reject",
+   "name": "reject-mint-unsigned",
+   "why": "source rejects: pre-deadline mint without the owner signature fails the SIGNER leg (Minting.hs:87-90, Minting.hs:105); artifact rejects: owner_signed fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #abababababababababababababababababababababababababababab), (Map [((B #4f54484552), (I 100))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1650000000000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 1660000000000)]), (Constr 1 [])])]), (List [(B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 0 [(B #abababababababababababababababababababababababababababab)])]))",
+   "expect": "reject",
+   "name": "reject-wrong-name-shape",
+   "why": "source rejects: own-policy map {OTHER->100} is not the singleton {MYIELD->n}, so the MINT-SHAPE gate errors (Minting.hs:97-102); artifact rejects: name_exact fails"
+  }
+ ],
+ "unit": "CU-129-muesliswap-myield-contracts"
+}

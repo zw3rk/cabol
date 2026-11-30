@@ -11,6 +11,23 @@
 / lane: w4-cu-0056-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the TakeAsset path below is guard-free on the source's beacon
+/ continuation and price checks (the same-address continuation output
+/ carrying both beacons with prev_input set, the staking-approval
+/ subject, and the taken-asset price leg), so
+/ the pre-gap form REJECTED source-shaped TakeAsset spends the source ACCEPTS
+/ (value-proven: r34 battery CU-056-cardano-swaps.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no staking-approval, mint/withdrawal, output/value or price-arithmetic traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source TakeAsset1 check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-056-cardano-swaps.prefail (gap proof vs the pre-gap form) and CU-056-cardano-swaps.json (refusal, CLAIM-VERIFIED).
+
+
+
 / Cardano Swaps two-way swap order book (aiken/validators/
 / two_way_swap.ak), translated onto the locked Karda surface. The
 / pinned file declares two validators. swap_script (18-198) is the
@@ -149,6 +166,8 @@ swapLogic:{[tx;datum]
   / are all outside the locked contract (recorded gaps); a surrogate
   / condition would state a rule the source does not make, so the
   / policy states none.
+  require["take settles both beacons to the same-address continuation (recorded gap: no output traversal)";
+    TakeAssetSettlesBeaconsToContinuation[tx;datum]];
   0b
  };
 

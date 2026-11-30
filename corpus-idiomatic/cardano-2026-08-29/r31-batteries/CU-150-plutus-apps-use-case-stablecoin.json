@@ -1,0 +1,16 @@
+{
+ "unit": "CU-150-plutus-apps-use-case-stablecoin",
+ "corpus_row": "CC-0150",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-150-plutus-apps-use-case-stablecoin/CU-150-plutus-apps-use-case-stablecoin.karda",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs",
+  "note": "bank state machine (288-314) over BankState with an oracle-signed rate message, forwarding-policy mints and output-datum recomputation, none expressible on the locked surface; converted form refuses instead of shipping the gap"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .StablecoinTransitionValid.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1"
+}

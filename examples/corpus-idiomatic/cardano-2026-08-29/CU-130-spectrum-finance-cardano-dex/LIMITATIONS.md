@@ -104,3 +104,12 @@ Lane uncertainties for the reviewer: PoolConfigV1 is referenced, not present in 
 - No datum module imported (no clause references datum shape; CU-104/CU-113 skeleton precedent); no traversal_bound (source reads no signatories or validity interval).
 
 Lane uncertainties for the reviewer: Posture follows the same-day W4 sibling precedents CU-103/CU-110 (same AMM family, reviewer queued, not yet accepted) rather than an accepted reviewed artifact; the controller reconciles per unit. The ChangeStakingPool arm deliberately carries no confPreserved/scriptPreserved conjunct in the source itself (migration is its purpose; only the findPoolOutput preamble binds it) — stated as the source states it. Source module constants (maxLqCap 0x7fffffffffffffff, burnLqInitial 1000, feeDen 1000, token name 746e) were read from sibling files of the pinned checkout (Contracts/Pool.hs:68,72; PApi.hs:42; PConstants.hs:34) — same commit, but only PPool.hs itself was hash-verified (shasum -a 256 matched d938ba79...63391 this session). The check route was not run (forbidden for this lane); the controller verifies.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The DESTROY liquidity bound and every SWAP/STAKE-CHANGE/DEPOSIT/REDEEM output, value and mint traversal (PPool.hs). Value-proven by r31
+  battery CU-130-spectrum-finance-cardano-dex.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-destroy-self-liquid
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Input, output, value and mint traversal cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard PoolDestroyMeetsLiquidityBound[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.karda line 164); no artifact
+  ships. Battery CU-130-spectrum-finance-cardano-dex.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

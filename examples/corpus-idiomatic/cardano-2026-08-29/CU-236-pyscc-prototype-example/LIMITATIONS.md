@@ -69,3 +69,19 @@ Lane uncertainties for the reviewer: License recorded exactly as given — unkno
 - Battery: test/cardalog/corpus_batteries/CU-236-pyscc-prototype-example_battery.py (6 rows read directly off real_sc.py).
 - Change: sibling cancel_datum_v1 installed next to the unit (E3102 retired); the pre-existing complete clause compiles unchanged (check rc=0, dflt/-O1).
 - Disclosure: non-28-byte datum key tightens (row 5 disclosed fail-closed; unreachable on chain — signatories are 28-byte key hashes). CAP-DATUM-PKH-BIND retired.
+## karda r34 battery (CU-236)
+
+- PARTIAL (lane 90 r31): signatory membership exact on well-formed
+  empty-CancelRedeemer contexts (r34-batteries/CU-236-pyscc-prototype-example.log, CLAIM-VERIFIED
+  default/-O1, 3 rows: 1 accept + 2 rejects). Unmodeled: the redeemer-shape
+  dimension (a source-decode-rejected redeemer can pass here); every
+  source-reject on the stated subset is rejected, never accepted.
+
+## karda-r36 battery (CU-236-pyscc-prototype-example)
+
+- Lane 90 r36 keeps PARTIAL on six well-formed rows (spec.json: two source-accept signer rows, two source-reject non-signer rows, datum-int-field and datum-short-bytes-not-signer rejects): all six match at default and -O1, verified this session with the pinned karda exe and pluc.
+- Caveat (disclosed): pyscc at the pinned commit cannot compile real_sc.py (rewrite_dataclass.py:14-16 ImportFrom restriction; classes lack @dataclass(frozen=True); no GeneratorExp / `any` support; visit_Module never passes datum/redeemer/ctx, compiler.py:615-617,641), so no on-chain original exists and orig verdicts are the Python reading of real_sc.py:13-14. The redeemer-shape dimension stays unmodeled (disclosed in the header); the datum tag/extra-field dimensions are fail-closed here.
+
+## karda-r37 battery (CU-236-pyscc-prototype-example)
+
+- Schema migration only (no verdict change): the r37 battery carries the ORIGINAL's verdict in `expect` (identical here — every row MATCHes), purpose, source_lines, encoder def: quotes, and datum_shape per the r37 format. 6 rows, 2 original accepts, 4 original rejects, 0 DIFFs, 0 wrong-accepts at default and -O1. exact on admissible inputs under the Python reading; no on-chain original (pyscc cannot compile it).

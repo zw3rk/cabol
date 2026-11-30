@@ -1,0 +1,16 @@
+{
+ "unit": "CU-064-cardano-ambassador-tool-validators",
+ "corpus_row": "CC-0064",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-ambassador-tool",
+  "commit": "77297436704b93ba53887a0284203a4b264e64ad",
+  "path": "on-chain/validators/proposal/spend.ak",
+  "note": "converted form refuses instead of shipping the guard-free path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .OnlyProposalTokenBurned.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

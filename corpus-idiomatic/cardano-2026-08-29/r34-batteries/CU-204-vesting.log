@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-204-vesting.log
+unit: CU-204-vesting  corpus-row: CC-0204
+oracle: {"blob_sha": "fbae6f3e668fc72f1b62abfeae17e0177a7e192c", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "converted form refuses instead of shipping the guard-free path", "path": "vesting/contracts/vesting.hl", "repo": "lley154/helios-examples", "sha256": "035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 90, column 5-line 90, column 33: unknown function `RedeemerDispatchSelectsClaim`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 90, column 5-line 90, column 33: unknown function `RedeemerDispatchSelectsClaim`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

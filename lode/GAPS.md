@@ -2677,6 +2677,14 @@ diagnostics.
   -39.86% vs old, strict pass): the same one walk is still shared
   (same denotation), minus the r12 keep_used identity primops. Every
   other pair is byte- and fee-identical to the r13 table.
+  **Lane 90 r26 ADDENDUM 12(5)(6) ruling (2026-11-23, initial release):**
+  the twin-cost allowance rows and the fee caps above are NO LONGER
+  release or retirement gates — cost is its own measure-first
+  optimisation track (ADDENDUM 12(5)), and twin parity is not required
+  before release (ADDENDUM 12(6)). The rows stay as optimisation-track
+  evidence (they are not deleted); the r26 battery re-proves the
+  verdict layer instead (218 tracked .karda x default/`-O 1`, 0
+  mismatches vs BASE f000687ab).
   **Lane 90 r11 R1 (paid_to match-before-lovelace parity, fixed-HEAD
   evidence `T/l90-karda/r11/q2_paid_r11.out`):** a malformed output
   Value under a NON-matching credential no longer faults — the
@@ -2732,6 +2740,234 @@ diagnostics.
   and corrects the r19 "switch-conditional registration" count story:
   registration is switch-independent; 100/1693 vs 102/1722 is two unrerun
   output suites (C01 agreement 16 + residual-operation origins 13).
+  **Lane 90 r23 B1/B2/B3 close-out (2026-11-23, review r22 REVISE):** one
+  provenance mechanism (`resolve_origin` through the check env and the
+  shared checked prefix, sound by the r15 B2 unique-internal law;
+  `src/karda/locked_check.ml:171-230,703-730,800-810`) closes every
+  remaining route by which a quoted literal reaches the input-txid slot:
+  the `in` haystack, bound lists, helper arguments, and nested helpers
+  at any depth. A use-site `TString` resolving to terminal `LBytes` is a
+  quoted literal and refuses located `KARD-E2823` unless 64 hex; 64-hex
+  decodes to the same 32 bytes as the direct form (pluc: real txid
+  accepts, other txid and 64-ASCII reject; one `(con bytestring
+  #11..11)` in every artifact). Refusal span is the comparison /
+  membership operator, as in r22. OUnit: width tables for the `in`
+  needle, bound list, helper and nested-helper routes plus 64-hex
+  accept/reject verdicts on all four new routes
+  (`test/karda/test_karda_locked_route.ml`). Docs
+  (`examples/karda/README.md`, `USAGE.md`, register `karda.md`) state the
+  closed rule with the real compiler wording; CU-201's stale "six ASCII
+  bytes" note now states the slot refuses `KARD-E2823`.
+  **Lane 90 r24 (ADDENDUM 12 (8), user decisions 2026-11-23) decides
+  the open questions above — the txid slot is now an allow-list by
+  origin** (`src/karda/locked_check.ml:171-420`, arm chain `2770`;
+  replay probes under `T/l90-karda/r24/probes/`, OUnit
+  `test/karda/test_karda_locked_route.ml` "txid-key-slot",
+  "txid-known-views", "txid-own-ref", "txid-dispatch-arm",
+  "txid-ownref-verdicts"):
+  N3a DECIDED — a non-quoted 28-byte key against a txid refuses located
+  `KARD-E2823` (`a payment-key literal (0x followed by 56 hex
+  characters, 28 bytes) is not a transaction id: the txid slot accepts
+  only a 64-hex literal (32 bytes) or a value read from the ledger
+  context (Karda has no txid-typed constant or script-parameter
+  spelling)`; `k0x_eq/k0x_in/k0x_bound/k0x_arm/k0x_own`, default/-O1 and
+  check, exit 1, no artifact). A 0x key of another width cannot reach
+  the slot: the parser refuses it (`KARD-E2801`, `k0x_short_parse`).
+  Lane 90 r25: the message no longer offers (ii) — there is no Karda
+  spelling for it — and the rule text says so.
+  N3b DECIDED — a concat/slice/sha256 result of known bytes against a
+  txid refuses located `KARD-E2823` (`a compile-time-known
+  bytes[`concat] result (6 bytes) is not a transaction id: the txid
+  slot accepts only a 64-hex literal (32 bytes) or a value read from
+  the ledger context (Karda has no txid-typed constant or
+  script-parameter spelling)`; `xc_concat_eq/xc_slice_eq/xc_sha_eq` and
+  the `in`/bound/arm/own routes, default/-O1 and check, exit 1, no
+  artifact). Lane 90 r25 extends the class to every constructor
+  (computed slice bounds, `first`, nested views) with the same tail. A
+  concat with a ledger-read input is not known and still compares
+  (`xc_unknown_ok`, pluc: accepts exactly the crafted live input).
+  N4 DECIDED — the own spent `txOutRef` txid IS a txid slot: a short
+  quoted literal against `field[sp`txOutRef; 0]` (or the bytes below
+  it) refuses located `KARD-E2823` (`quoted authority TxId must be
+  exactly 64 hexadecimal characters (32 bytes), got 6 characters`;
+  `yo_eq_short/yo_deep_short/yo_ne_short/yo_left_short/yo_in_short/yo_arm`,
+  default/-O1 and check, exit 1, no artifact). A 64-hex literal
+  decodes and compares by value, and input-txid against own-TxOutRef
+  (both ledger reads) compiles and accepts exactly on match
+  (`yo_eq_64/yo_in_64/yo_vs_in/yo_bound`, pluc accept/reject pairs at
+  default and -O1).
+  Review r23 B1 is closed by the arm prefix chain (every route reachable
+  inside dispatch arms — nested dispatch, helpers called from arms —
+  resolves origins; the 8 dispatch-arm probe families refuse every
+  non-64-hex width and accept 64-hex). Review r23 B2 is closed by
+  keeping the original term when no element is decoded or refused, so
+  programs untouched by the rule stay byte-identical to BASE (the old
+  concat-of-literals reproducers now refuse by the decided N3b rule;
+  ledger-read multi-use lists are byte-identical to BASE).
+  **Lane 90 r25 (review r24 REVISE, Opus 2026-11-23) closes the
+  widened-rule gaps B1-B5 as a real allow-list by leaves
+  (`src/karda/locked_check.ml`, `txid_has_ledger_leaf`):** a value
+  reaching the txid slot passes only as a 64-hex literal (decoded to 32
+  bytes — directly, bound, as a `first` head, or as an `in` element) or
+  with some ledger/datum/redeemer leaf; every other known value refuses
+  located `KARD-E2823` in the default arm. B1: slices with computed
+  bounds (`1+2`, `2*3`, `bytes[`len(...)]`), bound or inline, refuse
+  (`bytes[`slice] result (3 bytes)` etc.); B2: `first` of a literal
+  list refuses, except a 64-hex head which decodes (pluc: accepts
+  exactly `0x11*32`, rejects 64 ASCII); B3: `needle in [o]` with `o`
+  the own txid gates the needle element-wise; B4: the own TxOutRef
+  `id` is a txid source positionally, via
+  `cast[PlutusV3.TxOutRef; ...]`, and via `PlutusV3.TxOutRef $ ...`.
+  The `KARD-E2823` text and the docs (`examples/karda/README.md`,
+  `USAGE.md`, `karda.md`) now say (ii) has no Karda spelling today and
+  offer only what ships. Reviewer `z_*` probes plus per-shape OUnit
+  cells (`test/karda/test_karda_locked_route.ml`); pluc accept/reject
+  pairs at default and -O1 for every decode route.
+  **Lane 90 r25 N1 FIXED (was: fail-closed wrong reject):**
+  `r: PlutusV3.TxOutRef $ sp`txOutRef` faulted on every well-formed
+  spending context even when `r` was unused — the `CastNominal` `$`
+  branch mirrored `unwrapJust` (tag 0, exactly one field) for every
+  target, but a ledger cell is never Maybe-wrapped (a TxOutRef is tag
+  0 arity 2), so `Expected exactly one Just field` failed at runtime.
+  The `$` cast of a `PlutusV3` ledger nominal now checks the subject
+  cell directly, exactly like `cast[...]` (local to the `$` lowering;
+  datum-module targets keep the Just unwrap). Value-proven with pluc:
+  the unused-`r` program accepts on every txid, `r`id` against the
+  input txid accepts exactly on match, a short literal refuses located
+  `KARD-E2823`, a 64-hex literal decodes.
+  **Lane 90 r27 (review r25 REVISE B1-B4, 2026-11-24; closes the
+  gameable leaf test):** the controller's strict reading of ADDENDUM
+  12(8) replaces `txid_has_ledger_leaf` with a trigger-plus-gate split
+  (`src/karda/locked_check.ml:425` `expr_derives_from_txid`, `470`
+  `is_ledger_read_path`, `511` `gate_txid_candidate`, both-sides gating
+  in the membership/scalar arms). B1 FIXED: a ledger leaf that
+  contributes no bytes no longer passes — `concat("abc";
+  slice(t;0;0))`, zero-width-slice mixes in bindings/`in`-elements,
+  slices with ledger bounds and sha256 of ledger bytes all refuse
+  located `KARD-E2823` (`a compile-time-known value is not a
+  transaction id: a txid comparison takes a 64-hex literal (32 bytes)
+  or a value read from the ledger (Karda has no txid-typed constant or
+  script-parameter spelling); computed bytes (concat, slice, sha256,
+  arithmetic-dependent widths) are not allowed`; line 6/7, exit 1, no
+  artifact). B2 FIXED: the own txid behind `first[[o]]`, `[first[l]]`
+  or `concat(o;"")` triggers the gate — `first[l] = "abc123"` and
+  `concat(o;"") = "abc123"` refuse (`got 6 characters`), while
+  `first[[o]] = <64hex>` still decodes to the same 32 bytes (one
+  literal, one meaning) and ledger-read-path comparisons stay
+  byte-identical to BASE. B3 FIXED: the r25 N1 direct cast applied to
+  every `PlutusV3` ledger-typed `$` target, but a ledger-typed datum
+  is Maybe-wrapped — `PlutusV3.TxOutRef $ s`datum` rejected every
+  well-formed transaction where BASE accepts. The `$` cast now keeps
+  the Just unwrap for every datum/redeemer subject and casts directly
+  only for the ledger-built non-Maybe spending outref
+  (`is_spending_outref`); OUnit value cells prove
+  `Just(TxOutRef(T,7))` accepts and idx 8 rejects, and redeemer
+  `Constr 0 [TxOutRef(T,7)]` accepts while the raw TxOutRef rejects,
+  at default and -O1. B4: `examples/karda/README.md`, `USAGE.md` and
+  the register state the strict rule and the `$` behaviour with the
+  real compiler wording above. Survey: no tracked source, corpus unit,
+  example or test that compiles on BASE uses a computed value in a
+  txid comparison (all txid-touching units either refuse on BASE
+  already — CU-053/108/125/203/201 — or use a 64-hex literal/parameter),
+  so the strict rule moves no shipped program; the tracked sweep
+  confirms (CU-201 line move only).
+  **Lane 90 r26 ADDENDUM 12(3)(7) (2026-11-23, this round): the older-route
+  code is deleted.** `retirement_enabled` is gone (no switch, env var,
+  flag, or test hook can re-enable an older route); the narrowing,
+  constr-case, script-argument, vector, canonical and purpose-header
+  compile bodies, their helpers, the CLI `--mode` flag, and the
+  installed vector compile entries are deleted (slices 2a-2e); only the
+  split/owns classifiers stay, feeding the one plain located
+  KARD-SURFACE-RETIRED refusal (same code, span and text; raising
+  entries render it as `Invalid_argument`). Evidence: 218 tracked
+  .karda x default/`-O 1` vs BASE f000687ab — 0 mismatches (302
+  forward byte-identical, 134 retired identical); 8-case injected-fault
+  matrix (no artifact, located diagnostics); full route sweep 775 HOLD,
+  0 REGRESS. Corpus dispositions unchanged: 16 KARD-SURFACE-RETIRED
+  sources (15 lode/ read-only + 1 intentional fixture), no CU-* on an
+  older route.
+  **Lane 90 r30 (review r27 REVISE B1-B5, 2026-11-24; closes the spelling
+  trigger for good):** the spelling-based trigger/gate
+  (`is_txid_source`, `expr_derives_from_txid`, `is_ledger_read_path`,
+  `gate_txid_candidate`) is replaced by ONE semantic analysis over the
+  normalised form (`src/karda/locked_check.ml:171-198` rule, `430`
+  lattice, `465` normaliser, `527` classifier, `598` judge,
+  `580` slot rule, arms `1105`/`1268`). `norm_txid` resolves EVERY
+  nested name through the check env and the dispatch-arm prefix chain
+  before matching, so a bound outref (`ref: sp`txOutRef`,
+  `field[ref; 0]`), a helper parameter/result cell (`$aN`), a caller
+  rebinding (`$bN`), a dispatch-arm field, or
+  `first[constrFields[sp`txOutRef]]` (field 0 of the outref Constr)
+  can no longer hide the own txid; the abstract value lattice
+  (`Known`/`Txid`/`LedgerRead`/`Computed`/`Unknown`, transferred
+  through every expression form) makes every comparison or membership
+  with either side including `Txid` a txid comparison, and the
+  ADDENDUM 12(8) strict rule is applied by ONE function whose default
+  arm refuses located KARD-E2823. B2 is closed in the same analysis:
+  the element-wise arm triggers when EITHER the row list or the scalar
+  includes `Txid`, judges the scalar strictly, and requires the row
+  list to be a ledger read. Every r22-r27 probe plus new variants
+  refuses located KARD-E2823 or decodes (64-hex) by construction.
+  B3: the installed flagship source-ingesting entries
+  (`Fc01_live`/`Fc03_live`/`Fc05_live`/`Fc01_residual`/`Fc03_residual`
+  `lower_source`, `Fc03_residual.compile_source`, `Fc05.lower_source`)
+  and `karda plan`/`audit-normalize --flagship` refuse located
+  KARD-SURFACE-RETIRED with no artifact (dead `first_span` helpers
+  deleted; lowering bodies stay unreachable). B4: the installed
+  source-truth client drops the deleted `Narrowing.compile` /
+  `Script_argument.compile` expectations and pins the seven retired
+  entries. B5: `USAGE.md`, `examples/karda/README.md`, `karda.mli`
+  describe only the shipped surface. ADDENDUM 13(5):
+  `LANE90_DUMP_ELIDABLE` is removed (release builds ignore every
+  compiler debug env var).
+  **Closed by lane 90 r32 (ADDENDUM 12(1), this round): wrong-width dead
+  checks on NON-txid fixed-width ledger fields refuse located
+  `KARD-E2823`** — one analysis (`ledger_field_width_of` over the r30
+  normalised form, default refuse for known-wrong): mint-policy rows (28),
+  signatory scalar needles (28), declared `PubKeyHash` reads (28), and
+  `bytes[`len]` views of the own txid (32) and of declared keys (28).
+  `tx[`mint;`policy] = "abc"` and `bytes[`len(o)] = 3` refuse at default,
+  `-O1` and `check` with no artifact; right-width cells are byte-identical
+  to r31 HEAD and value-proven with pluc; token names stay capped at 32
+  bytes (`KARD-E2827`, pre-existing). Deliberate non-gated shapes,
+  recorded: paid-to filter keys and single-needle list membership (the
+  `"ben"`/`"seller"` teaching fragments, dead-on-ledger by construction,
+  kept with crafted-context proofs); datum hashes (no byte view on the
+  surface); DRep/committee and pool-id raw reads (only inside user-typed
+  cells); `bytes[`at]` value ranges (e.g. `= 300`) and `<>` against an
+  equal bound (statically false). Evidence: field x width matrix (widths
+  0/1/27/28/29/31/32/33/64 x
+  literal/bound/helper/dispatch-arm-or-nested-helper/list-member x
+  default/`-O1`/`check`), all tracked sources default/`-O1` vs r31 HEAD
+  (moves=0, trips=0), route sweep 775 (karda HOLD 155, REGRESS 0), OUnit
+  cells per field class, family checks.
+  **Closed by lane 90 r33 (review r30 REVISE, this round): the r30
+  review class.** B1: the own txid is decided by origin, not by type
+  name — `norm_is_outref_data` recurses into any cast spelling and
+  `$` over the spending outref takes the direct cast, so user-module
+  casts gate exactly like `PlutusV3.TxOutRef` (short/`<>`/`in`/concat
+  refuse `KARD-E2823`, 64-hex decodes on every route; OUnit
+  `txid-user-cast-own`; probe matrix 41 files x default/`-O1`/`check`
+  uniform; pluc accepts exactly 32 decoded bytes). B2: authentic
+  purpose evidence — the voting/certifying/proposing/rewarding tracked
+  programs read real Plutus V3 constructors (CommitteeVoter credential
+  key signs; RegStaking credential is 0xbb; ScriptCredential is 0xcc;
+  ProposalProcedure deposit field 0 >= 500) over real-width TxInfo;
+  purpose-evidence gate green (Ran 8) and always-accept mutants fail on
+  the reject twin. B3: quoted strings in key slots refuse —
+  list-left needles (`KARD-E2825`) and `paid_to` keys (`KARD-E2827`);
+  `shared_paid_to` and FC05 `claim` rewritten to the 0x ben key
+  (pluc-proven accept/reject); `legacy/` sources keep refusing.
+  B4/docs: the Karda OCaml library is internal and unsupported (use the
+  `karda` executable; ADDENDUM 15), and `compile --source` prints
+  `KARD-W001` like every CLI path. R2 ruling: unconditional
+  `anyValidator` bodies warn. N3: fully-known needle lists decode
+  element-wise. Field-layout audit: all six narrows match real Plutus
+  V3 (deposit at Procedure field 0, never ScriptInfo field 0); Karda
+  exposes no TxInfo governance views. Evidence: B1 probe matrix,
+  authentic purpose table + mutation proof, key-slot matrix, tracked
+  sources default/`-O1` vs r32 HEAD with every move listed, route
+  sweep 775.
 - **KRD-20/KRD-42 locked ports** — DONE (Karda lane 90 r4 `97dceb28d`,
   refreshed r5): view-comparison disjunction and view arithmetic over
   checked views run as locked-surface twins in

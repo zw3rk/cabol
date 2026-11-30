@@ -79,3 +79,13 @@ Lane uncertainties for the reviewer: Posture choice flagged for senior review: t
 
 Lane uncertainties for the reviewer: The before/after boundary ground comes from the vendored plutus snapshot (c3077e3665ff, PlutusLedgerApi/V1/Interval.hs:425-431), which plutus-apps re-exports as Ledger.Interval (plutus-ledger/src/Ledger.hs:22); the corpus pins that snapshot, so the readings should hold, but a reviewer could recheck against the exact plutus revision plutus-apps builds with. Whether ValuePaidToAtLeast on this surface compares lovelace only or a full value is a surface-semantics assumption; with Integer datum fields the translation is exact only for lovelace-only instantiation. Sibling CU-138 ordered its Refund requires validity-first while I kept source order (signature-first) — purely stylistic, but the controller may want per-family consistency.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(payee), StartsAtOrAfter(deadline); 2-arm constr dispatch. Verdict battery pairs-4.json CU-139 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Redeem arm (deadline fence plus multi-asset paid leg): value battery CU-139-plutus-apps-use-case-simple-escrow.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `EscrowRedeemTermsPaid` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-139-plutus-apps-use-case-simple-escrow.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

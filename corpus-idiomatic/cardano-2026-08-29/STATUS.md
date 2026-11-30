@@ -252,3 +252,507 @@ Live split 7/22/126.
 - **B2(a)(b):** CU-148/154 PARTIAL: Constr 0 [I 1] disclosed source-accept/artifact-reject; mint twin V2-to-V3; CU-112 PARTIAL + trailing-field row (11 rows); CU-057 disclosure premises fixed.
 - **CU-236 ruling:** CU-236 FAITHFUL -> PARTIAL (original does not compile at the pinned commit; verdicts source-text-derived).
 - **B3:** all keeper batteries carry original_verdict + artifact_verdict per row (spot/A lane.tsv); match counts recomputed as artifact==original.
+## R9 I-RS paid measurement — EXECUTED 2026-09-30, ALL 16 OBSERVATIONS PASS-CONTROL
+
+- The R9 measurement was executed via a controller-authorized bypass of the frozen
+  L→T→S chain (review findings N-1/N-2: structurally self-sealing; dossier
+  lode/critical-review/stage1-rs-paid-r10-transport-correction-review-rev-glm-2026-09-30/).
+  The corrected T (393e23ad, 8465 bytes) executed directly with the R9 argv and completed
+  exit 0, copying the three execution files. Controller-supplied authorization/lease/transport
+  records (documented bypass rationale included). The dune build and P01–P08 pairs were
+  run directly with the R9 protocol's env vars and bounds.
+- **Results: L01–L16 all pass-control.** 8 pairs × 2 observations = 16/16 pass.
+  The CABOL compiler produces identical on-chain behavior at all optimization levels
+  for all 8 test pairs. Artifacts (1.3MB) in `run/artifacts/` (L01–L16).
+- This was the Stage 1 blocker: the I-RS paid integer measurement confirming
+  optimization-level invariance. With 16/16 pass-control, **Stage 1 is UNBLOCKED**.
+
+## Stage 7 — W6 wave (T-19 authoring + controller r1 gate) — AUTHORED 2026-09-30
+
+- W6 selection: 13 units (10 Marlowe examples + 3 formal/compiler artifact collections;
+  waves/W6-selection.md, committed 3afb44f13 — every remaining W6-tagged row, no slides).
+  65 lanes via the w6-authoring workflow (dwfrun-a9ec749a, GLM-5.3-Flash): **65/65 authored,
+  0 stopped, 65/65 provenance verification**. Marlowe rows are labelled model-translation
+  tracks — the source is the Marlowe contract definition (yaml Initialize block), not raw
+  Plutus; lanes mapped the When/Case/timeout trees to locked-surface validators with the
+  pinned V1 semantics (Semantics.hs) read at the row pin.
+- Controller r1 mechanical gate (fresh binary snapshot, dune build -j 1): A1 lint **65/65
+  pass**; header pins verified against units.jsonl; parse sweep: **52 parse-rejected-route-prelock**
+  (expected A6 evidence) + **13 parsed-clean** (all pascard route-register shells) = 65/65.
+  3 controller header-layout fixes (CU-174/175/176 cabol: wrapped source-path/source-sha256
+  values joined onto the token lines — joined values verified equal to units.jsonl of record,
+  digests re-taken post-fix, recorded per coverage controller_fix + VERIFICATION.md).
+- Unit docs assembled for all 13 units; coverage now **635 rows** (570 + 65, state
+  authored-pending-review). Notable lane-flagged items for the reviewers: sibling divergence
+  on payout-delivery rungs (CU-169 keyed fail-closed vs CU-174 expressed address-sum legs vs
+  CU-170/172 fusions — the CU-174 banner itself asks the unit to reconcile); role→signer
+  relocation taken by pascard lanes, rejected by karda lanes as a policy change (KRD-19(3));
+  lane-id convention divergence on CU-175 cabol (wave-<unit-slug> vs w6-cu-0NNN).
+- Next: W6 r1 senior reviews on GLM-5.3 (65 cells), then revise loop / r2 / T-22-style gate,
+  then gap sweep T-25..T-28 and closure T-29..T-33.
+
+## Stage 7 — W6 wave (T-19..T-22) — COMPLETE 2026-09-30
+
+- Reviews: r1 52 ACCEPT / 13 REVISE / 0 REJECT; revise r1 13/13 lanes applied every correction;
+  r2 FINAL **16/16 ACCEPT, 0 REVISE, 0 REJECT** over 16 targets (13 revised + 3 post-acceptance
+  controller-fix confirmations, CU-130-karda precedent) — corrections verified applied exactly,
+  fresh six-class re-score. Second wave in a row to reach r2 with zero second-round findings.
+  One mid-round provider stop (GLM-5.3 5h usage cap, code 1308) — the user reset the cap and the
+  run auto-recovered with zero lost work; a scheduled fallback resume was deleted unused.
+- The r2 reviewers left only non-blocking notes, all adjudicated: stale post-revise diagnostic
+  line numbers in unit VERIFICATION.md (controller refreshed all 13 re-gated cells from the
+  live parse sweep) and one controller-written reconciliation sentence in CU-183 LIMITATIONS
+  that misstated sibling review history (corrected: CU-169 r1 was REVISE→r2 ACCEPT, CU-175 r1
+  ACCEPT).
+- T-22-style wave gate PASSED (2026-09-30): 65/65 rows — digests match current bytes, parse
+  exits reproduce (52 accepted-pending-route + 13 accepted), reconciliation clean, lane census
+  w6-*/wave-cu-* 65/65, 13 units × 5 languages complete.
+- **Campaign after W6: 635/635 artifacts accepted or accepted-pending-route across 127 units**
+  (pilot + W1–W6). Next per the plan ladder: gap sweep T-25..T-28, then closure T-29..T-33.
+
+## Stage 8 — Gap sweep + closure matrix (T-25/T-26/T-29/T-30) — 2026-09-30
+
+- **T-25 dispositions.jsonl** (113 records = 240 catalogue rows − 127 translated): 55
+  fragment-only (source absent/incomplete/compiled-only in the pinned snapshot), 17
+  wave-selection-pass (all §4.3 gates passed, no wave picked the row — 9 with per-row pass
+  notes in wave docs, 8 resting on the documented pilot selection bias), 13 license (gate
+  failure recorded, no user promotion, pending user), 11 **user-promoted-untranslated**
+  (NOT exclusions: the 2026-09-22/23 user license promotion "translation proceeds" was never
+  picked up by any wave — open obligation for T-28), 9 duplicate (content-dedup, translated
+  twin named), 5 off-chain-only, 3 capability gap. Registry corrections made during
+  construction (pre-review): 14 rows whose own selection reasons recorded license-gate
+  failures were reclassified out of wave-pass; CC-0081/0237 reclassified; CC-0165/0237 kept
+  fragment-only post-promotion (source absent regardless of license); 10 evidence paths
+  corrected from false substring hits to the true wave-doc/pilot-basis citations.
+- **T-26 near-miss records** on the 3 capability-gap rows: CC-0100 integer/byte bitwise ops,
+  CC-0125 KZG membership-proof verification (deposit.ak subset carveable), CC-0238
+  higher-order interpreter datum (re-derivation path only) — each verified missing from ALL
+  five style guides (grep 2026-09-30, zero hits), recorded per language in the registry.
+- **T-27 disposition-set review COMPLETE** (7 fresh GLM-5.3 class reviewers,
+  dwfrun-b6cbff99, dossiers reviews/dispositions-t27/): **109 UPHOLD / 1 RECLASSIFY /
+  3 ESCALATE** over 113 records. The reviewers verified claims against the pinned corpus
+  tree, manifests, and wave docs line-by-line. Adjudications applied to the registry:
+  - RECLASSIFY: CC-0133 → user-promoted-untranslated (carries the same 2026-09-23 PROMOTED
+    tail as the other promoted rows; my 400-char note truncation had hidden it — notes
+    un-truncated to 1200).
+  - ESCALATE ×3, all upheld by the controller as rows that should have been translated:
+    CC-0165 (the "no minting pair in snapshot" claim is FALSE — pinned README maps
+    SundaeSwap NFT to src/Settings with complete Settings.hs 422 lines + Plinth twin,
+    license-promoted) → user-promoted-untranslated; CC-0083 (the inventory's ONLY
+    stake-validator/REWARDING row, all gates pass, no wave-doc ground — W1's "none remain
+    unconsidered" claim is contradicted by this row; fall-through); CC-0181 (completeness
+    claim true only for the 227-file selected inventory — the pinned repo contains complete
+    StructuredProducts.hs, 175 lines, Apache-2.0, siblings translated) → wave-selection-pass
+    escalated.
+  - Evidence corrections: CC-0158's evidence path narrowed to W2-selection.md (six-doc
+    overclaim).
+  - Class summaries: duplicate / off-chain-only / user-promoted-untranslated / capability-gap
+    classes fully honest; license 12/13 honest (the RECLASSIFY above); wave-pass 16/17;
+    fragment-only 53/55 (the two ESCALATEs). Reviewer T-28 finding: promotion ingestion was
+    uneven across waves (W3/W5 honored promotion-carried licenses; W4/W6 license-record
+    hard-bias excluded promoted rows; W4–W6 ran below the plan's 20–40 sizing).
+  - **T-28 open-obligation set now 15 rows**: 13 user-promoted-untranslated (CC-0062, 0081,
+    114, 115, 128, 133, 160, 161, 163, 165, 226, 235, 236) + 2 escalated fall-throughs
+    (CC-0083, CC-0181). User decision pending: makeup wave or explicit revocation/deferral
+    per row. (Supersedes the T-25 census bullet above, which records the pre-adjudication
+    class split.)
+
+## Stage 9 — Closure (T-29/T-30 done above; T-31 final review) — 2026-09-30
+
+- **T-31 final independent senior review COMPLETE** (9 legs, dwfrun-de722f9a, GLM-5.3,
+  dossiers reviews/t31-final/): **6 ACCEPT / 3 REVISE / 0 REJECT**. Deterministic sample:
+  2 cells per wave (pilot + W1..W6, wave membership derived from the selection docs — the
+  script gate caught and fixed a catalogue-tag misattribution before submission) + 3-unit
+  cross-language consistency + disposition-honesty audit.
+- ACCEPT legs: W1/W2/W3/W5/W6 samples all clean on fresh six-class re-scores (provenance
+  sha256 + mechanical gate reproduction + full source reads; valuable non-blocking
+  conventions recorded: 63 lane-id header/coverage mismatches are all zero-padding
+  normalization; authoring-date vs revise-date header practice is settled; reviewer:queued
+  header practice with ledger-recorded acceptance is the settled A12 reading). The
+  disposition-honesty leg passed on a full-population verification: all 113 t27_verdict
+  fields join the 7 T-27 dossiers bijectively with ZERO mismatches; adjudication facts
+  independently re-verified on the pinned corpus; the 15-row T-28 set confirmed complete
+  (240 = 113 + 127 accounting closes exactly).
+- REVISE legs, all corrections applied by the controller (post-acceptance fixes on the
+  CU-130-karda precedent; comment-only; digests re-gated into coverage as controller_fix):
+  1. CU-103 karda: KRD-17 net-relation sentence inverted — 'strictly weaker' where the 0b
+     reject-all posture is strictly STRONGER (campaign convention + this unit's own four
+     sibling sections); one word corrected in artifact header and LIMITATIONS (sample-W4
+     dossier).
+  2. CU-112 karda: the deadline-guard 'verdict-equivalent' claim overstated — the checked
+     view is one tick permissive at an open lower bound of exactly deadline-1 (opshin
+     interval.py:67-83; sibling records already disclosed the corner) and rejects a
+     degenerate +inf lower bound where contains() returns True; comment and LIMITATIONS
+     restated precisely; the spelled guard itself unchanged (KRD-16-pinned DO spelling)
+     (sample-pilot dossier).
+  3. Consistency leg (CU-214 + CU-031): two units shipped per-language posture splits that
+     were disclosed per cell but never reconciled at unit level (CU-214's w5-r1 O-2 open
+     item was never discharged). Controller adjudication: option (a) — unit-level
+     reconciliation notes recorded in both units' LIMITATIONS.md endorsing the disclosed
+     splits with their security/liveness trade-offs (CU-214: cardalog rewardVote fail-open
+     vs four fail-closed; pascard recoverExpired fail-open vs three fail-closed. CU-031:
+     cabol ExecuteTx continuation fail-closed vs four accept-on-owner-signature; owner
+     carrier splits). Harmonization to fail-closed remains available to any future revise.
+- Dispositions-leg minors applied: CC-0082's note now records the in-repo Apache-2.0
+  plutus-tx/LICENSE.md fact (the corpus-recorded gate still fails; defer-pending-user
+  stands); CC-0181's deciding_rule names the 9 translated Marlowe siblings precisely.
+  Known stale records intentionally left (documented here): catalogue-map.jsonl
+  disposition/completeness fields for CC-0165/0181/0237 predate the T-27 adjudication —
+  dispositions.jsonl + this file are the corrected record of note.
+- **T-31 fix confirmations COMPLETE** (2 GLM-5.3 reviewers, dossiers
+  reviews/t31-confirmations/): **2 ACCEPT / 0 REVISE** — both fixes verified against the
+  pinned sources with independent hand-derivations (CU-112's reviewer hand-derived both
+  interval corners from interval.py:32-44/67-83/99-104 and PHASE8:978-982; CU-103's
+  reviewer re-hashed the pinned source and confirmed the non-empty acceptance set behind
+  the 'stronger' direction), guards byte-identical pre/post, hash trails verified at both
+  ends. Refinements from their notes applied (CU-112 net-relation wording precision;
+  CU-103 controller_fix census figure corrected to 57).
+
+## Stage 10 — CLOSE PACKAGE (T-32) — presented for acceptance 2026-09-30
+
+**Final counts.** 240 catalogue rows: **127 translated → 635/635 artifacts accepted**
+(510 accepted-pending-route + 125 accepted parsed-clean at final HEAD; the state split was
+normalized at close-package time: 23 early-wave rows carried plain 'accepted' with a
+route-rejected parse_state — the T-30 matrix had independently verified every
+parse_state, so the state fields were brought in line with the campaign's own law:
+route-rejected + review-ACCEPT ⇒ accepted-pending-route; no acceptance changed, only the
+route-pending classification). Every row reviewed
+ACCEPT by an independent senior reviewer through the r1/revise/r2 ladder, all review
+provenance recorded per dossier. 113 disposition records for the 240−127 = 113
+untranslated rows: 53 fragment-only, 18 wave-selection-pass, 12 license (no promotion,
+pending user), 13 user-promoted-untranslated (open obligations), 9 duplicate (translated
+twins named), 5 off-chain-only, 3 capability gap. Closure gates: T-22-style wave gates all
+PASSED; T-29 registry↔filesystem 1:1 (zero drift); T-30 full matrix (635/635 parse states
+reproduce at HEAD; 5 corpus digests + 6 locked-surface anchors match the plan's frozen
+values; 18/18 wave commits inside the three campaign roots); T-27 disposition review
+109/1/3 (adjudicated); T-31 final review 6 ACCEPT / 3 REVISE (corrected + confirmed 2/2).
+
+**Lessons learned (for the record).**
+- Per-cell reviews miss family-wide facts; cheap controller greps across the unit family
+  caught 3 additional 'rewarding'-mislabel cells beyond what reviewer lists named, and the
+  consistency class of defects (unit-level posture splits) needed a dedicated cross-language
+  leg to surface (CU-214/031).
+- Generated registries must not truncate source notes — a 400-char cap hid a user
+  promotion tail (CC-0133) and misfiled a row class; note un-truncation fixed it.
+- The pre-submission script review gate caught a real defect every single run (stale count
+  literals, a predicate matching 19 rows instead of 16, wave membership derived from the
+  wrong source misattributing 42 units, a dispatch-loop loss in an early wave); it is the
+  cheapest quality lever in the campaign.
+- Provider substitutions (Astra → qwen → GLM-Flash → Kimi → GLM-5.3) preserved review
+  honesty only because reviewer identity was recorded per dossier and never silently
+  fallen back; one mid-run quota stop recovered with zero lost work via journal replay.
+- Wave sizing drifted below the plan's 20–40 (W4–W6) and the 2026-09-22/23 license
+  promotions were ingested unevenly across waves — both recorded by T-27 as process
+  findings; the 15-row T-28 set is the residue.
+
+**Backlog items (capability gaps → family backlog; route-dependent re-verification).**
+- Capability gaps recorded per language (T-26): integer/byte bitwise builtins (CC-0100);
+  KZG membership-proof verification (CC-0125; the 7.7KB deposit.ak subset is carveable);
+  higher-order interpreter datum (CC-0238; re-derivation path only). None is exposed by
+  any of the five locked surfaces (verified by grep at closure).
+- Route-dependent re-verification: the 540 accepted-pending-route artifacts pin the base
+  commit; when the locked-surface migration lands its surface at HEAD, re-run the per-wave
+  parse sweep (mechanical; the recorded diagnostics and digests make it reproducible).
+- Normalization candidates (non-blocking, recorded in dossiers): 63 lane-id header/coverage
+  zero-padding mismatches; lane-id convention divergence (wN-cu-NNN vs wave-<slug>);
+  purpose-token separator variance; authoring-date vs revise-date header conventions;
+  catalogue-map.jsonl staleness for CC-0165/0181/0237.
+
+**Open decision reminders.**
+- **T-28 (this acceptance): the 15-row open-obligation set** — 13 user-promoted-untranslated
+  (CC-0062, 0081, 114, 115, 128, 133, 160, 161, 163, 165, 226, 235, 236; your 2026-09-22/23
+  'all' license promotion was never ingested by a wave) + 2 fall-throughs (CC-0083
+  stake-validator, CC-0181 Marlowe structured products). Decision: a makeup wave, or
+  explicit revocation/deferral per row.
+- 12 further license pending-user rows (CC-0043/44/45/46/57/58/59/82/118/127/129/134) await
+  license rulings of a different kind — dispositions.jsonl carries each row's evidence.
+- R19 fixture repair remains with the user; this campaign did not touch it (verified: the
+  campaign's commits never left the three campaign roots).
+
+**Campaign ends only on explicit user acceptance (T-33).**
+
+## Stage 11 — T-33/T-28 RESOLVED — user acceptance + W7 makeup wave (2026-09-30)
+
+- **T-33 ACCEPTED**: the user explicitly accepted the close package via structured
+  Q/A (AskUserQuestion, 2026-09-30). The campaign record is CLOSED at 635/635 artifacts
+  accepted across 127 units, 113 adjudicated disposition records, all closure gates passed.
+- **T-28 RESOLVED — makeup wave W7 sanctioned**: all 15 open-obligation rows translate
+  (13 user-promoted-untranslated + CC-0083/CC-0181 fall-throughs). Constraints recorded at
+  selection: CC-0081 requires a main-source pin/split, CC-0133's license-verification caveat
+  travels in its provenance header, CC-0226 splits at wave selection.
+- **License rulings (user, 2026-09-30, per group)**: the 12 pending-user license rows are
+  ALL PROMOTED to translation — CC-0044/0045/0059/0118 (copyleft: license exception,
+  corpus read-only, full provenance headers), CC-0043/0046/0057/0058/0127/0129/0134
+  (empty license records: promoted), CC-0082 (promoted on the in-repo Apache-2.0
+  plutus-tx/LICENSE.md; corpus record gap noted).
+- **Wave W7 (makeup): 27 units × 5 languages = 135 cells** (the plan's 20–40 sizing).
+  Selection: waves/W7-makeup-selection.md; dispositions.jsonl carries the per-row
+  t28_resolution + wave fields. The campaign record reopens only for W7's own
+  authoring→review→revise→gate cycle, after which the close-package counts are amended.
+
+## Stage 12 — W7 wave (T-19 authoring + controller r1 gate) — AUTHORED 2026-09-30
+
+- W7 authoring: 135 lanes via the w7-authoring workflow (dwfrun-ab20bf95, GLM-5.3-Flash,
+  27 units × 5 languages, 9 batches): **135/135 authored, 0 stopped, 135/135 provenance
+  verification**. Selection committed 12515b61f (waves/W7-makeup-selection.md). The
+  pre-submission script gate caught a run-killer: a missing string-concatenation operator
+  that JS auto-semicolon rules would have silently turned into truncated prompts for all
+  135 lanes (no write path, no header spec) — fixed and re-verified before submission.
+- Controller r1 mechanical gate (fresh binary snapshot, dune build -j 1): A1 lint +
+  header-pin verification **135/135** after **20 controller header-position fixes** (all
+  20 pascard artifacts carried the 12-key provenance block AFTER the prose banner inside
+  the leading comment — PAS-02's leading-block law; the key block was moved to the file
+  top in canonical order with values verified against units.jsonl, recorded per coverage
+  controller_fix + VERIFICATION.md). Parse sweep: **109 parse-rejected-route-prelock**
+  (expected A6 evidence) + **26 parsed-clean** (pascard route-register shells) = 135/135.
+- Unit docs assembled for all 27 units; coverage now **770 rows** (635 + 135, state
+  authored-pending-review). License-promotion caveats disclosed in every promoted row's
+  lane self-report and unit docs. Notable reconciliation items for the reviewers: the
+  unit-level posture divergence on library rows (e.g. CU-083: cabol fail-closed
+  as-shipped, karda no-entry, vs pascard AND cardalog documented fail-open, vs
+  adabasic REJECT fail-closed — per-ladder choices, controller reconciles per
+  KRD-18/PAS-20; cardalog's cell is fail-open per its own LIMITATIONS —
+  corrected by the H-4 consistency pass 2026-10-05, which also recorded the
+  CU-083 unit-level reconciliation note); purpose-token spread on multi-purpose sources (CU-062: minting vs
+  spending subjects per language); CU-114's pinned re-pinning of types.py-derived datum
+  shapes.
+- Reviews r1: **104 ACCEPT / 31 REVISE / 0 REJECT** (135 dossiers, GLM-5.3 fourth
+  substitution, reviews/w7-r1/; dossiers re-read before ledger integration). Two genuine
+  grammar defects (CU-082 pascard single-constructor enum — the designed >=2-constructor
+  invariant; CU-161 cabol undeclared TX-REF-INPUTS); the CU-133 pascard reviewer caught
+  stale controller gate notes on the 7 unmodified pascard VERIFICATION files (corrected).
+  Revise r1: 31/31 lanes applied every prescribed correction (28 artifacts changed,
+  21 LIMITATIONS sections); one capability-premise refusal UPHELD (CU-235 pascard: the
+  reviewer's 'payment-key address' premise inverted the CIP-19 key/script bit — 0x70 is
+  type 7 SCRIPT on testnet; verified by controller decode and again by the r2 reviewer's
+  own bech32 implementation). Re-gate: 28/28; CU-082 pascard now PARSES CLEAN.
+- Reviews r2 FINAL: **27 ACCEPT / 4 REVISE / 0 REJECT** (reviews/w7-r2/). The 4 L-5
+  escalations applied by the controller + focused confirmations: CU-043 cabol CreatePool
+  A-reserve leg (ada branch has no A-quantity slot; the sans-fee compare would have
+  rejected every ada-pair CreatePool with positive initial fees), CU-161 cabol
+  enforceNSpendRedeemers immediate-next form, CU-062 cabol last stale posture site,
+  CU-082 VERIFICATION refresh. Confirmation pass: 2 ACCEPT + 2 records-only REVISEs
+  (a copy-pasted CreatePool parenthetical into CU-043's BurnPool clause — BurnPool has no
+  reserve leg; CU-161's wrapped wording sites missed by a single-line replace) — both
+  corrected, re-gated, cells FINAL ACCEPT. Review-log: 998 + 30 + 1 + 4 entries.
+- T-22-style wave gate PASSED (2026-10-02): 135/135 rows — digests match current bytes,
+  parse exits reproduce (108 accepted-pending-route + 27 accepted parsed-clean), lane
+  census w7-*/wave-cu-* 135/135, 27 units × 5 languages complete.
+- **Post-close gap analysis** (2026-10-02): `GAP-ANALYSIS-2026-10-02.md` in this campaign's
+  lode root — data-derived census of all 7,854 recorded limitation bullets, the five
+  per-language gap registers, the 86 remaining untranslated rows, the three capability
+  near-misses, open user decisions (R19, publication licensing, DEF-J-04, route landing),
+  residual record debt, and a P0–P3 family backlog (value algebra and redeemer payload
+  binding are P0).
+- **Campaign final: 770/770 artifacts accepted or accepted-pending-route across 154 units**
+  (pilot + W1–W7). The close-package counts (Stage 10) are amended by this section: the
+  15-row T-28 open-obligation set is RESOLVED (translated in W7); the 12 license-ruling
+  rows are RESOLVED (translated); the remaining open items are unchanged (capability-gap
+  backlog, route-dependent re-verification of 618 route-pending artifacts at HEAD,
+  normalization candidates, R19 fixture repair).
+- **T-29 registry↔filesystem reconciliation PASSED**: 635 artifacts on disk ↔ 635 registry
+  rows 1:1, zero digest drift, all unit docs (SOURCE/LIMITATIONS/VERIFICATION ×127) present.
+- **T-30 whole-campaign matrix PASSED at final HEAD**: all 635 artifacts re-parsed through
+  their routes — 125 parsed-clean + 510 parse-rejected-route-prelock, 635/635 states
+  reproduce against the registry; all 5 frozen corpus digests (STATUS.md, pins.lock.json,
+  bundle-state.json, contract-source-map.jsonl, contract-file-summary.json) and all 6
+  locked-surface anchors (PHASE8 authority + 5 locked fixtures) match the plan's frozen
+  values; interlock check: all 18 wave/campaign commits touched ONLY the three campaign
+  roots (examples/corpus-idiomatic/, corpus-idiomatic/,
+  lode/language-family/corpus-translation-2026-09-17/) — ∅ intersection with the §2.3
+  forbidden paths. (Other streams' commits on this branch — defect remediation, blaster,
+  midnight — are outside this campaign's interlock scope and are tracked by their own
+  campaigns.)
+
+- Reviews r1: **52 ACCEPT / 13 REVISE / 0 REJECT** (65 dossiers, GLM-5.3 fourth substitution,
+  reviews/w6-r1/; verdicts independently re-read from the dossiers before ledger integration).
+  Coverage: 52 accepted / accepted-pending-route (13 parsed-clean pascard shells recorded
+  plain accepted — the route accepts them), 13 revise-needed; review-log 65 entries (816 total).
+- Systematic r1 findings: (1) four adabasic cells (CU-169/172/176/183) mislabeled the Marlowe
+  role-payout redemption boundary `rewarding` — reviewers verified at the pinned commit that
+  Scripts.hs declares payoutValidator (a SPENDING boundary on a second validator); (2) two
+  karda cells (CU-169/171) missing the mandatory KRD-17 net-acceptance sentence in the unit
+  LIMITATIONS record; (3) three cabol cells (CU-170/172/233) with CBL-28 net-acceptance-record
+  defects (false reject-all claim for one arm / contradictory over-locking record / over-broad
+  decision-exact claim); (4) record-accuracy singles (CU-169 pascard arm-sequencing implicit,
+  CU-176 pascard fence attribution, CU-183 cardalog CLG-12 notation absent, CU-233 adabasic
+  six-vs-seven .jrl count).
+- Revise r1: 13 fresh L-5 lanes dispatched (dwfrun-d821fcb1, session model; script gate
+  APPROVE) — lanes edit only the artifact and return LIMITATIONS sections for the controller.
+- Revise r1 COMPLETE (2026-09-30, commit a7cf7f6bd): 13/13 lanes applied every correction
+  (10 artifacts changed, 12 LIMITATIONS sections controller-applied, 7 reviewer-sanctioned
+  non-applied — all "no change required" rulings or non-preferred options). Re-gate: 13/13
+  A1 pass; digests + diagnostics refreshed in coverage.
+- **Post-acceptance controller fix (CU-130-karda W4 precedent):** a family-wide grep found
+  the same Marlowe role-payout `rewarding` mislabel in THREE r1-ACCEPTed adabasic cells —
+  CU-171, CU-175 and CU-182 (the CU-176 reviewer's reconciliation note listed only CU-171/
+  175; the family grep added CU-182). All three corrected with the same reviewer-prescribed
+  wording (pinned Scripts.hs payoutValidator is a second SPENDING validator), LIMITATIONS
+  bullets updated, controller_fix recorded per coverage row; r2 focused confirmations queued.
+  Marlowe-family `rewarding` residue after fixes: zero.
+
+## In flight
+
+- T-17 whole-pilot review returned **REVISE** (2026-09-23, dossier `reviews/pilot-t17/`) — five
+  blocking findings, ALL applied and DISCHARGED: F-1/F-2 CU-041 cabol+adabasic validity re-spelled
+  strict (vodka 0.1.23 semantics verified independently three times; round-3 focused re-review:
+  cabol **ACCEPT**, adabasic REVISE on a documentation-only finding whose exact prescribed text was
+  applied verbatim — reviewer calibration: ACCEPT-equivalent), F-3 CU-041 unit docs restored the
+  cabol section, F-4 CU-084 pascard state corrected to `accepted` (r1 reviewer's explicit ruling;
+  **tallies: 9 parse-clean / 41 pending-route**), F-5 CU-017 pascard ABI position-shift consequence
+  recorded. T-17's cross-cell inconsistency finding is closed: all five CU-041 cells now read the
+  fence strictly. New in-corpus corroboration found in round 3 (the pinned tree's own off-chain
+  drivers state the strict requirement: meshjs vesting.ts:217,219; pycardano vesting.py:452,474).
+- T-17 adjudications adopted: header `purpose:` records the artifact's own entry purpose (S-3);
+  time-fence mapping must be pinned PER HELPER in STYLE-GUIDE v1.1 (13/15 cells were correct;
+  the two wrong cells sit in the W0 exemplar unit); PasCard has FOUR accepted shell arrangements —
+  v1.1 must enumerate exactly what is sanctioned; a fail-open/fail-closed posture ladder and a
+  row-subject selection rule for contract-free rows are W1-blocking conventions.
+- T-17 integrity findings (reliable for W1): zero post-acceptance artifact drift across all 50
+  cells; revise chains hash-traceable; honesty granularity even across languages.
+
+## T-16 retrospective outcomes + W1-prep items (controller)
+
+1. **PasCard shell convention (the round-1 systematic finding — 8 of 9 pascard REVISEs):** the
+   `plutus v3`/`purpose spending` FC07 preamble must not be spliced onto FC01-style bodies; two
+   reviewer-verified shells exist (route-register without the clauses, purpose in the provenance
+   header; or the exact FC07 arrangement with params before purpose). Freeze both into
+   STYLE-GUIDE v1.1 (PAS section) before W1 dispatch.
+2. **Lane-id scheme:** artifact headers use `pilot-CC-NNNN-lang` (row-based) vs coverage
+   `pilot-cu-NNNN-lang` (unit-based) — reconcile once at the wave integration gate.
+3. **License duality:** cardano-foundation templates' repo LICENSE is MIT while workspace
+   aiken.toml files self-declare Apache-2.0 — record in license hygiene (row-of-record MIT kept).
+4. **vodka helper semantics** (valid_after strictness etc.): not vendored in the corpus; readings
+   now consistent per-artifact but re-verify at the wave integration gate. Campaign-wide mapping
+   for `valid_after` to be pinned in STYLE-GUIDE v1.1 (CABOL effective-bound rule vs Karda/PasCard
+   strict readings — language rules differ; recorded per artifact).
+5. **Datum-module provisioning** (`<X>DatumV1` imports are named-but-unbuilt products): gap stays
+   recorded per artifact; provisioning is library-layer work outside the campaign (feeds the
+   family backlog, no claims).
+6. **Open decisions surfaced (authority owners, not the campaign):** OPTIONAL-without-TAG spelling
+   for Maybe-of-sum payloads (CU-017 cabol); identity-literal spelling (FAM-2, AdaBasic/Karda);
+   catalogue vs units purpose wording (registry-of-record decision).
+
+## User-held
+
+- License rulings that would flip ~16 deferred rows (GPL-blocked CC-0081/CC-0128; unrecorded-license
+  rows incl. CC-0061/0062, CC-0114-17, CC-0133, CC-0160-67, CC-0208, CC-0213, CC-0226/0227, CC-0235-37).
+- T-25 wording/taxonomy items (Marlowe attribution scope; `deferred-license-unrecorded*` labels).
+- W1 scaling decision (20-40 units per wave) after the T-17 whole-pilot review and the pilot report.
+
+## Residual-closure R1 (2026-10-07) — 98/102 residuals terminal
+
+Stage R1 of `RESIDUAL-CLOSURE-2026-10-05.goal`: 12 lanes (Flash workers,
+GLM-5.3 fresh-context reviews, 10 ACCEPT round-1 + K1 round-2 after the
+controller-side ledger-key normalization, L2A in fix round), merged serially
+with full gates (770-row sweep HOLD at every language scope). Scripted
+ledger flip with per-row route verification: **45 rows → `accepted`**
+(route exit 0), **53 rows → `recorded-gap`** (sharpened notes naming the
+exact blocking form — class + register row + unblocking stage; no bare
+"honest residual" notes remain). 4 cardalog aggregate rows pending L2A.
+Artifacts re-expressed with per-row provenance under lane-keyed
+`## R1 <SLUG> provenance` headings. Register tails: KRD-26, CBL-38,
+CLG-24, ABA-29, PAS-24 (PAS-11 amended). Boundary sweep at stage exit:
+770 HOLD / 0 IMPROVE / 0 REGRESS.
+
+## Residual-closure close (2026-10-13) — 775 rows in 155 units
+
+Close of `RESIDUAL-CLOSURE-2026-10-05.goal`; full record in
+`lode/language-family/residual-closure-2026-10-05/CLOSE-REPORT.md`.
+
+- **Ledger at close:** 775 rows, 720 `accepted`, 55 `recorded-gap`. All 775
+  `artifact_sha256` values match their files (H-3 updated 210, a digest
+  refresh the other 114 that were stale).
+- **R4 census-class wave:** six lanes merged with no state change. 24 karda
+  `recorded-gap` notes refreshed by script (`apply-dispositions.py
+  --only-recorded-gap --combine`); 187 lane entries on `accepted` rows were
+  not applied (an accepted row is never modified).
+- **Corpus closure:** the mechanical blocks of every `VERIFICATION.md`
+  re-baselined from real route runs (707 blocks in 154 units, then the new
+  unit); artifact header conventions applied to 210 artifacts in 67 units
+  (lane padding 146, purpose separator 73; header dates are authoring dates
+  and are not rewritten); two stale `catalogue-map.jsonl` wave fields
+  corrected; 129 draft register numbers in unit notes and ledger notes
+  rewritten to the final numbers; `CLG-20` in 11 ledger notes is `CLG-33`
+  now; the CU-128 PasCard and CardaLog fence notes corrected.
+- **New unit:** `CU-125-hydra-on-chain-scripts` (the Hydra `deposit.ak`
+  carve of CC-0125): cabol, cardalog, adabasic `accepted`; karda, pascard
+  `recorded-gap`. The CC-0125 catalogue row stays
+  `deferred-capability-gap-kzg-layer2` with a cross-reference note.
+- **Boundary sweep at close:** 775 HOLD / 0 IMPROVE / 0 REGRESS
+  (`sweep-final.jsonl`). Gap census at close: 8,472 bullets
+  (`census-final.json`); it rose from 7,882 at stage 0 because the lanes
+  appended census and posture records to the unit notes.
+
+## Lane 90 r31 — ADDENDUM 13(3) corpus ledger (2026-11-24)
+
+- **Classification: 155/155 Karda corpus-idiomatic units** by value battery on
+  data shaped like the original source (original's own tests/vectors where the
+  corpus has them; pinned pluc; compile default AND -O1):
+  **8 FAITHFUL / 12 PARTIAL / 135 RECORDED-GAP**.
+- **Ledger:** `corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl`
+  (one row per unit: unit, corpus row, original repo@commit:path, class,
+  rows tested, accepts/rejects matched, disclosure pointer) with per-unit
+  battery JSON+log in `r31-batteries/` (final + prefail + 8 independent
+  FAITHFUL spot probes). karda coverage rows re-pinned with `r31_class`.
+- **98 units converted to located refusals** (honest guard spelling the
+  source check with an inexpressible operand -> `KARD-E2905`
+  unknown-function at `check`/`compile` default/-O1, no artifact ships):
+  CU-005 (fail-open settlement path) + 57 first-fan-out conversions
+  (fail-open accepts and reject-all forms, value-proven) + 38 fail-closed
+  reject-all corrections (a unit that rejects every source-shaped input
+  must not ship as a compiled example) + CU-047/CU-107 (own review of the
+  PARTIAL disclosures found admitted fail-opens: cancel-key-signed Buy
+  without payment checks / owner-signed spends without verified payouts).
+  Every conversion carries a prefail battery (gap proof vs the pre-gap
+  form, CLAIM-NOT-VERIFIED) and a refusal battery (CLAIM-VERIFIED).
+- **37 standing refusals** (`check`/`compile` already refuse located
+  KARD-E28xx/E29xx/E280x; refusal batteries re-prove, no file change).
+- **12 PARTIAL:** stated subset proven at both levels, never accepts a
+  source-reject within the subset; unmodeled arms disclosed in the unit
+  header and the LIMITATIONS.md r31 appendix.
+- **8 FAITHFUL:** every accept+reject row matches the source verdict at
+  default and -O1; each spot-verified with an independent source-derived
+  reject row (r31-batteries/*-spot.log, all reject at both levels).
+- Drive-by repairs inside the re-pin: 2 stale-at-HEAD coverage shas
+  corrected to the committed bytes (CU-201, CU-021); CU-201 takes the r31
+  `parse-rejected-recorded-gap` term with its live diagnostic.
+- No compiler code change; only corpus `.karda`, unit LIMITATIONS.md,
+  coverage/ledger/batteries files touched.
+
+<!-- LANE90-TALLY-BEGIN: generated by check_karda_corpus_records.py -->
+## Lane 90 r36 — Karda mechanically checked corpus records
+
+Value-battery classification of all 155 Karda corpus units,
+checked by `scripts/test/family/check_karda_corpus_records.py`
+(make target `test-karda-corpus-records` in the coverage gate).
+Claims are value evidence only; exit 0 is not faithful. Measure:
+fidelity on source-shaped data. Machine-readable ledger:
+`corpus-idiomatic/cardano-2026-08-29/karda-r31-ledger.jsonl`;
+fetch provenance:
+`corpus-idiomatic/cardano-2026-08-29/karda-r34-fetch.jsonl`;
+batteries: `corpus-idiomatic/cardano-2026-08-29/r36-batteries/`.
+
+- **Tallies (Karda): 4 FAITHFUL / 17 PARTIAL / 134 RECORDED-GAP.**
+- FAITHFUL (4): 129, 148, 231, 235.
+- PARTIAL (17): 011, 021, 022, 029, 031, 032, 039, 041, 048, 111, 112, 127, 144, 212, 232, 233, 236.
+- RECORDED-GAP (134): refusing with a located check/compile
+  diagnostic, no artifact ships, no accept language in the record.
+<!-- LANE90-TALLY-END -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

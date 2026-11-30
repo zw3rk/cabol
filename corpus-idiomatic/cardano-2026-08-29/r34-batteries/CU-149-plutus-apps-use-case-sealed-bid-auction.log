@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.log
+unit: CU-149-plutus-apps-use-case-sealed-bid-auction  corpus-row: CC-0149
+oracle: {"blob_sha": "791630e36633383320469b1539c2115a23938b39", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend PlaceBid/RevealBid/Payout; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.karda", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 188, column 5-line 188, column 35: unknown function `PayoutSettlesHighestBidToOwner`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 188, column 5-line 188, column 35: unknown function `PayoutSettlesHighestBidToOwner`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

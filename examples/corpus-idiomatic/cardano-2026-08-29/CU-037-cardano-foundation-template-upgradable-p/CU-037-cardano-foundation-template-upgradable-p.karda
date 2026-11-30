@@ -11,6 +11,23 @@
 / lane: w1-cu-037-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the UPDATE path below is guard-free on the source's continuation
+/ and delegation checks (the state-token continuation at the script
+/ address, the inline continuation datum, the delegation withdrawal
+/ from the pointed script), so
+/ the pre-gap form REJECTED source-shaped owner-signed UPDATEs the source ACCEPTS
+/ (value-proven: r34 battery CU-037-cardano-foundation-template-upgradable-p.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no state-token continuation, inline-datum, delegation-withdrawal or redeemer-dispatch views), so the unit refuses instead of
+/ shipping: the honest guard below spells the source UPDATE check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-037-cardano-foundation-template-upgradable-p.prefail (gap proof vs the pre-gap form) and CU-037-cardano-foundation-template-upgradable-p.json (refusal, CLAIM-VERIFIED).
+
+
+
 / Upgradable proxy (Cardano Foundation Aiken template, validator proxy
 / with mint and spend handlers), translated onto the locked Karda
 / surface. One state UTxO carries a unique state token -- its name is
@@ -102,6 +119,8 @@ imports:`PlutusV3`ProxyDatumV1;
 proxyLogic:{[tx;datum]
   / UPDATE conjunct: key_signed -- the current owner signs.
   require["proxy owner must sign";(datum`script_owner) in tx`signatories];
+  require["update rotates the pointer with state-token continuation (recorded gap: no output/withdrawal traversal)";
+    UpdateRotatesProxyPointer[tx;datum]];
   1b
  };
 

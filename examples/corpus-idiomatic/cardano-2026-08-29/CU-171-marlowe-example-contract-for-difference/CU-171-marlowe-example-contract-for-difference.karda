@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED valid margin deposits the source ACCEPTS (contract-for-differences.yaml)
+/ (value-proven: r34 battery CU-171.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-171.prefail (gap proof vs the pre-gap form) and CU-171-marlowe-example-contract-for-difference.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-171-marlowe-example-contract-for-difference
 / corpus-row: CC-0171
 / source-repo: marlowe-lang/marlowe-cardano
@@ -220,6 +232,11 @@ contractForDifferenceLogic:{[tx;datum]
   / presence, and the interpreter's let, Cond, observation, payout and
   / re-lock machinery are all outside the sanctioned surface - fail
   / closed.
+  / RECORDED GAP honest guard: the source check "oracle-driven payouts equal min(price move, margin cap) (recorded gap: interpreter outside surface)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["oracle-driven payouts equal min(price move, margin cap) (recorded gap: interpreter outside surface)";
+    CfdPaysPriceDifference[tx;datum]];
   0b
  };
 

@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0228",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "60b7e8989da5e3c9bd24fcf0fdd57293ab04b411",
+  "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+  "note": "no purpose combinator applies: library/module shape outside the locked module form (E2832)",
+  "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala",
+  "repo": "scalus3/scalus",
+  "sha256": "8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5"
+ },
+ "reason": "standing located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2832.*locked module form",
+ "rows": [],
+ "unit": "CU-228-scalus-merkle-tree"
+}

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-081-cardano-ctf-aiken-challenges.log
+unit: CU-081-cardano-ctf-aiken-challenges  corpus-row: CC-0081
+oracle: {"blob_sha": "7bb3dfc0b52437db5cd082b53c464b0969edc91c", "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d", "note": "spend bank policy over account-input count (bank.ak:71-161); reference-input/count/value/mint legs inexpressible, policy fails closed (0b); no signer/deadline checks in source; converted form refuses instead of shipping the reject-all policy", "path": "bank_10_transfer/validators/bank.ak", "repo": "Invariant-0/cardano-ctf", "sha256": "682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 165, column 5-line 165, column 33: unknown function `BankAccountsBalancePreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 165, column 5-line 165, column 33: unknown function `BankAccountsBalancePreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

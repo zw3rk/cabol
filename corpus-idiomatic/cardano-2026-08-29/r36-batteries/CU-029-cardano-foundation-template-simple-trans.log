@@ -1,0 +1,62 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-029-cardano-foundation-template-simple-trans.log
+unit: CU-029-cardano-foundation-template-simple-trans  corpus-row: CC-0029
+oracle: {"blob_sha": "21ea15e41a87c669e4e394c5c705d474f81578e2", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045", "source_lines": {"simple-transfer.ak": 14}}
+claim: PARTIAL
+compile default exit=0
+  diag: 39 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 138 backend warnings [BE-UPLC-STRUCT-W]
+row receiver-signs-datum-R  expect=accept artifact=accept
+  why: key_signed(extra_signatories, receiver) true; simple-transfer.ak:11
+  arg-sha: 4d5d77a005bf056743283f3e2bb4bf71b92c5d6085977812180050272838c7e2
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row receiver-among-several-signers  expect=accept artifact=accept
+  why: list.has finds receiver; simple-transfer.ak:11 (vodka key_signed simple-transfer.ak:13-14)
+  arg-sha: c9aaf9f4f63f9779af14b2233b933d44b39107edc26829bfdb5d8ec8e92e8823
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row receiver-signs-arbitrary-redeemer  expect=accept artifact=accept
+  why: redeemer is Data and ignored; simple-transfer.ak:10-11
+  arg-sha: 596bb15a01d2427c15bc4e12c9e757d421365926f563b5ebaba8f730b9ef9bd7
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row receiver-signs-redeemer-I0  expect=accept artifact=accept
+  why: redeemer ignored; simple-transfer.ak:10
+  arg-sha: d15ef3a398df22542b78e5e71ed23f24a711fd1423b0c001df8b62ea5869b2ba
+  default=accept o1=accept OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row stranger-signs  expect=reject artifact=reject
+  why: receiver absent from extra_signatories; simple-transfer.ak:11
+  arg-sha: 765324c24d65e5b81b9841bb661cc63563094b3e75a912e2f07b7cf74e95d6b2
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row no-signers  expect=reject artifact=reject
+  why: empty extra_signatories; simple-transfer.ak:11
+  arg-sha: 24e14026ede52e58a8fb70688890628f31fd1dba368e7d2011c9d7bd20e9afef
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row receiver-signs-NO-datum  expect=accept artifact=reject
+  why: _datum_opt: Option<Data> ignored, a datum-less spend is valid; simple-transfer.ak:7,10-11 Artifact requires a decodable SimpleTransferDatum; source ignores the datum (simple-transfer.ak:10) and accepts -- disclosed PARTIAL deviation, fail-closed.
+  arg-sha: 5a1ba405e3356769f5c44d1d5d3b4a4789fe2e617dcfe8d584bad81599360b76
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row receiver-signs-datum-I42  expect=accept artifact=reject
+  why: any datum is ignored; simple-transfer.ak:10-11 Artifact role-types the datum field (bytes); source leaves the datum raw and accepts -- disclosed PARTIAL deviation, fail-closed.
+  arg-sha: f4fe9468e581ca85b41f651aa78c2bad882c142d076f95b93f1f5f196e256b17
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData((I_42))_failed:_expected_Constr,_got_non-tagged_data
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row minting-purpose-receiver-signs  expect=reject artifact=reject
+  why: only a spend handler; Aiken's default else fails for other purposes (simple-transfer.ak:8-14)
+  arg-sha: c3b1ca4b6199a2e17178af07b819462045731be65b519d10b8fc6eca3fa9ea43
+  default=reject o1=reject OK
+  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+row extra-datum-extra-field  expect=accept artifact=reject
+  why: extra-field datum accepted by source (decoder reads receiver only); artifact exact-shape gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: f6bc3011411e2901a91aab582740b91d4ffbd1321d782e40d62980c88a0b8013
+  default=reject o1=reject OK
+  encode: extra-field datum (simple-transfer.ak:10); this row uses an over-arity datum; def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+rows_tested=10 accepts_matched=7 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED

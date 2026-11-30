@@ -1,0 +1,232 @@
+/ unit-id: CU-059-charli3-pull-oracle-contracts
+/ corpus-row: CC-0059
+/ source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
+/ source-commit: b5e1ecdefc6e3aae324d59898884bcab7d6e0335
+/ source-path: validators/oracle.ak
+/ source-sha256: 4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470
+/ license: AGPL-3.0-only
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0059-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Charli3 pull-oracle contracts (validators/oracle.ak, sha-verified),
+/ translated onto the locked Karda surface. The file ships the two
+/ on-chain endpoints of one pull-oracle deployment. oracle_nfts (lines
+/ 51-207) is the minting policy over the oracle's protocol NFTs -- one
+/ time policy for CoreSettings and RewardAccount and a scaling policy
+/ for RewardTransport with AggState (lines 1-3) -- dispatched on the
+/ MintingRedeemer arms MintToken, ScaleToken, BurnToken (lib/core/
+/ redeemer.ak lines 7-11), parameterized by the immutable
+/ NftsConfiguration (lib/core/datum.ak lines 66-73). oracle_manager
+/ (lines 209-541) is the "main oracle validator" (line 2), a spending
+/ validator over the four oracle UTxO kinds (datum.ak lines 46-54)
+/ whose spent datum is the OracleDatum sum AggState(PriceData) |
+/ OracleSettings(OracleSettingsDatum) | RewardAccount(RewardAccountDatum)
+/ (datum.ak lines 55-59), dispatched on the (redeemer, in_datum) pair
+/ (lines 250-535) over OracleRedeemer: OdvAggregateMsg,
+/ OdvAggregate(message), RedeemRewards, ManageSettings(UpdateSettings |
+/ AddNodes | DelNodes | PauseOracle | ResumeOracle | RemoveOracle),
+/ ScaleDown, DismissRewards (redeemer.ak lines 26-42), parameterized by
+/ the immutable OracleConfiguration (datum.ak lines 81-90). The source
+/ failure labels are fail @"E1" (line 205, a non-mint context on the
+/ policy), fail @"E2" (line 539, a non-spend context on the manager)
+/ and fail @"E3" (line 534, an unmatched redeemer/datum pair).
+
+/ Subject selection: the single exported entry is the spending half,
+/ oracle_manager. The minting half has no locked statement: the frozen
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (KRD-15(2)), and registering a
+/ spendingValidator would swap the purpose the source declares, so no
+/ minting entry is stated or exported (the recorded CU-084/CU-201/
+/ CU-006 disposition). Its obligations are kept as contract, not code:
+/ MintToken (lines 65-107) mints exactly one CoreSettings token and
+/ strictly positive RewardAccount and AggState deltas, consumes the
+/ one-shot UTxO nfts_config.utxo_ref, pays the CoreSettings NFT to the
+/ oracle script in a single output carrying a form-valid OracleSettings
+/ datum, produces only empty buffered reward-account and aggstate
+/ outputs, and requires the platform auth NFT roundtrip; ScaleToken
+/ (lines 108-188) mints no CoreSettings token, and per token class
+/ either mints a positive delta while the oracle is unpaused under
+/ platform auth with empty outputs, or burns the negative delta through
+/ the manager's own ScaleDown redeemer on the corresponding NFT inputs;
+/ BurnToken (lines 189-200) mints exactly -1 of the CoreSettings token
+/ while the manager spends its CoreSettings UTxO under
+/ ManageSettings(RemoveOracle).
+
+/ Mapping: the spending purpose, the raw ScriptContext decode, the
+/ required-Just datum handling, and the Boolean-to-Unit conversion are
+/ boundary work the spendingValidator combinator owns (purpose stated
+/ at the call site). The redeemer never reaches the locked policy
+/ (KRD-15(4), KRD-15(6)), so the seven-arm (redeemer, in_datum)
+/ dispatch and its redeemer-carried payloads -- the node-feed message,
+/ the collector and output index of RedeemRewards, the settings action
+/ -- have no carrier here. One body serves every arm, and a
+/ redeemer-blind policy is sound only if it holds for every redeemer
+/ the transaction could carry (the CU-006/CU-145 rule).
+
+/ Inexpressible legs, recorded not silenced: every arm's enforcement
+/ core needs unsanctioned TxInfo views (KRD-15(5), KRD-15(6)). The
+/ OdvAggregateMsg/AggState arm (lines 252-265) needs the continuing
+/ aggstate output lookup by own hash and NFT
+/ (find_out_datum_and_value), the one reward-account input consumed for
+/ aggregation (spends_one_account_utxo_for_aggregation), the stale
+/ price's expiry (is_aggstate_expired, lib/core/checks.ak lines 349-361:
+/ price-map index 2 entirely before the validity range, defaulting
+/ expired when the entry is absent), and strict value conservation
+/ (conserves_utxo_value_strict). The OdvAggregate(message)/
+/ RewardAccount arm (lines 266-353) needs the referenced CoreSettings
+/ read (find_referenced_datum), the message validation and node count,
+/ the median (lib/core/consensus.ak), the out-aggstate price map
+/ identity with the current time and liveness period, where the
+/ current time is the validity midpoint (get_current_time, lib/
+/ services/time.ak lines 11-25: both bounds finite and width at most
+/ time_uncertainty; only the effective lower bound tx[`validity;`from]
+/ is a documented checked view), the fee minimum over the net asset
+/ change, the node multisig (check_nodes_multisig, lib/core/multisig.ak
+/ lines 4-52: each message node consumed once from the settings node
+/ list, its key present among the transaction's extra_signatories, and
+/ the count at least required_node_signatures_count), the utxo size
+/ buffer, and the IQR / median-divergency reward distribution checks
+/ (check_reward_distribution). RedeemRewards (lines 355-397) needs the
+/ in-to-out reward-account mapping, the output at corresponding_out_ix,
+/ and the NodeCollect-by-signer vs PlatformCollect-by-auth-NFT split.
+/ ManageSettings (lines 399-473) needs the platform NFT roundtrip
+/ (auth_by_nft, lib/services/nft_based_auth.ak lines 7-34), the
+/ continuing settings output and its value conservation, the settings
+/ sanity and nodes-update checks, the PauseOracle stamp of
+/ pause_period_started_at with the midpoint time, and the
+/ ResumeOracle paused-to-unpaused transition. ScaleDown and
+/ DismissRewards (lines 476-532) need the no-own-NFT-outputs scan
+/ (does_not_produce_own_nft_outputs) and the dismissed-account count.
+/ The signatories themselves are a documented view (tx`signatories),
+/ but the multisig consumes them against the redeemer-carried message,
+/ so no membership surrogate is sound: a count over signatories alone
+/ states a weaker rule than the source's per-node consume-once check
+/ (the CU-084 no-surrogate record).
+
+/ Time fences, pinned for the record (KRD-16, the source helper
+/ decides): the RemoveOracle pause fence (lines 402-411) and the
+/ ScaleDown / DismissRewards dismissing fences (validate_dismissing_period,
+/ checks.ak lines 826-837) call aiken interval.is_entirely_after
+/ (validity_range, t + period). The vendored stdlib copies in the
+/ corpus (lib/aiken/interval.ak lines 389-399) return point < low when
+/ the lower bound is inclusive and point <= low when exclusive, False
+/ on a non-finite bound -- every finite arm reduces to the strict
+/ tx[`validity;`from] > t + period over the effective lower bound
+/ (closed t -> t, open t -> t + 1 ms; the CU-043 pin). This repo's
+/ own aiken.lock pins aiken-lang/stdlib v3.0.0, whose source is not
+/ vendored locally; the pin is grounded in the three vendored v2-era
+/ copies, which are textually identical. The fences are arm-specific --
+/ the RemoveOracle fence is reachable only after a PauseOracle stamp,
+/ and the dismissing fences only on the teardown arms -- so no fence
+/ holds redeemer-blind, and the periods are the immutable
+/ OracleConfiguration parameters (below): spelled alone, each would
+/ decide spends the source decides the other way (the CU-006
+/ contradicting-fences rule).
+
+/ Posture (KRD-17(b)): fail closed. Every arm's enforcement core is
+/ outside the sanctioned surface and the dispatch that would select an
+/ arm never reaches the policy, so no sub-guard is enforceable soundly;
+/ admitting anything would authorize unverified oracle state
+/ transitions -- reward aggregation, settings mutation, pause, reward
+/ redemption and teardown -- that the source gates behind the missing
+/ cores. The body returns the constant 0b and never admits; the source's
+/ E1/E2/E3 rejections are subsumed, not weakened.
+
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Datum module: OracleDatumV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named for
+/ the source's own OracleDatum) declares OracleDatum as constrType tag
+/ 0 with the OracleSettings payload's ten fields in the source field
+/ order (datum.ak lines 98-123): nodes (the source's Nodes, a list of
+/ verification-key hashes), required_node_signatures_count,
+/ aggregation_liveness_period, time_uncertainty_aggregation,
+/ time_uncertainty_platform and utxo_size_safety_buffer
+/ (arbitrary-precision integers; the PosixTimeDiff durations are
+/ integer milliseconds), fee_info (the nested FeeConfig record with
+/ its rate_nft Option<Asset> and RewardPrices pair), iqr_fence_multiplier
+/ and median_divergency_factor (the ext/aiken/math/rational Percent and
+/ Permille), and pause_period_started_at mirroring the source's
+/ Option<PosixTime> (Some = Constr 0, None = Constr 1), which has no
+/ single-tag constrType spelling -- the module owns that field's
+/ spelling (the CU-006 highestBidder precedent). The source's datum is
+/ a three-constructor sum (datum.ak lines 55-59) with no single-tag
+/ constrType spelling; the module owns the AggState / OracleSettings /
+/ RewardAccount tag distinction, and the AggState PriceData and
+/ RewardAccountDatum pair-map payloads have no field carrier in the
+/ record (the CU-142/CU-145 sum disposition). A spend here additionally
+/ requires the declared constructor-wrapped record where the source
+/ accepts any of the three sum constructors -- a recorded deviation
+/ forced by the module boundary; only PubKeyHash and POSIXTime are
+/ attested constrType field types on the locked contract, so the field
+/ spellings above are the product datum library's implementation
+/ contract, and since the fail-closed policy reads no datum field, no
+/ unattested spelling enters artifact code (the CU-159/CU-117 device).
+
+/ Validator parameters (KRD-19(3)): the locked combinator takes none.
+/ oracle_manager's OracleConfiguration (datum.ak lines 81-90) --
+/ platform_auth_nft (a policy id), pause_period_length and
+/ reward_dismissing_period_length (PosixTimeDiff), and fee_token (an
+/ Option<Asset>, ada when None) -- has no locked construct:
+/ platform_auth_nft is an identity with no frozen literal spelling
+/ (KRD-12, KRD-15(1)), and its consumers sit in arm-specific legs that
+/ are unsound redeemer-blind (above). Relocating the configuration into
+/ the datum record would also invert the source's trust model: the
+/ parameters are immutable precisely so oracle nodes are sure the
+/ platform cannot shorten the pause and dismissing periods or change
+/ the reward currency (datum.ak lines 75-80), while output-datum
+/ configuration would hand the platform exactly that power. The
+/ parameter record is a recorded gap -- not relocated and not left an
+/ unresolved symbol (the CU-043/CU-145 disposition). The minting half's
+/ NftsConfiguration (utxo_ref, oracle_conf, oracle_script_hash,
+/ datum.ak lines 66-73) belongs to the no-export endpoint above and is
+/ recorded with it.
+
+imports:`PlutusV3`OracleDatumV1;
+
+/ Pure business logic receives checked TxInfo and OracleDatum values.
+/ Every source obligation is stated in the mapping comments above; none
+/ is enforceable soundly on this surface, so the body admits nothing.
+oracleManagerLogic:{[tx;datum]
+  / Per (redeemer, in_datum) arm (oracle.ak lines 250-535), none
+  / reachable on this surface: OdvAggregateMsg over AggState -- the
+  / continuing aggstate output by own hash and NFT, exactly one
+  / reward-account input consumed for aggregation, the stale price
+  / expired, strict value conservation. OdvAggregate(message) over
+  / RewardAccount -- referenced CoreSettings read, oracle unpaused, the
+  / message's node multisig against tx`signatories with the required
+  / signature count, the median-priced out-aggstate stamped with the
+  / validity midpoint and the liveness period, the fee minimum over the
+  / net fee-token change, the utxo size buffer, the IQR /
+  / median-divergency reward distribution, and the OdvAggregateMsg
+  / redeemer on the aggstate input. RedeemRewards -- the in-to-out
+  / account mapping, the output at corresponding_out_ix, NodeCollect by
+  / signer or PlatformCollect by auth NFT. ManageSettings -- platform
+  / auth NFT roundtrip; UpdateSettings sanity, AddNodes / DelNodes node
+  / list updates, PauseOracle stamping pause_period_started_at with the
+  / midpoint time, ResumeOracle unpausing, RemoveOracle only entirely
+  / after pause start plus the pause period with no own-NFT outputs.
+  / ScaleDown -- platform auth, no own-NFT outputs, an empty or
+  / dismissing-period-expired account, an expired aggstate.
+  / DismissRewards -- the dismissed-account count returned as empty
+  / buffered outputs, platform auth, the dismissing period over.
+  / Redeemer dispatch, the ledger traversals, the value and pair-map
+  / arithmetic, and the reference-input reads are all outside the
+  / sanctioned surface -- fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's OracleRedeemer stays at the boundary.
+compiledValidator:PlutusV3.spendingValidator[
+  OracleDatumV1.OracleDatum;
+  oracleManagerLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

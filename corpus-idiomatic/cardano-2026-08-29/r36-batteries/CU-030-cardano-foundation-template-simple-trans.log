@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-030-cardano-foundation-template-simple-trans.log
+unit: CU-030-cardano-foundation-template-simple-trans  corpus-row: CC-0030
+oracle: {"blob_sha": "bb52ca7682920c23e70b0c31764e24d8787c86b0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the guard-free path (Deposit/Withdraw arms, SimpleTransferValidator.scala:63-79)", "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 94, column 5-line 94, column 37: unknown function `ContinuingOutputConservesBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 94, column 5-line 94, column 37: unknown function `ContinuingOutputConservesBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

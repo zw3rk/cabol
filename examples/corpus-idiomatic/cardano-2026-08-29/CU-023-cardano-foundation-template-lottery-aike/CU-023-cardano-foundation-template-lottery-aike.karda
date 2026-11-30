@@ -10,6 +10,18 @@
 / date: 2026-09-24
 / lane: w2-cu-023-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, batch-06): the Timeout1 claim path below is
+/ guard-free on the source's the LOTTERY_TOKEN burn and no-continuing-output legs (lottery.ak:100-105) plus the unrevealed-sentinel and parity legs (:97-99, :127-135); the locked surface has no mint, output or byte-parse traversal, so
+/ the pre-gap form ACCEPTED source-shaped a player2-signed spend starting strictly after end_reveal the source REJECTS
+/ (value-proven: r34 battery CU-023.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-023.prefail (gap proof vs the pre-gap form) and CU-023-cardano-foundation-template-lottery-aike.json
+/ (refusal, CLAIM-VERIFIED).
+
 
 / Commit-reveal two-player lottery (Cardano Foundation Aiken template,
 / validator lottery/spend, lottery.ak:42-150), translated onto the
@@ -119,6 +131,8 @@ lotteryLogic:{[tx;datum]
   / LOTTERY_TOKEN burn (lottery.ak:100-105) -- have no locked-surface
   / form: no sanctioned TxInfo view exposes outputs or the mint
   / (recorded gaps).
+  require["Timeout1 burns the LOTTERY_TOKEN and closes the game UTxO (recorded gap: no mint/output traversal)";
+    Timeout1BurnsLotteryToken[tx;datum]];
   1b
  };
 

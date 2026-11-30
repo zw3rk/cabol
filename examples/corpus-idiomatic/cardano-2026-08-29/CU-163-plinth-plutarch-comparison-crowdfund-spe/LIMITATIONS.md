@@ -92,3 +92,8 @@ Lane uncertainties for the reviewer: Posture follows the crowdfund-subject prece
 
 Lane uncertainties for the reviewer: License recorded verbatim as BSD-3-Clause per the work order; the pinned snapshot root has no LICENSE file (checked by ls this session), so the value rests on the work order's user-ruling promotion, not on a file I could read - disclosed as instructed. Datum-module name crowdfund_state_datum_v1 is my choice (distinct from CU-011 crowdfund_datum_v1 and CU-012 crowdfunding_datum_v1) pending controller schema-product reconciliation. Review is queued; I never self-accept. The Withdraw leg's strictly-wider direction and the non-finite-lower-bound rejection class are judgments read off the source text (Crowdfund.hs:124, 257-258) for the senior review to confirm in the net-relation sentence.
 
+
+## r34 battery record (lane 90 r31 batch-06)
+
+- Value battery CU-163.prefail (3 rows, source-shaped ScriptContext data) value-proves the recorded gap above: the pre-gap form ACCEPTED a beneficiary-signed spend at/after the deadline with the pot below goal the source REJECTS. r34-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.prefail.log ends CLAIM-NOT-VERIFIED (default and -O1).
+- Converted form: CU-163-plinth-plutarch-comparison-crowdfund-spe.karda keeps the full translated body, adds the RECORDED GAP header block and one honest guard (ContractAmountMeetsGoal) whose operand is inexpressible; `karda check`/`compile` refuse located KARD-E2905, no artifact ships. r34-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.log + CU-163-plinth-plutarch-comparison-crowdfund-spe.log (CLAIM-VERIFIED).

@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-006-cardano-foundation-template-auction-scal.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0006",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "b079f78ab25e857ee71e0b60283f20a576c376c5",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "Bid/End dispatch (Auction.scala:120,145); Bid needs before-close fence, bidder sig, higher bid, continuing-output state checks; End needs after-close fence + winner/seller payouts; PRE-GAP form battery",
+  "path": "auction/fullstack/scalus/Auction.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #61756374696f6e5f7574786f), (I 0)]), (Constr 0 [(Constr 0 [(Constr 1 [(B #88888888888888888888888888888888888888888888888888888888)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 1000000))])), ((B #99999999999999999999999999999999999999999999999999999999), (Map [((B #6e667431), (I 1))]))]), (Constr 2 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (I 1000000), (I 5000), (B #61756374696f6e2d6974656d)])]), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #88888888888888888888888888888888888888888888888888888888)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))])), ((B #99999999999999999999999999999999999999999999999999999999), (Map [((B #6e667431), (I 1))]))]), (Constr 2 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (Constr 0 [(B #33333333333333333333333333333333333333333333333333333333)]), (I 2000000), (I 5000), (B #61756374696f6e2d6974656d)])]), (Constr 1 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])])]), (List [(B #33333333333333333333333333333333333333333333333333333333)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #33333333333333333333333333333333333333333333333333333333), (I 2000000)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (I 1000000), (I 5000), (B #61756374696f6e2d6974656d)])])])]))",
+   "expect": "accept",
+   "name": "accept-bid-full",
+   "why": "source Bid accepts: validity entirely before end 5000 (Auction.scala:175-178), bidder CC signs and is not seller AA, bid 2000000 above standing 1000000, continuation at auction address carries reflected datum (bidder CC, 2000000) with NFT and 2000000 lovelace, previous bidder BB refunded 1000000; redeemer Bid assumed Constr 0 [bidder, amount] by arm order; artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 9000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #33333333333333333333333333333333333333333333333333333333)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (I 1000000), (I 5000), (B #61756374696f6e2d6974656d)])])])]))",
+   "expect": "reject",
+   "name": "reject-late-bid",
+   "why": "source rejects: Bid validity lower 9000 past end 5000 (Auction.scala:175-178); artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (I 1000000), (I 5000), (B #61756374696f6e2d6974656d)])])])]))",
+   "expect": "reject",
+   "name": "reject-unsigned-bid",
+   "why": "source rejects: no bidder signature on a Bid-class spend; artifact 0b rejects"
+  }
+ ],
+ "unit": "CU-006-cardano-foundation-template-auction-scal"
+}

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-141-plutus-apps-use-case-game.log
+unit: CU-141-plutus-apps-use-case-game  corpus-row: CC-0141
+oracle: {"blob_sha": "47da38447e11997a5194d930e807b3d41ea88aff", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend game (Game/Alonzo.hs): sha2_256 guess equality (:123-125) inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 118, column 124-line 118, column 146: unknown function `GuessHashMatchesDigest`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 118, column 124-line 118, column 146: unknown function `GuessHashMatchesDigest`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

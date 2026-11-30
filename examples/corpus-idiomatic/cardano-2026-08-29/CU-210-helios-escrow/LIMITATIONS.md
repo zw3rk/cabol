@@ -105,3 +105,13 @@ Lane uncertainties for the reviewer: Helios TimeRange.contains is recorded as in
 Lane uncertainties for the reviewer: Helios TimeRange::new/contains data semantics were grounded in the pinned HeliosLang compiler at compiler/35440c890c12 (makeRawFuncs.js:10695-10708, 10845-10903), not in the escrow repo itself; that pin grounding was verified accurate in review, and the one-millisecond sensitivity at the kept fences is the pin-independent raw-vs-effective lower-bound corner recorded in the dedicated entry above, not a build-pin effect. paymentTokens is read nowhere on-chain, so dropping it should not affect policy, but a reviewer may prefer a typed-placeholder relocation. Whether Cancel's signer either/or flattens to both-signatures (CU-017 idiom, chosen) or renders a single arm (CU-208 style) is the PAS-19 posture call review sets; the header's net-acceptance sentence covers both directions. I did not run the parse gate — controller-owned per the ask (no builds/parsers on this lane); mechanical self-checks (token order, hex const, forbidden constructs, clause order, punctuation) were run with grep/sed and passed.
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(benefactor), SignedBy(beneficiary), StartsAtOrAfter(cancelWindowStart), StartsAfter(releaseDate), SignedBy(treasury); 3-arm constr dispatch. Verdict battery pairs-3.json CU-210 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 18 contexts.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Cancel/Complete/Recycle value and fee legs: value battery CU-210-helios-escrow.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `EscrowPathValueLegsHold` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-210-helios-escrow.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

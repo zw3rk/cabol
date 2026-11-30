@@ -1,0 +1,30 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0111",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "3c397221ee25a2d86aafd9098dc292d5707e3560",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "note": "spending validator(script, context) (simple_script.py:113-116); RequireSignature leaf exact (script.vkeyhash in signatories) (simple_script.py:60-61; simple_script.py:5-8); other five Script constructors (simple_script.py:44-51) recorded gaps, reject at the combinator datum-type check",
+  "path": "examples/smart_contracts/simple_script.py",
+  "repo": "OpShin/opshin",
+  "sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c"
+ },
+ "reason": "RequireSignature leaf exact (member accepts, non-member rejects); malformed/other-variant shapes reject at the combinator datum-type check (header-disclosed, not value-batteried: the decode failure surfaces as a pluc-level type error rather than a clean script reject); all rows match at default and -O1, pinned pluc",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "accept",
+   "name": "accept-required-signature-member",
+   "why": "source accepts: RequireSignature leaf holds, vkeyhash among signatories (validate_script base case, simple_script.py:60-61); artifact membership guard passes"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-required-signature-nonmember",
+   "why": "source rejects: vkeyhash not among signatories (assert fails) (simple_script.py:60-61); artifact rejects: membership fails"
+  }
+ ],
+ "unit": "CU-111-opshin-example-simple-script"
+}

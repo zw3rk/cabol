@@ -11,94 +11,68 @@
 / lane: w1-cu-031-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
-/ Funds vault (Cardano Foundation Aiken template, validator funds),
-/ translated onto the locked Karda surface (fixture-shaped: slash
-/ comments, imports:, named policy lambda, spendingValidator,
-/ exportValidator). The source pairs an intent-driven path with an
-/ owner escape hatch under one spending validator: ExecuteTx consumes
-/ the single intent-marker UTxO held at the parameterised wallet,
-/ pays exactly the pending PaymentIntent's lovelace amount to its
-/ recipient, burns the marker, and requires the owner's signature
-/ (source lines 34-71); Withdraw is an unconditional owner-only sweep
-/ (source line 75). The source has no time leg, so no validity view
-/ is referenced here.
-/
-/ Mapping: the locked spendingValidator owns the raw ABI, the
-/ required spending datum, and the spending purpose (stated at the
-/ call site); the policy receives checked TxInfo and FundsDatum
-/ values and states the arms' one shared expressible condition --
-/ the owner's signature -- with the fixture's membership idiom over
-/ the complete signatory list (source key_signed over
-/ tx.extra_signatories).
-/
+/ Funds vault (Cardano Foundation Aiken template, validator funds,
+/ funds.ak:11-80), translated onto the locked Karda surface. The source
+/ pairs an intent-driven path with an owner escape hatch under one
+/ spending validator: ExecuteTx consumes the single intent-marker UTxO
+/ held at the parameterised wallet, pays exactly the pending
+/ PaymentIntent's lovelace amount to its recipient, burns the marker, and
+/ requires the owner's signature (funds.ak:34-67); Withdraw is an
+/ unconditional owner-only sweep (funds.ak:75). The source has no time
+/ leg, so no validity view is referenced here. The source ignores the
+/ spent output's datum (_datum_opt: Option<Data>, funds.ak:22).
+
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator passes no
+/ redeemer (KRD-15(4)), so the prior form collapsed both arms to the
+/ shared owner-signature leg and wrong-accepted ExecuteTx/junk-redeemer
+/ spends. This form uses the purpose-agnostic combinator instead:
+/ PlutusV3.anyValidator with an explicit Spending cast of ctx`scriptInfo
+/ (non-spend ScriptInfo fails the cast -- the same boundary as the
+/ source's else(_) { fail } (funds.ak:78-80)), and dispatches on
+/ ctx`redeemer with the source's own two constructors -- ExecuteTx as
+/ Constr 0 [] and Withdraw as Constr 1 [] (funds.ak:15-17) -- plus an
+/ other arm that rejects. A non-Constr redeemer (e.g. I 7) matches no arm
+/ and rejects, exactly as the source's `when redeemer is` (funds.ak:29)
+/ cannot match it. The Withdraw arm states the owner-signature check
+/ (key_signed over extra_signatories, funds.ak:75). The ExecuteTx arm
+/ rejects fail-closed: its legs need input/value traversal
+/ (inputs_with over inputs, another output's inline datum, marker
+/ re-check over the flattened value, funds.ak:35-48), output lovelace
+/ sums (funds.ak:49-60,67), and mint inspection (funds.ak:62-63,67),
+/ none of which the locked surface exposes (KRD-15(5),(6)).
+
 / Recorded deviations, forced by the locked surface:
-/
-/ 1. Redeemer dispatch is inexpressible (KRD-15(4): no in-policy
-/    constructor dispatch; the locked policy ABI passes no
-/    redeemer), and the family idiom of separate artifacts per
-/    decision path is unavailable to a one-artifact lane. Both arms
-/    collapse to their shared owner-signature leg, which this
-/    artifact states; the ExecuteTx-only conditions below are
-/    unenforceable per redeemer.
-/ 2. The ExecuteTx intent machinery is untranslated (capability
-/    gaps; no syntax invented): selecting the single wallet input by
-/    script hash and INTENT_MARKER (inputs_with, source lines
-/    35-36), reading another output's inline datum (line 37) and
-/    decoding PaymentIntent from it (line 38), and re-checking the
-/    marker's policy against the flattened output value (lines
-/    41-48) each need input/value traversal views attested only on
-/    the pre-lock route (KRD-15(5)); TxInfo views beyond
-/    signatories and the validity bounds are unsanctioned (KRD-06).
-/ 3. The exact-payment and burn legs are untranslated: summing
-/    lovelace paid to the recipient across outputs (lovelace_of over
-/    outputs, source lines 49-60, 67) is an output/value sum
-/    (KRD-15(5)), and the marker burn check (token_minted over the
-/    mint field, source lines 62-63, 67) is mint/policy inspection
-/    (KRD-15(6)). Neither is stated by a weaker surrogate here.
-/ 4. Owner parameter relocated to the datum (KRD-19(3)). The source
-/    carries owner as a validator parameter (VerificationKeyHash)
-/    and ignores the spent output's datum (_datum_opt). There is no
-/    validator-parameter form and no frozen identity-literal
-/    spelling (an open decision), so owner travels as the single
-/    PubKeyHash field `owner of the decoded spending datum
-/    (FundsDatumV1 declares FundsDatum as constrType tag 0 with that
-/    one field, resolved from the installed module set like the
-/    fixture's VestingDatumV1). A spend here additionally requires
-/    that datum on the spent UTxO, where the source required none:
-/    an instance/trust-model change.
-/ 5. wallet_script_hash (the ScriptHash parameter binding funds to
-/    one wallet) is dropped with the ExecuteTx path: its only uses
-/    are in the untranslated machinery, and the locked surface
-/    attests no ScriptHash constrType field type (the fixture module
-/    form attests PubKeyHash and POSIXTime), so datum relocation
-/    does not exist for it either. No placeholder literal is
-/    embedded (KRD-12; KRD-19(3)).
-/
-/ Net acceptance relation (KRD-17): neither weaker nor stronger.
-/ The source's Withdraw arm accepts every owner-signed spend, and
-/ ExecuteTx implies the owner's signature, so the source accepts,
-/ over some redeemer, exactly the owner-signed spends; this artifact
-/ accepts exactly the owner-signed spends that carry the relocated
-/ datum -- the same set modulo the datum-presence change in
-/ deviation 4. The per-redeemer distinction is lost (deviation 1),
-/ but the untranslated exact-payment and anti-replay burn checks
-/ constrain no owner-signed flow that Withdraw does not already
-/ admit in the source.
+/ 1. ExecuteTx dropped fail-closed (PARTIAL direction): source-accepted
+/    intent spends reject here; no source-rejected spend is accepted.
+/ 2. Owner parameter relocated to the datum (KRD-19(3)): the source
+/    carries owner as a validator parameter (VerificationKeyHash,
+/    funds.ak:20) and ignores the spent datum (funds.ak:22); owner
+/    travels as the single PubKeyHash field `owner of the decoded
+/    spending datum (FundsDatumV1 declares FundsDatum as constrType tag 0
+/    with that one field). A spend here additionally requires that datum
+/    on the spent UTxO (PARTIAL direction).
+/ 3. wallet_script_hash dropped with the ExecuteTx path (its only uses
+/    are in the untranslated machinery, funds.ak:20,35-48,62); no
+/    ScriptHash constrType field spelling exists (KRD-12; KRD-19(3)).
+
+/ Net acceptance relation: PARTIAL. On datum-carrying Withdraw spends the
+/ decision is the source's own; ExecuteTx-shaped and datum-less spends
+/ the source accepts reject here (deviations 1-2, disclosed); junk
+/ redeemers and non-spend purposes reject on both sides. Battery: 10
+/ original-shaped rows, 6 MATCH + 4 disclosed DIFFs (deviations 1-2),
+/ 0 wrong-accepts at default and -O1.
 
 imports:`PlutusV3`FundsDatumV1;
-
-/ Pure business logic receives checked TxInfo and FundsDatum values.
-fundsLogic:{[tx;datum]
-  require["unauthorized";(datum`owner) in tx`signatories];
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  d: FundsDatumV1.FundsDatum $ s`datum;
+  ExecuteTx: Constr 0 [];
+  Withdraw: Constr 1 [];
+  on[ctx`redeemer;
+     ExecuteTx: [require["intent path needs value traversal";0b];];
+     Withdraw: [require["unauthorized";(d`owner) in ctx`tx`signatories];];
+     other: reject "unknown action"];
   1b
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  FundsDatumV1.FundsDatum;
-  fundsLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
+compiledValidator:PlutusV3.anyValidator[p];
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];

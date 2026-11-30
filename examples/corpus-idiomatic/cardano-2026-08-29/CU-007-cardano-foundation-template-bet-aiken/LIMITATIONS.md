@@ -91,3 +91,18 @@ Lane uncertainties for the reviewer: Lane id spelled exactly as the work order p
 
 Lane uncertainties for the reviewer: Two judgment calls flagged for the senior review. (1) Purpose token: source is genuinely dual-purpose; I recorded `purpose: spending/minting` (ask's own example; CU-037/CU-061 precedent) rather than CU-005's bare `spending` for the same repo shape — controller may want per-unit consistency across the five languages. (2) AnnounceWinner posture: kept at rung (a) partial expression (oracle signature + strict post-expiry bound) on the CU-005 Settle/CU-041 precedent that expressible legs render; a reviewer could prefer rung (b) fail-closed since the payout-routing legs are load-bearing — header states postures are for the queued senior review. Parse gate not run (lane law L-4/ask: controller verifies); shell 2 carries no era clause so it should route like CU-037/CU-039, unverified here.
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), SignedBy(oracle), StartsAfter(expiration); 2-arm constr dispatch. Verdict battery pairs-3.json CU-007 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
+
+## lane-90-r31 (ADDENDUM 13(3) corpus ledger)
+
+- RECORDED GAP. The ANNOUNCE_WINNER payout/output guards (bet.ak:125-144:
+  single output, NoDatum payout to the winner's key address, winner in
+  {player1,player2}, joined bet) are fail-open, value-proven by r31 battery
+  CU-007.prefail (artifact ACCEPTS an oracle-signed post-expiry settlement
+  whose teaching outputs satisfy none of the source's winner payout checks;
+  source REJECTS; default and -O1, pinned pluc). The guard cannot be
+  restored on the locked surface (no redeemer, output or value traversal),
+  so the artifact now refuses: the honest guard
+  AnnounceWinnerPaysWinnerNoDatum[tx;datum] spells the source check with an
+  inexpressible operand and `karda check` / `karda compile` refuse with the
+  located KARD-E2905 diagnostic; no artifact ships. Battery CU-007-cardano-foundation-template-bet-aiken.json
+  re-verifies the refusal (CLAIM-VERIFIED).

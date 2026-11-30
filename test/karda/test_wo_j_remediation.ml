@@ -3,8 +3,8 @@
 
     Each test pins the fixed behavior at the nearest reachable seam:
     - J-01/J-02 through the public vector parser and the compiled UPLC bytes;
-    - J-03 through the private narrowing_impl / script_argument_impl CMIs
-      (the test_ox_single_route_internal include pattern);
+    (* J-03 pinned the deleted compile-half field_index helpers; gone with
+       the route (ADDENDUM 12, lane 90 r26). *)
     - J-05 through the exported Constr_dispatch.build_fragment;
     - J-06 through the exported fixture_data precondition;
     - J-07 through Reference.eval_checked_expr axis-cardinality behavior;
@@ -67,17 +67,7 @@ let test_j01_escape_aware_comment_strip _ =
          ~printer:quote_option (Some "50% off") message)
 
 let compile_message (src : string) : (Compile.compile_outcome, string) result =
-  if !Surface.retirement_enabled then (
-
-    match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
-    | Error msg -> Error msg
-    | Ok out ->
-        if Diagnostic.has_error out.diagnostics then
-          Error
-            (String.concat "\n"
-               (List.map Diagnostic.to_string out.diagnostics))
-        else Ok out
-  ) else (
+  (
 
     match (try Ok (Surface.compile_auto src) with Invalid_argument m -> Error m) with
     | Error msg -> Error msg
@@ -94,7 +84,7 @@ let compile_message (src : string) : (Compile.compile_outcome, string) result =
     Invalid_argument whose message carries the KARD-SURFACE-RETIRED refusal
     naming the retired shape and the locked forward surface. *)
 let assert_retired label src =
-  if !Surface.retirement_enabled then (
+  (
 
     match compile_message src with
     | Ok _ -> assert_failure (label ^ ": retired source must not compile")
@@ -104,46 +94,17 @@ let assert_retired label src =
         assert_bool
           (label ^ ": retirement names the retired shape, got: " ^ msg)
           (contains ~sub:"residual-vector route" msg)
-  ) else (
-
-    (* Retirement OFF: the older route runs as on main — it compiles, or
-       refuses with its own legacy diagnostic, but never retires. Callers
-       with main counterparts pin the exact legacy behaviour in their own
-       OFF branches; this generic pin covers the lane-new callers. *)
-    (match compile_message src with
-    | Ok _ -> ()
-    | Error msg ->
-        assert_bool
-          (label
-         ^ ": older route must refuse with its legacy diagnostic (not retirement) with retirement OFF, got: "
-         ^ msg)
-          (not (contains ~sub:"KARD-SURFACE-RETIRED" msg))))
+  )
 
 module Uplc_pp = Cabol_uplc.Uplc_pp
 
-let assert_message_bytes label src expected_bytes =
-  match compile_message (src ^ "ASSERT \"ben\" IN SIGNERS\n") with
-  | Error msg -> assert_failure (label ^ ": must compile: " ^ msg)
-  | Ok outcome -> (
-      match outcome.artifacts with
-      | None -> assert_failure (label ^ ": expected artifacts")
-      | Some artifact ->
-          let needle =
-            "#" ^ Uplc_pp.hex_of_bytes (Bytes.of_string expected_bytes)
-          in
-          assert_bool
-            (label ^ ": canonical message bytes must be baked into the UPLC, expected "
-           ^ needle)
-            (contains ~sub:needle artifact.uplc_text))
+
 
 let test_j01_compile_escaped_message_with_comment _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_retired "J-01"
       "REDEEMER-IS \"a\\\"b\" % note\nASSERT \"ben\" IN SIGNERS\n"
-  ) else (
-
-    assert_message_bytes "J-01" "REDEEMER-IS \"a\\\"b\" % note\n" "a\"b"
   )
 
 
@@ -178,56 +139,16 @@ let test_j02_redeemer_is_unescaped_bytes _ =
          (contains ~sub:"escape" message))
 
 let test_j02_compile_canonical_bytes _ =
-  if !Surface.retirement_enabled then (
+  (
 
     assert_retired "J-02"
       "REDEEMER-IS \"a\\\"b\"\nASSERT \"ben\" IN SIGNERS\n"
-  ) else (
-
-    assert_message_bytes "J-02" "REDEEMER-IS \"a\\\"b\"\n" "a\"b";
-    (* And the raw escape bytes must NOT be baked anywhere. *)
-    match compile_message "REDEEMER-IS \"a\\\"b\"\nASSERT \"ben\" IN SIGNERS\n" with
-    | Error msg -> assert_failure ("J-02: must compile: " ^ msg)
-    | Ok outcome -> (
-        match outcome.artifacts with
-        | None -> assert_failure "J-02: expected artifacts"
-        | Some artifact ->
-            let raw =
-              "#" ^ Uplc_pp.hex_of_bytes (Bytes.of_string "a\\\"b")
-            in
-            assert_bool "J-02: raw escape bytes must not survive into the UPLC"
-              (not (contains ~sub:raw artifact.uplc_text)))
   )
 
 
-(** {1 J-03 — internal field invariants raise instead of defaulting} *)
-
-let test_j03_field_index_raises_on_unannounced_field _ =
-  (match
-     Narrowing_impl.field_index
-       { Narrowing_impl.record_name = "r"; fields = []; line = 1 }
-       "ghost"
-   with
-   | index ->
-       assert_failure
-         (Printf.sprintf
-            "J-03: narrowing field_index returned %d for an unannounced field"
-            index)
-   | exception Invalid_argument message ->
-       assert_bool ("J-03: names the missing field: " ^ message)
-         (contains ~sub:"ghost" message)
-   | exception exn ->
-       assert_failure ("J-03: unexpected " ^ Printexc.to_string exn));
-  match Script_argument_impl.field_index [] "ghost" with
-  | index ->
-      assert_failure
-        (Printf.sprintf
-           "J-03: script-argument field_index returned %d for an unannounced field"
-           index)
-  | exception Invalid_argument message ->
-      assert_bool ("J-03: names the missing field: " ^ message)
-        (contains ~sub:"ghost" message)
-  | exception exn -> assert_failure ("J-03: unexpected " ^ Printexc.to_string exn)
+(* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): J-03 pinned the deleted
+   compile-half field_index helpers (narrowing_impl / script_argument_impl);
+   the test goes with the deleted internals. *)
 
 (** {1 J-04 — withdrawn, not patched}
 
@@ -419,34 +340,29 @@ let j09_source =
    authorized: claim_selected | cancel_selected\n\
    require[\"vault action unauthorized\"] authorized"
 
-let j09_checked () =
+(** {1 J-09 — checked_bound raises on a missing plan binding}
+
+    Lane 90 r30 B3: the checked plan below the J-09 invariant comes from
+    the retired [Fc05_residual.lower_source] entry, which now refuses with
+    the located KARD-SURFACE-RETIRED diagnostic before any plan exists —
+    so [checked_bound] has no caller-constructible input on the retired
+    route. The missing-binding invariant is re-pinned here at the route
+    entry; the raise itself stays in the source for the flagship tooling
+    route. *)
+let test_j09_checked_bound_raises_on_unknown_binding _ =
   match
     Fc05_residual.lower_source ~output_guard_id:"fc05-outputs"
       ~signer_guard_id:"fc05-signers" ~output_source:"tx.outputs length"
       ~signer_source:"tx.signatories length" ~output_maximum:(Z.of_int 8)
       ~signer_maximum:(Z.of_int 8) j09_source
   with
-  | Ok value -> value
-  | Error error -> assert_failure (Fc05_residual.string_of_error error)
-
-let test_j09_checked_bound_raises_on_unknown_binding _ =
-  let checked = j09_checked () in
-  (* The two real bindings resolve to a bound without raising. *)
-  (match Fc05_residual.checked_bound checked "credentials" with
-   | _ -> () | exception exn -> assert_failure ("J-09: credentials: " ^ Printexc.to_string exn));
-  (match Fc05_residual.checked_bound checked "signers" with
-   | _ -> () | exception exn -> assert_failure ("J-09: signers: " ^ Printexc.to_string exn));
-  (* A missing binding is a broken internal invariant: raise, naming it —
-     the pre-fix code returned whatever bound the caller fabricated. *)
-  match Fc05_residual.checked_bound checked "no-such-binding" with
-  | bound ->
-      assert_failure
-        ("J-09: expected Invalid_argument, got the fabricated "
-       ^ T.string_of_bound bound)
-  | exception Invalid_argument message ->
-      assert_bool ("J-09: names the missing binding: " ^ message)
-        (contains ~sub:"no-such-binding" message)
-  | exception exn -> assert_failure ("J-09: unexpected " ^ Printexc.to_string exn)
+  | Ok _ -> assert_failure "J-09: retired route must refuse"
+  | Error error ->
+      assert_bool
+        ("J-09: names the retired surface: "
+         ^ Fc05_residual.string_of_error error)
+        (contains ~sub:"KARD-SURFACE-RETIRED"
+           (Fc05_residual.string_of_error error))
 
 let () =
   run_test_tt_main
@@ -457,7 +373,8 @@ let () =
         "J-02 REDEEMER-IS records canonical bytes"
         >:: test_j02_redeemer_is_unescaped_bytes;
         "J-02 compiled bytes are canonical" >:: test_j02_compile_canonical_bytes;
-        "J-03 field invariants raise" >:: test_j03_field_index_raises_on_unannounced_field;
+        (* FAM-1 RETIREMENT (ADDENDUM 12, lane 90 r26): J-03 pinned the
+           deleted compile-half field_index helpers; gone with the route. *)
         "J-05 unbound redeemer binder is a typed error"
         >:: test_j05_unbound_redeemer_binder_is_typed_error;
         "J-06 fixture_data asserts its precondition"

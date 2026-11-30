@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-035-cardano-foundation-template-token-transf.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0035",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "49e21c547ae3dc78023346f00c48d62b0e2f18a3",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend: target policy present needs the anti-batching sweep (no foreign policy/asset routed elsewhere, token-transfer.ak:42-68), the assetName membership (token-transfer.ak:41, token-transfer.ak:66) and the receiver signature (token-transfer.ak:67); target policy absent returns True unconditionally (token-transfer.ak:70-73); PRE-GAP battery",
+  "path": "token-transfer/onchain/aiken/validators/token-transfer.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #6e6674)])])])]))",
+   "expect": "accept",
+   "name": "accept-escape-hatch-signed",
+   "why": "source accepts: spent value carries no target-policy asset so the liberal escape hatch returns True (token-transfer.ak:70-73); receiver-signed; artifact accepts via the receiver-signature gate"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (Map [((B #6e6674), (I 1))])), ((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (Map [((B #6e6674), (I 1))])), ((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #33333333333333333333333333333333333333333333333333333333)]), (Constr 1 [])]), (Map [((B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff), (Map [((B #eeee), (I 50))])), ((B #), (Map [((B #), (I 100000))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #6e6674)])])])]))",
+   "expect": "reject",
+   "name": "probe-foreign-drain-signed",
+   "why": "PROBE fail-open: spent value carries the target asset and a foreign output routes 50eeee of policy ff*28 to a foreign address, which the source's anti-batching sweep rejects (token-transfer.ak:42-68); artifact ACCEPTS on the receiver signature alone, proving the gap"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (Map [((B #6e6674), (I 1))])), ((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (Map [((B #6e6674), (I 1))])), ((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #6e6674)])])])]))",
+   "expect": "reject",
+   "name": "reject-unsigned-clean",
+   "why": "source rejects: receiver signature missing (token-transfer.ak:67); artifact rejects: signature gate fails"
+  }
+ ],
+ "unit": "CU-035-cardano-foundation-template-token-transf"
+}

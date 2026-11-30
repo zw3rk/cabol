@@ -37,6 +37,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-233-julc-java-examples/CU-233-julc-java-examples.karda
+- lane 90 r37 (review r36 B4): record corrected — the unit no longer claims identical accept sets. r37 battery carries the ORIGINAL's verdict in `expect`: 12 rows (11 carried + 1 new deadline-list row), 5 original accepts, 7 original rejects, 9 MATCH + 3 disclosed DIFFs (deadline bytes/Constr/List, fail-closed), 0 wrong-accepts at both levels. Claim: PARTIAL.
 
 ## cardalog
 

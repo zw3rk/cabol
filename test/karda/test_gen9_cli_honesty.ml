@@ -16,7 +16,6 @@
     − unknown [--flagship wat] still errors; tautology still KARD-E2213. *)
 
 open OUnit2
-open Cabol_backend
 open Cabol_karda
 
 let required env =
@@ -78,7 +77,7 @@ let with_source text f =
     (fun () -> f source)
 
 let with_output f =
-  if !Surface.retirement_enabled then (
+  (
 
     let output = output_path () in
     Fun.protect
@@ -88,16 +87,10 @@ let with_output f =
   (* FAM-1: the non-locked routes are retired — Surface.compile_auto now
      refuses these sources with KARD-SURFACE-RETIRED instead of compiling.
      The shape phrase pins which retired surface the source drove. *)
-  ) else (
-
-    let output = output_path () in
-    Fun.protect
-      ~finally:(fun () -> try Sys.remove output with Sys_error _ -> ())
-      (fun () -> f output)
   )
 
 let assert_retired ~label ~path ~shape src =
-  if !Surface.retirement_enabled then (
+  (
 
     match compile_auto ~path src with
     | Ok _ -> assert_failure (label ^ ": retired route must not compile")
@@ -107,24 +100,13 @@ let assert_retired ~label ~path ~shape src =
         assert_bool
           (label ^ ": expected " ^ shape ^ " retirement, got: " ^ message)
           (contains message shape)
-  ) else (
-
-    (* Retirement OFF: the older route runs as on main — it compiles, or
-       refuses with its own legacy diagnostic, but never retires. *)
-    (match compile_auto ~path src with
-    | Ok _ -> ()
-    | Error message ->
-        assert_bool
-          (label
-         ^ ": older route must refuse with its legacy diagnostic (not retirement) with retirement OFF, got: "
-         ^ message)
-          (not (contains message "KARD-SURFACE-RETIRED"))))
+  )
 
 (* FAM-1: the CLI refuses the same retired sources: non-zero exit, the
    located KARD-SURFACE-RETIRED diagnostic naming the retired shape, and
    no UPLC artifact. *)
 let assert_cli_retired ~label ~shape ?(extra = []) source =
-  if !Surface.retirement_enabled then (
+  (
 
     with_source source (fun path ->
         with_output (fun output ->
@@ -142,21 +124,7 @@ let assert_cli_retired ~label ~shape ?(extra = []) source =
               (contains err shape);
             assert_bool (label ^ ": retired source must not write UPLC")
               (not (Sys.file_exists output))))
-  ) else (
-
-    (* Retirement OFF: the older CLI route runs as on main — it compiles
-       or refuses with a legacy diagnostic, but never retires. *)
-    with_source source (fun path ->
-        with_output (fun output ->
-            let _status, stdout, stderr =
-              run_cli ([ "compile"; path ] @ extra @ [ "-o"; output ])
-            in
-            let err = stdout ^ stderr in
-            assert_bool
-              (label
-             ^ ": older CLI route must not retire with retirement OFF, got: "
-             ^ err)
-              (not (contains err "KARD-SURFACE-RETIRED")))))
+  )
 
 (** Same signer+paid primitive graph as [test_gen1_family_structure]
     [renamed_signer_paid]. *)
@@ -227,7 +195,7 @@ let test_help_compile_file_not_flagship_owner _ =
     (contains help "karda audit-normalize FILE\n")
 
 let test_plan_file_without_flagship_exits_0 _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (* FAM-1: the plan target drives the same retired source — plan refuses
        with the located KARD-SURFACE-RETIRED diagnostic (not a missing
@@ -243,21 +211,6 @@ let test_plan_file_without_flagship_exits_0 _ =
         assert_bool
           ("plan refusal must not be a missing --flagship refusal: " ^ err)
           (not (contains err missing_flagship)))
-  ) else (
-
-    with_source renamed_signer_paid (fun source ->
-        let status, stdout, stderr = run_cli [ "plan"; source ] in
-        let err = stdout ^ stderr in
-        assert_equal
-          ~msg:
-            ("karda plan FILE without --flagship must exit 0; stderr=" ^ stderr)
-          0 status;
-        assert_bool ("must not require --flagship: " ^ err)
-          (not (contains err missing_flagship));
-        assert_bool ("general plan names the file, got: " ^ err)
-          (contains err source);
-        assert_bool ("general plan is route=general, got: " ^ err)
-          (contains err "route=general"))
   )
 
 
@@ -297,7 +250,7 @@ let assert_eval_does_not_require_flagship ~label ~must_compile src =
         (not (contains err missing_flagship)))
 
 let test_eval_renamed_signer_paid_does_not_require_flagship _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (* FAM-1: compile refuses the retired source and eval surfaces the same
        retirement — never a requires --flagship refusal. *)
@@ -329,10 +282,6 @@ let test_eval_renamed_signer_paid_does_not_require_flagship _ =
         assert_bool
           ("eval refusal must not be a missing --flagship refusal: " ^ err)
           (not (contains err missing_flagship)))
-  ) else (
-
-    assert_eval_does_not_require_flagship ~label:"renamed-signer-paid"
-      ~must_compile:true renamed_signer_paid
   )
 
 
@@ -381,56 +330,17 @@ let test_classify_route_without_spec_is_teaching_vector _ =
          ("Fc05 with specialization must stay Teaching_fc05, got "
         ^ string_of_honesty_route route))
 
-let artifacts_of ~label = function
-  | Error message ->
-      assert_failure (label ^ ": compile_auto refused: " ^ message)
-  | Ok (outcome : Compile.compile_outcome) -> (
-      match outcome.artifacts with
-      | Some arts ->
-          assert_bool (label ^ ": no Error diagnostics")
-            (not (Diagnostic.has_error outcome.diagnostics));
-          arts
-      | None ->
-          assert_failure
-            (label ^ ": no artifacts: "
-            ^ String.concat "; "
-                (List.map Diagnostic.to_string outcome.diagnostics)))
 
-let with_terminal_newline text =
-  if String.length text > 0 && text.[String.length text - 1] = '\n' then text
-  else text ^ "\n"
+
+
 
 let test_cli_compile_file_o_without_flagship _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (* FAM-1: the public compile FILE -o seam refuses the retired source
        with the located KARD-SURFACE-RETIRED diagnostic, no UPLC. *)
     assert_cli_retired ~label:"gen9-cli-renamed-signer-paid"
       ~shape:"canonical array route" renamed_signer_paid
-  ) else (
-
-    with_source renamed_signer_paid (fun source ->
-        with_output (fun output ->
-            let status, stdout, stderr =
-              run_cli [ "compile"; source; "-o"; output ]
-            in
-            let err = stdout ^ stderr in
-            assert_equal ~msg:("public compile FILE -o stderr: " ^ stderr) 0
-              status;
-            assert_bool ("must not demand factory flags: " ^ err)
-              (not (contains err "requires --beneficiary"));
-            assert_bool ("must not require --flagship: " ^ err)
-              (not (contains err "--flagship fc05 is required"));
-            let arts =
-              artifacts_of ~label:"gen9-cli-renamed-signer-paid"
-                (compile_auto ~path:source renamed_signer_paid)
-            in
-            assert_bool "CLI wrote UPLC" (Sys.file_exists output);
-            let cli_uplc = read output in
-            assert_bool "CLI UPLC is non-empty" (String.length cli_uplc > 0);
-            assert_equal ~msg:"CLI UPLC matches compile_auto"
-              (with_terminal_newline arts.uplc_text)
-              (with_terminal_newline cli_uplc)))
   )
 
 
@@ -449,7 +359,7 @@ let test_plan_flagship_still_catalog_parser _ =
         (not (contains err "route=general")))
 
 let test_tautology_still_e2213 _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (* FAM-1: the tautology source is retired before leg diagnostics run —
        the library, compile, and plan seams all refuse with
@@ -482,61 +392,11 @@ let test_tautology_still_e2213 _ =
               (not (contains plan_err missing_flagship));
             assert_bool "plan tautology must not write UPLC"
               (not (Sys.file_exists output))))
-  ) else (
-
-    (match
-       compile_auto ~path:"test/karda/gen9-positive.karda" tautology_source
-     with
-     | Ok _ -> assert_failure "well-typed x >= 1 must fail closed"
-     | Error message ->
-         assert_bool ("library expected KARD-E2213, got: " ^ message)
-           (contains message "KARD-E2213");
-         assert_bool "library keeps the canonical unsupported message"
-           (contains message
-              "canonical lowering through Surface.compile_auto is not yet supported"));
-    with_source tautology_source (fun source ->
-        with_output (fun output ->
-            let status, stdout, stderr =
-              run_cli [ "compile"; source; "-o"; output ]
-            in
-            let err = stdout ^ stderr in
-            assert_bool ("CLI tautology should fail: " ^ err) (status <> 0);
-            assert_bool ("CLI expected KARD-E2213, got: " ^ err)
-              (contains err "KARD-E2213");
-            assert_bool "CLI tautology must not write UPLC"
-              (not (Sys.file_exists output));
-            let plan_status, plan_stdout, plan_stderr =
-              run_cli [ "plan"; source ]
-            in
-            let plan_err = plan_stdout ^ plan_stderr in
-            assert_bool ("plan tautology should fail: " ^ plan_err)
-              (plan_status <> 0);
-            assert_bool ("plan tautology still KARD-E2213, got: " ^ plan_err)
-              (contains plan_err "KARD-E2213");
-            assert_bool
-              ("plan tautology must not be a missing --flagship refusal: "
-             ^ plan_err)
-              (not (contains plan_err missing_flagship))))
   )
 
 
 let test_unknown_flagship_still_errors _ =
-  if !Surface.retirement_enabled then (
-
-    with_source renamed_signer_paid (fun source ->
-        with_output (fun output ->
-            let status, stdout, stderr =
-              run_cli
-                [ "compile"; source; "--flagship"; "wat"; "-o"; output ]
-            in
-            let err = stdout ^ stderr in
-            assert_equal ~msg:("unknown flagship stderr: " ^ stderr) 1 status;
-            assert_equal ~msg:"unknown flagship stdout" "" stdout;
-            assert_bool ("unknown flagship names the value, got: " ^ err)
-              (contains stderr "unknown flagship \"wat\"");
-            assert_bool "unknown flagship must not write UPLC"
-              (not (Sys.file_exists output))))
-  ) else (
+  (
 
     with_source renamed_signer_paid (fun source ->
         with_output (fun output ->

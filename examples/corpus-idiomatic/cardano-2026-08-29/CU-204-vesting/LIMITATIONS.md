@@ -78,3 +78,9 @@ Lane uncertainties for the reviewer: Parse gate not run (forbidden to lanes): sh
   StructStatement.getConstrIndex = -1; 2022/11/25 changelog). The r31
   Constr-0 declaration was the same B1 class as CU-208. REJECT-ALL preserved
   (6 rows, disclosed=3).
+## karda r34 battery (CU-204)
+
+- RECORDED GAP (lane 90 r31): ACCEPTED redeemer-mislabeled post-deadline spends the source REJECTS (vesting.hl:16) and REJECTED Cancel clawbacks the source ACCEPTS (vesting.hl:19-25); converted to a located
+  KARD-E2905 refusal (`RedeemerDispatchSelectsClaim`), no artifact ships. Gap proof:
+  r34-batteries/CU-204-vesting.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-204-vesting.log (CLAIM-VERIFIED).

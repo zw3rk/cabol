@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-062-payment-subscription.log
+unit: CU-062-payment-subscription  corpus-row: CC-0062
+oracle: {"blob_sha": "e8a772fc6f375cda1c2dc1b6a9ce879df1cf9d32", "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47", "note": "converted form refuses instead of shipping the gapped policy (payment-multi-validator.ak:64-143: Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw spend dispatch); pre-gap bytes saved as CU-062-payment-subscription.prefail.karda", "path": "validators/payment-multi-validator.ak", "repo": "Anastasia-Labs/payment-subscription", "sha256": "af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 253, column 5-line 253, column 38: unknown function `PaymentExtendAdvancesSubscription`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 253, column 5-line 253, column 38: unknown function `PaymentExtendAdvancesSubscription`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

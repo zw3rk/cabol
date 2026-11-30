@@ -1,0 +1,164 @@
+/ unit-id: CU-157-anastasia-yield-farming
+/ corpus-row: CC-0157
+/ source-repo: Anastasia-Labs/yieldfarming
+/ source-commit: ec10ce6bbf1c20338c6b786555319aa51fb042e4
+/ source-path: src/YieldFarming.hs
+/ source-sha256: e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0157-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Anastasia-Labs yield farming validator (Plutarch,
+/ src/YieldFarming.hs), translated onto the locked Karda surface
+/ (locked FC01 fixture layer: slash comments and q-shaped bindings).
+/ One farm UTxO holds the staked position; its datum YieldFarmingDatum
+/ (:49-53) carries owner (a full Address, :50), lpCS (:51) and lpTN
+/ (:52, the staked LP asset identity), indexed as constructor 0 (:56).
+/ The datum's lpCS/lpTN are carried but never consumed by validation
+/ (:146 binds all three fields; only datum.owner :147 is read). The
+/ redeemer YieldFarmRedeemer (:80-91) picks Terminate (tag 0),
+/ HarvestRewards (tag 1, carrying ownIndex) or AddRewards (tag 2,
+/ carrying ownIndex and authTokenIndex). The deployed subject is
+/ pvalidateYieldFarmW (:183-189), a spending Validator parameterized
+/ by a batcher token -- batcherCS and batcherTN arrive ahead of datum
+/ and redeemer -- that dispatches to the three legs (pvalidateYieldFarm
+/ :177-182). Everything in the module is on-chain validator code and
+/ helpers; the only purpose ever matched is Spending (:142, :166), so
+/ purpose is recorded spending and is not swapped.
+
+/ Source legs, pvalidateYieldFarm (:177-182); the redeemer selects:
+/ Terminate (:178-179, pterminateYieldFarming :129-134): the owner
+/   address's payment credential must be a pubkey credential (:133; a
+/   script credential errors) whose key hash is among the tx
+/   signatories (:134). No output, value, or authorization constraint.
+/ HarvestRewards (:136-154, pharvestYieldFarm): the spent input is the
+/   input whose outRef equals the spending purpose's own ref
+/   (:142, :144, ptryOwnInput :109-117, error when absent :117); the
+/   output at redeemer-carried ownIndex (:145) must preserve the
+/   input's address and its raw datum exactly (:153), and the owner
+/   signature leg as under Terminate must hold (:149-151; script
+/   credential errors :152).
+/ AddRewards (:156-175, paddYieldFarmRewards): the input at
+/   redeemer-carried ownIndex must have the purpose's outRef
+/   (correctIdx :164, :166, :171); the output at the same ownIndex
+/   (:169) must preserve the raw datum, strictly increase the whole
+/   value (PValue ordering, :172), keep the address, and hold at most
+/   5 distinct (currency, token) assets (pcountOfUniqueTokens :37-47,
+/   the per-currency token-map lengths summed over currencies, capped
+/   in :172); and the input at redeemer-carried authTokenIndex must
+/   carry exactly 1 of the batcherCS/batcherTN token (hasAuth :173).
+/ Helper surface: pheadSingleton (:124-127) is a list helper never
+/ used by the validator body -- no policy content.
+
+/ Mapping: the spendingValidator combinator owns the boundary -- the
+/ spending purpose stated at the call site, the spent-input identity
+/ the source recovers through the PSpending match (:142, :166) and
+/ ptryOwnInput (:109-117), and the datum decode (the wrapper instead
+/ blindly punsafeCoerces datum and redeemer, :186-188, so a malformed
+/ datum errors only later at field projection :133/:150 where the
+/ combinator rejects at decode -- recorded boundary deviation). The
+/ redeemer is boundary-invisible: no redeemer reaches the policy
+/ (KRD-15(4), KRD-15(6)), so the three-way dispatch and the
+/ redeemer-carried ownIndex/authTokenIndex have no carrier here, and
+/ a redeemer-blind policy is sound only if it holds for every
+/ redeemer the transaction could carry. The legs are disjoint --
+/ Terminate is a bare owner-signature rule with no output constraint,
+/ AddRewards has no signature constraint -- so their conjunct sets
+/ intersect in nothing. The one sanctioned-looking conjunct, the
+/ owner signature, cannot be stated alone: it would admit
+/ owner-signed transactions carrying the AddRewards redeemer without
+/ the batcher authorization or the value-growth obligations, spends
+/ the source refuses (the CU-142 admit-the-other-arm's-refused-spends
+/ reasoning). Every leg's remaining conjuncts need views this surface
+/ does not sanction: input/output indexing by redeemer-carried
+/ positions and whole-value reads (KRD-15(5)), raw-datum equality on
+/ outputs, Value ordering, per-asset counting, and the batcher-token
+/ value lookup (KRD-15(5), KRD-15(6)); the TxInfo views beyond the
+/ documented ones are unsanctioned guesses (KRD-06).
+
+/ Posture (KRD-17(b)): fail closed. The policy states no rule and
+/ rejects every spend; a 0b result admits nothing.
+
+/ Net acceptance relation against the source: strictly stronger --
+/ the artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects. The source admits
+/ owner-signed terminations, datum-preserving harvests, and
+/ batcher-authorized reward top-ups; none is representable without
+/ the unsanctioned views above, and no weaker surrogate replaces
+/ them.
+
+/ Datum module: YieldFarmingDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1;
+/ named for the source's own datum type) declares YieldFarmingDatum
+/ as constrType tag 0 (:56) with the three source fields in source
+/ order: owner (an Address record, :50), lpCS (CurrencySymbol, :51),
+/ and lpTN (TokenName, :52). Only PubKeyHash and POSIXTime field
+/ spellings are attested on the locked contract, and YieldFarmingDatum
+/ carries neither: the address-record and byte-string spellings are
+/ owned by the module record and the gaps are recorded in the lane
+/ limitations (the CU-110/CU-103 module convention). No expressible
+/ leg reads any field -- the owner-consuming signature legs are among
+/ the inexpressible ones -- so the fields are declared for datum-shape
+/ fidelity only.
+
+/ Parameter relocation (KRD-19(3)): batcherCS (CurrencySymbol) and
+/ batcherTN (TokenName) fix the batcher token identity at script
+/ application (pvalidateYieldFarmW :183-184; consumed only by hasAuth
+/ :173). The locked combinator takes no parameters, so they travel as
+/ constrType fields of the decoded spending datum beside the source
+/ datum fields -- the disclosed instance/trust-model change: batcher
+/ selection moves to output-datum configuration, the deployment-fixed
+/ batcher identity of the source's applied validator does not survive,
+/ and the datum-preservation notion would extend over the two carried
+/ fields where the source's covers the three source fields alone (the
+/ CU-094/CU-154 precedent). Their byte-string-like spellings are
+/ unattested on the locked contract; the module record owns them and
+/ the gaps are recorded. Relocation changes no stated rule: the
+/ batcher fields feed only the fail-closed AddRewards leg, so
+/ acceptance is unaffected (the CU-154 reasoning). No identity or
+/ byte-string literal is fabricated (KRD-12).
+
+imports:`PlutusV3`YieldFarmingDatumV1;
+
+/ Pure business logic receives checked TxInfo and YieldFarmingDatum
+/ values. The redeemer never reaches the locked policy, the three
+/ legs carry disjoint obligations, and every decisive conjunct of
+/ every leg needs a view this surface does not sanction, so no rule
+/ is stated and the body admits nothing.
+yieldFarmLogic:{[tx;datum]
+  / Terminate (redeemer 0; :129-134): the owner address's payment
+  / credential is a pubkey credential whose key hash is in
+  / tx`signatories; script-credential owners error. No output or
+  / value constraint of its own.
+  / HarvestRewards (redeemer 1; :136-154): the spent input matches
+  / the purpose's outRef (:109-117); the output at ownIndex preserves
+  / the input's address and raw datum (:153) and the owner signs
+  / (:149-152).
+  / AddRewards (redeemer 2; :156-175): the input at ownIndex carries
+  / the purpose's outRef (:171); the output at ownIndex preserves the
+  / raw datum, strictly increases the whole value, keeps the address,
+  / and holds at most 5 distinct assets (:172, :37-47); the input at
+  / authTokenIndex carries exactly 1 of the batcher token (:173).
+  / Redeemer dispatch, redeemer-carried indices, input/output
+  / traversal, raw-datum equality on outputs, Value ordering and
+  / counting, and the batcher-token lookup are all outside the
+  / sanctioned locked contract (recorded gaps); enforcing the owner
+  / signature alone would admit refused AddRewards-class spends, so
+  / the policy states no rule -- fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's own-input recovery (:142, :166,
+/ :109-117) and the wrapper's coercion plumbing (:183-189) are
+/ boundary work.
+compiledValidator:PlutusV3.spendingValidator[
+  YieldFarmingDatumV1.YieldFarmingDatum;
+  yieldFarmLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

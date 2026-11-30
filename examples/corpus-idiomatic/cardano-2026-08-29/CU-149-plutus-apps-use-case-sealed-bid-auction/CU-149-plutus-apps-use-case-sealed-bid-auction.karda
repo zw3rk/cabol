@@ -11,6 +11,22 @@
 / lane: w2-cu-149-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Payout path below is guard-free on the source's settlement
+/ checks (validity from apPayoutTime, the owner paid the highest bid,
+/ the winner paid the asset, the sealed-bid list machinery), so
+/ the pre-gap form REJECTED source-shaped Payout spends the source ACCEPTS
+/ (value-proven: r34 battery CU-149-plutus-apps-use-case-sealed-bid-auction.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no redeemer dispatch, bid/hash/address views, upper-bound fence, or output/value traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source Payout check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-149-plutus-apps-use-case-sealed-bid-auction.prefail (gap proof vs the pre-gap form) and CU-149-plutus-apps-use-case-sealed-bid-auction.json (refusal, CLAIM-VERIFIED).
+
+
+
 / plutus-apps use-case sealed-bid auction (Plutus.Contract.StateMachine),
 / spending side. The file's only on-chain subject is the state machine
 / spending validator - auctionTransition (:170-240), auctionStateMachine
@@ -168,6 +184,8 @@ sealedBidAuctionLogic:{[tx;datum]
   /   addresses, the parameter fences, the upper-bound views, hashing,
   /   and output and value traversal are all outside the sanctioned
   /   surface - fail closed.
+  require["payout settles the highest bid to the owner from payout time (recorded gap: no output traversal)";
+    PayoutSettlesHighestBidToOwner[tx;datum]];
   0b
  };
 

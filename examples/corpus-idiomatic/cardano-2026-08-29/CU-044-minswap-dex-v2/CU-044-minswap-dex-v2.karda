@@ -10,6 +10,14 @@
 / date: 2026-09-30
 / lane: w7-cu-0044-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): every Batching/UpdatePoolParameters/WithdrawFeeSharing leg needs withdrawals, mint, input and output traversal with no locked form, so the pre-gap form rejected every source-shaped input including the credential-carrying Batching spend the source accepts (value-proven: r34 battery CU-044-minswap-dex-v2.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no withdrawals, mint or output views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-044-minswap-dex-v2.prefail (gap proof vs
+/ the pre-gap form) and CU-044-minswap-dex-v2.json (refusal, CLAIM-VERIFIED).
 
 / Minswap DEX V2 pool validators (validators/pool_validator.ak),
 / translated onto the locked Karda surface (locked FC01 fixture
@@ -228,6 +236,8 @@ poolLogic:{[tx;datum]
   / state a rule the source does not make, so the policy states
   / none. Fail closed: a 0b result rejects every spend of the pool
   / UTxO.
+  require["the withdrawals dict carries the pool batching credential and the pool output value is preserved (recorded gap: no withdrawals/output views)";
+    BatchingWithdrawalAndValuePreserved[tx;datum]];
   0b
  };
 

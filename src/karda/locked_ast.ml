@@ -41,6 +41,9 @@ let code_byte_view = "KARD-E2833"
 let code_check_route = "KARD-E2840"
 
 (* M1 (EP-KARDA): the R1/R2 code block. *)
+let code_r1_warning = "KARD-W001"
+(* ADDENDUM 13(6): the R1 always-accept warning. The first Karda warning
+   code (no KARD-W code is emitted anywhere else). *)
 let code_r1_arity = "KARD-E2900"
 let code_r2_arity = "KARD-E2901"
 let code_ctx_path = "KARD-E2902"
@@ -485,9 +488,10 @@ type lexpr =
                                            SliceByteString(from, to−from) *)
   | LByteConcat of lexpr * lexpr        (* bytes × bytes → bytes:
                                            AppendByteString *)
-  | LSha256 of lexpr                   (* bytes → bytes: Sha2_256 (Extension B:
-                                           the only hash the karda surface
-                                           supports; raw 32-byte digest) *)
+  | LSha256 of lexpr                   (* bytes → bytes: Sha2_256 *)
+  | LSha3_256 of lexpr                 (* bytes → bytes: Sha3_256 (FIPS-202;
+                                           lane 90 r37: the htlc hash leg.
+                                           Both hash to raw 32-byte digests) *)
   | LByteInt of lexpr                   (* bytes → Int, big-endian unsigned:
                                            ByteStringToInteger(true, x) *)
 
@@ -563,7 +567,7 @@ let preferred_repr (e : lexpr) : repr =
       RInt
   | LPaidTo _ -> RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
-  | LByteSlice _ | LByteConcat _ | LSha256 _ -> RBytes
+  | LByteSlice _ | LByteConcat _ | LSha256 _ | LSha3_256 _ -> RBytes
   | LTxSignatories | LConstrFields _ | LBytesList _ | LInputsTxid
   | LInputsIndex | LMintPolicy | LMintQuantity | LWhere _ ->
       RList
@@ -665,6 +669,10 @@ type checked_program = {
                                    context, policy included *)
   cp_final : lexpr option;   (* the Boolean result expression *)
   cp_policy_span : S.span;
+  cp_r1_warn : bool; (* ADDENDUM 13(6): KNoPurpose and unconditionally
+                        accepting (the KARD-W001 warning fires; the
+                        artifact is unchanged). Computed by
+                        Locked_program from the user policy. *)
   cp_combinator_span : S.span;
     (* the spelled combinator name in the USER source. Inlined library
        guards carry library-text spans, which do not exist in the compiled
@@ -790,7 +798,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LByteSlice (a, b, c) ->
       expr_mentions_mint a || expr_mentions_mint b || expr_mentions_mint c
   | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
-  | LSha256 a -> expr_mentions_mint a
+  | LSha256 a | LSha3_256 a -> expr_mentions_mint a
   | LBytesList (elems, _) -> List.exists expr_mentions_mint elems
 
 let rec stmt_mentions_mint = function
@@ -831,7 +839,7 @@ let rec free_expr acc = function
   | LByteSlice (a, b, c) ->
       free_expr (free_expr (free_expr acc a) b) c
   | LByteConcat (a, b) -> free_expr (free_expr acc a) b
-  | LSha256 a -> free_expr acc a
+  | LSha256 a | LSha3_256 a -> free_expr acc a
   | LBytesList (elems, _) -> List.fold_left free_expr acc elems
 
 (** Live bind names over a statement tail and final expression: a single
@@ -910,25 +918,9 @@ let elidable_names ?(drop_req = fun _ _ -> false)
      dependencies must stay bound). A dead [cur] contributes nothing. *)
   let stmts = cur :: rest in
   let live = live_names ~drop_req stmts final in
-  let show = function
-    | CBind (n, LCast { cnarrow; cctx; _ }, _) ->
-        Printf.sprintf "%s:cast(nw=%b,ctx=%s)" n cnarrow
-          (match cctx with None -> "none" | Some _ -> "some")
-    | CBind (n, LName _, _) -> n ^ ":alias"
-    | CBind (n, _, _) -> n ^ ":other"
-    | CRequire (msg, _, _, _) ->
-        "req:" ^ String.sub msg 0 (min 20 (String.length msg))
-    | CExpr _ -> "expr"
-    | CConstrDecl _ -> "decl"
-    | COn _ -> "on"
-  in
-  let dump skip =
-    if Cabol_common.Debug_env.getenv_opt "LANE90_DUMP_ELIDABLE" <> None then
-      Printf.eprintf "LANE90 live=[%s] skip=[%s] binds=[%s]\n%!"
-        (String.concat "," live)
-        (String.concat "," skip)
-        (String.concat "," (List.map show stmts))
-  in
+  (* ADDENDUM 13(5) (lane 90 r30): the LANE90_DUMP_ELIDABLE debug dump
+     is removed — release builds ignore every compiler debug env var,
+     and this stderr dump had no test or tooling consumer. *)
   let is_cand = function
     | CBind (_, LCast { cnarrow = true; cctx = None; _ }, _) -> true
     | CBind (_, LName _, _) -> true
@@ -973,9 +965,7 @@ let elidable_names ?(drop_req = fun _ _ -> false)
     in
     if List.length skip' = List.length skip then skip else close skip'
   in
-  let result = close cands in
-  dump result;
-  result
+  close cands
 
 and body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =

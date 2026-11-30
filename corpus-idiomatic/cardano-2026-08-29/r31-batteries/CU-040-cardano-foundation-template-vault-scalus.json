@@ -1,0 +1,16 @@
+{
+ "unit": "CU-040-cardano-foundation-template-vault-scalus",
+ "corpus_row": "CC-0040",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "vault/fullstack/VaultValidator.scala",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-040-cardano-foundation-template-vault-scalus.prefail.karda"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .VaultDepositKeepsFullVaultOutput."
+}

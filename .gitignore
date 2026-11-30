@@ -73,3 +73,6 @@ SCRATCH/
 test/family/d123_candidate_install.json
 test/family/d123_live_roots.json
 test/blaster_evidence/campaign-2026-09-30/
+
+# Lane 90 r38: sha-verified corpus-originals cache (fetch_karda_originals.py).
+.karda-originals/

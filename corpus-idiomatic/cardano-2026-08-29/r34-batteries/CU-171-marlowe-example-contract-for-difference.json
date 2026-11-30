@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0171",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "eb4ea8948d9c3c725c3a75ea350443e451df67a5",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "note": "converted form refuses instead of shipping the guard-free path (contract-for-differences.yaml:41-64)",
+  "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml",
+  "repo": "marlowe-lang/marlowe-cardano",
+  "sha256": "d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b"
+ },
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .CfdPaysPriceDifference.",
+ "rows": [],
+ "unit": "CU-171-marlowe-example-contract-for-difference"
+}

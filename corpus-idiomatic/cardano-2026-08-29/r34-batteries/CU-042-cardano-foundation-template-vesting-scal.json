@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0042",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "da42c5cddfd9c61a9e983bba2c6367eaecb21b87",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "converted form refuses instead of shipping the guard-free path",
+  "path": "vesting/fullstack/scalus/VestingValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367"
+ },
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .RequestedWithinAvailableVesting.",
+ "rows": [],
+ "unit": "CU-042-cardano-foundation-template-vesting-scal"
+}

@@ -10,6 +10,16 @@
 / date: 2026-09-22
 / lane: w1-cu-117-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the source-signed Refund the source accepts
+/ (value-proven: r34 battery CU-117-vesting-permissioned-oracle.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: output/reference-input/datum traversal (fee output, oracle ref datum) has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-117-vesting-permissioned-oracle.prefail (gap proof vs the pre-gap form) and
+/ CU-117-vesting-permissioned-oracle.json (refusal, CLAIM-VERIFIED).
 
 / Vesting with a permissioned oracle fee (cardano-apexpool
 / opshin-smart-contract-examples, vesting_oracle_fee/vesting,
@@ -92,6 +102,8 @@ vestingLogic:{[tx;datum]
   / path (92-93) needs the redeemer, which never reaches the
   / policy. No admissible input can be verified without the fee
   / and oracle cores, so admit nothing.
+  require["claim pays the fee and checks the oracle (recorded gap: no output/reference-input traversal)";
+    VestingClaimFeeAndOracle[tx;datum]];
   0b
  };
 

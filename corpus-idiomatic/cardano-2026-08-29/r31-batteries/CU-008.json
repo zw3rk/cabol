@@ -1,0 +1,16 @@
+{
+ "unit": "CU-008-cardano-foundation-template-bet-scalus",
+ "corpus_row": "CC-0008",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "bet/fullstack/scalus/BettingValidator.scala",
+  "note": "converted form refuses instead of shipping the guard-free path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .PayoutPaysWinnerBetAmount.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

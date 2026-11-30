@@ -91,6 +91,7 @@ class CensusTests(unittest.TestCase):
         for sid, path in oracle.items():
             self.assertEqual(id_map[path], sid)
         self.assertIn("inventory=160", result.stdout)
+        self.assertIn("inventory=159", result.stdout)
 
     def test_exact_counts_and_outcomes(self):
         rows = law.semantic_rows()
@@ -444,6 +445,8 @@ class CensusTests(unittest.TestCase):
         # here to stop the census bloating, not to freeze legitimate corpus
         # growth, so it tracks the corpus with margin rather than being removed.
         self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3900)
+        # one-value-per-line layout. It currently owns 159 source rows. The guard is
+        self.assertLessEqual(len(law.MANIFEST.read_text().splitlines()), 3800)
 
     def test_inventory_attacks(self):
         manifest = law.load_manifest()
@@ -459,6 +462,9 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(live["source_total"], 160)
             "PasCard": 15, "AdaBasic": 14, "Karda": 15, "CardaLog": 22,
         self.assertEqual(live["frontend_total"], 66)
+        self.assertEqual(live["source_total"], 159)
+            "PasCard": 15, "AdaBasic": 14, "Karda": 21, "CardaLog": 15,
+        self.assertEqual(live["frontend_total"], 65)
         self.assertEqual(live["showcase_by_language"], {
             "PasCard": 45, "AdaBasic": 17, "Karda": 7, "CardaLog": 17,
         })
@@ -468,6 +474,7 @@ class CensusTests(unittest.TestCase):
             law.check_inventory_assertion(stale_cache, src)
         self.assertIn("total source rows: 165", law.report_text(stale_cache))
         self.assertIn("total source rows: 160", law.report_text(stale_cache))
+        self.assertIn("total source rows: 159", law.report_text(stale_cache))
         self.assertNotIn("total source rows: 999", law.report_text(stale_cache))
         bad = copy.deepcopy(manifest)
         bad["source_rows"][0][1] = "examples/adabasic/not-a-real.abas"

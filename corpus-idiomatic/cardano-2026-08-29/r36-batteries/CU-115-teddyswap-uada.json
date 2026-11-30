@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0115",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "1e45bde1e254db5c31fc34785308f51efe9fce0b",
+  "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8",
+  "note": "locked form states no purpose combinator for the uada endpoints (uada/onchain/uada.py); standing refusal",
+  "path": "uada/onchain/uada.py",
+  "repo": "teddy-swap/uada-contracts",
+  "sha256": "2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a"
+ },
+ "reason": "standing refusal; no artifact ships",
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "unit": "CU-115-teddyswap-uada"
+}

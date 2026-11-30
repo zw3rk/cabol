@@ -1,0 +1,20 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-171-marlowe-example-contract-for-difference.prefail.log
+unit: CU-171-marlowe-example-contract-for-difference  corpus-row: CC-0171
+oracle: {"blob_sha": "eb4ea8948d9c3c725c3a75ea350443e451df67a5", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "contract-for-difference margins/payouts (contract-for-differences.yaml:41-64); input dispatch, time fences, interpreter inexpressible; fail-closed 0b; PRE-GAP form battery", "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-party-margin  expect=accept
+  why: source accepts: Party margin of 20000000 ada by Role PartyRoleToken before timeout 1929587625000 (contract-for-differences.yaml:42-50); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-late-margin  expect=reject
+  why: source rejects: margin deposited after its timeout closes (contract-for-differences.yaml:179-182 timeout close); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+  encode: 
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-party-margin mismatch (default=reject o1=reject)

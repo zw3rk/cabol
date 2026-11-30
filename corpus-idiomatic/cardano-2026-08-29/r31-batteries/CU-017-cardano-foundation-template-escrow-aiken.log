@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-017-cardano-foundation-template-escrow-aiken.json
+unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (karda header mapping); converted form refuses instead of shipping the reject-all escrow"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 68, column 5-line 68, column 32: unknown function `EscrowCancelRepaysBothSides`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

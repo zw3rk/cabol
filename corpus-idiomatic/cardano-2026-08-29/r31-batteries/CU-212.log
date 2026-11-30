@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-212.json
+unit: CU-212-pebble-two-party-escrow  corpus-row: CC-0212
+oracle: {"repo": "HarmonicLabs/pebble", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "path": "examples/two-party-escrow/src/index.pebble", "note": "spend settle buyer+seller signs (index.pebble:87-88); battery covers the settle arm only; refund/recover arms unrendered"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_104_11415
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-both-sign-settle  expect=accept
+  why: source settle accepts: buyer and seller both sign (index.pebble:87-88); artifact passes
+  default=accept o1=accept OK
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is neither buyer nor seller (settle :87-88 needs both); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: no party signs, so neither settle nor refund can serve the spend; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-035-cardano-foundation-template-token-transf",
+ "corpus_row": "CC-0035",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "token-transfer/onchain/aiken/validators/token-transfer.ak",
+  "note": "receiver gate with the anti-batching sweep and assetName membership (:42-68); the sweep has no locked-surface spelling, so the retained signer leg alone is fail-open; converted form refuses instead of shipping the gap"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .TokenTransferOutputsClean.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1"
+}

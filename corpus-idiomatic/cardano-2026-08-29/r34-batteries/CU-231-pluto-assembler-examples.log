@@ -1,0 +1,20 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-231-pluto-assembler-examples.log
+unit: CU-231-pluto-assembler-examples  corpus-row: CC-0231
+oracle: {"blob_sha": "feec5828e939ebfe2cab935b5b9293cb9d26027e", "commit": "e0b3263702329be09a636a16b64251b15f5e1590", "note": "spend gift sample (validator.pluto): accept iff the datum-carried beneficiary key signs (Haskell.hs:27 txSignedBy; validator.pluto:56); redeemer ignored by both twins", "path": "examples/contracts/sample/validator.pluto", "repo": "Plutonomicon/pluto", "sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-beneficiary-signed  expect=accept
+  why: source accepts iff the datum-carried key signs (Haskell.hs:27 txSignedBy; validator.pluto:56 hasElem walk); artifact admits on the identical signature
+  default=accept o1=accept OK
+row reject-stranger  expect=reject
+  why: source rejects: stranger is not the datum key (Haskell.hs:27); artifact rejects: beneficiary not in signatories
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: no signature (Haskell.hs:27); artifact rejects: beneficiary not in signatories
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

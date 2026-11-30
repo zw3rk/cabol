@@ -10,6 +10,17 @@
 / date: 2026-09-30
 / lane: w7-cu-0165-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the admin-multisig, unchanged-field, value, no-mint and redeemer legs (Settings.hs:294-323) is inexpressible on the locked
+/ surface (output/ledger traversal and redeemer dispatch), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-settings-admin row the source ACCEPTS (source SettingsAdminUpdate accepts an admin-multisig-signed spend that continues the settings UTxO with value unchanged outside lovelace and no mint ()
+/ (value-proven: r34 battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail (gap proof vs the pre-gap form) and CU-165-plinth-plutarch-comparison-sundaeswap-nf.json
+/ (refusal, CLAIM-VERIFIED).
 
 / Plinth-Plutarch comparison -- the protocol settings contract (the
 / corpus row's SundaeSwap subject: a scooping-protocol parameter
@@ -320,6 +331,7 @@ outputIsSettings:{[outScriptCred;ownPolicyId]
 / fails closed (KRD-17(b)): 0b rejects every spend of the settings
 / UTxO.
 settingsLogic:{[tx;datum]
+  require["settings-admin multisig plus unchanged-field continuation (recorded gap: no output/ledger traversal, no redeemer dispatch)"; SettingsAdminUpdateHolds[tx;datum]];
   0b
  };
 

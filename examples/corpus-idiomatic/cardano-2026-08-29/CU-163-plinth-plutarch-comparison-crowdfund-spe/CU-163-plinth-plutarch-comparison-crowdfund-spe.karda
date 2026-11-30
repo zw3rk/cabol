@@ -10,6 +10,18 @@
 / date: 2026-09-30
 / lane: w7-cu-0163-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, batch-06): the Withdraw settlement path below is
+/ guard-free on the source's the contractAmount >= goal leg (Crowdfund.hs:259-260); the locked surface has no pair-list projection or reduction, so
+/ the pre-gap form ACCEPTED source-shaped a beneficiary-signed spend at/after the deadline with the pot below goal the source REJECTS
+/ (value-proven: r34 battery CU-163.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-163.prefail (gap proof vs the pre-gap form) and CU-163-plinth-plutarch-comparison-crowdfund-spe.json
+/ (refusal, CLAIM-VERIFIED).
+
 
 / Plinth-Plutarch comparison -- crowdfund (the Plutarch side of the
 / pair, src/Crowdfund/Contracts/Crowdfund.hs, the module's only
@@ -102,12 +114,14 @@
 / and the filter-out-key ledger rebuild (:149-168, :312-313)
 / constructs a list.
 
-/ Net acceptance relation: neither weaker nor stronger (the CU-011
-/ wording). The artifact accepts spends the source rejects: a
+/ Net acceptance relation of the pre-gap form (value-proven by the r34
+/ prefail battery; the current gap form refuses everything, so it
+/ accepts nothing): neither weaker nor stronger (the CU-011
+/ wording). The pre-gap form accepted spends the source rejects: a
 / recipient-signed, after-deadline spend under any redeemer while
 / the pot is below goal -- including a full drain leaving no
 / continuing output, and a spend whose datum wallets sum disagrees
-/ with the UTxO balance. It rejects spends the source accepts:
+/ with the UTxO balance. It rejected spends the source accepts:
 / pre-deadline donor-signed Donate contributions and post-deadline
 / donor-signed Reclaims, which here need the recipient's signature
 / and the after-deadline gate. The combinator's required-Just datum
@@ -165,6 +179,8 @@ crowdfundLogic:{[tx;datum]
   / Crowdfund.hs:259-260 -- contractAmount >= goal -- has no
   / locked-surface form: the wallets-ledger sum has no sanctioned
   / pair projection or reduction view (recorded gap).
+  require["contractAmount (wallets-ledger sum) meets the goal (recorded gap: no pair projection)";
+    ContractAmountMeetsGoal[tx;datum]];
   1b
  };
 

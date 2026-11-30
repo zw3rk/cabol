@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0133",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "5774ab2b3bc80cc5c90f94b69909e4edb0f5d33c",
+  "commit": "3b5476e45725578622889114e1b36d9a6cf56535",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-133-plutus-cardano-samples.prefail.karda",
+  "path": "src/MathBounty.hs",
+  "repo": "ernius/plutus-cardano-samples",
+  "sha256": "b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78"
+ },
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .SolutionSquaresToTarget.",
+ "rows": [],
+ "unit": "CU-133-plutus-cardano-samples"
+}

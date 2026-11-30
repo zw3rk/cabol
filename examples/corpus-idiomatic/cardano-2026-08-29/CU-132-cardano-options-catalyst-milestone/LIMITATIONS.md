@@ -175,3 +175,9 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
 ## r31 (lane 94 r31, B5)
 - Class: RECORDED-GAP (E3102 at :169 stands), rows=0.
 - Re-verified on the locked compiler (agent verify_CU-132.py): check passes, compile refuses dflt/-O1; sha2_256 token-name derivation + reference-input fee config + cross-multiplication gate all three legs, so no artifact (legs would over-accept).
+
+## r34 battery appendix (lane 90 r31, recorded gap)
+
+- Value battery r34-batteries/CU-132-cardano-options-catalyst-milestone.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the seller-signed Retrieve the source accepts).
+- Converted form refuses: r34 battery r34-batteries/CU-132-cardano-options-catalyst-milestone.log (expect_compiles false, refusal KARD-E2905 unknown function `OptionRetrieveChecks`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Missing surface: mint/output/reference-input/upper-bound traversal (NFT burn, seller payout, fee config).

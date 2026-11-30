@@ -1,0 +1,163 @@
+/ unit-id: CU-131-littercoin
+/ corpus-row: CC-0131
+/ source-repo: lley154/littercoin
+/ source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
+/ source-path: src/lcValidator.hl
+/ source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0131-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Littercoin validator (lley154/littercoin, src/lcValidator.hl, declared
+/ "spending validator" line 1), translated onto the locked Karda surface
+/ (KRD-01). One script UTxO is the littercoin treasury: its spent datum
+/ (struct Datum, lines 3-10) carries adaAmount and lcAmount (Ints, the
+/ littercoin:ada peg), plus a get_ratio helper returning the integer
+/ division of adaAmount by lcAmount (lines 7-9). The redeemer (enum
+/ Redeemer, lines 12-19) selects AddAda, Mint, or Burn{pkhBA, tnBA} (two
+/ ByteArray fields). Module constants fix the protocol identities: minAda
+/ 2000000 and minAdaVal (lines 21-22); the thread token, MPH #7cde2c528a
+/ under the token name "Thread Token Littercoin", one unit (lines 25-31);
+/ the littercoin MPH #1a1df02adf named "Littercoin" (lines 34-39); the
+/ donation-rewards MPH #8c74386d45 named "Donation Rewards Littercoin"
+/ (lines 42-47); the merchant MPH #10009086d6 (lines 50-51); and the
+/ owner key hash #b9abcf6867 (lines 54-55). main (lines 57-162) locates
+/ the continuation outputs as tx.outputs_locked_by(ctx.get_current_
+/ validator_hash()) (lines 60-62) and dispatches on the redeemer
+/ (line 64).
+
+/ Source paths, main (lines 57-162), where datum is the spent output's
+/ datum and outDat is the single continuation output's decoded inline
+/ datum:
+/ AddAda (lines 65-88) - shape: exactly one output locked by this
+/   validator's hash (line 66) whose datum is inline (line 67), else LCV5
+/   or LCV4 rejects (lines 86, 83); addAdaDatumAmt = outDat.adaAmount -
+/   datum.adaAmount (line 70); rewardsMintVal = rewardsAssetClass of
+/   addAdaDatumAmt divided by 1000000 (line 72, Helios Int division);
+/   then LCV1 the value locked by the validator hash equals the thread
+/   token plus outDat.adaAmount lovelace (line 79), LCV2 addAdaDatumAmt
+/   >= minAda (line 80), and LCV3 tx.minted equals rewardsMintVal
+/   exactly (line 81).
+/ Mint (lines 89-116) - same shape gate (lines 90-93); adaDatumAmt =
+/   outDat.adaAmount - datum.adaAmount (line 94); lcDatumAmt =
+/   outDat.lcAmount - datum.lcAmount (line 96); lcMintVal = lcAssetClass
+/   of lcDatumAmt (line 97); LCV6 adaDatumAmt == 0 (line 105), LCV7 the
+/   value-locked leg as above (line 106), LCV8 tx.minted == lcMintVal
+/   (line 107), LCV9 owner-signed (line 108), and LCV10 0 < lcDatumAmt
+/   and lcDatumAmt < outDat.adaAmount (line 109); LCV11/LCV12 reject the
+/   non-inline and wrong-shape cases (lines 111, 114).
+/ Burn{pkhBA, tnBA} (lines 117-160) - same shape gate (lines 118-121);
+/   adaDatumAmt = datum.adaAmount - outDat.adaAmount (line 122, direction
+/   reversed against AddAda/Mint) and lcDatumAmt = datum.lcAmount -
+/   outDat.lcAmount (line 124); lcBurnVal = the negation of lcAssetClass
+/   of lcDatumAmt (line 125); ratio = datum.get_ratio() (line 126);
+/   adaWithdraw = lcDatumAmt * ratio (line 127); merchPkh =
+/   PubKeyHash::new(pkhBA) (line 129); merchOutTxs =
+/   tx.outputs_sent_to(merchPkh) (line 130); merchVal = one token of
+/   (merchMph, tnBA) (lines 131-135); then LCV13 outDat.adaAmount >=
+/   minAda (line 145), LCV14 adaWithdraw >= minAda (line 146), LCV15
+/   adaDatumAmt == adaWithdraw (line 147), LCV16 tx.minted == lcBurnVal
+/   (line 148), LCV17 at least two outputs to merchPkh (line 149), LCV18
+/   the first carries minAdaVal plus merchVal (line 150), LCV19 the
+/   second carries adaWithdrawVal (line 151), LCV20 the value-locked leg
+/   (line 152), and LCV21 owner-signed (line 153); LCV22/LCV23 reject
+/   (lines 155, 158).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ScriptContext decode, the required-
+/ Just decode of the spent datum, and the Boolean-to-Unit conversion
+/ (LD-K3); the policy receives checked TxInfo and LittercoinDatum values
+/ and no redeemer (KRD-15(4)). No sanctioned TxInfo view exposes outputs,
+/ output addresses, output values, minted values, per-asset-class
+/ quantities, output inline datums, or the current validator hash
+/ (KRD-06, KRD-15(5)-(6); the pre-lock FC04/FC05 traversal views are
+/ route attestations only). MintingPolicyHash, AssetClass, and Value
+/ construction, value addition and negation, and PubKeyHash construction
+/ from bytes have no locked construct at all (the CU-201/CU-207
+/ disposition), and byte-array and key-hash literals have no frozen
+/ spelling (KRD-12, KRD-15(1)). The surface also has no integer-division
+/ spelling for the source's Int division (lines 7-9 and 72).
+
+/ Inexpressible legs, recorded not silenced:
+/ - Redeemer dispatch: AddAda, Mint and Burn have no carrier - no
+/   redeemer reaches the locked policy (KRD-15(4); the CU-135/CU-138/
+/   CU-210 precedent), and the Burn fields pkhBA and tnBA (lines 16-18)
+/   are per-spend choices that KRD-19(3) datum relocation cannot carry.
+/ - Every LCV leg: LCV1, LCV7, LCV18, LCV19 and LCV20 need output and
+/   value traversal plus value equality over constructed asset classes;
+/   LCV3, LCV8 and LCV16 need the tx.minted view; LCV2, LCV6, LCV10,
+/   LCV13, LCV14 and LCV15 read outDat from the continuation output's
+/   inline datum; LCV17 needs outputs_sent_to; LCV4, LCV5, LCV11, LCV12,
+/   LCV22 and LCV23 are that same shape and inline gate. All are outside
+/   the sanctioned surface.
+/ - Identity constants: the four MPH byte arrays (lines 25, 34, 42, 50),
+/   the three UTF-8 token names, and OWNER_PKH (line 54) have no locked
+/   literal spelling (KRD-12, KRD-15(1)). KRD-19(3) relocation of
+/   OWNER_PKH to the datum would change the policy: the owner is one
+/   fixed protocol actor across the whole treasury, and relocation would
+/   let whoever creates an output choose the key that authorizes Mint
+/   and Burn - an instance and trust-model change. No parameter is
+/   relocated and no placeholder literal is fabricated (the CU-210
+/   disposition); their only consumers, the MPH, AssetClass and Value
+/   constructions, are themselves unexpressed constructs, so the
+/   constants are unrepresented here - recorded gaps, not unresolved
+/   symbols.
+/ - get_ratio (lines 7-9) and the division by 1000000 (line 72): no
+/   surviving leg, and no locked division spelling besides.
+/ - LCV9/LCV21, the owner signature, is the one leg whose shape
+/   (membership in tx`signatories, KRD-10) the surface could state, but
+/   its key constant is unspellable (above) and it is unsound redeemer-
+/   blind: it would admit owner-signed transactions of the other two
+/   arms whose value, mint and datum legs fail - unverified state
+/   transitions.
+
+/ Posture (KRD-17(b)): fail closed. The body admits nothing. Net
+/ acceptance relation against the source: strictly stronger - this
+/ artifact rejects every transaction; it accepts nothing the source
+/ accepts and nothing it rejects.
+
+/ Datum module: LittercoinDatumV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; the source
+/ names the struct Datum inside script lcValidator) declares
+/ LittercoinDatum as constrType tag 0 with the fields adaAmount and
+/ lcAmount in source order (lines 3-10), both the bare-integer spelling.
+/ Only PubKeyHash and POSIXTime field spellings are attested on the
+/ locked contract, so the module record owns the integer spellings (the
+/ adjudicated CU-019/CU-144/CU-012 FactoryDatumV1 convention, with the
+/ CU-207/CU-210 integer precedent) and the gap is recorded in the lane
+/ limitations. get_ratio is behaviour, not a datum field, and its only
+/ consumer leg is unexpressed, so it has no module record. The trailing
+/ module constants LC_DATUM, VAL_ADD_ADA_REDEEMER, VAL_MINT_REDEEMER and
+/ VAL_BURN_REDEEMER (lines 167-174) are off-chain instantiation and test
+/ data with no on-chain policy role; unrepresented. The source's trace
+/ labels ("LCV1: " and kin) are diagnostics with no trace facility on
+/ this surface; they survive only as the labels in the mapping comments
+/ above, the positions where require messages would carry them once the
+/ legs themselves are expressible.
+
+imports:`PlutusV3`LittercoinDatumV1;
+
+/ Pure business logic receives checked TxInfo and LittercoinDatum values.
+/ Every source obligation is stated in the mapping comments above; the
+/ redeemer arms' value, mint, output and datum-decode legs are all
+/ outside the sanctioned surface, so the body admits nothing.
+littercoinLogic:{[tx;datum]
+  / AddAda, Mint and Burn arms - redeemer dispatch, continuation-output
+  / traversal and inline-datum decode, tx.minted inspection, value and
+  / asset-class construction, MPH and owner-key constants: all outside
+  / the locked surface - fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  LittercoinDatumV1.LittercoinDatum;
+  littercoinLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -75,3 +75,9 @@ Lane uncertainties for the reviewer: 1) Stop-from-Stopped: the (_, Stop) arm (Pi
 - Class: PARTIAL, rows=6 accepts=3/4 rejects=2/2 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-146-plutus-apps-use-case-ping-pong_battery.py.
 - Disclosure: Stop legs faithful incl. table-faithful Stopped clause; Ping/Pong fail-closed on dropped S5 continuation (disclosed).
+## karda r34 battery (CU-146)
+
+- RECORDED GAP (lane 90 r31): REJECTED valid Ping/Pong/Stop transitions the source ACCEPTS (PingPong.hs); converted to a located
+  KARD-E2905 refusal (`PingPongTurnPreservesValue`), no artifact ships. Gap proof:
+  r34-batteries/CU-146-plutus-apps-use-case-ping-pong.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-146-plutus-apps-use-case-ping-pong.log (CLAIM-VERIFIED).

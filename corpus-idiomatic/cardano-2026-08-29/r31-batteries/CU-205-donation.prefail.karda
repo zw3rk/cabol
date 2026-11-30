@@ -1,0 +1,112 @@
+/ unit-id: CU-205-donation
+/ corpus-row: CC-0205
+/ source-repo: lley154/helios-examples
+/ source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+/ source-path: donation/contracts/donation.hl
+/ source-sha256: 51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-205-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Donation split (helios examples; the source module is named "vesting",
+/ donation.hl:1, though the contract is a merchant donation split),
+/ translated onto the locked Karda surface. The spending datum carries
+/ the order amount, the order id, and an ADA/USD price echo
+/ (donation.hl:3-7); the redeemer enum is Spend | Refund
+/ (donation.hl:9-12). Four compile-time identities pin the merchant,
+/ donor, refund, and admin payment-key hashes (donation.hl:15-28),
+/ with SPLIT = 90 the merchant's percent share (donation.hl:31) and
+/ minAda = 1000000 the donation floor (donation.hl:34). getDonationAmt
+/ computes the donation as (orderAmount * (100 - SPLIT)) / 100, floored
+/ at minAda (donation.hl:39-47). Spend (donation.hl:54-66) requires the
+/ admin's signature (trace "DN1: ") and that the first output sent to
+/ the merchant, and the first sent to the donor, carry exactly
+/ lovelace(orderAmount - donationAmt) and lovelace(donationAmt)
+/ ("DN2: ", "DN3: "); Refund (donation.hl:67-74) requires the admin's
+/ signature ("DN4: ") and that the first output sent to the refund key
+/ carry exactly lovelace(orderAmount) ("DN5: ").
+
+/ Mapping: the spendingValidator combinator owns the purpose (stated
+/ at the call site), the raw ABI, and the required-Just datum decode.
+/ No redeemer reaches the policy (KRD-15(4)), so the Spend/Refund
+/ dispatch is inexpressible; both arms share exactly one conjunct --
+/ the admin signature (donation.hl:63,72) -- and that shared conjunct
+/ is the policy's single guard, stated redeemer-blind (the CU-061
+/ shared-conjunct disposition). Its require message carries the Spend
+/ arm's "DN1: " label, and the Refund arm's "DN4: " aliases the same
+/ condition here, a surface with no trace facility. The three
+/ output-value legs -- the exact merchant, donor, and refund payments
+/ via tx.outputs_sent_to(...).head.value equality (donation.hl:64-65,
+/ 73) -- are output and value traversals outside the locked contract
+/ (KRD-15(5)); they are dropped and recorded, not approximated, and
+/ no surrogate payment condition is fabricated.
+/
+/ Parameter relocation (KRD-19(3)): the four identity constants have
+/ no locked-surface spelling (identity literals are an open decision,
+/ KRD-15(1)), so they travel as constrType fields of the decoded
+/ spending datum beside the source datum fields -- the standard
+/ instance/trust-model change: the merchant, donor, refund, and admin
+/ authorities are chosen per lock-up in the output datum, and the
+/ source's four compiled key hashes do not survive (the CU-094/CU-148
+/ relocation record). SPLIT and minAda relocate likewise (the CU-094
+/ parameter posture). The split arithmetic of getDonationAmt has no
+/ render: multiplication, subtraction, and division are not on the
+/ locked sanction list, and its result feeds only the dropped payment
+/ legs; it is kept as this comment, not as code. The source's version
+/ constant (donation.hl:37) is dead documentation metadata with no
+/ consumer on any route; it is recorded here, not relocated.
+/
+/ Net acceptance relation (KRD-17): neither weaker nor stronger.
+/ Weaker: an admin-signed spend paying neither the merchant/donor
+/ split nor the refund is admitted here and source-rejected (the
+/ dropped legs), and the signing authority is the datum-nominated
+/ admin rather than the compiled one. Stronger: the required-Just
+/ decode demands the relocated nine-field datum, so a spend carrying
+/ only the source's three-field datum shape rejects at the boundary;
+/ every non-Spending purpose rejects at the combinator's script-info
+/ boundary, where the source defines only a spend handler.
+/
+/ DonationDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ DonationDatum as constrType tag 0 with the validator parameters
+/ first in their source order -- merchant, donor, refund, and admin
+/ of type PubKeyHash, then split (the source's SPLIT) and minAda of
+/ arbitrary-precision integer types -- then the source datum fields
+/ orderAmount of an arbitrary-precision integer type and orderId and
+/ adaUsdPrce (the source's field spelling, donation.hl:6) of
+/ byte-array types. Only PubKeyHash and POSIXTime field spellings are
+/ attested on the locked contract: the module record owns the
+/ bare-integer and byte-array spellings, and the gaps are recorded in
+/ the lane limitations (the adjudicated CU-011/CU-019/CU-144 module
+/ convention). No in-policy leg reads merchant, donor, refund, split,
+/ minAda, orderAmount, orderId, or adaUsdPrce: their only consumers
+/ are the dropped payment legs and the unrendered split arithmetic,
+/ and they are declared for datum-shape fidelity (the CU-011/CU-094
+/ posture).
+
+imports:`PlutusV3`DonationDatumV1;
+
+/ Pure business logic receives checked TxInfo and DonationDatum
+/ values. The single guard states the conjunct shared by the Spend
+/ and Refund arms; no redeemer dispatch exists on this surface.
+donationLogic:{[tx;datum]
+  / Shared conjunct (trace "DN1: " in Spend, donation.hl:63; trace
+  / "DN4: " in Refund, donation.hl:72): the datum-nominated admin
+  / signs. The payment legs ("DN2: ", "DN3: ", "DN5: ") have no
+  / locked-surface form (recorded gaps); no surrogate stands in.
+  require["DN1: ";(datum`admin) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  DonationDatumV1.DonationDatum;
+  donationLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

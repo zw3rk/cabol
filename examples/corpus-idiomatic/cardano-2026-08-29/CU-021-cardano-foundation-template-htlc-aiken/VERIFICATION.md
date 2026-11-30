@@ -60,3 +60,20 @@
 ## r2 capability-7 provenance
 
 - (retired form, superseded r32) 2026-11-14 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, placeholder-const Sha256, strict StartsAfter over the Integer expiration, SignedBy) with the same verdicts as the canonical original (Guess arm dead fail-closed as instantiated on both; Withdraw arm follows the strict bound over the Integer expiration and the owner signature on both; unmatched/non-Constr redeemers reject on both). LIMITATIONS.md pascard section extended with the r2 provenance note; the remaining gaps (placeholder instantiation, parameter relocation, GUESS payload binding) persist. Mechanical bullets above re-baselined from the route result.
+- 2026-11-14 (lane r2-88, branch family/pascard-fam1-20261113): artifact rewritten to the locked surface (redeemer case dispatch, placeholder-const Sha256, strict StartsAfter over the Integer expiration, SignedBy) with the same verdicts as the canonical original (Guess arm dead fail-closed as instantiated on both; Withdraw arm follows the strict bound over the Integer expiration and the owner signature on both; unmatched/non-Constr redeemers reject on both). LIMITATIONS.md pascard section extended with the r2 provenance note; the remaining gaps (placeholder instantiation, parameter relocation, GUESS payload binding) persist. Mechanical bullets above re-baselined from the route result.
+
+## lane 90 r37 provenance
+
+- lane 90 r37 (review r36 B4): r37 battery carries the ORIGINAL's verdict in `expect`: 14 rows, 8 original accepts, 6 original rejects, all MATCH except disclosed DIFFs (GUESS/WITHDRAW exact; 4 disclosed DIFFs (no-datum x2, Int datum, tag-1 datum, source ignores datum, fail-closed)), 0 wrong-accepts at both levels.
+
+## lane 90 r36 provenance
+
+- 2026-11-24 (lane 90 r36, batch W-A): artifact rewritten from the withdraw-only
+  spendingValidator form to the anyValidator + on[redeemer] dispatch form (GUESS Constr 0
+  [answer] with sha256 preimage check; WITHDRAW Constr 1 [] with strict fence + owner signature;
+  other arm rejects; secret pinned as instance constant; expiration/owner relocate to HtlcDatum).
+  Gates run by this lane: `karda compile` exit 0 at default and -O1; 12-row original-shaped
+  battery via pluc (reviewer args, default and -O1): 10 MATCH, 0 wrong-accepts, 2
+  datum-absence source-accepts rejected (disclosed PARTIAL deviation). LIMITATIONS.md karda
+  section updated (GUESS/withdraw-dispatch/secret-pin/net-relation bullets); header banner
+  rewritten.

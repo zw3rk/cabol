@@ -19,14 +19,7 @@ let compile_auto ~path src =
   | Invalid_argument message -> Error message
 
 let contains text needle =
-  if !Surface.retirement_enabled then (
-
-    let rec find i =
-      i + String.length needle <= String.length text
-      && (String.sub text i (String.length needle) = needle || find (i + 1))
-    in
-    find 0
-  ) else (
+  (
 
     let rec find i =
       i + String.length needle <= String.length text
@@ -115,43 +108,18 @@ module Eval = Cabol_backend.Eval_reference
 
 module Fixture = Cabol_kernel.Sc_fixture
 
-let artifacts_of ~label = function
-  | Error message -> assert_failure (label ^ ": compile_auto refused: " ^ message)
-  | Ok (outcome : Cabol_backend.Compile.compile_outcome) -> (
-      match outcome.artifacts with
-      | Some arts ->
-          assert_bool (label ^ ": no Error diagnostics")
-            (not (Cabol_backend.Diagnostic.has_error outcome.diagnostics));
-          arts
-      | None ->
-          assert_failure
-            (label ^ ": no artifacts: "
-            ^ String.concat "; "
-                (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics)))
 
-let spending ?(signatories = []) ?(output_addrs = []) ?(validity_lower = 0) ()
-    =
-  Fixture.to_script_context_data ~signatories ~output_addrs ~validity_lower
-    (Fixture.c01_accept_fixture ())
 
-let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 
-let assert_accept ~label arts ctx =
-  let outcome = eval arts ctx in
-  assert_bool
-    (Printf.sprintf "%s: expected accept, got %s" label
-       (Eval.string_of_outcome outcome))
-    (Eval.is_unit_success outcome)
 
-let assert_reject ~label arts ctx =
-  let outcome = eval arts ctx in
-  assert_bool
-    (Printf.sprintf "%s: expected reject, got %s" label
-       (Eval.string_of_outcome outcome))
-    (Eval.is_failure outcome)
+
+
+
+
+
 
 let test_aliased_signer_paid_compiles_and_evals _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (match Family_policy.recognise (parse aliased_signer_paid) with
      | None ->
@@ -163,38 +131,11 @@ let test_aliased_signer_paid_compiles_and_evals _ =
          assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.paid);
     assert_retired ~label:"test/karda/gen3-aliased-signer-paid.karda"
       aliased_signer_paid
-  ) else (
-
-    (match Family_policy.recognise (parse aliased_signer_paid) with
-     | None ->
-         assert_failure
-           "family_policy must recognise need/floor integer-binding aliases"
-     | Some legs ->
-         assert_equal ~printer:(String.concat ",") [ "ben" ] legs.authorized;
-         assert_equal ~printer:printer_opt_int (Some 1000) legs.deadline;
-         assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.paid);
-    let arts =
-      artifacts_of ~label:"gen3-aliased-signer-paid"
-        (compile_auto ~path:"test/karda/gen3-aliased-signer-paid.karda"
-           aliased_signer_paid)
-    in
-    assert_accept ~label:"ben signed + 40 lovelace after deadline" arts
-      (spending ~signatories:[ "ben" ] ~output_addrs:[ ("ben", 40) ]
-         ~validity_lower:1000 ());
-    assert_reject ~label:"missing signer" arts
-      (spending ~signatories:[ "other" ] ~output_addrs:[ ("ben", 40) ]
-         ~validity_lower:1000 ());
-    assert_reject ~label:"underpayment" arts
-      (spending ~signatories:[ "ben" ] ~output_addrs:[ ("ben", 1) ]
-         ~validity_lower:1000 ());
-    assert_reject ~label:"too early" arts
-      (spending ~signatories:[ "ben" ] ~output_addrs:[ ("ben", 40) ]
-         ~validity_lower:999 ())
   )
 
 
 let test_literal_signer_paid_still_compiles _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (match Family_policy.recognise (parse literal_signer_paid) with
      | None ->
@@ -205,71 +146,25 @@ let test_literal_signer_paid_still_compiles _ =
          assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.paid);
     assert_retired ~label:"test/karda/gen3-literal-signer-paid.karda"
       literal_signer_paid
-  ) else (
-
-    (match Family_policy.recognise (parse literal_signer_paid) with
-     | None ->
-         assert_failure "family_policy must still recognise literal 40/1000 graph"
-     | Some legs ->
-         assert_equal ~printer:(String.concat ",") [ "ben" ] legs.authorized;
-         assert_equal ~printer:printer_opt_int (Some 1000) legs.deadline;
-         assert_equal ~printer:printer_paid (Some ("ben", 40)) legs.paid);
-    let arts =
-      artifacts_of ~label:"gen3-literal-signer-paid"
-        (compile_auto ~path:"test/karda/gen3-literal-signer-paid.karda"
-           literal_signer_paid)
-    in
-    assert_accept ~label:"literal ben+40+time" arts
-      (spending ~signatories:[ "ben" ] ~output_addrs:[ ("ben", 40) ]
-         ~validity_lower:1000 ());
-    assert_reject ~label:"literal underpayment" arts
-      (spending ~signatories:[ "ben" ] ~output_addrs:[ ("ben", 1) ]
-         ~validity_lower:1000 ());
-    assert_reject ~label:"literal too early" arts
-      (spending ~signatories:[ "ben" ] ~output_addrs:[ ("ben", 40) ]
-         ~validity_lower:999 ())
   )
 
 
-let no_artifacts ~label = function
-  | Error message -> message
-  | Ok (outcome : Cabol_backend.Compile.compile_outcome) -> (
-      match outcome.artifacts with
-      | Some _ ->
-          assert_failure
-            (label ^ ": must not produce artifacts (not always-accept)")
-      | None ->
-          let text =
-            String.concat "; "
-              (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics)
-          in
-          assert_bool (label ^ ": expected a diagnostic") (text <> "");
-          text)
+
 
 (** GEN-1 [renamed_signer_paid] graph with [>= 40] / [>= 1000] replaced by
     free [need] / [floor] bindings. Binding names are not a catalog. *)
 
 let test_well_typed_non_primitive_still_e2213 _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (* FAM-1: a malformed retired-route source is retired before leg
        diagnostics run — it pins KARD-SURFACE-RETIRED, not KARD-E2213. *)
     assert_retired ~label:"test/karda/gen3-positive.karda" well_typed_unsupported
-  ) else (
-
-    let text =
-      no_artifacts ~label:"gen3-tautology"
-        (compile_auto ~path:"test/karda/gen3-positive.karda" well_typed_unsupported)
-    in
-    assert_bool ("expected KARD-E2213, got: " ^ text) (contains text "KARD-E2213");
-    assert_bool "must not compile a tautology to always-accept"
-      (not (contains text "always-accept")
-      && not (contains text "always_accept"))
   )
 
 
 let test_unknown_paid_name_fail_closes _ =
-  if !Surface.retirement_enabled then (
+  (
 
     (match Family_policy.recognise (parse unknown_paid_rhs) with
      | Some _ ->
@@ -278,21 +173,6 @@ let test_unknown_paid_name_fail_closes _ =
      | None -> ());
     (* FAM-1: retired before leg diagnostics run. *)
     assert_retired ~label:"test/karda/gen3-unknown-paid.karda" unknown_paid_rhs
-  ) else (
-
-    (match Family_policy.recognise (parse unknown_paid_rhs) with
-     | Some _ ->
-         assert_failure
-           "lovelace_sum >= missing must not be recognised as a paid fold"
-     | None -> ());
-    let text =
-      no_artifacts ~label:"gen3-unknown-paid"
-        (compile_auto ~path:"test/karda/gen3-unknown-paid.karda" unknown_paid_rhs)
-    in
-    assert_bool
-      ("unknown paid RHS fail-closed: " ^ text)
-      (contains text "KARD-E2001" || contains text "KARD-E2213"
-      || contains text "missing")
   )
 
 

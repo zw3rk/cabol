@@ -1,0 +1,18 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-092-mesh-gift-card.prefail.log
+unit: CU-092-mesh-gift-card  corpus-row: CC-0092
+oracle: {"blob_sha": "4089af17ce2a06450cbfe40ad0fe66e7c88f51dd", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "spend burns gift card, mint=(token_name,-1) under policy_id (oneshot.ak:12-17); mint view inexpressible; fail-closed 0b; PRE-GAP form battery", "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak", "repo": "MeshJS/mesh", "sha256": "59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-burn-card  expect=accept
+  why: source accepts: spend whose mint deconstructs to exactly one (token_name, -1) under policy_id (oneshot.ak:12-17); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+row reject-no-burn  expect=reject
+  why: source rejects: mint does not burn the card (oneshot.ak:12-17 amount == -1 fails); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-burn-card mismatch (default=reject o1=reject)

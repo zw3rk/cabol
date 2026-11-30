@@ -1,0 +1,16 @@
+{
+ "unit": "CU-157-anastasia-yield-farming",
+ "corpus_row": "CC-0157",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.karda",
+ "oracle": {
+  "repo": "Anastasia-Labs/yieldfarming",
+  "commit": "ec10ce6bbf1c0386b786555319aa51fb042e4c",
+  "path": "src/YieldFarming.hs",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-157-anastasia-yield-farming.prefail.karda"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .YieldFarmAddRewardsGrowsValue."
+}

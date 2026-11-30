@@ -1,0 +1,42 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-236-pyscc-prototype-example.log
+unit: CU-236-pyscc-prototype-example  corpus-row: CC-0236
+oracle: {"blob_sha": "d6b0c8ef10154931797cc946ec63916ddd0f2b4b", "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246", "note": "signature-gated spend (real_sc.py:13-14); Python reading: pyscc at the pinned commit cannot compile real_sc.py so no on-chain original exists; well-formed empty-CancelRedeemer subset battery", "path": "examples/real_sc.py", "repo": "OpShin/pyscc", "sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2", "source_lines": {"real_sc.py": 14}}
+claim: PARTIAL
+compile default exit=0
+  diag: 39 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 138 backend warnings [BE-UPLC-STRUCT-W]
+row wellformed-signer  expect=accept artifact=accept
+  why: source admits: a signatory equals datum pubkeyhash (real_sc.py:13-14 any() True); artifact admits: membership holds
+  arg-sha: d4e95f9b6c0f407824e7b634fe4f304b4bc8d1aec42287b7730367015491060b
+  default=accept o1=accept OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer; def: def: validator spend-if-signer record (real_sc.py:13-14); pyscc Python reading, no on-chain original
+row wellformed-signer-last-of-3  expect=accept artifact=accept
+  why: source admits: datum pubkeyhash is the last of 3 signatories (real_sc.py:14 any()); artifact admits
+  arg-sha: dfaf3bef808468f8e6aa7b8ac4a3a5292a42633aa2db6625026b525d25751ec4
+  default=accept o1=accept OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer; def: def: validator spend-if-signer record (real_sc.py:13-14); pyscc Python reading, no on-chain original
+row wellformed-other-signer  expect=reject artifact=reject
+  why: source refuses: no signatory equals datum pubkeyhash (real_sc.py:14); artifact refuses: membership fails
+  arg-sha: a89c4f8eef7b641827b285c0b624aeb6910ad47c71daac7869656752a42166de
+  default=reject o1=reject OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer; def: def: validator spend-if-signer record (real_sc.py:13-14); pyscc Python reading, no on-chain original
+row wellformed-no-signer  expect=reject artifact=reject
+  why: source refuses: empty signatory list, any()=False (real_sc.py:14); artifact refuses
+  arg-sha: 25a2840208b81309994e0bd69f50d58fa101b038de26c73234888b7f7128d8ff
+  default=reject o1=reject OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer; def: def: validator spend-if-signer record (real_sc.py:13-14); pyscc Python reading, no on-chain original
+row datum-int-field  expect=reject artifact=reject
+  why: source refuses: pubkeyhash is bytes (real_sc.py:6), I 5 never equals a signatory (real_sc.py:14); artifact refuses at decode
+  arg-sha: 93cd38bb9caa0f5ddd348d7987ebafa5e7019d6f6c27b1f02709fd0e3781c32d
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_5))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); row uses Constr 0 [I 5] datum (ill-typed field) with empty Constr 0 [] redeemer; def: def: validator spend-if-signer record (real_sc.py:13-14); pyscc Python reading, no on-chain original
+row datum-short-bytes-not-signer  expect=reject artifact=reject
+  why: source refuses: no 27-byte signatory equals the datum bytes (real_sc.py:14); artifact refuses
+  arg-sha: f46f6430dc78d37599c5c081d502fe81e90c69732692b9f4e2a3d664d38df199
+  default=reject o1=reject OK
+  encode: real_sc.py:4-6 CancelDatum (CONSTR_ID 0, one field pubkeyhash: bytes) + real_sc.py:9-11 CancelRedeemer (CONSTR_ID 0, no fields); rows use well-formed Constr 0 [B] datum with empty Constr 0 [] redeemer; def: def: validator spend-if-signer record (real_sc.py:13-14); pyscc Python reading, no on-chain original
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED

@@ -145,3 +145,9 @@ posture: concrete first-order instances, per-language spellings above.
 ## r31 (lane 94 r31, B5)
 - Class: RECORDED-GAP (reject-all) stands, gapdemo PASS rows=5.
 - Re-verified on the locked compiler (agent verify_CU-110.py, fails=0): int-redeemer read + int_mul unspellable; swap/deposit/withdraw source-ACCEPTs disclosed.
+## karda r34 battery (CU-110)
+
+- RECORDED GAP (lane 90 r31): REJECTED valid Swaps/Deposits/Withdrawals the source ACCEPTS (pool_validator.py); converted to a located
+  KARD-E2905 refusal (`PoolOutputCarriesOneNft`), no artifact ships. Gap proof:
+  r34-batteries/CU-110-opshin-example-pool-validator.prefail.log (CLAIM-NOT-VERIFIED default/-O1); refusal:
+  r34-batteries/CU-110-opshin-example-pool-validator.log (CLAIM-VERIFIED).

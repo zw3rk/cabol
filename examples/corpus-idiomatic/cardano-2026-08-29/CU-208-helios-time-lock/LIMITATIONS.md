@@ -40,7 +40,7 @@ Lane uncertainties for the reviewer: License: the ask fixes 'unknown'; the repo 
 ## karda
 
 - Branch gap: the source's if/else two-arm policy (beneficiary after lock / owner before lock) is inexpressible -- locked surface has no branching, dyadic or, or negation (KRD-07, KRD-15; CU-041 disjunction precedent); only the beneficiary arm is translated.
-- Owner arm dropped fail-closed (KRD-17(a)): owner-signed spends before lockUntil reject; net acceptance relation vs source: strictly stronger -- the artifact accepts exactly the source's beneficiary arm and rejects every owner-reclaim spend the source accepts.
+- Owner arm dropped fail-closed (KRD-17(a)): owner-signed spends before lockUntil reject; net acceptance relation of the pre-gap form vs source: strictly stronger -- the pre-gap form admitted exactly the source's beneficiary arm and rejected every owner-reclaim spend the source accepts (superseded: the shipped unit refuses; see ## karda-r36 battery).
 - Time guard message 'too early' is the fixture-attested stand-in; the source's time fence itself carries no trace message (only the two arm messages exist in validator.hl).
 - traceIfFalse helper not ported as a function -- mapped to the combinator's require primitive (one scalar Boolean, aborts on false, keeps message, LD-K3).
 - Template consts TIME_LOCK/OWNER/BENEFICIARY (validator.hl:31-41) untranslated: off-chain build-time placeholders injected by validator.js changeParam; no on-chain counterpart and no sanctioned identity-literal spelling exists (KRD-12). — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's identity-valued members remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged), its non-integer Data members await a parameter-consuming form (the channel reads integer bounds through unIData), and any integer-valued member is now declarable. The recorded decision stands as history (goal §0.7); no artifact byte changes.
@@ -123,3 +123,12 @@ posture: concrete first-order instances, per-language spellings above.
 - The locked surface has no positional list-datum destructure, so the list-datum
   schema module time_lock_list_datum_v1 is unwritten; no artifact ships and
   nothing here accepts what the original rejects. Battery retired.
+## r34 battery record (lane 90 r31 batch-06)
+- Value battery CU-208-helios-time-lock.json (4 rows, source-shaped ScriptContext data, 2 source-accept + 2 source-reject rows) ends
+  CLAIM-VERIFIED at compile default and -O1: every row matches at both levels.
+- Net relation vs the source: strictly stronger - beneficiary after-lock spends here match the source; the owner before-lock arm the source accepts is refused here.
+- Prover log: r34-batteries/CU-208-helios-time-lock.log
+## karda-r36 battery (CU-208-helios-time-lock)
+- Lane 90 r36 converts the unit to RECORDED-GAP: the r34 PARTIAL claim rested on Constr artifact-shaped datums, but the source wire shape is the Helios List [lockUntil, owner, beneficiary] (validator.hl:3-7; 0.10.6 struct rule), and Constr datums are source-rejected (unListData error at validator.hl:20). A constrType record always decodes Constr tag 0 (KRD-14); no locked view reads a List datum past its head (`first`/`count` exist; no tail/index prim, `field` is Constr-only), so the owner/beneficiary positions are unreachable.
+- Prefail proof: r36-batteries/CU-208-helios-time-lock.prefail.{karda,json} — 4 non-original-shaped Constr-datum rows (source rejects at validator.hl:20, pre-gap form wrong-admitted) from the reviewer group-C value battery (CONSTR/* WRONG-ACCEPT rows), re-verified this session with the pinned karda exe and pluc. Expect CLAIM-NOT-VERIFIED.
+- The shipped unit refuses: `karda check` / `karda compile` (default and -O1) exit 1 with the located KARD-E2905 (`ListDatumTimeLockHolds`) diagnostic; no artifact ships. Pre-gap karda-section arm claims describe the pre-gap form only and are superseded by this record.

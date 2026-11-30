@@ -108,3 +108,4 @@ Lane uncertainties for the reviewer: Posture choice: I kept the re-reveal paybac
 ## r31 (lane 94 r31, B5)
 - Class: RECORDED-GAP (CLOG-E3013 refusal at :268 stands), rows=0.
 - Re-verified on the locked compiler (agent-verify-w1w3 7-row table): seal needs int packing, bid-list membership, upper-bound time math, exact-amount outputs — all unspellable.
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. the Payout/PlaceBid/RevealBid validity-fence, seal-matching and settlement-output legs need redeemer dispatch, hashing and output/value traversal the locked surface has no spelling for, so the artifact admitted nothing. Battery CU-149-plutus-apps-use-case-sealed-bid-auction.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-149-plutus-apps-use-case-sealed-bid-auction.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 PayoutSettlesHighestBidToOwner).

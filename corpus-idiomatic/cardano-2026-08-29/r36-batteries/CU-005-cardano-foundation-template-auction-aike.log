@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-005-cardano-foundation-template-auction-aike.log
+unit: CU-005-cardano-foundation-template-auction-aike  corpus-row: CC-0005
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/onchain/aiken/validators/auction.ak", "blob_sha": "3ebda981da467679191e6cd00028670f13f3906f", "sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da", "note": "spend BID/WITHDRAW/END; END settles only with expiry passed, no continuing output and seller-payment checks (auction.ak:184-237); WITHDRAW always fails (auction.ak:179); PRE-GAP form battery (authentic-Aiken-context rows)"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 50, column 5-line 50, column 35: unknown function `SettlementPaysSellerAtLeastBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 50, column 5-line 50, column 35: unknown function `SettlementPaysSellerAtLeastBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

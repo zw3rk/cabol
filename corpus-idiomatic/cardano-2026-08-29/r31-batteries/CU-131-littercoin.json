@@ -1,0 +1,16 @@
+{
+ "unit": "CU-131-littercoin",
+ "corpus_row": "CC-0131",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.karda",
+ "oracle": {
+  "repo": "lley154/littercoin",
+  "commit": "1e5a9a71d27d496f76a2118124a4fac",
+  "path": "src/lcValidator.hl",
+  "note": "AddAda/Mint/Burn arms of main (lcValidator.hl:65-160); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .LittercoinTransitionHolds.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

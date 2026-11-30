@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0114",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "08820040fd06a0d7df5b53b589591de31ccc7fc8",
+  "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d",
+  "note": "five-arm stakechain (stakechain_v1.py:538-728) over opaque registry/chain/producer records; redeemer dispatch, election sampling, hash checks and mint/output traversal are outside the locked surface; converted form refuses instead of shipping the gap",
+  "path": "steak_protocol/onchain/stakechain/stakechain_v1.py",
+  "repo": "STEAKProtocol/STEAKProtocol",
+  "sha256": "31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5"
+ },
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .StakeChainArmObligationsHold.",
+ "rows": [],
+ "unit": "CU-114-steak-protocol"
+}

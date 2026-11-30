@@ -84,24 +84,10 @@ type split = {
       (** The first header line, for errors about the header as a whole. *)
 }
 
-(** [split source] is [Ok None] when the source has no declaration lines (an
-    ordinary source, which keeps the older routes), [Ok (Some …)] when it
-    opens with a declaration header, and [Error _] — located — when the
-    header is malformed or internally inconsistent. A declaration line after
-    the program has started is an error, not a silent ignore. *)
+(** [split source] is [Ok None] when the source has no declaration lines,
+    [Ok (Some …)] when it opens with a declaration header, and [Error _] —
+    located — when the header is malformed or internally inconsistent. A
+    declaration line after the program has started is an error, not a silent
+    ignore. The script-argument compile route is retired (ADDENDUM 12):
+    [split] survives only as the retired-surface classifier. *)
 val split : string -> (split option, Typed.error) result
-
-(** Compile a split source through [Residual_sc_fragment] bindings and
-    [Compile.compile_from_cps].
-
-    The declared target flows into [Backend_config.target], so a V1/V2
-    declaration surfaces the backend's own BE-E011 rather than a frontend
-    imitation. Refusals are raised as [Invalid_argument] carrying a located
-    [Typed.string_of_error] message, the established [Surface.compile_auto]
-    contract that [Surface.compile_located] converts back into diagnostics. *)
-val compile : path:string -> split -> Cabol_backend.Compile.compile_outcome
-
-(** [compile] with an explicit optimization request for this call. *)
-val compile_with :
-  ?requested_optimization:Cabol_common.Optimization_level.t ->
-  path:string -> split -> Cabol_backend.Compile.compile_outcome

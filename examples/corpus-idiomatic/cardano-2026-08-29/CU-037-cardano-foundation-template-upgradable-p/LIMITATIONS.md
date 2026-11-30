@@ -139,3 +139,4 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   `?reference_inputs` analyze-fixture threading — a carrier design at
   the ML/XL relation-lane scale. Unblocking: a future relation-family
   lane.
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. the UPDATE state-token continuation, inline-datum and delegation-withdrawal legs need output/withdrawal traversal the locked surface has no spelling for, so the artifact admitted nothing. Battery CU-037-cardano-foundation-template-upgradable-p.prefail proves the gap against the pre-gap form (CLAIM-NOT-VERIFIED, default and -O1, pinned pluc); battery CU-037-cardano-foundation-template-upgradable-p.json re-verifies the refusal (CLAIM-VERIFIED, KARD-E2905 UpdateRotatesProxyPointer).

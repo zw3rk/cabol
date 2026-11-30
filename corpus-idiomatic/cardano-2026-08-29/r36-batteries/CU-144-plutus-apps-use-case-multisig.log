@@ -1,0 +1,232 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-144-plutus-apps-use-case-multisig.log
+unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
+oracle: {"blob_sha": "7ea4cd23124d52d696510f153ab94baf9135c2bf", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"}
+claim: PARTIAL
+compile default exit=0
+  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 161 backend warnings [BE-UPLC-STRUCT-W]
+row own:2of3-k2  expect=accept artifact=accept
+  why: present 2 >= 2 (MultiSig.hs:64-65)
+  arg-sha: ebb757d17939b28eae4465563962fce6ea53cb817d72245477eeab2333398492
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:3of5-k3-unordered  expect=accept artifact=accept
+  why: present 3 >= 3; order irrelevant (MultiSig.hs:64)
+  arg-sha: 1d284edff9b45baab13105cbf9cc002c7abdfa5bbd0390adfba1201bc8aef93c
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:2of5-k3  expect=reject artifact=reject
+  why: present 2 < 3 (MultiSig.hs:65)
+  arg-sha: 28113e6b1af33834b07b30c5db28871e4c12b2785dd777fd4d82c6944e5176c5
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:k0-empty-sigs  expect=accept artifact=accept
+  why: 0 >= 0 (MultiSig.hs:65)
+  arg-sha: f481b0195534549cab8961ab01127d67286cd1c0d7316679f804077adb42baa1
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-unit-extra-int  expect=accept artifact=accept
+  why: redeemer Constr 0 [I 1]: () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76); validate ignores it (MultiSig.hs:62)
+  arg-sha: c2e37744dbb000ca1897b4908c63f466fe9e4a102ec1a9f6e90f6fd62f17e4a8
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-unit-extra-bytes-list  expect=accept artifact=accept
+  why: redeemer Constr 0 [B, List []]: () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)
+  arg-sha: ba1261b9e32d49aa6f49b5c6250877de2806d45838124d17dc1ce125ed0726ae
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-unit-extra-constr  expect=accept artifact=accept
+  why: r37 new: redeemer Constr 0 [Constr 5 []]: () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)
+  arg-sha: e620fe706cd8e794cd8eaf2138af0609d8ae14d52bfba74a507454ddb0bb337b
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-constr1  expect=reject artifact=reject
+  why: index 1 != 0: constr index != 0 fails the () decode (DatumType/RedeemerType () MultiSig.hs:68-69)
+  arg-sha: 71cd8fc6a5087eb586611b36c121b8b7068b99aeed7805d4eb052d539fff6ece
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-int0  expect=reject artifact=reject
+  why: non-Constr I fails the () decode (MultiSig.hs:68-69)
+  arg-sha: a2189ea6cacac1d2cfbe638e614830d57f6ea97292ad6190b66f66ced1ab086a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-list  expect=reject artifact=reject
+  why: non-Constr List fails the () decode (MultiSig.hs:68-69)
+  arg-sha: 798235fb81a959092822ccc66d1e7f47d939816b831d283ceb4d5c5bd5a60d1f
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-map  expect=reject artifact=reject
+  why: non-Constr Map fails the () decode (MultiSig.hs:68-69)
+  arg-sha: fe95a4b41fdc5cbd9c5d1c3e312d54724f0786202a0ed4bff765210c4802cbbf
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:red-bytes  expect=reject artifact=reject
+  why: non-Constr B fails the () decode (MultiSig.hs:68-69)
+  arg-sha: 9183adad62f4508dcb688945c408df194e55a5941d346785de4766ff4cbd2aee
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:datum-tag1  expect=reject artifact=reject
+  why: relocated datum with Constr index 1: the source's () datum decode rejects index 1 (typed-validator wrap MultiSig.hs:74-76; MultiSig.hs:69,76)
+  arg-sha: 3b7410d9a3f046e9a1a7d42e496df12f17a06e20d78884b897c590d3f67358a8
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:datum-extra-field  expect=accept artifact=reject
+  why: relocated datum Constr 0 [List, I, I 9]: source () decode accepts index 0 regardless of fields (typed-validator wrap MultiSig.hs:74-76); threshold met
+  arg-sha: 9e334f1f4eee1952077deedecab634fc1cfd5ae895644dc373109653d8475ea2
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:datum-int  expect=reject artifact=reject
+  why: datum I 0: () decode fails on non-Constr (MultiSig.hs:68-69)
+  arg-sha: 68bf9b27ed6421e3ab3c2b731d12b707c49fe89426b266ad4965ecc33ac27311
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:datum-unit-original-shape  expect=accept artifact=reject
+  why: the source's own datum () = Constr 0 [] with instance [S1,S2] k=1 and S1 signing: source accepts (MultiSig.hs:62-65)
+  arg-sha: e0c725ebdf64b31b409adf097610ca45e61ae3cfd8e812091ccf86ed978343e2
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:datumless  expect=reject artifact=reject
+  why: PlutusV2 spend of a datum-less output cannot run the validator (ledger; MultiSig.hs:69 typed datum ())
+  arg-sha: 2e07c1b604ca647f4ab753a9d0b00e220ebd63b9928c3ea9deb9cb9314103acf
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:datum-by-hash  expect=accept artifact=accept
+  why: datum resolved by hash; same decision (MultiSig.hs:62-65)
+  arg-sha: 7a9fbdecfca7986302514242d6a478a6df0e830e50c51c947740eea1977c8170
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:reloc-strangers-config  expect=reject artifact=accept
+  why: instance MultiSig [S1,S2] k=2 (lifted param); spender X writes datum [X] k=1 -> source counts only S1/S2 -> 0 < 2
+  arg-sha: 2bf0292868867922905c9da6df34e0abaa2caeb33d2e6b937e3b89dd08ce89f2
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:reloc-threshold-zero  expect=reject artifact=accept
+  why: instance [S1,S2] k=2; datum says k=0 -> source still demands 2 signatures
+  arg-sha: f2cab5b19fcff3d5ae88f65a5ae67ef175b642def599492d228a30f263e5f6cc
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:r38-red-unit-extra-map  expect=accept artifact=accept
+  why: redeemer Constr 0 [Map []] (a field kind LIMITATIONS:48 says Karda cannot spell): () decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)
+  arg-sha: 08bb47de3ade60e06ae7e84f358da5b2335d95df94a43043f9dd83c15eb2185b
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:r38-red-unit-extra-below-threshold  expect=reject artifact=reject
+  why: redeemer Constr 0 [I 1] decodes (() decode checks the constr index only (typed-validator wrap MultiSig.hs:74-76)) but 0 < 1 (MultiSig.hs:65)
+  arg-sha: 20045ea51b3ff881d2d30bebf1f38a4f6c602ac1fcc51666b33c2bdc193e69e6
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:r38-red-constr121  expect=reject artifact=reject
+  why: index 121 != 0 fails the () decode (MultiSig.hs:68-69)
+  arg-sha: a7898c867810f812970b68d1f37a73c18e35ee2f47c56c0ed2d64fc46ca29897
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:r38-dup-configured-k2  expect=accept artifact=accept
+  why: filter over the configured list counts [S1,S1] twice (MultiSig.hs:64)
+  arg-sha: 3350ae52f287446a0cc5fa68795cb2b2e66579f07c6cb5e5d0f780692bd8dcc3
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:r38-reloc-dup-configured-k2  expect=reject artifact=accept
+  why: instance [S1,S2] k=2 (lifted param); a datum [S1,S1] k=2 with only S1 signing -> source counts 1 < 2
+  arg-sha: 3350ae52f287446a0cc5fa68795cb2b2e66579f07c6cb5e5d0f780692bd8dcc3
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row own:mint-purpose  expect=reject artifact=reject
+  why: a PlutusV2 spending validator (V2.mkTypedValidatorParam, MultiSig.hs:72) is not run for minting; the 3-arg wrapper cannot validate a mint
+  arg-sha: 058778407e1a36e5ef647238e17e4f4e61d499b96410a7df86c9157e7e743b89
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:2of3-k2  expect=accept artifact=accept
+  why: present=2 >= 2; MultiSig.hs:64-65
+  arg-sha: ebb757d17939b28eae4465563962fce6ea53cb817d72245477eeab2333398492
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:3of3-k2-plus-stranger  expect=accept artifact=accept
+  why: present=3 >= 2; MultiSig.hs:64-65
+  arg-sha: 0912bb3aa0c259b5210d74655e2d95c141f79b3eb42ed5ccc0842d5b7d251949
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:1of3-k2  expect=reject artifact=reject
+  why: present=1 < 2; MultiSig.hs:65
+  arg-sha: 7067e5b649e5f57d11e9ca83265aee11ab30cc0e29200cc820c6fe68a8ef2c39
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:strangers-only-k1  expect=reject artifact=reject
+  why: present=0 < 1; MultiSig.hs:65
+  arg-sha: 15808f5f833d04737c770d199048bc00b3e7a4806d69335214ff96d94797541b
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:k0-no-signers  expect=accept artifact=accept
+  why: present=0 >= 0; MultiSig.hs:65
+  arg-sha: f2cab5b19fcff3d5ae88f65a5ae67ef175b642def599492d228a30f263e5f6cc
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:k-negative  expect=accept artifact=accept
+  why: 0 >= -1; MultiSig.hs:65
+  arg-sha: d1520ec3e9bbfc85a8fa622e9ef8254377da1d99fa20dc4869e8839917ec0c8f
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:k-exceeds-m  expect=reject artifact=reject
+  why: present=2 < 3 (docstring invariant not enforced); MultiSig.hs:51-52,65
+  arg-sha: f8405667798b4ce50f0ffe6f59de9a88bd3ea04ee559cafdefeb109fb4992cf3
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:dup-configured-signer-k2  expect=accept artifact=accept
+  why: filter counts each list element: [S1,S1] with S1 signing -> 2 >= 2; MultiSig.hs:64
+  arg-sha: 3350ae52f287446a0cc5fa68795cb2b2e66579f07c6cb5e5d0f780692bd8dcc3
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:dup-tx-signatory-k2  expect=reject artifact=reject
+  why: configured [S1,S2], signatories [S1,S1]: filter over configured list -> 1 < 2; MultiSig.hs:64
+  arg-sha: a0df18cbc6d5412241315ad37ab9e412c2f3db0598bab6496e9ec743a164e8a1
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:empty-config-k0  expect=accept artifact=accept
+  why: 0 >= 0; MultiSig.hs:65
+  arg-sha: 5266c44c10b0249f4ddb900aa6009b62d2dce3eb08f0b9c3fb3907f3aac8c7b1
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:redeemer-unit-extra-field  expect=accept artifact=accept
+  why: () decode checks constructor index 0 only (TH-derived unsafeFromBuiltinData) (boundary MultiSig.hs:74-76) Artifact rejects on the exact Constr 0 [] gate (disclosed PARTIAL deviation, fail-closed).
+  arg-sha: f6a044df672613a8a63b85d323f30a291d8eba0ae05942d7f4735be03b62b325
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:redeemer-I0-2of3  expect=reject artifact=reject
+  why: unsafeFromBuiltinData @() on I 0 fails (mkUntypedValidator, MultiSig.hs:74-76); repo battery uses this redeemer
+  arg-sha: 774af108fb278c7575c35c1354e4a56d8efd92ea8f6d059d42a16dd12324544a
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:redeemer-constr1-2of3  expect=reject artifact=reject
+  why: unsafeFromBuiltinData @() requires index 0 (MultiSig.hs:68,74-76)
+  arg-sha: 4e02d59d6557aad6b7b07c79b883e09cbeb603fe108bbc88d22cd56f64f5a640
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:extra-red-unit-bytes-list  expect=accept artifact=accept
+  why: source index-only () decode accepts extra-field redeemer; artifact exact gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: ba1261b9e32d49aa6f49b5c6250877de2806d45838124d17dc1ce125ed0726ae
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:extra-datum-extra-field  expect=accept artifact=reject
+  why: source accepts extra-field datum; artifact shape gate rejects — disclosed DIFF (fail-closed)
+  arg-sha: 9e334f1f4eee1952077deedecab634fc1cfd5ae895644dc373109653d8475ea2
+  default=reject o1=reject OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:extra-reloc-strangers-config  expect=reject artifact=accept
+  why: foreign configured keys: source rejects (instance-matched comparison); artifact accepts via relocation — disclosed KRD-19(3) relocation wrong-accept
+  arg-sha: 2bf0292868867922905c9da6df34e0abaa2caeb33d2e6b937e3b89dd08ce89f2
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+row repo:extra-reloc-threshold-zero  expect=reject artifact=accept
+  why: threshold-zero config: source rejects (instance-matched); artifact accepts via relocation — disclosed KRD-19(3) relocation wrong-accept
+  arg-sha: f2cab5b19fcff3d5ae88f65a5ae67ef175b642def599492d228a30f263e5f6cc
+  default=accept o1=accept OK
+  encode: probe constrTag redeemer gate (constructor index 0 only, MultiSig.hs:74-76); datum MultiSigDatum Constr 0 [List, I]; threshold present >= k (MultiSig.hs:64-65); KRD-19(3) instance relocation disclosed; def: data MultiSig = MultiSig { signatories, minNumSignatures } (MultiSig.hs:46-52); type instance DatumType MultiSig = () and RedeemerType MultiSig = () (MultiSig.hs:68-69)
+rows_tested=43 accepts_matched=20 rejects_matched=23
+
+RESULT: CLAIM-VERIFIED

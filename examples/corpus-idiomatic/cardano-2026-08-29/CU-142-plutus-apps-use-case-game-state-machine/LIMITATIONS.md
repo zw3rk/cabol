@@ -107,3 +107,12 @@ Lane uncertainties for the reviewer: Purpose token read as spending per the CU-0
 - Locked-form artifact accepted-pending-route per A6: no check/parse/build/compile run in-lane per the work order; the controller verifies the route.
 
 Lane uncertainties for the reviewer: 1. Finished-state ledger fate: this machine has no thread token (mkStateMachine Nothing, 225), unlike CU-135/CU-149's token-pinned machines, so a Finished-datum UTXO could exist under address identification; I mirrored the sibling convention (Finished declared, no head), citing the catch-all (219) and isFinal (226-227). Under the reject-all posture no context is accepted either way, so the choice cannot weaken the source. 2. The datum's mph field equals the validator's own forwarding policy hash (250) - a self-reference with no locked construct; if the controller prefers a deployment-relation spelling for it, that is a header-level revision. 3. Net acceptance relation (CLG-17): strictly stronger than the source - reject-all; stated in the header. Checks run: shasum -a 256 matched 379c88ce...fa12a; static scans (header tokens, forbidden forms, parens 151/151, tabs). NOT run: any cardalog check/parse/build/compile - prohibited by the work order; the controller verifies the route.
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The MintToken/Guess transition legs (GameStateMachine.hs:197-219). Value-proven by r31
+  battery CU-142-plutus-apps-use-case-game-state-machine.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-mint-token
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Mint/output traversal and redeemer carriage cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard StateMachineTransitionHolds[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-142-plutus-apps-use-case-game-state-machine/CU-142-plutus-apps-use-case-game-state-machine.karda line 192); no artifact
+  ships. Battery CU-142-plutus-apps-use-case-game-state-machine.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

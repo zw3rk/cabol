@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0149",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "791630e36633383320469b1539c2115a23938b39",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "spend PlaceBid/RevealBid/Payout; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.karda",
+  "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319"
+ },
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .PayoutSettlesHighestBidToOwner.",
+ "rows": [],
+ "unit": "CU-149-plutus-apps-use-case-sealed-bid-auction"
+}

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-232-purus-example-contracts.log
+unit: CU-232-purus-example-contracts  corpus-row: CC-0232
+oracle: {"blob_sha": "59ef1b65ad2f1f3635368973945afa930cfeee45", "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692", "note": "spend signature gate (Validator.purs:42-43); converted form refuses instead of shipping the guard-free path", "path": "tests/purus/passing/CoreFn/Validator/Validator.purs", "repo": "mlabs-haskell/purus", "sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 114, column 5-line 114, column 26: unknown function `SourceStandInKeySigns`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 114, column 5-line 114, column 26: unknown function `SourceStandInKeySigns`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

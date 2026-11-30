@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED access-token-held withdrawals the source ACCEPTS (FaucetValidator.hs:118-175)
+/ (value-proven: r34 battery CU-124.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-124.prefail (gap proof vs the pre-gap form) and CU-124-plinth-faucet-validator.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-124-plinth-faucet-validator
 / corpus-row: CC-0124
 / source-repo: lley154/cardano-plinth-examples
@@ -123,6 +135,11 @@ faucetLogic:{[tx;datum]
   / parameter reads are all outside the sanctioned surface; tx and
   / datum carry the combinator's checked types. Fail closed: a 0b
   / result rejects every spend of the faucet UTxO.
+  / RECORDED GAP honest guard: the source check "faucet output pays the receiver at least the withdrawalAmount (recorded gap: no output/value traversal)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["faucet output pays the receiver at least the withdrawalAmount (recorded gap: no output/value traversal)";
+    FaucetPaysWithdrawalAmount[tx;datum]];
   0b
  };
 

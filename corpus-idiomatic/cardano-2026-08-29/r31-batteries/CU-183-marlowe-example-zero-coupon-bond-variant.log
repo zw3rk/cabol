@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-183-marlowe-example-zero-coupon-bond-variant.json
+unit: CU-183-marlowe-example-zero-coupon-bond-variant  corpus-row: CC-0183
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml", "note": "spend Marlowe ZCB delayed-timeout variant (yaml:1-202); the scenario drives the timeout close: an empty-input close before the fence fails (yaml:164-170 ShouldFail) and succeeds once the clock passes it (yaml:179-186); a timed-out When applies its continuation once the interval starts at/after the timeout (Semantics.hs:627); Close with empty accounts refunds nothing (Semantics.hs:527-539); state/contract payloads use the standard Marlowe V1 Data encoding (module-owned per schema); converted form refuses instead of shipping the reject-all bond"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 234, column 5-line 234, column 24: unknown function `MarloweTimeoutClose`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

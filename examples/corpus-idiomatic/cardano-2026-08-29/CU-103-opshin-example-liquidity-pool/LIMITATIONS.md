@@ -112,3 +112,12 @@ Lane uncertainties for the reviewer: Posture judgment: every leg (license gate, 
 - Class: PARTIAL, rows=6 accepts=0/2 rejects=4/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-103-opshin-example-liquidity-pool_battery.py.
 - Disclosure: Tag-facts-only reject-all artifact; 2 source-accepted AddLiquidity flows disclosed (PoolState/AddLiquidity fed schematic), 4 source rejects matched.
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Four PoolAction arm obligations with ledger-traversal legs: value battery CU-103-opshin-example-liquidity-pool.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `LiquidityPoolTransitionValid` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-103-opshin-example-liquidity-pool.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

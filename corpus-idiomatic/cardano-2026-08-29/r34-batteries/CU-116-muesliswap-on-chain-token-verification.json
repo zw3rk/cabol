@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0116",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "21a4e606ea5ef14668a02200f190631ce4187b78",
+  "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7",
+  "note": "spend Spending arm (token_trust.py:20-48); converted form refuses instead of shipping the guard-free path",
+  "path": "onchain_token_verification/contracts/token_trust.py",
+  "repo": "MuesliSwapTeam/onchain-token-verification",
+  "sha256": "cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf"
+ },
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .TrustedTokensReturnHome.",
+ "rows": [],
+ "unit": "CU-116-muesliswap-on-chain-token-verification"
+}

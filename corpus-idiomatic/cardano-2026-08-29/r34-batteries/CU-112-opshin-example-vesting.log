@@ -1,0 +1,20 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-112-opshin-example-vesting.log
+unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
+oracle: {"blob_sha": "2f3f9bab877b85c0c7f505ced9beefb668dc355c", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "spend valid iff beneficiary signed (vesting.py:11-12) + whole validity range at/after deadline (vesting.py:15-20, vesting.py:23-28); validator asserts both (vesting.py:36-37); PARTIAL subset: closed finite lower bounds (open bound at exactly deadline-1 is one tick permissive, disclosed)", "path": "examples/smart_contracts/vesting.py", "repo": "OpShin/opshin", "sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_213_23295
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-vested  expect=accept
+  why: source accepts: beneficiary signs (vesting.py:11-12) and [2000,inf) is contained in make_from(1000) (vesting.py:15-20); artifact guards pass
+  default=accept o1=accept OK
+row reject-early  expect=reject
+  why: source rejects: range [500,inf) not contained in make_from(1000) (vesting.py:15-20, vesting.py:23-28); artifact rejects: from >= deadline fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: beneficiary signature missing (vesting.py:11-12, vesting.py:36); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

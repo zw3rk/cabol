@@ -1,3 +1,15 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED owner-signed Deposits and recipient-signed Withdrawals the source ACCEPTS (SimpleTransferValidator.scala)
+/ (value-proven: r34 battery CU-030.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-030.prefail (gap proof vs the pre-gap form) and CU-030-cardano-foundation-template-simple-trans.json
+/ (refusal, CLAIM-VERIFIED).
+
 / unit-id: CU-030-cardano-foundation-template-simple-trans
 / corpus-row: CC-0030
 / source-repo: cardano-foundation/cardano-templates
@@ -75,6 +87,11 @@ simpleTransferLogic:{[tx;datum]
   / nor conserve the balance. No sanctioned guard expresses any path
   / obligation; a surrogate condition would state one the source does
   / not make. Fail closed.
+  / RECORDED GAP honest guard: the source check "continuing output conserves balance (recorded gap: no output traversal)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["continuing output conserves balance (recorded gap: no output traversal)";
+    ContinuingOutputConservesBalance[tx;datum]];
   0b
  };
 

@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-169-marlowe-example-zero-coupon-bond.prefail.json
+unit: CU-169-marlowe-example-zero-coupon-bond  corpus-row: CC-0169
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de13b490f", "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml", "note": "lender deposit 50000000 ada before timeout 1929587625000, borrower repay 53000000, timeout-close refunds (zero-coupon-bond.yaml); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-timeout-close-projection  expect=accept
+  why: source Timeout-close accepts (projection): empty-input Close past timeout 1929587625000 refunds remaining accounts; validity start 1929587626000 past timeout, lender LL signs; accounts/assets interpreter legs assumed; artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-early-close  expect=reject
+  why: source rejects: Close before timeout 1929587625000 with teaching state (zero-coupon-bond.yaml); artifact 0b rejects
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-timeout-close-projection mismatch (default=reject o1=reject)

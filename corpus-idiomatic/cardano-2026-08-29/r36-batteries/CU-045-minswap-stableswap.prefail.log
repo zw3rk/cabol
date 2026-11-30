@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-045-minswap-stableswap.prefail.log
+unit: CU-045-minswap-stableswap  corpus-row: CC-0045
+oracle: {"blob_sha": "02a02f405ed55d30a4c25666eb0f32b79869850d", "commit": "0f093d57f158572437f7fb02b967672508867a19", "note": "spend ApplyPool/WithdrawAdminFee/UpdateAmp; all arms fail closed; PRE-GAP form battery", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-stableswap", "sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_11772
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-apply-licensed-batch  expect=accept
+  why: source ApplyPool accepts license-valid, invariant-satisfying batches (pool_validator.ak:30-58) with the pool output at the pool address passing NFT/value checks (:95-143, check_pool_value :1171-1189); this spend carries the pool datum on the ApplyPool arm; the pool-output and value legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-apply-no-pool-output  expect=reject
+  why: source rejects: ApplyPool needs the pool output at the pool address with NFT/value checks (pool_validator.ak:95-143, check_pool_value :1171-1189); teaching outputs carry none; artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+  encode: 
+row reject-admin-fee-no-admin-asset  expect=reject
+  why: source rejects: WithdrawAdminFee needs the admin asset at admin_index, exact fee outputs and no mint (pool_validator.ak:312-350); teaching ctx carries none; artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-apply-licensed-batch mismatch (default=reject o1=reject)

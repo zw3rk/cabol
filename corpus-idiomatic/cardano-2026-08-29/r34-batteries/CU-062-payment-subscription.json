@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0062",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "e8a772fc6f375cda1c2dc1b6a9ce879df1cf9d32",
+  "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47",
+  "note": "converted form refuses instead of shipping the gapped policy (payment-multi-validator.ak:64-143: Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw spend dispatch); pre-gap bytes saved as CU-062-payment-subscription.prefail.karda",
+  "path": "validators/payment-multi-validator.ak",
+  "repo": "Anastasia-Labs/payment-subscription",
+  "sha256": "af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15"
+ },
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .PaymentExtendAdvancesSubscription.",
+ "rows": [],
+ "unit": "CU-062-payment-subscription"
+}

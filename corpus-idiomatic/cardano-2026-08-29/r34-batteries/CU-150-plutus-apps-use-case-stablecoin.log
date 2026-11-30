@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-150-plutus-apps-use-case-stablecoin.log
+unit: CU-150-plutus-apps-use-case-stablecoin  corpus-row: CC-0150
+oracle: {"blob_sha": "a60f231d2de4d796b12d4a5120f58147703a4e05", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "bank state machine (Stablecoin.hs:288-314) over BankState with an oracle-signed rate message, forwarding-policy mints and output-datum recomputation, none expressible on the locked surface; converted form refuses instead of shipping the gap", "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 225, column 5-line 225, column 30: unknown function `StablecoinTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 225, column 5-line 225, column 30: unknown function `StablecoinTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -10,6 +10,16 @@
 / date: 2026-09-24
 / lane: w2-cu-106-karda
 / reviewer: queued
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the party-signed TearDown the source accepts
+/ (value-proven: r34 battery CU-106-opshin-example-micropayments.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: output/credential/value traversal (per-party payout floors) has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-106-opshin-example-micropayments.prefail (gap proof vs the pre-gap form) and
+/ CU-106-opshin-example-micropayments.json (refusal, CLAIM-VERIFIED).
 
 / Two-party micropayment channel (OpShin example smart contract),
 / translated onto the locked Karda surface. One script UTxO holds the
@@ -91,6 +101,8 @@ channelLogic:{[tx;datum]
   / inline-datum reads, and structural datum equality are all
   / outside the sanctioned surface - no transaction can be admitted
   / soundly. Fail closed.
+  require["teardown pays each party its balance (recorded gap: no output/value traversal)";
+    ChannelTearDownPayouts[tx;datum]];
   0b
  };
 

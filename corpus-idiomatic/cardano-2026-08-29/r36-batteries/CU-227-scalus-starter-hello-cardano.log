@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-227-scalus-starter-hello-cardano.log
+unit: CU-227-scalus-starter-hello-cardano  corpus-row: CC-0227
+oracle: {"blob_sha": "98121e9eda07160f4f89f0386b573c76e0343376", "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420", "note": "mint view does not spell the expected token-name string (standing refusal, no overlay change)", "path": "src/main/scala/starter/MintingPolicy.scala", "repo": "scalus3/scalus-starter", "sha256": "73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2801 line 88, column 42-line 88, column 52: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2801 line 88, column 42-line 88, column 52: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

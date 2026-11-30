@@ -10,6 +10,17 @@
 / date: 2026-09-27
 / lane: w3-cu-0116-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the Spending below is
+/ guard-free on the source checks (the trusted-token-home output legs (token_trust.py:32-45); the pre-gap form ACCEPTED a signer-signed teaching spend whose outputs return no trusted token to the contract address, which the source REJECTS (:32-33), value-proven:
+/ r34 battery CU-116.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-116.prefail (gap proof vs the pre-gap form) and CU-116-muesliswap-on-chain-token-verification.json
+/ (refusal, CLAIM-VERIFIED).
 
 / MuesliSwap on-chain token verification (token_trust.py), translated
 / onto the locked Karda surface. A third-party token verification
@@ -96,6 +107,9 @@ tokenTrustLogic:{[tx;datum]
   / Designated-signer gate (opshin assert, :21-23): the registered
   / signer's key hash must be among the transaction signatories.
   require["Designated signer is not present in signatories";(datum`signer) in tx`signatories];
+  require["trusted tokens return to contract (recorded gap: no output traversal)";
+    TrustedTokensReturnHome[tx;datum]];
+
   1b
  };
 

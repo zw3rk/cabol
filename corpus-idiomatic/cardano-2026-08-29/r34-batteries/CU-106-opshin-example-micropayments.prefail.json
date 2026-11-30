@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-106-opshin-example-micropayments.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0106",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "6129882ec5e15810ca2c10dfd35ac1d93610aa5f",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "note": "spend Micropayments/TearDown (micropayments.py:85-176); TearDown lets either party close once each party's outputs pay at least its datum balance (karda header); TearDown redeemer is Constr 1 no fields (CU-106 cabol :38); datum in source order (karda header); PRE-GAP form battery",
+  "path": "examples/smart_contracts/micropayments.py",
+  "repo": "OpShin/opshin",
+  "sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 0 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 1000000), (B #11111111111111111111111111111111111111111111111111111111), (I 2000000), (B #22222222222222222222222222222222222222222222222222222222), (I 7)])])])]))",
+   "expect": "accept",
+   "name": "accept-teardown-alice",
+   "why": "source TearDown accepts: Alice (datum pubkeyhash_alice) signs and each party's outputs pay at least its datum balance (1M to Alice, 2M to Bob, micropayments.py TearDown); artifact fails closed (0b) so it rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 0 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 1000000), (B #11111111111111111111111111111111111111111111111111111111), (I 2000000), (B #22222222222222222222222222222222222222222222222222222222), (I 7)])])])]))",
+   "expect": "reject",
+   "name": "reject-teardown-short",
+   "why": "source rejects: Bob's outputs sum 1M < his 2M datum balance (TearDown floor); artifact rejects (0b)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 1000000))]))]), (Constr 0 []), (Constr 0 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 1000000), (B #11111111111111111111111111111111111111111111111111111111), (I 2000000), (B #22222222222222222222222222222222222222222222222222222222), (I 7)])])])]))",
+   "expect": "reject",
+   "name": "reject-teardown-stranger",
+   "why": "source rejects: neither channel party signs (TearDown needs a party signature); artifact rejects (0b)"
+  }
+ ],
+ "unit": "CU-106-opshin-example-micropayments"
+}

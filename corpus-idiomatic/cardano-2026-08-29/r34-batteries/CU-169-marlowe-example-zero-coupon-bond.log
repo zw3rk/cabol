@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-169-marlowe-example-zero-coupon-bond.log
+unit: CU-169-marlowe-example-zero-coupon-bond  corpus-row: CC-0169
+oracle: {"blob_sha": "b29e8fe7685a2462f1df6662189e0618210fdb68", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "converted form refuses instead of shipping the gapped policy (zero-coupon-bond.yaml:29-83); pre-gap bytes saved as CU-169-marlowe-example-zero-coupon-bond.prefail.karda", "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "f805644888afc632519762767d1f8db6135593b85ca4f26decb4e95132fa7d6a"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 194, column 5-line 194, column 37: unknown function `ZeroCouponLenderDepositLocksLoan`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 194, column 5-line 194, column 37: unknown function `ZeroCouponLenderDepositLocksLoan`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

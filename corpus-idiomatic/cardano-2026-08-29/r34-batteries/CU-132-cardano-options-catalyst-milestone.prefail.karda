@@ -1,0 +1,214 @@
+/ unit-id: CU-132-cardano-options-catalyst-milestone
+/ corpus-row: CC-0132
+/ source-repo: geniusyield/cardano-options-catalyst-m2
+/ source-commit: 5becc49909e32187a59f883ccde5e55d1fd388a5
+/ source-path: aiken/options/validators/option.ak
+/ source-sha256: fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b
+/ license: Apache-2.0
+/ purpose: spending/minting (only the spending endpoint renders)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0132-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ GeniusYield options Catalyst milestone validators (aiken/options/
+/ validators/option.ak; line refs below are to that file), translated
+/ onto the locked Karda surface. The pinned file declares two
+/ validators sharing one token-name derivation: option_spend
+/ (131-333) governs Execute / Retrieve / CancelEarly of options, and
+/ option_mint (351-429) governs option-token minting and burning.
+/ expected_token_name (45-47) is sha2_256(output_index_byte ||
+/ transaction_id_bytes): bytearray.push prepends the single byte
+/ (output_index mod 256) to the 32-byte transaction id (44). The
+/ option token and the companion NFT both take this derived name, the
+/ NFT under the nft_policy_id parameter (152-156). Constants:
+/ option_min_ada = 3_000_000 (30), and the ADA sentinel -- the asset
+/ class with empty policy id and empty asset name (33-35) -- marks a
+/ deposit or payment denominated in lovelace and disables the fee
+/ check when fee_config_nft is the sentinel (227).
+
+/ option_spend parameters: nft_policy_id (the NFT minting policy's
+/ currency symbol) and fee_config_nft (the fee-config UTxO's asset
+/ class, or the ADA sentinel to disable fees). option_mint
+/ parameters: nft_policy_id and spend_hash (the option_spend script
+/ hash, from which the deposit address is built at 364-369). The
+/ OptionRedeemer (Execute{amount} / Retrieve / CancelEarly),
+/ OptionDatum, OptionFeeConfigDatum, and Rational types live in
+/ geniusyield/options/types at the source commit, outside the pinned
+/ path; they are described here at call-site granularity with the
+/ fields their use sites carry.
+
+/ Mapping for the stated spending entry: the spendingValidator
+/ combinator owns the Spend purpose every arm demands (the spend()
+/ handler at 132-137), the required-Just datum decode matching the
+/ source's expect Some(d) = datum_opt (138), and the spent-input
+/ identity the source recovers through the output-reference lookup
+/ (159-161). The redeemer is boundary-invisible: no redeemer reaches
+/ the policy (KRD-15(4), (6)), so the three arms are unreachable and
+/ a redeemer-blind policy is sound only if it holds for every
+/ redeemer the transaction could carry. The arms have disjoint
+/ obligations with no common conjunct beyond the datum presence the
+/ boundary already owns -- Execute requires no seller signature while
+/ Retrieve and CancelEarly do; the NFT legs point in opposite
+/ directions (kept in the continuing deposit output at 184 versus
+/ burnt at 270-271 and 317-318); and the time fences have
+/ arm-specific subjects (start and end for Execute, end for Retrieve,
+/ cancel_cutoff for CancelEarly) -- so no expressible guard is sound
+/ redeemer-blind. Every arm additionally needs unsanctioned views end
+/ to end: the tx mint view (KRD-15(6)); output/value traversal,
+/ per-output inline-datum reads, reference-input traversal, and
+/ address and payment-credential inspection (KRD-15(5)); the
+/ sha2_256 name derivation (pre-lock sha256' vocabulary only); the
+/ validity-range upper bound, for which no sanctioned view exists --
+/ the only documented time view is the effective finite lower bound
+/ tx[`validity;`from] (the CU-089 precedent; upper-bound fences are
+/ recorded legs in CU-006/CU-138); and the multiplication, division,
+/ and subtraction of the payment, fee, and deposit-delta legs
+/ (comparisons and scalar + are the attested arithmetic, the
+/ CU-110 record). Per the KRD-17 ladder the policy therefore states
+/ no rule and fails closed: a 0b result rejects every spend (the
+/ CU-055/CU-056/CU-110 posture).
+
+/ Arm obligations of option_spend, kept as their contract, not as
+/ code (source line refs):
+/ Execute{amount} (168-264): exactly one output at the spent input's
+/   address (find_deposit 71-76, else fail); the validity window
+/   entirely within [start, end] -- lower bound finite and >= start
+/   (55-60) and upper bound finite and <= end (63-68); exactly amount
+/   option tokens burnt (180-181); the derived NFT present exactly
+/   once in the continuing deposit output (184); that output's
+/   inline datum equal to the spent datum (187-194); the deposit
+/   quantity taken (before minus after, 197-199) at most amount, and
+/   any lovelace taken (202-204) allowed only when the deposit or
+/   the payment is the ADA sentinel (206-212); the payment received
+/   (after minus before, 215-217) at least price.numerator *
+/   amount, checked cross-multiplied as actual_payment *
+/   price.denominator >= price.numerator * amount (221-222); and
+/   the protocol fee (225-253): True when fee_config_nft is the ADA
+/   sentinel (227), else the first reference input carrying exactly
+/   one fee_config_nft must hold an inline OptionFeeConfigDatum
+/   (find_fee_config 79-98, fail when none), True when its numerator
+/   <= 0 (233-234), else the payment quantity paid to
+/   cfg.fee_address across all outputs (238-249) must reach
+/   actual_payment * cfg.numerator / cfg.denominator (236-250).
+/ Retrieve (269-296): the derived NFT burnt exactly once (270-271);
+/   the seller key among the extra signatories (273); the validity
+/   lower bound finite and >= end (276, the deadline has passed);
+/   and at least one output paying to a VerificationKey payment
+/   credential equal to the seller key (279-288).
+/ CancelEarly (301-326): the seller key among the extra signatories
+/   (302); the validity upper bound finite and <= cancel_cutoff - 1,
+/   i.e. strictly before the cutoff (305); the remaining deposit
+/   (lovelace minus 3_000_000 when the deposit is the ADA sentinel
+/   via is_ada at 309, else the deposit quantity, 308-313) all burnt
+/   as option tokens (314-315); and the NFT burnt exactly once
+/   (317-318).
+/ Any non-spend purpose fails (else(_) 330-333); the combinator fixes
+/ the purpose instead (LD-K3).
+
+/ option_mint disposition: no minting combinator exists on the locked
+/ surface -- the frozen extension list is exactly module, imports:,
+/ constrType, cast, spendingValidator, exportValidator (KRD-15(2)) --
+/ and registering a spendingValidator would swap the policy's
+/ purpose. It is carried as contract, not as code, and no entry is
+/ exported for it (KRD-17 no-export posture; CU-084/CU-201/CU-055
+/ precedent): derive option_name = expected_token_name(redeemer)
+/ (352-354); minted_amount = mint[policy_id, option_name]
+/ (357-358); burning is always allowed, minted_amount <= 0
+/ (361-362); otherwise the referenced UTxO must be consumed
+/ (380-382); exactly one output must sit at the spend-hash script
+/ address with no staking credential (364-369, find_deposit
+/ 385-386); its inline datum must carry ref == redeemer and token ==
+/ the minted asset class (389-396); that output's value minus
+/ 3_000_000 lovelace must hold the derived NFT exactly once
+/ (399-405) and at least minted_amount of the datum's deposit asset
+/ class (407-411); and the minted quantity is positive (413-414).
+/ Any non-mint purpose fails (else(_) 426-429). Its parameters drop
+/ with the face: no entry means no KRD-19(3) relocation target and
+/ no identity-literal spelling exists to pin them (KRD-12).
+
+/ Validator parameters of option_spend: the locked combinator takes
+/ none (KRD-19(3)), and both parameters' consumers sit in the
+/ inexpressible legs above (the NFT derivation and every fee leg),
+/ so the parameter pair is a recorded gap -- not relocated into the
+/ datum record (relocation would reshape the nine-field source datum
+/ and move instance selection to output-datum configuration while
+/ buying no enforceable check, the CU-006/CU-123 disposition) and
+/ not left an unresolved symbol; no placeholder-literal alternative
+/ exists (KRD-12, KRD-19).
+
+/ Dead source code: has_required_sigs (101-119) has no call site in
+/ the pinned file; it is faithfully not translated and nothing hangs
+/ on it.
+
+/ Soundness and net acceptance relation: on the spending face the
+/ artifact is strictly stronger than the source -- it rejects every
+/ spend, accepting nothing the source accepts and nothing it
+/ rejects; holding any single arm's guard redeemer-blind would
+/ either admit source-rejected spends of the other arms or reject
+/ source-admitted ones (a neither-weaker-nor-stronger mix). On the
+/ minting face the artifact states nothing, so no acceptance
+/ relation exists there.
+
+/ OptionDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares OptionDatum
+/ as constrType tag 0 with the nine source fields in source
+/ destructuring order (140-150): ref (an OutputReference, a 32-byte
+/ transaction id plus an integer output index), token, deposit, and
+/ payment (each an AssetClass of policy-id and asset-name byte
+/ strings), start, end, and cancel_cutoff (POSIXTime integers),
+/ price (a Rational of numerator and denominator integers), and
+/ seller_key (a PubKeyHash). Only PubKeyHash and POSIXTime field
+/ spellings are attested on the locked contract; the
+/ output-reference, asset-class, rational, and byte-string spellings
+/ are owned by the module record and the gaps are recorded in the
+/ lane limitations (the adjudicated CU-011/CU-019/CU-144 module
+/ convention). No expressible leg reads any field, so they are
+/ declared for datum-shape fidelity only.
+
+imports:`PlutusV3`OptionDatumV1;
+
+/ Pure business logic receives checked TxInfo and OptionDatum values.
+/ The source's three redeemer arms have disjoint obligations with no
+/ common conjunct, so no rule is stated and every spend rejects.
+optionSpendLogic:{[tx;datum]
+  / Execute{amount} (168-264): exactly one deposit output at the own
+  /   address (169); the validity window inside [start, end]
+  /   (173-177); exactly amount option tokens burnt (180-181); the
+  /   derived NFT kept once in the continuing deposit output (184);
+  /   the unchanged inline datum (187-194); the deposit taken at
+  /   most amount with lovelace taken only when deposit or payment
+  /   is ADA (197-212); the payment at least price.numerator *
+  /   amount, cross-multiplied (215-222); and the fee paid to
+  /   cfg.fee_address at least actual_payment * cfg.numerator over
+  /   cfg.denominator unless disabled (225-253).
+  / Retrieve (269-296): the NFT burnt once (270-271); the seller key
+  /   signed (273); the validity lower bound at least end (276); an
+  /   output paying a VerificationKey credential equal to the seller
+  /   key (279-288).
+  / CancelEarly (301-326): the seller key signed (302); the validity
+  /   upper bound at most cancel_cutoff - 1 (305); the remaining
+  /   deposit (lovelace minus 3_000_000 when ADA, else the deposit
+  /   quantity, 308-313) burnt in option tokens (314-315); the NFT
+  /   burnt once (317-318).
+  / The redeemer, the mint view, the input/output/value traversals,
+  / the output-datum and reference-input reads, the address and
+  / payment-credential inspection, the sha2_256 name derivation, the
+  / validity upper bound, and the multiplication, division, and
+  / subtraction arithmetic are all outside the locked contract
+  / (recorded gaps); a surrogate condition would state a rule the
+  / source does not make, so the policy states none.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's expect Some(d) = datum_opt (138)
+/ matches the required-Just decode; the spent-input identity it
+/ recovers at 159-161 is boundary work.
+compiledValidator:PlutusV3.spendingValidator[
+  OptionDatumV1.OptionDatum;
+  optionSpendLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

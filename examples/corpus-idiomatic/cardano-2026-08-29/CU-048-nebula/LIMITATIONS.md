@@ -49,21 +49,37 @@ Lane uncertainties for the reviewer: Buy's seller-amount substitution (remaining
 - Validator parameters protocol_key (Option<PublicKeyHash>) and royalty_token (RoyaltyToken) are unrepresented parameters (no expressible leg consumes them). (probe ABA-08-ctx-outputs.abas)
 ## karda
 
-- Net acceptance relation vs source: strictly stronger - every admitted spend is source-admissible via Cancel (the source's Cancel arm, nebula.ak:48-54, carries no other condition); it admits nothing the source rejects (KRD-17 statement, artifact header paragraph 3).
-- Redeemer dispatch Sell/Buy/Cancel (types.ak:76-80) is invisible to the locked policy (KRD-15(4)); only the Cancel decision path is stated, redeemer-blind (CU-047/CU-094/CU-105 disposition).
-- tx_signed_by_address script-credential arm - accept via an input spent from a same-hash script (utils.ak:47,51-66) - is an inputs traversal, unrenderable (KRD-15(5)); Cancel by script-credential owners rejects here though source-admissible.
-- Datum owner narrowed from the source's Address to PubKeyHash (the signer check consumes the 28-byte key hash; CU-094 seller narrowing); script-credential-owner datums are unrepresentable.
-- Two-constructor TradeDatum sum has no single-tag constrType spelling (CU-135 precedent); the module owns the Listing/Bid tag distinction; the record carries only the common owner field (types.ak:17, types.ak:23).
-- Variant payloads requested_lovelace, private_listing, requested_option (types.ak:16-25) are dropped with the Sell/Buy legs they feed.
-- Sell arm wholly dropped (nebula.ak:21-31): own-input lovelace price view (nebula.ak:23), paid_fee, paid_protocol, paid_buyer - output/reference-input/value traversals (KRD-15(5)).
-- Buy arm wholly dropped (nebula.ak:32-47): paid_fee, paid_protocol, paid_seller, and the private-listing signer leg (nebula.ak:37-40, expressible alone but dropped - stated redeemer-blind it would fabricate a veto the Cancel/Sell arms do not carry).
-- PaymentDatum output-reference payment tagging (nebula.ak:16-18, utils.ak:91-107) unrenderable - rides on the dropped output traversals.
-- Royalty machinery unrenderable: reference-input scan for the royalty token, RoyaltyInfo decode, per-recipient recursion at price*10/fee with min/max clamps (validation.ak:18-55,76-102); CIP-0067 label checks (constants.ak:1-8).
-- Validator parameters protocol_key (Option<PublicKeyHash>) and royalty_token (RoyaltyToken, types.ak:66-69) not relocated into the datum (KRD-19(3) default declined per CU-020/CU-016: consumers sit in dropped legs, no Option spelling) - recorded gap. — R4-P2 sharpening (2026-10-13, lane R4P2K): the compile-time parameter channel now exists (KRD-29, R4-P1: a `params:` declaration valued from the deployment sidecar; the applied instance is the only deployable artifact; SUB-PARAM-1); this bullet's identity-valued members remain unsanctioned in source AND sidecar (KRD-12; SUB-PARAM-1; FAM-2 unchanged), its non-integer Data members await a parameter-consuming form (the channel reads integer bounds through unIData), and any integer-valued member is now declarable. The recorded decision stands as history (goal §0.7); no artifact byte changes.
-- No syntax route check run (the ask forbids running parsers/compilers; the base-commit route rejects the locked surface per the style guide's verification note) - accepted-pending-route (A6), controller verifies at the wave integration gate.
 
-Lane uncertainties for the reviewer: TradeDatumV1 is referenced, not defined, in the artifact: KRD-14 requires datum types from imported modules, and the accepted W2 siblings resolved the module 'from the installed module set like the fixture's VestingDatumV1' (CU-047/CU-094/CU-105/CU-135 all shipped this pattern); whether the integration environment carries TradeDatumV1 is a controller concern shared by every corpus karda artifact. The record's single owner field and the module-owned Listing/Bid tag distinction are described in header comments; exact Aiken constructor tags (Listing=0, Bid=1; Sell/Buy/Cancel=0/1/2) are declaration-order inference relevant only to that module-owned encoding. The reviewer token is carried in the W2 long form matching CU-094/CU-105; the ask's token list names 'queued'. No route check run: the ask forbids running parsers/compilers; the locked surface is accepted-pending-route (A6) per the style guide's verification note.
+- Single-field record probe shape Constr 0 [bytes] rejects on both sides (battery rows reject-artifact-single-field-cancel, reject-artifact-single-field-sell, reject-artifact-single-field-int-redeemer; fail-closed on the strict tag-0 gate).
+## karda
 
+- PARTIAL (lane 90 r36): the Cancel decision path on the source's true wire shape with explicit redeemer
+  dispatch. Sell/Buy dispatch to fail-closed arms (their payment legs — paid_fee, paid_protocol, paid_buyer,
+  paid_seller over output/reference-input/value traversals — have no locked form, KRD-15(5)); the
+  script-credential Cancel arm (an input from the same script hash, utils.ak:47-66) is dropped fail-closed.
+  The artifact admits exactly verification-key-owner Cancels the source admits via nebula.ak:48-54. Battery
+  r36-batteries/CU-048-nebula.log proves the rows at default and -O1 (pinned pluc).
+- Net acceptance relation vs source: strictly stronger — every admitted spend is source-admissible via Cancel
+  (the source's Cancel arm, nebula.ak:48-54, carries no other condition); it admits nothing the source rejects.
+  The prior redeemer-blind form's Constr 0 [B O] wrong-accepts are refused at the shape gate.
+- Redeemer dispatch Sell/Buy/Cancel (types.ak:76-80) is stated with inline Constr variants and
+  `on[ctx`redeemer]` (locked Extension C); the datum is walked as raw Data with the Constr data-cell views
+  (tag/arity gates over Listing/Bid, the owner Address, its payment credential, the key-hash bytes) instead of
+  a module cast, because the source owner is a nested Address no PubKeyHash-typed module field can decode.
+- Variant payloads requested_lovelace, private_listing, requested_option (types.ak:16-25) are arity-gated with
+  the variants they feed (dropped with the Sell/Buy legs they serve).
+- PaymentDatum output-reference payment tagging (nebula.ak:16-18, utils.ak:91-107) unrenderable — rides on the
+  dropped output traversals.
+- Royalty machinery unrenderable: reference-input scan for the royalty token, RoyaltyInfo decode, per-recipient
+  recursion at price*10/fee with min/max clamps (validation.ak:18-55,76-102); CIP-0067 label checks
+  (constants.ak:1-8).
+- Validator parameters protocol_key and royalty_token not relocated into the datum (KRD-19(3) default declined
+  per CU-020/CU-016: consumers sit in dropped legs, no Option spelling) — recorded gap. The R4-P2 channel note
+  in the prior section stands as history.
+- Sell/Buy payment legs (nebula.ak:21-47) wholly dropped: own-input lovelace price view (nebula.ak:23), paid_fee,
+  paid_protocol, paid_buyer/paid_seller, the private-listing signer leg (nebula.ak:37-40).
+- Old-Aiken decoder-leniency corners (all fail-closed, oracle-verified against the committed blueprint): redeemer Constr 3 [] with owner signature (Cancel fall-through, nebula.ak:20,48), redeemer Constr 2 [I 0] (extra field on Cancel), datum Constr 2 [ListingDetails] (Bid-branch fall-through, nebula.ak:49-52), and over-arity ListingDetails/BiddingDetails/Address payloads are accepted by the source and rejected here (7 disclosed DIFFs: script-credential owner Cancel dropped + Constr-3/extra-field redeemers + tag-2/over-arity datums; verdict.md). The artifact is shape-strict at the redeemer and inner-payload levels but lenient-identical to the source at the TradeDatum-outer and credential levels (datum-listing-outer-extra, datum-cred-extra MATCH; no wrong-accept either way).
+- reviewer header token left 'queued'; no self-acceptance.
 ## cardalog
 
 - Sell leg fail-closed (CLG-17(b)): every conjunct inexpressible; source conditionally accepts a correctly paying bid-acceptance, so all source-accepted Sells reject here.
@@ -83,6 +99,11 @@ Lane uncertainties for the reviewer: TradeDatumV1 is referenced, not defined, in
 - Aiken test blocks (utils.ak:68-87, validation.ak:104-166/260-330/343-391), fixture.ak, and sibling oneshot.ak are off-scope; source has no validity-interval constraint and none was added.
 
 Lane uncertainties for the reviewer: Sell posture diverges from the pascard sibling (which documented fail-open): this lane took CLG-17(b) fail-closed because ordinary clause failure is the rejection path on the locked surface and Sell authorizes real payment transitions; the controller reconciles per unit. tx_signer/2 is assumed to read the signatory/extra-signatories collection (the CU-041/CU-047 pinned reading); schema modules are unresolvable products at the base commit, so nothing executable was run here. Datum module name and constructors are lane-declared (A6 pending-route); no authority pins constructor naming - CU-149's type-prefixed variant convention was followed. Tag numbers assume Aiken declaration order = Constr index (CU-047 precedent); types.ak:76-80 declares no explicit constructor numbering, so tags were read, not compiler-verified.
+
+## karda-r38 battery (CU-048-nebula)
+
+- Supersedes the karda-r37 battery record (15 rows): the r38 battery carries the ORIGINAL's verdict in `expect` -- 15 rows, 9 original accepts, 6 original rejects, 8 MATCH + 7 disclosed DIFFs (script-credential owner Cancel dropped + Constr-3/extra-field redeemers + tag-2/over-arity datums; source accepts, fail-closed), 0 wrong-accepts at default and -O1.
+- The script-owner row is rebuilt original-shaped (extra input address un-double-wrapped; the wrapped arg the original refuses is gone) and renamed disclosed-cancel-script-owner-input.
 
 ## R4RI reference-input census record (2026-10-13, lane R4RI)
 The unit's reference-input-access bullets (the goal SS0.4 class;
@@ -152,3 +173,15 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
   Sell/Buy keep no clause (fail-closed, CLG-17(b)) — the fee-trail legs are
   inexpressible, so source-accepting paid trades are disclosed under-accepts,
   not rows. Zero over-accepts.
+# LIMITATIONS appendix for CU-048-nebula (CC-0048)
+
+- Lane 90 r31 (corpus ledger): PARTIAL. Cancel-arm subset (owner signs): the artifact accepts exactly owner-signed spends, a strict subset of source acceptances. The battery r34-batteries/CU-048-nebula.log value-proves the subset (owner-signed Cancel accepted, stranger/unsigned rejected at default and -O1, pinned pluc). Dropped Sell/Buy legs recorded, not silenced, in the unit header.
+
+# lane-90-r36 addendum for CU-048-nebula
+
+- PARTIAL (Cancel arm exact on true wire shapes; Sell/Buy + script-credential arm dropped, 9 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-048-nebula/verdict.md; the rewritten `## karda` section above supersedes the prior section.
+## karda-r37 battery (CU-048-nebula)
+
+- Supersedes the karda-r36 battery record (9 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 15 rows (9 carried + 6 new old-decoder-leniency rows), 8 original accepts, 7 original rejects, 9 MATCH + 6 disclosed DIFFs (all fail-closed), 0 wrong-accepts at default and -O1.
+- Lane 90 r38 (review r37 B2): the script-owner row is rebuilt original-shaped (extra input address un-double-wrapped; the wrapped arg the original refuses is gone) and renamed disclosed-cancel-script-owner-input — see the karda-r38 battery section below for the current record.
+- Texts corrected: the Sell-row encoder label now says TradeAction Sell = Constr 0 [] (was the copy-pasted Cancel label); the decoder-leniency corners are enumerated above instead of the stale "unresolved arity sensitivity" framing.

@@ -1,0 +1,21 @@
+/ purpose_propose.karda — locked Karda module form (FAM-1 forward surface).
+/ Proposing-purpose release evidence (ADDENDUM 12(4)): the proposal
+/ deposit must reach 500. The procedure is a real Plutus V3
+/ ProposalProcedure (Constr 0 [deposit: Integer; return credential;
+/ governance action]); the deposit is procedure field 0 — ScriptInfo
+/ field 1, not ScriptInfo field 0 (the index). The declared record
+/ AttributeDatumV1.attribute_datum is the same shape (Constr tag 0,
+/ three unchecked positional fields — the names pin nothing), so the
+/ cast binds the procedure and `f0 reads the deposit.
+imports:`PlutusV3`AttributeDatumV1;
+propPolicy:{[tx;proposal]
+  require["deposit too small"; proposal`f0 >= 500];
+  1b
+ };
+/ The combinator fixes the proposing purpose and the declared proposal record.
+compiledValidator:PlutusV3.proposingValidator[
+  AttributeDatumV1.attribute_datum;
+  propPolicy
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

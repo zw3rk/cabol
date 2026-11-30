@@ -96,3 +96,12 @@ Lane uncertainties for the reviewer: License recorded exactly as the ask gave it
 
 Lane uncertainties for the reviewer: License: BSD-3-Clause recorded verbatim as the controller's row pins it; the pinned snapshot carries no LICENSE file (find -maxdepth 2 -iname '*license*': no match), and this is a W7 user-ruling promotion row, so the license rests on the controller's 2026-09-30 ruling, not a repo file — disclosed per the license caveat. The sibling types file SettingsState.hs (same commit, read-only, off-surface citation per CU-055/CU-161 practice) supplied the declaration orders the pinned source file does not define. The dual-purpose token order 'spending+minting' follows this source's dispatch order (CU-061 wrote its own source's order). Census numbers (137 artifacts; 197 spending_script(/0 minting_script( code-position hits) are this lane's greps run 2026-10-02. Reviewer is queued; no senior review has run — never self-accepted.
 
+
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The admin-multisig, unchanged-field, value, no-mint and redeemer legs (Settings.hs:294-323). Value-proven by r31
+  battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-settings-admin
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Output/ledger traversal and redeemer dispatch cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard SettingsAdminUpdateHolds[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.karda line 334); no artifact
+  ships. Battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

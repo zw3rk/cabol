@@ -1,0 +1,180 @@
+{
+  "unit": "CU-232-purus-example-contracts",
+  "corpus_row": "CC-0232",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.karda",
+  "oracle": {
+    "blob_sha": "59ef1b65ad2f1f3635368973945afa930cfeee45",
+    "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692",
+    "note": "spend signature gate (Validator.purs:42-43); converted form refuses instead of shipping the guard-free path",
+    "path": "tests/purus/passing/CoreFn/Validator/Validator.purs",
+    "repo": "mlabs-haskell/purus",
+    "sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"
+  },
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "reason": "constant-reject route (Spending cast + require 0b fail-closed): artifact and source agree on all ledger-reachable spends (Validator.purs:39-53); the 3 disclosed ledger-unreachable rows (4-byte woop signatory: source accepts, artifact rejects) are counted as DIFFs, not silent matches (CU-111/CU-112 disclosed-row precedent)",
+  "expect_compiles": true,
+  "rows": [
+    {
+      "name": "unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no signatories: anyList over [] is False; Validator.purs:42-43",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "stranger-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "28-byte stranger key /= 4-byte woop (equalsByteString length differs); Validator.purs:40,43",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "datum-key-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "datum ignored (`_`); 28-byte owner key /= woop; Validator.purs:42-43,53",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "many-signers-incl-datum-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no signatory equals woop over the full list; Validator.purs:42-43",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "datumless-owner-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "datum ignored (`_`); 28-byte owner key /= woop; Validator.purs:42-43 (datum ignored)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)"
+    },
+    {
+      "name": "garbage-datum-owner-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "datum ignored (`_`); 28-byte owner key /= woop; Validator.purs:42-43",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [I 7], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [I 7]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "woop-prefixed-28-byte-key",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "28-byte key only prefixed with woop: equalsByteString length differs; Validator.purs:40",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #776f6f70000000000000000000000000000000000000000000000000], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "redeemer-any-owner-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "redeemer ignored (`_`); 28-byte owner key /= woop; Validator.purs:42-43 (redeemer ignored)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [I 1], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "minting-purpose-owner-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "purpose not inspected and no woop signatory; Validator.purs:42-43 (purpose not inspected; no woop)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)"
+    },
+    {
+      "name": "woop-signatory(LEDGER-IMPOSSIBLE)",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "DISCLOSED ledger-unreachable DIFF (artifact rejects fail-closed, source accepts): 4-byte woop present in signatories so anyList (equalsPKH pkh) holds; Validator.purs:42-43,53 (4-byte signatory cannot occur on the ledger: txInfo signatories are 28-byte key hashes)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #776f6f70], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "woop-plus-owner(LEDGER-IMPOSSIBLE)",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "DISCLOSED ledger-unreachable DIFF (artifact rejects fail-closed, source accepts): 4-byte woop among signatories so anyList (equalsPKH pkh) holds; Validator.purs:42-43,53 (4-byte signatory cannot occur on the ledger: txInfo signatories are 28-byte key hashes)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #776f6f70], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "unwired-probe; Validator.purs:42-43"
+    },
+    {
+      "name": "woop-datumless(LEDGER-IMPOSSIBLE)",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "DISCLOSED ledger-unreachable DIFF (artifact rejects fail-closed, source accepts): datum ignored (`_`) and 4-byte woop signs, so anyList (equalsPKH pkh) holds; Validator.purs:42-43,53 (4-byte signatory cannot occur on the ledger: txInfo signatories are 28-byte key hashes)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #776f6f70], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
+      "encoder": "spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 \"woop\") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)"
+    }
+  ],
+  "wire": {
+    "cite": "Validator.purs:42-43",
+    "shapes": []
+  }
+}

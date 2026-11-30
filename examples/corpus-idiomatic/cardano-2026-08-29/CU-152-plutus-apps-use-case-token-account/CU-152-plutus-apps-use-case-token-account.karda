@@ -10,6 +10,17 @@
 / date: 2026-09-24
 / lane: w2-cu-152-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the valueSpent geq accountToken gate over whole-input value (TokenAccount.hs:129) is inexpressible on the locked
+/ surface (input/value traversal and multi-asset comparison), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-token-holder row the source ACCEPTS (source validate accepts: the spent input value holds 1 token of the datum's asset class, so valueSpent `Value.geq` accountToken holds (TokenAccount.hs)
+/ (value-proven: r34 battery CU-152-plutus-apps-use-case-token-account.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-152-plutus-apps-use-case-token-account.prefail (gap proof vs the pre-gap form) and CU-152-plutus-apps-use-case-token-account.json
+/ (refusal, CLAIM-VERIFIED).
 
 / plutus-apps use case TokenAccount: "an account that can be unlocked
 / with a token. Whoever owns the token can spend the outputs locked by
@@ -109,6 +120,7 @@ tokenAccountLogic:{[tx;datum]
   /   input value must contain at least one token of the datum's
   /   asset class. No sanctioned view spells either side; fail
   /   closed (KRD-17(b)).
+  require["total input value holds at least one token of the account asset class (recorded gap: no input/value traversal)"; InputsHoldAccountToken[tx;datum]];
   0b
  };
 

@@ -109,3 +109,13 @@ Lane uncertainties for the reviewer: Leg choice: with the state discriminator in
 - Battery: test/cardalog/corpus_batteries/CU-024-cardano-foundation-template-lottery-scal_battery.py (reviewer 12-row table, review-r30 q3/C/p024t.py).
 - Change: PlayerOneRevealed + Timeout leg rendered (tag 3, sha256 preimage, strict after-deadline, pot anti-theft pin); sibling cu024_lottery_state_v1 installed. Gapdemo deleted (PARTIAL carries battery).
 - Disclosure: Reveal continuation leg (row 1) and Lose leg (row 3) have no clause, disclosed fail-closed under-accepts. CAP-DATUM-PKH-BIND retired.
+
+## r31 recorded-gap appendix (lane 90 r31 batch-07)
+
+Commit-reveal lottery transitions with hash and ledger-traversal legs: value battery CU-024-cardano-foundation-template-lottery-scal.prefail (CLAIM-NOT-VERIFIED at default
+and -O1) proves the gap against the pre-gap form; the converted form
+refuses with the located KARD-E2905 unknown-function `LotteryRevealTransitionValid` at
+check/compile (default and -O1) with no artifact shipped (battery
+CU-024-cardano-foundation-template-lottery-scal.json, CLAIM-VERIFIED). No expressible subset admits a transaction
+without authorizing an unverified state transition, so no accept path is
+retained.

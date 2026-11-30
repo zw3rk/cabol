@@ -80,3 +80,11 @@ Lane uncertainties for the reviewer: Two judgment calls for the controller: (1) 
 - Class: PARTIAL, rows=6 accepts=3/3 rejects=1/3 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-152-plutus-apps-use-case-token-account_battery.py.
 - Disclosure: Deployed ADA instance disclosed; accept-all spending discloses 0-value spend and non-unit datum rows, 1 minting row matched.
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The valueSpent geq accountToken gate over whole-input value (TokenAccount.hs:129). Value-proven by r31
+  battery CU-152-plutus-apps-use-case-token-account.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-token-holder
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Input/value traversal and multi-asset comparison cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard InputsHoldAccountToken[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.karda line 123); no artifact
+  ships. Battery CU-152-plutus-apps-use-case-token-account.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.

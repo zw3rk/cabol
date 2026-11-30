@@ -104,6 +104,14 @@ CardaLog ships only the locked surface through the `cardalog`
 executable (release surface; the OCaml library is internal and carries
 no guarantees): a bounded typed policy Horn subset of Prolog (LD-D1)
 spelled as a locked module (`:- module`, `:- use_module`,
+`--no-optimize` spelling: cardalog `plan --flagship ...` (other `plan`
+forms take no level). Karda's `plan --flagship ...` and
+`audit-normalize --flagship ...` variants are retired (lane 90 r30):
+they refuse located `KARD-SURFACE-RETIRED`, naming the locked forward
+surface, and write no artifact; the locked `plan` / `audit-normalize`
+forms (no `--flagship`) are the shipping route.
+CardaLog on the forward surface is a bounded typed policy Horn subset of
+Prolog (LD-D1): a locked module (`:- module`, `:- use_module`,
 `:- plutus(v3).`, `:- export_validator/1`) with schema-scoped compound-term
 heads, separate `:- argument/4` modes (`in`/`out`) and `:- determinism/2`
 (`det`/`semidet`/`multi`/`nondet`) directives (no Mercury `pred ... is ...`
@@ -297,6 +305,19 @@ empty variants), because it accepts every well-formed transaction
 read the transaction and purposeful scripts never warn. The location is
 the first entry clause, the validator header position where a purpose
 would be declared.
+`compile`, `check`, every `-O` level, and `compile --source` (the
+public profile carries every compile warning too). Karda reports
+`KARD-W001` at the `validator` header, e.g.
+`always_accept.karda:3:28: warning: [KARD-W001] this script accepts every transaction (no purpose declared)`.
+Only an unconditionally-accepting nullary policy warns (the gate folds
+the closed policy body exactly, so the warning is present exactly where
+pluc accepts). An R1 shape that rejects (`0b`, a false comparison, an
+out-of-bounds byte view, a failing `require`), a conditional R2 body,
+and purposeful scripts stay silent. CONTROLLER RULING under ADDENDUM 15
+(Karda): a purpose-agnostic `PlutusV3.anyValidator` script whose body
+accepts unconditionally also gets `KARD-W001` (same code, same sentence,
+at the `anyValidator` header); a conditional `anyValidator` body (a
+`require`, a narrow, a context read) and purposeful scripts do not.
 
 R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
 AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
@@ -795,7 +816,91 @@ older route's `PASC-E2502`).
   script-argument, vector, canonical are retired (lane 90 r19): they
   refuse (located `KARD-SURFACE-RETIRED ...`, naming the retired shape
   and the locked rewrite direction; no artifact is written). The
-  locked module form is Karda's one forward surface.
+  locked module form is Karda's one forward surface. The txid slot
+  (the spent inputs' txids and the script's own TxOutRef txid — read
+  positionally, via `cast[M.T; ...]` over the outref in any module
+  spelling, via `M.T $ ...` over the outref in any module spelling
+  (lane 90 r33: decided by origin, not by type name), or via
+  `first[constrFields[...]]`) is a
+  strict allow-list by abstract value (ADDENDUM 12 (8), user decisions
+  2026-11-23; ONE semantic analysis lane 90 r30 — closed over every
+  route: direct `=`/`<>` in either order, the `in` needle and every
+  haystack element, element-wise `=` against the input-txid and
+  mint-policy rows in either order, bound names, helper arguments and
+  results at any nesting depth, dispatch arms including nested dispatch
+  and helpers called from arms, and the own txid behind a bound outref,
+  a helper parameter, or `first[constrFields[...]]`): the checker
+  normalises each side (resolving every nested binding through the
+  check environment and dispatch-arm prefix chain) and classifies it —
+  `Known` bytes, `Txid` (a pure txid-source read), `LedgerRead` (a pure
+  ledger/datum/redeemer read path), `Computed` (byte/integer
+  computation, flagging whether a txid read hides inside), or `Unknown`
+  (invisible to the checker). A comparison or membership is a txid
+  comparison when either side's abstract value, or any haystack
+  element's, includes `Txid`, and then EACH side is judged by ONE
+  function whose default arm refuses: a 64-hex literal decodes to 32
+  bytes (directly, bound, as a `first` head, as an `in` element, or as
+  a needle-list element, lane 90 r33 N3), a
+  pure `Txid`/`LedgerRead`/`Unknown` side passes, and anything else
+  refuses located `KARD-E2823`. There is no txid-typed declared
+  constant or script parameter spelling in Karda today. Anything
+  else refuses located `KARD-E2823`, including computed bytes with
+  ledger leaves and computed forms of the own txid (real output: a
+  short literal keeps `KARD-E2823 line 5, column 27-line 5, column 28:
+  quoted authority TxId must be exactly 64 hexadecimal characters
+  (32 bytes), got 6 characters`; a 28-byte 0x key gives `KARD-E2823
+  line 3, column 28-line 3, column 29: a payment-key literal (0x
+  followed by 56 hex characters, 28 bytes) is not a transaction id: a
+  txid comparison takes a 64-hex literal (32 bytes) or a value read
+  from the ledger (Karda has no txid-typed constant or
+  script-parameter spelling); computed bytes (concat, slice, sha256,
+  arithmetic-dependent widths) are not allowed`; a zero-width-slice mix
+  gives the same tail after `a compile-time-known value is not a
+  transaction id`). A `$` cast over a datum or redeemer subject keeps
+  the `Just` unwrap, exactly as on BASE (`PlutusV3.TxOutRef $ s`datum`
+  with datum `Just(TxOutRef(T,7))` accepts); a cast over the spending
+  outref (`cast[M.T; sp`txOutRef]`, `M.T $ sp`txOutRef`, lane 90 r33)
+  casts the ledger cell directly whatever the target spelling.
+  The NON-txid fixed-width ledger fields (ADDENDUM 12 (1), lane 90 r32 —
+  ONE analysis over the same normalised form, ONE code): a comparison or
+  membership between such a field and compile-time-known bytes of a
+  different width can never match and refuses located `KARD-E2823` —
+  mint-policy rows (`tx[`mint;`policy]`, 28-byte script hashes; the empty
+  Ada symbol cannot be minted) against e.g. `"abc"`; signatory elements
+  (`tx`signatories`, 28-byte key hashes) against a scalar computed needle
+  (e.g. `bytes[`concat("ab";"cd")]`); declared `PlutusV3.PubKeyHash` reads
+  (datum, credential, voter records such as `cred`beneficiary`, 28 bytes)
+  against computed bytes; and integer views `bytes[`len(x)]` of the own
+  TxOutRef id (32 bytes) or of a declared key (28 bytes) against a bound
+  of another width (real output: `KARD-E2823 line 3, column 28-line 3,
+  column 29: a mint policy id is 28 bytes; this compile-time-known value
+  is 3 bytes, so the check can never match`; len: `KARD-E2823 line 5,
+  column 21-line 5, column 22: the transaction id is 32 bytes; this
+  compile-time-known length is 3, so the check can never match`). Known
+  bytes of the right width keep compiling unchanged (a 28-byte literal, a
+  0x key, a 28-byte concat); ledger-vs-ledger and computed-from-ledger
+  (unknown width) pairs keep comparing bytewise; key slots already strict
+  by FAM-2 keep their codes; the txid slot keeps the r30 allow-list.
+  Paid-to filter keys and needle lists over key hashes are key slots, not
+  comparisons: `paid_to("ben")` and `["ben"]` in signatories — spelled
+  literally, bound to a name, or computed (`first` heads, `concat` /
+  `sha256` / `slice` bytes of another width) — refuse located, because a
+  quoted string is bytes, never a key (FAM-2) and known bytes of another
+  width can never match (real outputs: `KARD-E2827 line 3, column 22-line
+  3, column 57: the paid-to view filters on a payment key hash (KRD-10):
+  this compile-time-known key is 3 bytes, not 28, so it can never match a
+  payment credential. ...`; `KARD-E2825 line 5, column 27-line 5, column
+  29: membership in a payment-key list tests a payment key hash (KRD-10):
+  the needle here is a quoted string in this list, not a key. ...`). A
+  28-byte computed key, a real 0x key, a declared key and ledger reads
+  keep filtering bytewise. Token names
+  are capped at 32 bytes at the mint-view argument (even-length hex up to
+  64 characters, `KARD-E2827`). No datum-hash byte view exists on the
+  locked surface (inline datums only); DRep/committee credentials and pool
+  ids reach the surface only inside user-typed cells (their
+  declared-PubKeyHash subfields are covered above). Recorded limitations:
+  `bytes[`at]` value ranges (e.g. `= 300`) and `<>` against an equal bound
+  (statically false) stay ungated.
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared
@@ -2479,6 +2584,7 @@ evaluation error such as the script's error term (reject), 2 when pluc cannot
 parse the program or an argument.
 
 ### Evaluate Karda programs with the reference evaluator and with pluc
+The Karda OCaml library is internal and unsupported; use the `karda` executable.
 `karda eval FILE.karda` compiles the program and runs the in-tree reference
 evaluator against a teaching fixture. Retired sources (narrowing,
 constr-case, script-argument, vector, canonical) never reach fixture
@@ -2528,24 +2634,27 @@ pluc claim.uplc --arg '(con data (Constr 0 [...ScriptContext...]))'
 fixture via `pluc --costs-stdout`; it needs `pluc` on PATH (exit 3 without
 it) and reports `pluc`'s failure when the fixture rejects.
 
-`karda compile` also accepts `--beneficiary PKH --minimum INT --deadline INT`
-(the three must be supplied together). On a locked-surface source the flags
-are accepted but ignored (lane 90 r21 probe, exit 0): `karda compile` prints
-one stderr warning naming the ignored flags (`warning:
---beneficiary/--minimum/--deadline are not honored: this source does not
-take the FC01 live route, so the probe-only specialization does not affect
-the artifact`); the warning changes neither the exit code nor the UPLC. The
-family ports (FC01 claim/port) read beneficiary and deadline from the
-spending datum at run time, so the flags do not reach them either — a
-`--minimum 40` vs `--minimum 60` compile of the FC01 claim is byte-identical
-(lane 90 r21 probes). The FC01 live route that once consumed the
-specialization is retired: compiling the legacy FC01 canonical-array source
-(test/karda/test_fc01_live.ml:17-26) with the flags refuses before any probe
-runs (`KARD-SURFACE-RETIRED line 1, column 1-line 1, column 44: this source
-uses the retired canonical array route (bindings, projections, reductions,
-require guards).`, then the locked-surface rewrite guidance — exit 1, no
-artifact, lane 90 r21 probe `T/l90-karda/r21/fc01live-retired.log`), so no
-compile-time probe runs and no self-inconsistent probe can refuse.
+`karda compile` refuses the retired factory and sidecar flags with the
+located `KARD-E2420` (exit 1, no artifact): `--beneficiary PKH --minimum INT
+--deadline INT` (even all three together), `--params <sidecar>` (even with a
+malformed sidecar, which is never parsed), and `--flagship fc05` (with or
+without the `--beneficiary/--custodian/--minimum/--deadline` overlay). The
+refusal points at the source file (`<FILE>:1:1: error: [KARD-E2420] karda
+compile: <flag> is retired on the locked surface ...`). The same source
+compiles cleanly without the flags; no artifact ever depended on them (lane
+90 r21 byte-identity probes: a `--minimum 40` vs `--minimum 60` compile of
+the FC01 claim was byte-identical). The family ports (FC01 claim/port) read
+beneficiary and deadline from the spending datum at run time. Compiling a
+retired (non-locked) source with the flags keeps its `KARD-SURFACE-RETIRED`
+refusal. The `Surface.compile_auto` OCaml entry keeps accepting (and
+ignoring) these arguments: the OCaml libraries are internal (ADDENDUM 15),
+and only the `karda` executable refuses.
+
+Karda hash builtins: `sha256[x]` and `sha3_256[x]` take one byte-domain
+operand and return the raw 32-byte digest (UPLC `sha2_256` / `sha3_256`;
+FIPS-202 for the latter), compared bytewise like any byte-view result; a
+non-bytes operand is a located `KARD-E2905` (KRD-09). A program lambda
+shadowing `sha256`/`sha3_256` folds as the program defines it (KRD-06).
 
 ### Generate a CIP-57 Plutus blueprint
 ```bash

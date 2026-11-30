@@ -1,0 +1,34 @@
+{
+ "unit": "CU-132-cardano-options-catalyst-milestone",
+ "corpus_row": "CC-0132",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.karda",
+ "oracle": {
+  "repo": "geniusyield/cardano-options-catalyst-m2",
+  "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5",
+  "path": "aiken/options/validators/option.ak",
+  "note": "spend Execute/Retrieve/CancelEarly (option.ak:131-333); Retrieve needs the derived NFT burnt once (option.ak:270-271, name recipe option.ak:44-47), the seller signature (273), validity lower bound >= end (276), and an output paying a seller-key credential (279-288); Retrieve redeemer is Constr 1 (types.ak:58-65); datum fields per CU-132 cabol :46-53; PRE-GAP form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-retrieve",
+   "expect": "accept",
+   "why": "source Retrieve accepts: burn of -1 under the probe instantiation of the unrecorded nft_policy_id parameter (option.ak:131; karda header parameter-gap note) with the derived name sha256(0x00 || spent-txid) per option.ak:44-47, seller signs (273), lower 2000 >= end 1000 (276), 5M lovelace pays the seller key (279-288); datum asset-class positions carried as 0 (artifact decode takes integers there; Retrieve legs option.ak:269-296 do not consult them); artifact fails closed (0b) so it rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map [((B #efefefefefefefefefefefefefefefefefefefefefefefefefefefef), (Map [((B #86754e71ab90f305c4faa7eee57b41b89e49ebcdf03a745c855ee611e4597237), (I -1))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #abababababababababababababababababababababababababababababababab), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (I 0), (I 100), (I 1000), (I 800), (I 0), (I 0), (Constr 0 [(I 3), (I 2)]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))"
+  },
+  {
+   "name": "reject-retrieve-early",
+   "expect": "reject",
+   "why": "source rejects: validity lower bound 500 < end 1000 (option.ak:276); artifact rejects (0b)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map [((B #efefefefefefefefefefefefefefefefefefefefefefefefefefefef), (Map [((B #86754e71ab90f305c4faa7eee57b41b89e49ebcdf03a745c855ee611e4597237), (I -1))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 500)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #abababababababababababababababababababababababababababababababab), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (I 0), (I 100), (I 1000), (I 800), (I 0), (I 0), (Constr 0 [(I 3), (I 2)]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))"
+  },
+  {
+   "name": "reject-retrieve-unsigned",
+   "expect": "reject",
+   "why": "source rejects: seller key does not sign (option.ak:273); artifact rejects (0b)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map [((B #efefefefefefefefefefefefefefefefefefefefefefefefefefefef), (Map [((B #86754e71ab90f305c4faa7eee57b41b89e49ebcdf03a745c855ee611e4597237), (I -1))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Map []), (Map []), (B #abababababababababababababababababababababababababababababababab), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (I 0), (I 100), (I 1000), (I 800), (I 0), (I 0), (Constr 0 [(I 3), (I 2)]), (B #11111111111111111111111111111111111111111111111111111111)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence"
+}

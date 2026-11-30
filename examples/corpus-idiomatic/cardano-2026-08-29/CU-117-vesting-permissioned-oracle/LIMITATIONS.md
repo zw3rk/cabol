@@ -139,3 +139,9 @@ WO-R4C-RI; the class = presence/count/fold over the reference-input set):
 - Battery: test/cardalog/corpus_batteries/CU-117-vesting-permissioned-oracle_battery.py (verify 8-row table).
 - Change: sibling vesting_params_v1 installed (E3102 retired); E3013 carried as loud-empty body; refund leg exact.
 - Disclosure: claim leg fail-closed on the oracle ref-input datum scan (row 3). CAP-REFERENCE-INPUTS + CAP-DATUM-SCHEMA-MODULE + CAP-SIGNER-TYPED-DATUM-FIELD retired.
+
+## r34 battery appendix (lane 90 r31, recorded gap)
+
+- Value battery r34-batteries/CU-117-vesting-permissioned-oracle.prefail.log run against the pre-gap in-repo form: CLAIM-NOT-VERIFIED at default and -O1 (the gap proof; the pre-gap form rejected every spend (0b), including the source-signed Refund the source accepts).
+- Converted form refuses: r34 battery r34-batteries/CU-117-vesting-permissioned-oracle.log (expect_compiles false, refusal KARD-E2905 unknown function `VestingClaimFeeAndOracle`) CLAIM-VERIFIED; no artifact ships at check/compile default/-O1.
+- Missing surface: output/reference-input/datum traversal (fee output, oracle ref datum).

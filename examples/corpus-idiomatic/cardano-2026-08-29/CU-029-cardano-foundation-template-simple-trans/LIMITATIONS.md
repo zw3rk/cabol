@@ -64,3 +64,6 @@ Lane uncertainties for the reviewer: cocktail/vodka_extra_signatories.key_signed
 - Class: FAITHFUL, rows=8 accepts=5/5 rejects=3/3 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-029-cardano-foundation-template-simple-trans_battery.py.
 - Disclosure: Signer gate exact on original wire shape; receiver is the disclosed LD-D4 zero-pkh placeholder deployment.
+## karda-r37 battery (CU-029-cardano-foundation-template-simple-trans)
+
+- The r37 battery carries the ORIGINAL's verdict in `expect` -- 10 rows, 7 original accepts, 3 original rejects, all MATCH except disclosed DIFFs (receiver-gated exact; 3 disclosed DIFFs (no-datum, Int datum, extra-field datum, source reads receiver only, fail-closed)), 0 wrong-accepts at default and -O1.

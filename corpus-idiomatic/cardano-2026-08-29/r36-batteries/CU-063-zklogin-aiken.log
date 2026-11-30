@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-063-zklogin-aiken.log
+unit: CU-063-zklogin-aiken  corpus-row: CC-0063
+oracle: {"blob_sha": "ff0969befbac4b0ab8aa6f06622b370b4cf7edff", "commit": "315893c64eb782634906992d47191489eb0f01c8", "note": "fail closed: every conjunct inexpressible (redeemer-carried Groth16/ephemeral/validity legs, zk_login.ak:22-34; header :62-94); body admits nothing (header :96-107); converted form refuses instead of shipping the reject-all policy", "path": "backend/validators/zk_login.ak", "repo": "eryxcoop/zklogin-aiken", "sha256": "78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 154, column 5-line 154, column 27: unknown function `ZkGroth16ProofVerifies`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 154, column 5-line 154, column 27: unknown function `ZkGroth16ProofVerifies`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

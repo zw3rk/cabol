@@ -11,6 +11,22 @@
 / lane: w1-cu-025-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the split_payment path below is guard-free on the source's payout
+/ checks (the closed payee set, the equal fee-corrected nets per
+/ payee), so
+/ the pre-gap form REJECTED source-shaped split_payment spends the source ACCEPTS
+/ (value-proven: r34 battery CU-025-cardano-foundation-template-payment-spli.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no output-credential, value-sum or equality traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source split_payment check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-025-cardano-foundation-template-payment-spli.prefail (gap proof vs the pre-gap form) and CU-025-cardano-foundation-template-payment-spli.json (refusal, CLAIM-VERIFIED).
+
+
+
 / Payment splitter (Cardano Foundation Aiken template, validator
 / split_payment/spend), translated onto the locked Karda surface.
 / A shared UTxO pays an equal share of its lovelace to a fixed
@@ -63,6 +79,8 @@ splitLogic:{[tx;datum]
   / the same reason.
   / tx and datum carry the combinator's checked types. Fail closed:
   / a 0b result rejects every spend of the pooled UTxO.
+  require["split pays equal fee-corrected nets to the closed payee set (recorded gap: no output/value traversal)";
+    SplitPaymentPaysEqualNets[tx;datum]];
   0b
  };
 

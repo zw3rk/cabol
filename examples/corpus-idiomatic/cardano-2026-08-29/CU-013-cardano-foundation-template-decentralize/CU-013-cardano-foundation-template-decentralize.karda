@@ -11,6 +11,17 @@
 / lane: w3-cu-0013-karda
 / reviewer: queued (a senior review is pending; you never self-accept)
 
+/ RECORDED GAP (lane 90 r31 batch-07): ownership/delegate/value transition preserved  -- the owner-only TransferOwner/AddDelegate/RemoveDelegate conjuncts over the identity cell (ak:75-109),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-013-cardano-foundation-template-decentralize.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-013-cardano-foundation-template-decentralize.prefail
+/ (gap proof vs the pre-gap form) and CU-013-cardano-foundation-template-decentralize.json (refusal,
+/ CLAIM-VERIFIED).
+
 / Self-sovereign identity UTxO (Cardano Foundation Aiken template,
 / validator identity/spend). "Datum holds the owner pkh and a list of
 / time-bounded delegates. Owner-only transitions: transfer ownership,
@@ -105,7 +116,9 @@ imports:`PlutusV3`IdentityDatumV1;
 / redeemer or the continuing output -- both outside the policy's
 / reach -- so the body admits nothing (KRD-17(b)).
 identityLogic:{[tx;datum]
-  0b
+  require["recorded gap: ownership/delegate/value transition preserved (TransferOwner conjunct ak:75-82, delegate legs ak:86-109, value conservation) (inexpressible operand)";
+    IdentityTransitionPreserved[tx;datum]];
+  1b
  };
 
 / The combinator fixes purpose (spending), raw ABI, datum presence,
