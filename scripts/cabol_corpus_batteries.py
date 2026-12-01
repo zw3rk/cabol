@@ -248,6 +248,13 @@ CAP_PROBES = {
         "probe": "CAP-05-vote-presence-lookup.cabol",
         "missing_builtin": "count-tx-votes",
     },
+    "CAP-06": {
+        "unit": "CU-094-mesh-marketplace",
+        "battery": "buy-dropped",
+        "capability": "inputs_at proceeds fee check",
+        "probe": "CAP-06-proceeds-fee-check.cabol",
+        "missing_builtin": "count-tx-inputs-at-own-address",
+    },
     "CAP-07": {
         "unit": "CU-139-plutus-apps-use-case-simple-escrow",
         "battery": "redeem-fail-closed",
@@ -257,7 +264,7 @@ CAP_PROBES = {
     },
     "CAP-08": {
         "unit": "CU-234-hebi-example-contracts",
-        "battery": "buy-double-spend",
+        "battery": "buy-shaped",
         "capability": "check_single_utxo_spent",
         "probe": "CAP-08-check-paid.cabol",
         "missing_builtin": "count-tx-inputs-at-own-address",
@@ -288,12 +295,6 @@ CAP_WAIVERS = {
         "battery": "wellformed-evolve",
         "capability": "request walk",
         "reason": "list traversal control-flow (CBL-25): iterating the redeemer-embedded request list with early exit needs loop/dispatch control, not a value probe; no CALL spelling can express a walk",
-    },
-    "CAP-06": {
-        "unit": "CU-094-mesh-marketplace",
-        "battery": "buy-dropped",
-        "capability": "inputs_at proceeds fee check",
-        "reason": "validator-parameter plus own-input-resolution structure (CBL-25): the fee leg needs the owner Address and fee-basis-points validator parameters (undeclared; relocating them changes the encoding and trust model) and the proceeds legs need the resolved own input's lovelace plus the singleton count at the resolved own address (outref resolution has no spelling); no single CALL spelling can express parameter provision or outref resolution",
     },
     "CAP-10": {
         "unit": "CU-047-jpg-store-contracts-v3",
@@ -2037,7 +2038,7 @@ BATTERIES["CU-094-mesh-marketplace"] = [
         spend(datum=_CU094_DATUM, redeemer=C.Constr(0, ()),
               signatories=(K_BOB,)),
         "ACCEPT", "REJECT", "gap",
-        "Buy leg fails closed: payment verification inputs_at proceeds fee check inexpressible (r6: whole-address equality ships via CALL data-equals, so the r5 address-equals story is retracted; the honest gap is the validator-parameter fee leg plus own-input resolution, which has no CALL spelling — r6 waiver CAP-06: validator-parameter plus own-input-resolution structure; see B.CAP_WAIVERS)"),
+        "Buy leg fails closed: payment verification inputs_at proceeds fee check inexpressible (r7: whole-address equality ships via CALL data-equals, so the r5 address-equals story stays retracted; validator parameters ARE expressible via the CBL-41 SCRIPT-PARAMETERS SECTION and stay unrendered only because their sole consumer, the fee leg, sits inside the fail-closed Buy blocked by the own-input gap — r7 probe CAP-06)"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",
@@ -2709,12 +2710,14 @@ BATTERIES["CU-234-hebi-example-contracts"] = [
               signatories=(K_BOB,),
               inputs=(own_input(val(2000000), _CU234_LISTING),),
               outputs=(C.tx_out(K_SELLER, 3000),)),
-        "ACCEPT", "ACCEPT", "wire",
-        "Buy exact on the single-own-UTxO slice: the paid check "
-        "renders via CALL "
-        "count-tx-outputs-at-address-with-lovelace-at-least (r6); "
-        "the lost single-own-UTxO guard is disclosed in the banner "
-        "and recorded under buy-double-spend"),
+        "ACCEPT", "REJECT", "gap",
+        "Buy fails closed: the correctly paying single-own-UTxO "
+        "transaction is source-accepted but every Buy rejects "
+        "as-shipped (CBL-28 rung b, keyed to the inexpressible "
+        "check_single_utxo_spent guard, not to the paid check — "
+        "the paid check itself is expressible via CALL "
+        "count-tx-outputs-at-address-with-lovelace-at-least; "
+        "probe CAP-08)"),
     row("buy-double-spend",
         spend(datum=_CU234_LISTING,
               redeemer=C.Constr(0, ()),
@@ -2723,12 +2726,11 @@ BATTERIES["CU-234-hebi-example-contracts"] = [
                       tx_in_value(TXID_B, 0, K_VAULT, val(2000000),
                                   _CU234_LISTING)),
               outputs=(C.tx_out(K_SELLER, 3000),)),
-        "REJECT", "ACCEPT", "gap",
+        "REJECT", "REJECT", "wire",
         "Buy with two own-address inputs: the source rejects via "
-        "check_single_utxo_spent while the artifact accepts, so the "
-        "single-own-UTxO guard is inexpressible (r6: the at-script "
-        "and at-address counts key by other names; the resolved own "
-        "address has no CALL spelling)"),
+        "check_single_utxo_spent and the fail-closed artifact "
+        "rejects every Buy too (exact; the guard gap is recorded "
+        "under buy-shaped)"),
     row("unlist-shaped",
         spend(datum=_CU234_LISTING,
               redeemer=C.Constr(1, ()),

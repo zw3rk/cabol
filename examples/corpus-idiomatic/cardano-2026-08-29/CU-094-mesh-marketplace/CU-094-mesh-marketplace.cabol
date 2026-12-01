@@ -57,13 +57,19 @@
       *     (inputs_at) have no spelling — the shipped at-script
       *     and at-address sums and counts key by other names, and
       *     whole-address equality ships via data-equals (r6) — so
-      *     the proceeds legs cannot be restated (CBL-25; r6 waiver
-      *     CAP-06).
+      *     the proceeds legs cannot be restated (CBL-25; r7 probe
+      *     CAP-06 CALL "count-tx-inputs-at-own-address").
       *   - The validator parameters owner (Address) and
-      *     fee_percentage_basis_point (Int) feed only the fee leg
-      *     of Buy; datum relocation would change the encoding
-      *     (extra fields reject) and the trust model, so they are
-      *     not declared.
+      *     fee_percentage_basis_point (Int) ARE expressible via
+      *     the CBL-41 SCRIPT-PARAMETERS SECTION (supplied with
+      *     cabol compile --params; read as Data for data-equals
+      *     and the address-keyed sums/counts, as Integer via
+      *     data-as-integer) — but they stay unrendered: their sole
+      *     consumer, the fee leg, sits inside the fail-closed Buy
+      *     path blocked by the own-input gap above, so declaring
+      *     them would add dead parameters (r7; the older "not
+      *     declared anywhere (CBL-30(3) deviation)" line is
+      *     corrected).
       *   - Posture (CBL-28): the Buy leg cannot be expressed and
       *     accepting it would authorize an unverified sale, so
       *     Buy fails closed. Net acceptance relation: strictly
@@ -142,10 +148,11 @@
       *    seller of at least price plus the purchased input's
       *    lovelace, and a fee to the owner parameter of at least
       *    price * fee_percentage_basis_point / 10000. The
-      *    resolved own input and the undeclared owner/fee
-      *    parameters are gaps (see banner); accepting this leg
-      *    unverified would authorize an unverified sale, so Buy
-      *    fails closed.
+      *    resolved own input is the gap (see banner); the owner
+      *    and fee parameters are expressible (CBL-41) but stay
+      *    unrendered with their only consumer inside this
+      *    fail-closed leg. Accepting this leg unverified would
+      *    authorize an unverified sale, so Buy fails closed.
                      REJECT BECAUSE
                         "BUY PAYMENT VERIFICATION NOT EXPRESSIBLE"
                   WHEN CONSTR 1 ()

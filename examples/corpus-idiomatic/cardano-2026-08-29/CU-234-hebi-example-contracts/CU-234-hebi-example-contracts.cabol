@@ -85,16 +85,25 @@
       *
       * Capability gaps on the locked surface (per CBL-26). The
       * translated subset keeps: spending datum required, redeemer
-      * dispatch, the Buy paid check, and the owner-signed Unlist
-      * leg.
-      *   - check_paid (marketplace.py:29-36, 63) is rendered by
+      * dispatch, and the owner-signed Unlist leg.
+      *   - check_paid (marketplace.py:29-36, 63) is expressible:
       *     CALL "count-tx-outputs-at-address-with-lovelace-at-
       *     least" over tx_info.outputs with the datum VENDOR
-      *     address and PRICE floor (r6): some output must carry
-      *     at least price lovelace to the vendor's full address,
-      *     exactly the source's per-output lovelace bucket plus
-      *     whole-address equality. Split payments whose parts
-      *     each fall below price reject here as in the source.
+      *     address and PRICE floor restates the per-output lovelace
+      *     bucket plus whole-address equality (r6; the r5 claim
+      *     that no paid-check spelling exists stays retracted).
+      *     Discrimination was verified at value level by the
+      *     review-r6 F1 senior-review scratch evaluation, not by
+      *     battery rows: on the shipped r6 artifact at default
+      *     and -O1 (script-address own input) paid 3000 ACCEPT,
+      *     exact price 1000 ACCEPT, underpaid 999 REJECT, split
+      *     600+600 REJECT, wrong pkh REJECT, seller pkh under a
+      *     different staking credential REJECT (whole-address
+      *     equality), and a second own-script input under a
+      *     different staking credential ACCEPT (the source
+      *     accepts too). The rendering stays unwired as-shipped:
+      *     Buy fails closed on the guard below, so every Buy
+      *     rejects here.
       *   - check_single_utxo_spent (marketplace.py:39-48,
       *     applied at line 61) cannot be restated: resolving the
       *     spending purpose's TxOutRef to the own input's address
@@ -102,20 +111,23 @@
       *     by the validator hash) nor the at-address counts (keyed
       *     by an explicit address) name the resolved own address,
       *     so the exactly-one-own-UTxO guard is lost on both legs
-      *     (recorded gap row buy-double-spend; probe CAP-08).
-      *   - Posture (CBL-28): the Buy leg is exact wherever the
-      *     transaction spends at most one own-address UTxO and
-      *     weaker exactly where more than one own-address UTxO is
-      *     spent (the source's count == 1 guard would reject).
-      *     Net acceptance relation: neither weaker nor stronger
-      *     overall. Unlist is exact wherever the transaction
-      *     spends at most one own-address UTxO and weaker exactly
-      *     where more than one own-address UTxO is spent (the
-      *     owner-signature policy still holds). Decode pins (28-byte
-      *     owner, Address TAG 0 shape, nullary redeemer binds) can
-      *     only reject values the source's typed decode or the
-      *     tag/branch chain also rejects or fails to pay for; they
-      *     never admit a transaction the source rejects.
+      *     (gap row buy-shaped; exact row buy-double-spend;
+      *     probe CAP-08 CALL "count-tx-inputs-at-own-address").
+      *   - Posture (CBL-28): the Buy leg cannot be expressed and
+      *     accepting it would authorize an unverified sale, so Buy
+      *     fails closed (rung b, keyed to the single-UTxO guard,
+      *     not to the paid check: a below-floor vendor payment
+      *     rejects by the source's own check, not by fail-closed
+      *     posture). Buy is strictly stronger (every Buy rejects);
+      *     Unlist is exact wherever the transaction spends at most
+      *     one own-address UTxO and weaker exactly where more than
+      *     one own-address UTxO is spent (the source's count == 1
+      *     guard would reject; the owner-signature policy still
+      *     holds). Decode pins (28-byte owner, Address TAG 0
+      *     shape, nullary redeemer binds) can only reject values
+      *     the source's typed decode or the tag/branch chain also
+      *     rejects or fails to pay for; they never admit a
+      *     transaction the source rejects.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -123,15 +135,13 @@
        COMPILER-TARGET. CARDANO-UPLC-V3.
       *
        DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       01 WS-PAID-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           05 TX-INFO           USAGE DATA TAG 0.
              10 FILLER         USAGE DATA. *> inputs (count guard; gap)
              10 FILLER         USAGE DATA. *> reference inputs
-             10 FILLER         USAGE DATA. *> outputs (paid check; r6)
+             10 FILLER         USAGE DATA. *> outputs (payment; gap)
              10 FILLER         USAGE DATA. *> fee
              10 FILLER         USAGE DATA. *> mint
              10 FILLER         USAGE DATA. *> certificates
@@ -178,19 +188,17 @@
            IF LISTING-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
                   WHEN CONSTR 0 ()
-      *    Buy. Source runs check_paid over tx_info.outputs:
-      *    some output must carry >= price lovelace to the
-      *    vendor address (marketplace.py:29-36, 63), rendered
-      *    by the count probe over outputs with the datum VENDOR
-      *    address and PRICE floor (see banner). Below-floor
-      *    vendor payments fail closed (CBL-28 rung b).
-                     CALL "count-tx-outputs-at-address-with-lovelace-at-least"
-                        USING VENDOR OF LISTING-DATUM
-                              PRICE OF LISTING-DATUM
-                           RETURNING WS-PAID-COUNT
-                     IF WS-PAID-COUNT IS LESS THAN 1
-                         REJECT BECAUSE "VENDOR NOT PAID"
-                     END-IF
+      *    Buy. The source's check_paid (some output carrying
+      *    >= price lovelace to the vendor address,
+      *    marketplace.py:29-36, 63) is expressible via the
+      *    shipped output-count probe (see banner), but the
+      *    exactly-one-own-UTxO guard (check_single_utxo_spent,
+      *    marketplace.py:39-48, applied at line 61) has no
+      *    spelling. Accepting this leg without it would authorize
+      *    an unverified sale, so Buy fails closed (CBL-28 rung b,
+      *    keyed to the guard, not to the paid check).
+                     REJECT BECAUSE
+                        "SINGLE-UTXO GUARD NOT EXPRESSIBLE"
                   WHEN CONSTR 1 ()
       *    Unlist. The owner payment key must have signed
       *    (check_owner_signed: owner in tx_info.signatories,
