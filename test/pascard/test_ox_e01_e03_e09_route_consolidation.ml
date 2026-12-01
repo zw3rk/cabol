@@ -1041,12 +1041,22 @@ let test_product_examples_compile_file _ =
    re-approved base drops those ten CMIs as well; the retired units live
    on only in the test-only pascard_legacy_regression library.
    The two additive Midnight parser and checker CMIs are an approved
-   public source API, not a Cardano parse route. *)
+   public source API, not a Cardano parse route.
+   Phase 4 prep: the merged 5-frontend Map/privacy parity work installs
+   five more public Midnight CMIs (bounded-vector, map syntax/checker,
+   privacy syntax/checker; src/pascard/dune modules stanza, merged via
+   5b8425916 from fc199f2b3/896b5e728). They are recorded here exactly;
+   the inventory assertion stays an exact equality. *)
 let approved_public_cmi_basenames =
   [
     "cabol_pascard.cmi";
     "cabol_pascard__flagship_envelope.cmi";
+    "cabol_pascard__midnight_bounded_vector.cmi";
     "cabol_pascard__midnight_check.cmi";
+    "cabol_pascard__midnight_map_check.cmi";
+    "cabol_pascard__midnight_map_syntax.cmi";
+    "cabol_pascard__midnight_privacy_check.cmi";
+    "cabol_pascard__midnight_privacy_syntax.cmi";
     "cabol_pascard__midnight_syntax.cmi";
     "cabol_pascard__pascard.cmi";
     "cabol_pascard__pascore.cmi";
