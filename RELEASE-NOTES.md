@@ -67,10 +67,10 @@ cabol compile --source-map contract.cabol
 | PROPOSING | CBL-40 (R3 sanctioned + implemented, all five languages) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL 16 / PARTIAL 36 / RECORDED-GAP 120 [PENDING LANE 86 r38 + CORPUS r5 LANDING]`
-(Lane 86 r38 `b19067189` + corpus r5 `0c53a9b16`; CABOL per-purpose battery + red-pins; interim
+`FAITHFUL 16 / PARTIAL 36 / RECORDED-GAP 120 [PENDING LANE 86 r38 + CORPUS r8 LANDING]`
+(Lane 86 r38 `b19067189` + corpus r8 `c5b1e43ee`; CABOL per-purpose battery + red-pins; interim
 `main-red` sweep verified 253/253 `cabol compile -O 1` on its lane branch —
-FAITHFUL/PARTIAL/RECORDED-GAP 16/36/120 from the r38/corpus-r5 ledger.)
+FAITHFUL/PARTIAL/RECORDED-GAP 16/36/120 from the r38/corpus-r8 ledger.)
 
 ## CABOL per-purpose evidence (ADDENDUM 12(4), lane 86 r31)
 
@@ -263,7 +263,7 @@ that devShell). Staged but unlanded — final Option B Midnight unified-release 
 ## Integrated gate results
 
 `[PENDING PHASE 3/3.5 LANDING]` — final full-suite gates are recorded here
-once Lanes 86 (r38 + corpus r5 `0c53a9b16`), 88, 99, 90 (r44 `4d00b287e`), 94 (r35 `f001e4b8e`) land and the Option B unified-release integration head runs.
+once Lanes 86 (r38 + corpus r8 `c5b1e43ee`), 88, 99, 90 (r44 `4d00b287e`), 94 (r35 `f001e4b8e`) land and the Option B unified-release integration head runs.
 Verified on lane branches, awaiting landing (interim reference only):
 `main-red` 253/253 `cabol compile -O 1` (251 direct + 2 slow-file
 recompiles, `pluc --parse-only` clean); xlang `-O1` depth sweep 465/465

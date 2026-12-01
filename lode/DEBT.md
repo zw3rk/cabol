@@ -4885,6 +4885,196 @@ verdict gain, so it is deferred (r2 N7: the -O1 cap holds since the
 r7 ITEM 1(a) patch, 639 < 651; the gap itself is real). Close by
 adding the width assertion if a verdict case ever requires it.
 
+## CABOL corpus lane 86 r3 (2026-11-30, branch family/cabol-corpus-ledger)
+
+### DEBT-L86-R3-OWN-INPUT: recorded contexts omit the script's own input (r2 review finding; fixed in batteries, execution pending)
+
+**RECORDED (r2 review, 2026-11-29).** Sixteen spending units' sources
+locate their own input (`find_input` / `resolve_spent_utxo` /
+`ownHash`), so the recorded input-free contexts are not
+source-accepting. Fixed in `scripts/cabol_corpus_batteries.py`: the 18
+ACCEPT/ACCEPT rows of the 15 FAITHFUL/PARTIAL units in
+`OWN_INPUT_UNITS` now resolve TXID_A#0 (CU-039 via its pre-existing
+`_CU039_IN`; CU-035 stays excluded — its source takes the None-branch
+escape on input-free contexts), pinned by checker rule CABOL-CR-014
+plus the module import self-check and bite tests. Closes when the
+batteries are re-executed at both levels with zero mismatches (Task 2).
+
+### DEBT-L86-R3-CU-225: Resolve leg recorded gap (r2 review finding; r3 PARTIAL reversed by r4; own-input policy fixed by r5)
+
+**RECORDED GAP (r5, 2026-12-01; supersedes the r3 Task-2 PARTIAL and the r4 context).**
+The r3 PARTIAL rested on a misdiagnosis and is reversed. The r3
+`resolve` context (own input at a pubkey address carrying ADA only,
+treasury holding ADA only) is rejected by the Hydrozoa source on two
+of r2's three legs: the own input must carry exactly one non-ADA
+asset (source 553-554 `onlyNonAdaAsset`) and the treasury must hold
+the CIP-67 head beacon (source 558-572 `ResolveTreasurySpent`) — so
+`expect_original = ACCEPT` was never supported. The r4 battery fixed the
+shape (one-asset own input, beacon treasury) but kept the own input's token
+under POLICY_P 70x28 while the treasury beacon/datum headMp use _CU225_HEADMP
+68x28; the source reads headMp off the own input's token policy, so that r4
+context still fails `ResolveTreasurySpent` and `expect_original = ACCEPT` stayed
+unsupported (r4 review Blocker 1). R5 puts the own input under _CU225_HEADMP so the
+context is genuinely source-accepting (onlyNonAdaAsset + matching headMp). No
+source-accepting context can still pass the shipped artifact: its Resolve
+arm compares the treasury datum headMp to the unresolved
+WS-HEAD-POLICY empty placeholder, which a real 28-byte headMp never
+equals, so every source-accepting Resolve rejects as-shipped while
+only placeholder-keyed contexts (which the source rejects) ACCEPT.
+The r2 REJECT was a placeholder address collision (own input placed
+at `script_address(b"")`, colliding with the unresolved treasury
+placeholder count), not a semantic result. `resolve` stays an
+ACCEPT/REJECT gap row on the corrected source-shaped context (real 28-byte
+headMp, one-asset own input under _CU225_HEADMP, beacon-carrying treasury), class
+RECORDED GAP via the generator, with the net-acceptance bullet in
+`LIMITATIONS.md` corrected. Lesson: an artifact ACCEPT proves source
+fidelity only on a source-accepting context — placeholder-keyed
+ACCEPTs prove nothing. Non-blocking caveat (disclosed in LIMITATIONS.md): if
+WS-HEAD-POLICY were populated post-placeholder, the shipped Resolve arm does not
+re-check the own-input token policy vs the treasury headMp (source 584
+ResolveTreasuryVoteMatch), so it would ACCEPT headMp-mismatched contexts the source
+rejects; as shipped it fails closed.
+
+### DEBT-L86-R3-CAP-PROBES: capability probes are static-only (recorded 2026-11-30; made genuine in r4; made honest in r5)
+
+**GENUINE (r5, 2026-12-01; supersedes the r4 form).** The 11 CAP-*
+negative probes (`scripts/cabol_cap_probes/`, pinned by checker rule
+CABOL-CR-013 per lang-lane-common rule 19) were vacuous in r3 (bare
+`PROCEDURE DIVISION`, refused before any construct parsed) and still
+vacuous in r4: all 11 used invented COBOL verbs (SCAN-REFERENCE-INPUTS,
+TOTAL AS VALUE-PAID-TO, PROBE VALUE QUANTITY-OF, etc.) refused at
+Syntax error regardless of capability, so none could falsify its gap
+claim — and three gap notes claiming "no spelling on the locked surface"
+were false (CALL "value-paid-to-pubkey",
+CALL "sum-reference-input-value-of-asset" and CALL "value-of-input-asset"
+compile with exit 0; CU-138 already uses value-paid-to-pubkey). R5 fixes
+this honestly against the `src/cps/transform.ml` builtin dispatch table:
+9 probes are rewritten as minimal well-formed programs whose single
+capability-targeted construct is a valid CABOL CALL "<missing-builtin>"
+spelling, so compilation reaches builtin resolution and fails with
+"Invalid CALL usage: Unknown function" at the CALL line (would pass if the
+builtin shipped): CAP-01 CALL "value-of-nth-reference-input-asset", CAP-03
+CALL "read-output-datum", CAP-04 CALL "read-attested-datum-field-int",
+CAP-05 CALL "count-tx-votes", CAP-06 CALL "address-equals", CAP-07
+CALL "value-paid-to-script", CAP-08 CALL "value-paid-to-address", CAP-09
+CALL "value-of-reference-input-asset", CAP-11
+CALL "token-name-of-nth-input-asset" (verified: `cabol.exe compile` exits 1
+on each with the Unknown-function diagnostic at the CALL line, never a
+Syntax error; per-probe diagnostics in
+`.controller/muse/cabol-corpus-r5/task1_commit.md`). Gap notes for all 11
+are narrowed honestly (existing builtins disclosed, actually-missing sibling
+named). Two syntax-level gaps with no CALL spelling carry explicit structured
+waivers in `B.CAP_WAIVERS` instead of probe programs: CAP-02 (request walk,
+list-traversal control-flow) and CAP-10 (list-of-records, record-type plus
+traversal); their LIMITATIONS.md bullets and battery notes cite the waivers.
+Bite tests enforce the form durably (well-formed header, CALL of the pinned
+missing builtin in the body, Unknown-function at the CALL line, no Syntax
+error; waivers exactly CAP-02/CAP-10 with no probe files). Compile-negativity
+as a make-gated check is still open — no make target runs the probes through
+the release CLI. Closes when a probe-compile gate exists.
+
+**REVISED (r6, 2026-12-01; supersedes the r5 probe bindings for CAP-06/07/08
+and narrows CAP-01/05).** The r5 review proved three probe notes false
+against the `src/cps/transform.ml` dispatch table (paid-to-address and
+whole-address builtins shipped since June 2026), and r6 acts on all three:
+- F1/CAP-08: CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+  renders the CU-234 Buy paid check exactly (per-output lovelace bucket
+  plus whole-address equality; verified on the buy-shaped battery row,
+  plus underpaid/wrong-address/exact-price/split-payment cases at default
+  and -O1 — r7 correction, review-r6 N1: those discrimination cases come
+  from the review-r5/r6 senior-review scratch evaluation at value level
+  (review-r6 §F1: paid 3000 ACCEPT, exact price 1000 ACCEPT, underpaid
+  999 REJECT, split 600+600 REJECT, wrong pkh REJECT, stake-mismatched
+  seller pkh REJECT, second own-script input ACCEPT), not from battery
+  rows). The buy-shaped row carries the single own input and is wire, so
+  the buy battery row closes (CU-234 stays PARTIAL via the recorded
+  buy-double-spend guard gap). The r5 "paid-to-address builtin
+  missing" claim is retracted; CAP-08 now binds the residual
+  buy-double-spend gap (check_single_utxo_spent: resolving the spending
+  purpose's TxOutRef to the own input's address has no spelling; the
+  at-script/at-address counts key by other names) with genuinely-missing
+  CALL "count-tx-inputs-at-own-address". (r7: Buy fails closed again per
+  review-r6 B1 option A — see the r7 note below.)
+- F2/CAP-07: CU-139 pays a pubkey, so the r5 "value-paid-to-script"
+  story is retracted; CAP-07 now targets the real gap — the multi-asset
+  geq against the datum Value — with genuinely-missing CALL "value-geq".
+  The CU-139 battery datum is fixed to honest empty Values, so the
+  redeem-fail-closed ACCEPT expectation is genuinely source-shaped.
+- F3/CAP-06: CALL "data-equals" compares whole Data (hence whole
+  addresses) and compiles, so the r5 "only script-credential-equals
+  exists" claim is retracted; CU-094's true gap is the
+  validator-parameter fee leg plus own-input resolution, which has no
+  single CALL spelling — CAP-06 moves from probe to waiver (waivers now
+  exactly CAP-02/CAP-06/CAP-10; the CAP-06 probe file is removed).
+  (r7 correction, review-r6 B2: both halves of the waiver reason are
+  false — validator parameters spell via CBL-41 SCRIPT-PARAMETERS, and
+  the own-input need has a CALL spelling — so CAP-06 is a probe again;
+  see the r7 note below.)
+- Smaller notes: CAP-01 and CAP-05 notes now state that shipping the nth
+  reference-input scan / the votes census alone would NOT close the
+  CU-014 revoke arm / CU-214 claim (credential/token/datum/seed legs and
+  voter/action binding stay unexpressed).
+
+**REVISED (r7, 2026-12-01; acts on review-r6 VERDICT: REVISE at `bc3bd0d62`,
+`claude#opus`).** Two blockers fixed, one evidence citation corrected:
+- B1: CU-234 Buy is fail-closed again (review-r6 option A, no
+  user-decision exception). The Buy leg is REJECT BECAUSE
+  "SINGLE-UTXO GUARD NOT EXPRESSIBLE", keyed to the inexpressible
+  check_single_utxo_spent guard under CBL-28 rung (b) — not to the paid
+  check. The banner keeps the r6 retraction (check_paid IS expressible
+  via shipped CALL
+  "count-tx-outputs-at-address-with-lovelace-at-least") and no longer
+  cites CBL-28(b) for below-floor payments (those reject by the
+  source's own check). Battery: buy-shaped returns to a gap row
+  (ACCEPT/REJECT, strictly stronger) bound by probe CAP-08;
+  buy-double-spend becomes an exact REJECT row (REJECT/REJECT, both
+  sides reject). Weaker-than-source rows drop back from 14 to 12.
+  CU-234 stays PARTIAL (unlist-shaped ACCEPT/ACCEPT preserved).
+- B2: CAP-06 is a real CALL probe again. New
+  `scripts/cabol_cap_probes/CAP-06-proceeds-fee-check.cabol` probes the
+  missing own-input capability via CALL "count-tx-inputs-at-own-address"
+  (same genuinely-missing builtin as CAP-08: the residual own-input
+  gap is one gap with two unit bindings). CAP-06 is removed from
+  `B.CAP_WAIVERS` (waivers back to exactly CAP-02/CAP-10; bite test
+  updated) and binds CU-094 buy-dropped. CU-094 artifact, LIMITATIONS
+  and battery notes now state that validator parameters ARE expressible
+  via the CBL-41 SCRIPT-PARAMETERS SECTION (`--params`) and stay
+  unrendered ONLY because their sole consumer (the fee leg) sits inside
+  the fail-closed Buy path blocked by the own-input gap; the pre-CBL-41
+  "not declared anywhere (CBL-30(3) deviation)" line is corrected.
+- N1: the paid-check discrimination cases (paid 3000 / exact price 1000
+  ACCEPT; underpaid 999 / split 600+600 / wrong pkh / stake-mismatched
+  seller pkh REJECT; second own-script input ACCEPT) are attributed to
+  the review-r5/r6 senior-review scratch evaluation at value level
+  (review-r6 §F1), cited verbatim in the CU-234 banner and LIMITATIONS
+  — never battery rows. As-shipped r7 Buy rejects everything, so the
+  rendering stays unwired behind the fail-closed guard.
+
+Backlog (review-r6 N2/N3/N4 — recorded here, semantics untouched):
+- N2: CU-105 (`LIMITATIONS.md:22`, `.cabol:67,143`), CU-047
+  (`LIMITATIONS.md:25`, `.cabol:63`) and CU-048
+  (`LIMITATIONS.md:9,97`, `.cabol:86`) still state "no whole-address
+  equality" or "no value-map/lovelace introspection" for legs they fail
+  closed — contradicted inside the same ledger since r6 retracted that
+  claim for CU-094/CU-234. Their fail-closed postures may well be right
+  (CU-105 for the B1 reason); the stated reasons need reconciliation.
+- N3: `own_input()` puts the spending input at `ledger_address(K_VAULT)`
+  (a PubKey credential); a real spending context's own input sits at a
+  script address. Source verdicts for hebi are unaffected (whole-address
+  comparison), but any `own-script-*` rendering evaluated on these rows
+  would see a pubkey credential. Fix the fixture before relying on
+  own-script-hash paths.
+- N4: possible compiler issue (undiagnosed, for the compiler owner):
+  scratch `CU-234-dbg.cabol` declaring `01 WS-OWN-HASH PIC X(28)` (also
+  tried `X(56)`) and CALLing "own-script-hash" then
+  "count-tx-inputs-at-script" counted 0 on a context whose own input
+  sits at the script credential — every single-input Buy and Unlist
+  rejected, and the `> 1`-only variant accepted. Do not rely on the
+  credential-level guard route until this is diagnosed.
+- Carry-over: no make target runs the CAP probe compile gate; CR-014
+  own-input credential item still open.
++**REVISED (r8 c5b1e43ee, 2026-12-01; review-r7 ACCEPT discharged, comment-only).** C1 CAP-08 header battery buy-double-spend → buy-shaped; C2 CU-094 LIMITATIONS.md:29 CBL-41 prose; verdicts/semantics unchanged.
+
 ## PasCard lane 88 r11 (2026-11-18, branch family/pascard-fam1-20261113)
 
 ### DEBT-L88-FINAL-OPT: FAM-1 final optimisation run (open)

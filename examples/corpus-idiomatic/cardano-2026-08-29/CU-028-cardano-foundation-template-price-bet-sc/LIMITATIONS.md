@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## cabol
 
-- Beacon NFT leg (source :116-126, quantityOf(oracleScriptHash,"ORACLE")==1) has no reference-input value probe — lane 53 confirmed a forged datum at the probe hash ACCEPTs and fail-closed the WIN arm (CBL-28 rung b, `REJECT BECAUSE "WIN CHECKS CANNOT BE VERIFIED"`); forged datums now reject.
+- Beacon NFT leg (source :116-126, quantityOf(oracleScriptHash,"ORACLE")==1) has no reference-input value probe — lane 53 confirmed a forged datum at the probe hash ACCEPTs and fail-closed the WIN arm (CBL-28 rung b, `REJECT BECAUSE "WIN CHECKS CANNOT BE VERIFIED"`); forged datums now reject. — R5 narrowing: the folds CALL "value-spent-of-asset", CALL "sum-reference-input-value-of-asset" and CALL "value-of-input-asset" EXIST and compile, so the gap is honestly the positional single reference-input read CALL "value-of-reference-input-asset" (Unknown function; probe CAP-09), not the absence of every value probe.
 - Oracle-input redeemer index (:110) unenforceable: probe selects by script hash, not index — moot, since WIN rejects every invocation regardless of index (lane 53 r2).
 - Address equality (lane 53 r2): JOIN matches the whole Address (payment and staking credentials) with data-equals over the outref-identified own input's resolved address — exactly the source's :65-69 filter; the CU-008/CU-050 payment-only disclosure no longer applies to any kept arm.
 - WIN's negated deadline fence corner is unreachable: every WIN rejects (lane 53 r2), so the non-finite-lower-bound corner accepts nothing.

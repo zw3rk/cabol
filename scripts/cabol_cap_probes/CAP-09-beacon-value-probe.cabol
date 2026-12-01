@@ -1,0 +1,51 @@
+      * probe-id: CAP-09
+      * unit: CU-028-cardano-foundation-template-price-bet-sc
+      * battery: win-shaped
+      * capability: no value probe
+      * missing-builtin: value-of-reference-input-asset
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: the positional single reference-input value
+      * read is missing on the locked surface, so this program
+      * must be refused. A compiling probe falsifies the CU-028
+      * win-shaped gap claim. Honest narrowing (r5): the folds
+      * CALL "value-spent-of-asset",
+      * CALL "sum-reference-input-value-of-asset" and
+      * CALL "value-of-input-asset" EXIST and compile, so the broad
+      * "no value probe" claim is false; what is actually missing
+      * is the positional single reference-input read, mirroring
+      * the existing value-of-input-asset and
+      * value-of-output-asset builtins (src/cps/transform.ml
+      * dispatch table). Valid CALL syntax reaches builtin
+      * resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-09-BEACON-VALUE-PROBE.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-POLICY PIC X(28).
+       01 WS-NAME PIC X(32).
+       01 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the single reference-input
+      * value read has no builtin spelling; resolution must fail
+      * with Unknown function (would pass if shipped).
+           CALL "value-of-reference-input-asset"
+              USING WS-IDX WS-POLICY WS-NAME
+                 RETURNING WS-QTY
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "beacon quantityOf leg has no value probe"
+           END-IF.
+       END CONTRACT CAP-09-BEACON-VALUE-PROBE.

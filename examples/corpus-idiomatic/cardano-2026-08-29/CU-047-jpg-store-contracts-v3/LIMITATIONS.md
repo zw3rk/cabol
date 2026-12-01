@@ -31,7 +31,7 @@ Lane uncertainties for the reviewer: CASE arms kept in source order (Buy first),
 
 ## cabol
 
-- Buy leg fails closed: find_payout_outputs/check_payouts/check_marketplace_payout and fee arithmetic sum*50/49/50 not restatable — no dynamic list-of-records spelling, no value-map introspection, no output-datum extraction, no whole-address equality (CBL-25); net acceptance relation strictly stronger than source (every source-accepted Buy rejected, WithdrawOrUpdate identical).
+- Buy leg fails closed: find_payout_outputs/check_payouts/check_marketplace_payout and fee arithmetic sum*50/49/50 not restatable — no dynamic list-of-records spelling, no value-map introspection, no output-datum extraction, no whole-address equality (CBL-25); net acceptance relation strictly stronger than source (every source-accepted Buy rejected, WithdrawOrUpdate identical). — R5 waiver CAP-10: list-of-records needs a record type plus traversal, not a value probe; no CALL spelling can express it, so the gap carries an explicit structured waiver in B.CAP_WAIVERS (checker CR-013 + DEBT.md) instead of a probe program.
 - Authorizer discount (any of 2 hardcoded PKHs among extra_signatories) unexpressible — dynamic-signatory membership beyond VALIDATE SIGNATURE is a CBL-25 gap and there is no boolean-valued signature test to OR two gates; authorizer keys documented in banner only.
 - Redeemer payout_outputs_offset is dispatched on but has no expressible use (output slicing gap); field documented in banner/redeemer comment.
 - Datum payouts list declared opaque USAGE DATA — no list-of-records traversal spelling; Payout/Address/amount structure documented in banner only.

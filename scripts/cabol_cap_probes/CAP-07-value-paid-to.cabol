@@ -1,0 +1,52 @@
+      * probe-id: CAP-07
+      * unit: CU-139-plutus-apps-use-case-simple-escrow
+      * battery: redeem-fail-closed
+      * capability: valuePaidTo
+      * missing-builtin: value-geq
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: comparing paid value geq a datum Value is
+      * missing on the locked surface, so this program must be
+      * refused. A compiling probe falsifies the CU-139
+      * redeem-fail-closed gap claim. Honest narrowing (r6): the
+      * pubkey payee aggregation CALL "value-paid-to-pubkey"
+      * EXISTS and compiles with exit 0, so the r5 "generic script
+      * valuePaidTo" story is false —
+      * the CU-139 payee IS a pubkey and the aggregation is
+      * covered. What is actually missing is the multi-asset geq
+      * against the Value stored in the datum: no shipped
+      * construct compares a paid Value against a datum Value
+      * (value-geq), and no shipped construct reads asset classes
+      * or quantities out of a datum Value (CBL-25 Data
+      * introspection; src/cps/transform.ml dispatch table).
+      * Valid CALL syntax reaches builtin resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-07-VALUE-PAID-TO.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-PAID USAGE DATA.
+       01 WS-EXPECTING USAGE DATA.
+       01 WS-OK PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the datum-Value geq has
+      * no builtin spelling; resolution must fail with Unknown
+      * function (would pass if shipped).
+           CALL "value-geq"
+              USING WS-PAID WS-EXPECTING
+                 RETURNING WS-OK
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "valuePaidTo datum-Value geq inexpressible"
+           END-IF.
+       END CONTRACT CAP-07-VALUE-PAID-TO.

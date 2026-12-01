@@ -1,0 +1,50 @@
+      * probe-id: CAP-11
+      * unit: CU-153-plutus-apps-use-case-uniswap
+      * battery: swap-shaped
+      * capability: ordering uncomputable
+      * missing-builtin: token-name-of-nth-input-asset
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: token-name enumeration of an input's asset
+      * map is missing on the locked surface, so this program must
+      * be refused. A compiling probe falsifies the CU-153
+      * swap-shaped gap claim. Honest narrowing (r5, R4BS): the
+      * ordering relationals FUNCTION LT-BYTES and LE-BYTES EXIST
+      * (transform_expr.ml, landed 2026-06-15), so the broad
+      * "ordering uncomputable" claim is false as a relational
+      * gap; what is actually missing is the OPERAND — first-token
+      * enumeration of an input's policy map (the value-class
+      * inner-map gap) — whose natural spelling would be the
+      * token-name sibling of the existing
+      * CALL "value-of-nth-input-asset" quantity read
+      * (src/cps/transform.ml dispatch table). Valid CALL syntax
+      * reaches builtin resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-11-LPTICKER-ORDERING.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TNAME PIC X(32).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: token-name enumeration has
+      * no builtin spelling; resolution must fail with Unknown
+      * function (would pass if shipped).
+           CALL "token-name-of-nth-input-asset"
+              USING WS-IDX
+                 RETURNING WS-TNAME
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "lpTicker ordering uncomputable"
+           END-IF.
+       END CONTRACT CAP-11-LPTICKER-ORDERING.
