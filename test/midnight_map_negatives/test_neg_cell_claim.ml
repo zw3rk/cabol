@@ -82,7 +82,7 @@ let validate abi json = with_directory (fun dir ->
   let replay = write "replay.json" (Yojson.Safe.to_string json) in
   let artifacts = write "artifacts.json" "{}" in
   B.official_replay_input_validation_json ~requested_official:true ~output_dir:dir
-    ~midnight_abi:abi ~proof_artifacts_file:artifacts ~replay_input_path:(Some replay))
+    ~midnight_abi:abi ~proof_artifacts_file:artifacts ~replay_input_path:(Some replay) ())
 
 let has_code code failures =
   List.exists (fun s -> try ignore (Str.search_forward (Str.regexp_string code) s 0);

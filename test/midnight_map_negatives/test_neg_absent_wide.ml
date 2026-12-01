@@ -98,12 +98,12 @@ let validate ~dir ~abi ?(artifacts = "{}\n") json =
   write_file proof_artifacts artifacts;
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-    ~proof_artifacts_file:proof_artifacts ~replay_input_path:(Some replay_path)
+    ~proof_artifacts_file:proof_artifacts ~replay_input_path:(Some replay_path) ()
 
 let validate_path ~dir ~abi ~artifacts replay_path =
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-    ~proof_artifacts_file:artifacts ~replay_input_path:(Some replay_path)
+    ~proof_artifacts_file:artifacts ~replay_input_path:(Some replay_path) ()
 
 let has_code code failures =
   List.exists (fun failure -> try ignore (Str.search_forward
