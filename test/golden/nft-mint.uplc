@@ -103,7 +103,7 @@
                                                                     [(force
                                                                     (builtin mkCons))
                                                                     [(builtin bData)
-                                                                    (con bytestring #b4a3c2d1e5f6789012345678901234567890123456789012345678901234)]
+                                                                    (con bytestring #a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2)]
                                                                     [(force
                                                                     (builtin mkCons))
                                                                     [(builtin iData)
