@@ -395,6 +395,19 @@ def check_row(root, row, fetch, batteries):
                     continue
                 if f == u + ".karda":
                     continue
+                # Lane 90 r44 (karda_6_failures RCA): the 5 proven-sibling
+                # use_module datum/config copies are owned unit-dir data.
+                # Each unit main .clog carries :- use_module(<stem>_v1)
+                # (CU-022:112-113, CU-039:98-99, CU-041:60-61, CU-048:120-121,
+                # CU-236:75-76), resolved sibling-before-stdlib
+                # (locked_schema.ml:776-784). Exact 5-basename allowlist only;
+                # do NOT generalize to *.clog.
+                if f in ("config_v1.clog",
+                         "cu039_vault_datum_v1.clog",
+                         "cu041_vesting_datum_v1.clog",
+                         "trade_datum_v1.clog",
+                         "cancel_datum_v1.clog"):
+                    continue
                 # The recorded deployment descriptor (<unit>.deployment.json,
                 # e.g. CU-039) is owned data, not source: byte-copies are
                 # still caught by the src-hash tier and anything compiling
@@ -2774,7 +2787,7 @@ def render_status_block(rows):
     g = sorted(u for u, r in ((r.get("unit"), r) for r in rows) if r.get("class") == "RECORDED-GAP")
     lines = []
     lines.append(STATUS_BEGIN)
-    lines.append("## Lane 90 r36 — Karda mechanically checked corpus records")
+    lines.append("## Lane 90 r44 — Karda mechanically checked corpus records")
     lines.append("")
     lines.append("Value-battery classification of all %d Karda corpus units," % len(rows))
     lines.append("checked by `scripts/test/family/check_karda_corpus_records.py`")
@@ -2805,7 +2818,7 @@ def render_notes_table(rows):
     lines.append("")
     lines.append("Tallies: %d FAITHFUL / %d PARTIAL / %d RECORDED-GAP"
                  % (n.get("FAITHFUL", 0), n.get("PARTIAL", 0), n.get("RECORDED-GAP", 0)))
-    lines.append("(SOURCE.md-pinned Karda records, lane 90 r36).")
+    lines.append("(SOURCE.md-pinned Karda records, lane 90 r44).")
     lines.append("")
     lines.append("| Unit | Original | Class | Rows | Accepts | Rejects | dflt/-O1 agree |")
     lines.append("|------|----------|-------|------|---------|---------|-----------------|")
