@@ -73,7 +73,7 @@
           inherit system;
           overlays = [ inputs.rust-overlay.overlays.default ];
         };
-        midnightProofRust = rustPkgs.rust-bin.stable."1.95.0".default;
+        midnightProofRust = rustPkgs.rust-bin.stable."1.95.0".minimal;
 
         # A minimal path-dep workspace: the three pinned source inputs vendored
         # as path requires (git requires can't resolve offline in the nix

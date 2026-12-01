@@ -923,6 +923,31 @@ let parse_public_compile_args (args : string list) :
 
 let main () =
   match Array.to_list Sys.argv with
+  | _ :: args when Cabol_midnight_frontend.Frontend_cli.selected
+      ~claims_source:(fun ~filename ~source ->
+        Midnight_map_check.claims_composition_source ~filename ~source
+        || Midnight_map_check.claims_source ~filename ~source
+        || Midnight_bounded_vector.claims_source ~filename ~source
+        || Midnight_privacy_check.claims_source ~filename ~source
+        || Midnight_syntax.claims_source ~filename ~source) args ->
+      Cabol_midnight_frontend.Frontend_cli.run
+        ~bounded_source:{ claims_source = Midnight_bounded_vector.claims_source;
+                          check_source = Midnight_bounded_vector.check_source }
+        ~composition_source:{ claims_source = Midnight_map_check.claims_composition_source;
+                              check_source = Midnight_map_check.check_composition_source }
+        ~map_source:{ claims_source = Midnight_map_check.claims_source;
+                      check_source = Midnight_map_check.check_source }
+        ~privacy_source:{ claims_source = Midnight_privacy_check.claims_source;
+                          check_source = Midnight_privacy_check.check_source }
+        ~check_source:(fun ~filename ~source ->
+        match Midnight_syntax.parse ~filename source with
+        | Ok program -> Midnight_check.check program
+        | Error diagnostics -> Error (List.map (fun (d : Midnight_syntax.diagnostic) ->
+            let span = d.span in
+            { Cabol_midnight.Checked_input.code = d.code; message = d.message;
+              span = { Cabol_midnight.Checked_input.filename = span.file;
+                line_start = span.start_p.line; col_start = span.start_p.col;
+                line_end = span.end_p.line; col_end = span.end_p.col } }) diagnostics)) args
   | [] | [ _ ] ->
       usage ();
       1

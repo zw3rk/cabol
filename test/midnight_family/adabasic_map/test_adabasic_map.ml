@@ -548,12 +548,17 @@ let test_map_read_span_covers_cell_call _ =
 
 (* Astra regression: a valid Cardano source whose squashed text contains
    MAP< inside ROADMAP< must stay on the Cardano route. The map selector
-   must not claim it, and the genuine Cardano checker must admit it. *)
+   must not claim it, and the genuine Cardano checker must admit it.
+   The COMPUTE bind keeps the body a Batch-2-owned parameterized
+   arithmetic plan: a bare REQUIRE-only legs body is ABAS-E2401, so the
+   trap identifiers (RoadMap, Bitmap) and the `<` comparison legs live in
+   a shape the Cardano route genuinely compiles. *)
 let cardano_roadmap = {|CONTRACT RoadMapProbe
 TARGET Cardano.PlutusV3
 VALIDATOR Check SPENDING
 PARAMETER RoadMap AS Integer
 PARAMETER Bitmap AS Integer
+COMPUTE Twice AS Integer = RoadMap + RoadMap
 REQUIRE RoadMap < 3
 REQUIRE Bitmap <= 3
 ACCEPT

@@ -71,9 +71,11 @@ fi
 # output dir.
 if "$cabol" compile "$midnight_src" -o "$work/out" >"$work/l4.out" 2>"$work/l4.err"; then
   grep -qE '\[MIDNIGHT-[A-Z0-9-]+\]' "$work/l4.err" \
-    || fail "leg4 no bracketed [MIDNIGHT-*] diagnostic token on stderr"
+    || { fail "leg4 no bracketed [MIDNIGHT-*] diagnostic token on stderr"; echo "--- leg4 stderr tail ($work/l4.err) ---" >&2; tail -n 20 "$work/l4.err" >&2; }
 else
   fail "leg4 baseline midnight compile failed (exit $?)"
+  echo "--- leg4 stderr tail ($work/l4.err) ---" >&2
+  tail -n 20 "$work/l4.err" >&2
 fi
 
 # Leg 5 (G2): a parse error must fail exit 1 and carry a bracketed
