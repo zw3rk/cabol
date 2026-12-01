@@ -19574,7 +19574,7 @@ let generated_map_state_replay_validation label replay_input =
   let abi = replay_abi_json label "ledger-map-lookup" in
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-    ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+    ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
 
 let assert_generated_map_state_lookup_hit label key_hex value_integer =
   let replay_input =
@@ -21447,7 +21447,7 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
   let validation =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   if not validation.Cabol_midnight.Backend.replay_input_valid then
     failwith
@@ -21876,7 +21876,7 @@ let assert_map_abi_contract_invalid_replay label (json : Yojson.Safe.t) =
   let validation =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   if validation.Cabol_midnight.Backend.replay_input_valid then
     failwith (label ^ " map ABI contract replay unexpectedly validated");
@@ -21982,7 +21982,7 @@ let assert_map_proof_spoof_invalid_replay label (json : Yojson.Safe.t) =
   let validation =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   if validation.Cabol_midnight.Backend.replay_input_valid then
     failwith (label ^ " map proof spoof replay unexpectedly validated");
@@ -22137,7 +22137,7 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   let validation =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi:abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   if validation.Cabol_midnight.Backend.replay_input_valid then
     failwith

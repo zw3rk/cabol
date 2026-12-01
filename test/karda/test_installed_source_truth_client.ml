@@ -390,11 +390,25 @@ let test_installed_source_truth_client _ =
     ~msg:"exact approved Karda Midnight CMI additions"
     [ "cabol_karda__Midnight_check.cmi";
       "cabol_karda__Midnight_frontend.cmi";
-      "cabol_karda__Midnight_syntax.cmi" ]
+      "cabol_karda__Midnight_map_check.cmi";
+      "cabol_karda__Midnight_map_syntax.cmi";
+      "cabol_karda__Midnight_privacy_check.cmi";
+      "cabol_karda__Midnight_privacy_syntax.cmi";
+      "cabol_karda__Midnight_syntax.cmi";
+      "cabol_karda__Midnight_vector_check.cmi";
+      "cabol_karda__Midnight_vector_syntax.cmi" ]
     installed_midnight_cmis;
   assert_equal
     ~msg:"exact approved Karda Midnight MLI additions"
-    [ "midnight_check.mli"; "midnight_frontend.mli"; "midnight_syntax.mli" ]
+    [ "midnight_check.mli";
+      "midnight_frontend.mli";
+      "midnight_map_check.mli";
+      "midnight_map_syntax.mli";
+      "midnight_privacy_check.mli";
+      "midnight_privacy_syntax.mli";
+      "midnight_syntax.mli";
+      "midnight_vector_check.mli";
+      "midnight_vector_syntax.mli" ]
     installed_midnight_mlis;
   let client_source =
     Filename.temp_file "karda_installed_source_truth_client_" ".ml"

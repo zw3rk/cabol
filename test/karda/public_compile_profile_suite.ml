@@ -1072,9 +1072,20 @@ let test_source_mutation_changes_public_artifact _ =
          casts/aliases, no probe swaps; the FC01/claim pretty
          artifact shrinks 25776 -> 24631 bytes vs 035a330a0;
          mutant assertions in this same test still hold and every
-         non-pin route-suite assertion holds). *)
+         non-pin route-suite assertion holds).
+         Option-B post-Batch-2 merge (2026-12-01): baseline
+         fa85b7423ca7f3c06f75fdbd6663994a ->
+         de8fa5bc60c557a21b361e6abc5c3f78 (merged compiler
+         evolution after the r12b pin: lane 86 r32 UPLC-side B4
+         linearizations renumber binders with identical values,
+         plus lane 90 r41/r44 checker changes; the FC01/claim
+         pretty artifact grows 24631 -> 24805 bytes (+174B);
+         verdicts unchanged per the ledgershape survey, the
+         route suites and the family matrix; the mutant below
+         still flips the verdict as asserted and every non-pin
+         route-suite assertion holds). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "fa85b7423ca7f3c06f75fdbd6663994a"
+        ~printer:(fun s -> s) "de8fa5bc60c557a21b361e6abc5c3f78"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1158,9 +1169,17 @@ let test_source_mutation_changes_public_artifact _ =
          9855968dba84af82b458d1e9626c3f34 ->
          6fd473319e9e3e2123bd1c183934bc8b (same dead-binder rework
          cause as the baseline above; the mutant still flips the
-         verdict as asserted below). *)
+         verdict as asserted below).
+         Option-B post-Batch-2 merge (2026-12-01): mutant
+         6fd473319e9e3e2123bd1c183934bc8b ->
+         07a966c6b99d5dd71885c5c207f2638b (same merged-compiler
+         cause as the baseline above: binder renumbering with
+         identical values; the mutant pretty still differs from
+         the baseline pretty and still flips the verdict as
+         asserted below -- baseline rejects the too-early
+         context, mutant accepts it). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "6fd473319e9e3e2123bd1c183934bc8b"
+        ~printer:(fun s -> s) "07a966c6b99d5dd71885c5c207f2638b"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
