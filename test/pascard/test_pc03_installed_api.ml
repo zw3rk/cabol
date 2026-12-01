@@ -239,7 +239,15 @@ let _lower_cmi_digest_retired = "f7f11c229d75527c27b64cb6cb2d361f"
 (* Lane 88 r26 DO(1): facade trim re-pin after the retired host-IR
    surface left the installed library (self row of a fresh @install
    build, confirmed by direct ocamlobjinfo as well as this test). *)
-let pascard_cmi_digest = "8d637df521224ef292c0e3bfa7d86d72"
+(* Phase 3.5 Option B post-Batch-2 re-pin: the merge joins the Option B
+   Midnight_* alias units to the Batch-2 installed wrapper, so the
+   Pascard self CRC moves 8d637df5.. -> 84281fdd.. (Interfaces imported
+   row for Cabol_pascard__Pascard of a fresh @install build, confirmed by
+   direct ocamlobjinfo as well as this test). Same value as the Batch-1
+   trial re-pin: the wrapper alias delta is identical. The resolution
+   keeps the Batch-2 trimmed pascard.mli (ours-wins per runbook);
+   Lower/Surface_bridge stay retired. *)
+let pascard_cmi_digest = "84281fdd4b91bed87f1b233d02c22bc7"
 let pascard_unit = "Cabol_pascard__Pascard"
 
 let run_capture cmd =
