@@ -16,7 +16,7 @@
        ON-CHAIN-IO SECTION.
        REFERENCE-INPUT-CONTROL.
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface#2".
+               UTXO-REFERENCE "feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface#2".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
