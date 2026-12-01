@@ -152,12 +152,112 @@ soundness failure. See the [final determination](critical-review/midnight-member
 and [M2 evidence](critical-review/midnight-membership-reverse-eng-2026-10-04/EVIDENCE-M2.md).
 
 M1, M2a, M2b and the testable M3 scope have landed. Per-generation insert wires
-and DATA field widening are fixed. Remaining work is the Rust proof-adapter
-transcript extension, the actual cell-binding issue, asymmetric-key capture,
-a wide-value builder check, then M4 replay/goldens and M5 opt-in completion
-gates. DATA identity/transcript lowering remains open. Map support is not
-fully qualified; do not describe the removed phantom fields as an upstream
-blocker or infer M4/M5 completion. See
+and DATA field widening are fixed. Slice 3b (`2ee245ef2c`) landed the
+wide-value transcript builder check
+(`test_midnight_map_lookup_builder_wide_claim` in
+`test/test_midnight.ml` for an 8-byte `Uint<64>` map value with
+`byte_length = 8`), the M4 positive replay-input bundle
+(`test/golden/midnight/map_insert_abi/replay.valid.json` validated through
+`Backend.official_replay_input_validation_json` in
+`test_midnight_map_insert_positive_bundle`, covering replay-input
+validation rather than proof-output verification), unrolled `PERFORM`
+map-insert key-policy coverage
+(`test_midnight_map_insert_unrolled_perform_key_policy`), and retired the 7
+phantom map-lookup witness-scaffolding helpers in
+`src/midnight/direct_zkir_emit.ml`.
+`map_data_insert` (`MAP-OF BYTESTRING TO DATA` disclosed map insert from a
+`USAGE DATA` public input) now lowers transcript-bound
+(`officialIrSourceJsonCandidateReady = true`, 32-byte `Field` value slot in
+the `0x11` push, locked in `test_midnight_exec_zkir_crosscheck` and
+`test_midnight_map_data_insert_field_widening`), and general scalar
+`USAGE DATA` (`Field`) lowering (public input, `identity<Field>`,
+`GOBACK RETURNING` for `Field` exports, `=` / `<>` equality, conditional
+selection, working assignment, disclosed scalar `Field` ledger writes,
+`includes` needles on `Vector<Field>`, branch-selected disclosed `Field`
+ledger writes, and branch-return-reject on `Field`)
+also lowers on the direct-ZKIR path (`src/midnight/direct_zkir_emit.ml`,
+`fieldByteWidths: [32]`), with `official-irsource-assign-type-mismatch`
+and `official-irsource-return-type-mismatch` guarding all wires at the IR
+emitter boundary, while Plutus `Constr` tag/field extraction
+(`Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*`) stays
+fail-closed (`official-irsource-data-constr-semantics-not-lowered`).
+Rejection layers: a CABOL source author hitting arithmetic/ordering on
+`USAGE DATA` fails at the lowering/plan stage with
+`unsupported-binary-numeric-operand-type`; cross-type assignments and
+`IDENTITY` operations between `USAGE DATA` (`Field`) and numeric
+`PIC 9(...)` items (`Uint<64>`) fail at the frontend with
+`MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`, while cross-type
+`GOBACK RETURNING` (returning a `USAGE DATA` item from a `Uint<64>` entry
+or vice versa) fails at the frontend with `MIDNIGHT-GOBACK-001`
+(`Midnight_ir.return_type_for_body` via `goback_return_type_diagnostic`
+validates `GOBACK RETURNING` against the entry's inferred return type and
+emits `MIDNIGHT-GOBACK-001`); the emitter codes
+`official-irsource-data-boundary-semantics-not-lowered` and
+`official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+inputs. `Map<Bytes<32>, Field>` (capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`, audited via
+`Direct_executor_template.validate_field_map_audit` and
+`Midnight_map_policy`) now has full C1 query-shape parity — `insert-unit`
+(standalone disclosed insert, return `[]`), `present-read` (same-key read
+returning `Field`), and `insert-present-read` (disclosed insert + same-key read
+returning `Field`), including multi-entry contracts combining all three shapes
+on one cell — supported end-to-end across all five languages
+(`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source checking,
+`prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`) and ZKIR v3
+(`--ir-major 3`) `.zkir` / `.bzkir` artifact emission
+(`valueFieldByteWidths: [32]`, pinned by
+`test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready` and `[]`
+blockers on v2 minor 0/1 and v3), Rust audit proof-adapter enrollment for
+standalone `insert-unit` (`c1-bytes32-field-v1`; `Field` reads prove via Direct
+ZKIR transcript + JS/product runtime), product CLI runtime argument encoding
+(`Midnight_product_values.encode_arguments`), and the JS runtime
+(`runtime/midnight/values.mjs` public-argument codec,
+`map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
+`read` map readback, `describe`). Witness-guarded private ownership
+(`c3-map-guarded-bytes32-field-v1`: `GET-LOCAL-WITNESS` + `bboard:pk:`
+`persistent_hash` + key equality guard) covers `Map<Bytes<32>, Field>`
+(`guarded-insert-unit`, `guarded-present-read`, `guarded-insert-present-read`,
+plus unguarded cell-0 helpers) across all five frontends, the JS runtime
+(`abi.mjs`, `map-capability.mjs`), and ZKIR v2 and v3, pinned end to end by
+`Frontend_cli` composition bundles. The scalar value codec stays closed on
+`raw-data`; only public `Field` arguments for the enrolled field map decode
+via the sanitized scalar. Arithmetic credit/debit RMW (`c2`/`c3` `Uint<64>`)
+and multi-key/cross-cell value transfers (`c4`/`c5`/`c7`/`c8` `Uint<64>`)
+remain `Uint<64>`-specific (`Field` has no ordered non-negative balance
+subtraction); arbitrary `member()` / nested maps stay out of scope. Both map
+capabilities are supported standalone and multi-entry across all five
+frontends for ZKIR v2 and ZKIR v3; the product CLI hardens the
+`Map<Bytes<32>, Field>` storage-row invariant
+(`Midnight_product_values.encode_arguments`) and the JS runtime checks the
+enrolled capability on load (`abi.mjs`), with `Frontend_cli` bundle
+compilation covering both capabilities end to end. `Mzkr_readiness_inventory`
+is synced with October MRE map capabilities, scalar `USAGE DATA` (`Field`), and
+opt-in ZKIR v3 / `ledger-v9`.
+Still open in §1: in the Rust proof adapter under
+`src/midnight_audit/proof_adapter/src/`, `enrolled_map_boundaries()`
+(`map_registry.rs`) enrolls six boundaries — `MAP-READ-JS`
+(`insert_and_read`, `read_balance` under `c1-bytes32-uint64-v1`),
+`MAP-INSERT-ABI` (`update_balance`, `insert5`, `[]` under
+`c1-bytes32-uint64-v1`), `MAP-DATA-INSERT` (`update_registry`,
+`insert5`, `[]` under `c1-bytes32-field-v1`), and `MAP-DATA-READ`
+(`insert_and_read_registry`, `insert5-read4`, `Field`; `read_registry`,
+`read4`, `Field`; both under `c1-bytes32-field-v1`) — with request/replay
+support in `map_request.rs` and `map_adapter.rs`.
+`test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+`test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+and `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+are committed repository goldens whose SHA-256 digests are pinned in
+`UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+`src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+`prover-key` and `verifier-key` slots on deterministic
+pending-certificate placeholders
+(`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+documented for the helper) that fail closed at runtime until
+controller-certificate digests are captured; arbitrary
+un-enrolled user map contracts and asymmetric-key (`secret_key` ->
+`public_key`) capture remain open. Map support is not fully qualified; do not
+describe the removed phantom fields as an upstream blocker or infer M4/M5
+completion. See
 `lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md`.
 
 ## 2. Direct-backend IR 2.1 vs deployed proof-server line — RESOLVED (Lane K, flag `CABOL_MIDNIGHT_IR_MINOR=0`)
@@ -210,24 +310,46 @@ the serializer writes `<circuit>.bzkir` before tool invocation, `zkir
 compile` reads the binary and writes keys only (`requiredOutputs`
 `[prover-key, verifier-key]`, `serializerOwnedOutputs` `[binary-zkir]`).
 
-## 3. ledger-v9 / ZKIR 2.2 retarget — POLICY FROZEN
+## 3. ledger-v9 / ZKIR v3 — Opt-in Implemented (`ledger-v8` / `ZKIR v2` remains default)
 
-**Limitation:** CABOL pins the stable line only: ledger-v8 /
-`midnight-zkir` 2.1.0 / proof contract `ledger-v8-8.0.3-zkir-2.1.0`.
-The next line (ledger-v9, zkir 2.2.0, observed in `node-2.0.0-alpha.1`)
-is recorded as `observed-not-selected` pre-release evidence.
+**Status:** ZKIR v3 is implemented opt-in; the default compilation and
+proof-runner profile remains `ledger-v8` (`8.0.3`) + `zkir` `2.1.0`.
 
-**Exact blocker:** our own pin
-(`src/midnight/official_external_contract.ml:32-37`):
-`do-not-retarget-to-pre-release-without-explicit-slice`. A retarget
-re-pins every certified digest (serializer, proof tool, runner, SRS
-params, container) and re-runs the whole audit chain — only rational
-once v9 leaves pre-release.
+**What now works opt-in (`--ir-major 3` / `--zkir-version 3.0.0|3.1.0` /
+`--ledger-version 9.1.0.x` / `CABOL_MIDNIGHT_IR_MAJOR=3` /
+`CABOL_MIDNIGHT_ZKIR_VERSION=3.0.0|3.1.0` /
+`CABOL_MIDNIGHT_LEDGER_VERSION=9.1.0.x`):** `IrSource` v3 JSON envelope
+(`version: {major: 3, minor: 0}`, typed `inputs: [{name, type}]` and
+`outputs`, `Midnight_ir.zkir_v3_type` with 15 IR type constructors in
+`src/midnight/midnight_ir.ml`, and `do_communications_commitment`),
+`declare_pub_input` + `pi_skip` fused into `impact {guard, inputs}`,
+authentic `ir-source[v3-generic]` binary `.bzkir` emission in
+`src/midnight/zkir_binary_emit.ml`
+(`Zkir_binary_emit.serialize_json_text`, tagged envelope
+`midnight:ir-source[v3-generic]:`, encoding the binary emitter's 7
+`zkir-v3` `IrType` discriminants — `Scalar<BLS12-381>`, `Bytes<32>`,
+`Point<Jubjub>`, `Scalar<Jubjub>`, `Point<Secp256k1>`,
+`Base<Secp256k1>`, `Scalar<Secp256k1>` — and all 33 `zkir-v3`
+`Instruction` discriminants `0..32`, including the 9 v3-specific opcodes
+`encode`, `impact`, `into_coordinates`, `from_coordinates`,
+`into_bytes32`, `from_bytes32`, `bytes32_into_low_high`,
+`bytes32_from_low_high`, and `jubjub_scalar_from_native`), and the v9 /
+ZKIR v3 toolchain profile fixture
+`test/midnight_product/fixtures/profile-v9-zkir-v3.json` (package
+`@midnightntwrk/ledger-v9` `9.1.0.1`, zkir crate `3.0.0`, accepted zkir
+`3.0.0` / `3.1.0` and ledger `9.1.0` / `9.1.0.0` / `9.1.0.1`) with
+`Backend.compile_to_directory` key-generation lifecycle wiring (covered
+with a mock 3.x CLI in `test/test_midnight_zkir_v3_ledger_v9.ml`;
+authentic upstream 3.x keygen execution remains gated on an installed
+upstream `zkir` 3.x binary). Short spellings (`--zkir-version 3.0`,
+`--ledger-version 9.1.0`) canonicalize; conflicting era selections fail
+closed via `Official_external_contract.resolve_version_selection`.
 
-**Unblock condition:** an explicit controller slice decision, presumably
-when ledger-v9 stabilizes. The R12 recipe (nix build from pinned rev →
-audit → adapter rebuild → digest repin) is documented in
-`lode/SESSION-2026-09-30.md`, so the retarget is bounded mechanical work.
+**What remains gated:** `ledger-v8` (`8.0.3`) + `zkir` `2.1.0` (IR major
+`2`, IR minor default `1`) remains the default compilation and
+proof-runner profile. There is no `tools/midnight-zkir-v3-probe/`
+directory and no `9.0.0-alpha.2` pin at HEAD; the v9 pin above is the
+implemented one.
 
 ## 4. Compact/direct comparison gate — ADVISORY (controller decision)
 
@@ -478,10 +600,28 @@ emitted. Forcing keys anyway (native `zkir compile` succeeds — keygen
 is pure crypto) yields artifacts the proof server rejects at `/check`:
 **keygen success does not imply provability.**
 
-**Consequences.** (a) The R7 loop families are all stateless, so no R7
-on-chain call demo is possible on ANY route; a demo needs a loop
-family WITH ledger effects (none exists in the corpus yet — future
-work). (b) **CABOL backend soundness gap — RESOLVED 2026-10-02
+**Consequences.** (a) The original `r7_dyn_*` / `r7_compound_until`
+loop families are all stateless, so no R7 on-chain call demo was
+possible on ANY route; a demo needs a loop family WITH ledger effects.
+The missing stateful example now exists:
+`examples/midnight/r7_ledger_loop.cabol` provides the corpus's first
+stateful `PERFORM VARYING` / `UNTIL` loop family with disclosed ledger
+effects (scalar `ACCUMULATED-TOTAL` and `ITERATION-COUNT` plus
+straight-line disclosed `BALANCES` map inserts). It lowers with zero
+diagnostics and emits candidate-ready ZKIR
+(`officialIrSourceJsonCandidateReady = true`,
+`officialIrSourceJsonCandidateBlockers = []`) across ZKIR v2 (`ir_minor`
+0 and 1) and
+v3, verified by value-level execution and proof-output validation tests
+in `test/test_midnight_ledger_loop.ml`. End-to-end native `zkir` proving
+and on-chain deployment qualification remain separate from
+candidate-readiness and executor tests, so a successful on-chain call
+demo has not been established by these tests. Map inserts stay
+straight-line after the dynamic loop: an insert inside a dynamically
+bounded loop is refused with `official-duplicate-output-wire` (pinned in
+the same test file). The original stateless families remain
+compile-time refused for proving by the pure-circuit gate.
+(b) **CABOL backend soundness gap — RESOLVED 2026-10-02
 (Lane A, dossier
 `lode/critical-review/midnight-pure-circuit-fail-closed-2026-10-02/`,
 tracked in `lode/GAPS.md`):** the backend now fails closed at compile

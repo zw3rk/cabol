@@ -1051,7 +1051,7 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
                        replay_value_for_abi_boundary label
                          ~bytes_hex:
                            (String.concat "" (List.init 32 (fun _ -> "41")))
-                         ~integer:"10" value_boundary)
+                         ~integer value_boundary)
                     (fun selected_value ->
                       bind
                         (replay_value_for_abi_boundary label
@@ -1191,16 +1191,16 @@ let transcript_hex_bytes hex =
     in
     if length = 0 then Some [] else loop (length - 1) []
 
-(* Minimal big-endian magnitude leaf (leading zero bytes stripped, the
+(* Minimal little-endian magnitude leaf (trailing zero bytes stripped, the
    gathered-transcript form: [[]] for zero). *)
 let transcript_minimal_leaf bytes =
   let rec strip = function
     | 0 :: rest -> strip rest
     | leaf -> leaf
   in
-  strip bytes
+  List.rev (strip (List.rev bytes))
 
-(* Minimal big-endian byte leaf of a non-negative magnitude — the Z-based
+(* Minimal little-endian byte leaf of a non-negative magnitude — the Z-based
    twin of Backend.replay_transcript_minimal_leaf (M3 review F2: the old
    [ value ] single-byte path was wrong for integers >= 256; the two twins
    must stay byte-identical and the round-trip test pins it). *)
@@ -1210,7 +1210,7 @@ let transcript_minimal_leaf_of_z (magnitude : Z.t) =
     let rec loop rest acc =
       let q, r = Z.div_rem rest (Z.of_int 256) in
       let acc' = Z.to_int r :: acc in
-      if Z.sign q > 0 then loop q acc' else acc'
+      if Z.sign q > 0 then loop q acc' else List.rev acc'
     in
     loop magnitude []
 
@@ -1352,6 +1352,7 @@ let transcript_op_json (op : Transcript_repr.op) =
               ] );
         ]
   | Transcript_repr.Member -> `String "member"
+  | Transcript_repr.Noop n -> `Assoc [ ("noop", `Int n) ]
   | Transcript_repr.Ins { cached; n } ->
       `Assoc [ ("ins", `Assoc [ ("cached", `Bool cached); ("n", `Int n) ]) ]
   | Transcript_repr.Size -> `String "size"
@@ -1359,8 +1360,18 @@ let transcript_op_json (op : Transcript_repr.op) =
 
 let map_lookup_transcript_replay_input_for
     ?(selected_key_hex = map_lookup_selected_key_hex) ?(claimed_integer = "10")
-    ?(cell = 0) ~contract_name ~circuit_name ~map_name abi =
+    ?cell ~contract_name ~circuit_name ~map_name abi =
   let label = "map lookup transcript replay input " ^ circuit_name in
+  let cell = match cell with
+    | Some index when index >= 0 && index <= 255 -> Ok index
+    | Some _ -> Error [ label ^ " ledger cell index is outside 0..255" ]
+    | None -> (match Backend.replay_ledger_map_cell_index ~midnight_abi:abi ~map_name with
+        | Some index -> Ok index
+        | None -> Error [ label ^ " ABI ledger map cell binding is missing or ambiguous" ])
+  in
+  match cell with
+  | Error errors -> Error errors
+  | Ok cell ->
   match replay_find_circuit_row label abi circuit_name with
   | Error errors -> Error errors
   | Ok circuit -> (
@@ -1467,6 +1478,433 @@ let map_lookup_transcript_replay_input_for
                           in
                           Ok
                             (Yojson.Safe.pretty_to_string replay_json ^ "\n")))))))
+
+(* ------------------------------------------------------------------ *)
+(* Lane M2/transcript: strict map replay public metadata. This pure   *)
+(* helper derives the caller-visible structural side of a              *)
+(* prove-map-and-verify request: it consumes the live ABI full ledger  *)
+(* order (the same ledger-only layout                                 *)
+(* Backend.replay_ledger_map_cell_index binds), the actual read-op     *)
+(* program (Transcript_repr.map_read_program over the SAME wire data   *)
+(* the positive builder binds, field-encoded here), and the live claim *)
+(* widths (transcript_boundary_atom_width). Read-op subset only: the   *)
+(* 4-op map-read program (dup/idx/idx/popeq); the 5-op insert leg of a *)
+(* full insert_and_read transcript is not represented here — full-op   *)
+(* metadata follows once the SDK fixture emits. An optional actual     *)
+(* gathered op array binds against the same derivation. It enrolls     *)
+(* exactly the C1 shape — Bytes32 key, Uint64 value — and refuses      *)
+(* everything else, so requests cannot self-enroll arbitrary cells,    *)
+(* circuits or widths. Actual code-owned digest/circuit enrollment     *)
+(* lives in the M1 registry: valid metadata alone never enrolls a     *)
+(* circuit or promotes a proof. Public-only by construction: no        *)
+(* witnessReturns, witnesses, preimages or secrets appear anywhere in  *)
+(* the record or its JSON. The SDK binary file stays authoritative for *)
+(* private material; no private preimage JSON ABI is designed here.    *)
+(* ------------------------------------------------------------------ *)
+
+type map_read_public_metadata = {
+  contract_name : string;
+  circuit_name : string;
+  map_name : string;
+  enrollment_key : string;
+  cell : int;
+  ledger_layout : (string * string * string * string) list;
+  key_compact_type : string;
+  key_width : int;
+  value_compact_type : string;
+  value_width : int;
+  selected_key_hex : string;
+  claim_integer : string;
+  op_vocabulary : string list;
+  transcript_fields : string list;
+}
+
+let map_read_public_metadata_enrollment_key ~contract_name ~circuit_name
+    ~map_name =
+  contract_name ^ "/" ^ circuit_name ^ "/" ^ map_name
+
+(* The full ordered ledger declaration layout from the live ABI:      *)
+(* all-and-only ledger declarations in ABI order as (compactName,      *)
+(* storage, boundaryKind, compactType), including unused scalar/map    *)
+(* cells. Working/linkage/witness declarations do not occupy ledger    *)
+(* cells and are excluded (never filtered to maps alone). This matches *)
+(* Backend.replay_ledger_map_cell_index, which indexes the same        *)
+(* ledger-only order. Selected snapshots and replay order are not      *)
+(* layouts.                                                            *)
+let map_read_public_ledger_layout label abi =
+  match list_path abi [ "declarationAbi"; "storage" ] with
+  | None ->
+      Error [ label ^ " ABI missing declarationAbi.storage ledger layout" ]
+  | Some declarations ->
+      let rec collect acc = function
+        | [] -> Ok (List.rev acc)
+        | declaration :: rest -> (
+            match
+              ( string_path declaration [ "compactName" ],
+                string_path declaration [ "storage" ],
+                string_path declaration [ "boundaryKind" ],
+                string_path declaration [ "compactType" ] )
+            with
+            | Some name, Some storage, Some kind, Some compact
+              when String.equal storage "ledger" ->
+                collect ((name, storage, kind, compact) :: acc) rest
+            | _, Some storage, _, _
+              when (match storage with
+                   | "working" | "witness" | "linkage" -> true
+                   | _ -> false) ->
+                collect acc rest
+            | _ ->
+                Error
+                  [
+                    label
+                    ^ " ABI declarationAbi.storage row is missing \
+                       compactName/storage/boundaryKind/compactType or has \
+                       unexpected storage";
+                  ])
+      in
+      collect [] declarations
+
+(* Bind an actual gathered op array for this read (the existing public   *)
+(* transcriptOps program shape, as emitted by the builder or SDK gather) *)
+(* against the live-ABI-derived field encoding. No private ABI is        *)
+(* invented: the input is parsed by Transcript_repr.of_json.              *)
+let map_read_public_check_gathered_ops label transcript_ops encoded =
+  let expected = List.map Z.to_string encoded in
+  match Transcript_repr.of_json transcript_ops with
+  | Error error ->
+      Error [ label ^ " actual gathered transcript ops rejected: " ^ error ]
+  | Ok actual_ops -> (
+      match
+        (try Ok (Transcript_repr.encode actual_ops) with
+         | Invalid_argument message -> Error message)
+      with
+      | Error message ->
+          Error
+            [
+              label
+              ^ " actual gathered transcript ops are not field-encodable: "
+              ^ message;
+            ]
+      | Ok actual_encoded ->
+          if
+            List.equal String.equal expected
+              (List.map Z.to_string actual_encoded)
+          then Ok ()
+          else
+            Error
+              [
+                label
+                ^ " actual gathered transcript ops do not match the live ABI \
+                   cell/order/key/claim derivation";
+              ])
+
+let map_read_public_metadata_for
+    ?(selected_key_hex = map_lookup_selected_key_hex)
+    ?(claimed_integer = "10") ?cell ?transcript_ops ~contract_name
+    ~circuit_name ~map_name abi =
+  let label = "map read public metadata " ^ circuit_name in
+  match map_read_public_ledger_layout label abi with
+  | Error errors -> Error errors
+  | Ok ledger_layout -> (
+      match Backend.replay_ledger_map_cell_index ~midnight_abi:abi ~map_name with
+      | None ->
+          Error
+            [ label ^ " ABI ledger map cell binding is missing or ambiguous" ]
+      | Some layout_cell -> (
+          match cell with
+          | Some index when index < 0 || index > 255 ->
+              Error [ label ^ " ledger cell index is outside 0..255" ]
+          | Some index when index <> layout_cell ->
+              Error
+                [
+                  Printf.sprintf
+                    "%s explicit ledger cell %d does not match live ABI \
+                     layout cell %d"
+                    label index layout_cell;
+                ]
+          | _ -> (
+              let cell = layout_cell in
+              match replay_find_circuit_row label abi circuit_name with
+              | Error errors -> Error errors
+              | Ok circuit -> (
+                  match replay_map_lookup_selected_key_name label circuit with
+                  | Error errors -> Error errors
+                  | Ok selected_key_name -> (
+                      match
+                        ( replay_find_section_row label "entryArguments"
+                            selected_key_name circuit,
+                          replay_find_section_row label "ledgerSnapshots"
+                            map_name circuit )
+                      with
+                      | Error errors, _ | _, Error errors -> Error errors
+                      | Ok selected_key_boundary, Ok map_boundary -> (
+                          match
+                            ( json_path map_boundary [ "mapBoundary"; "key" ],
+                              json_path map_boundary
+                                [ "mapBoundary"; "value" ] )
+                          with
+                          | None, _ ->
+                              Error
+                                [
+                                  label
+                                  ^ " ABI map boundary missing mapBoundary.key";
+                                ]
+                          | _, None ->
+                              Error
+                                [
+                                  label
+                                  ^ " ABI map boundary missing \
+                                     mapBoundary.value";
+                                ]
+                          | Some key_boundary, Some value_boundary -> (
+                              match
+                                replay_boundary_kind_value label key_boundary
+                              with
+                              | Error errors -> Error errors
+                              | Ok key_kind -> (
+                                  match
+                                    transcript_boundary_atom_width key_boundary
+                                  with
+                                  | Some 32 when String.equal key_kind "bytes" -> (
+                                      match
+                                        replay_boundary_kind_value label
+                                          value_boundary
+                                      with
+                                      | Error errors -> Error errors
+                                      | Ok value_kind -> (
+                                          match
+                                            transcript_boundary_atom_width
+                                              value_boundary
+                                          with
+                                          | Some 8
+                                            when String.equal value_kind "uint" -> (
+                                              let key_compact_type =
+                                                Option.value
+                                                  (string_path key_boundary
+                                                     [ "compactType" ])
+                                                  ~default:"<unspecified>";
+                                              in
+                                              let value_compact_type =
+                                                Option.value
+                                                  (string_path value_boundary
+                                                     [ "compactType" ])
+                                                  ~default:"<unspecified>";
+                                              in
+                                              (* The SAME wire data the positive *)
+                                              (* builder binds: the claim rides  *)
+                                              (* the snapshot's selected entry, *)
+                                              (* never a caller-supplied value.  *)
+                                              match
+                                                ( replay_value_for_abi_boundary
+                                                    label
+                                                    ~bytes_hex:selected_key_hex
+                                                    ~integer:"7"
+                                                    selected_key_boundary,
+                                                  replay_value_for_abi_boundary
+                                                    label
+                                                    ~bytes_hex:selected_key_hex
+                                                    ~integer:claimed_integer
+                                                    map_boundary )
+                                              with
+                                              | Error errors, _
+                                              | _, Error errors ->
+                                                  Error errors
+                                              | ( Ok selected_key_value,
+                                                  Ok map_value ) -> (
+                                                  let selected_entry_value =
+                                                    match map_value with
+                                                    | `Assoc fields -> (
+                                                        match
+                                                          List.assoc_opt
+                                                            "mapEntries" fields
+                                                        with
+                                                        | Some
+                                                            (`List
+                                                              (`Assoc entry
+                                                              :: _)) ->
+                                                            List.assoc_opt
+                                                              "value" entry
+                                                        | _ -> None)
+                                                    | _ -> None
+                                                  in
+                                                  let key_result =
+                                                    transcript_aligned_value_of_payload
+                                                      label key_boundary
+                                                      selected_key_value
+                                                  in
+                                                  let claimed_result =
+                                                    match selected_entry_value
+                                                    with
+                                                    | None ->
+                                                        Error
+                                                          [
+                                                            label
+                                                            ^ " transcript \
+                                                               selected entry \
+                                                               has no value";
+                                                          ]
+                                                    | Some value ->
+                                                        transcript_aligned_value_of_payload
+                                                          label value_boundary
+                                                          value
+                                                  in
+                                                  match
+                                                    (key_result, claimed_result)
+                                                  with
+                                                  | Error errors, _
+                                                  | _, Error errors ->
+                                                      Error errors
+                                                  | Ok key, Ok claimed -> (
+                                                      let program =
+                                                        Transcript_repr
+                                                        .map_read_program ~cell
+                                                          ~key ~claimed
+                                                      in
+                                                      match program with
+                                                      | [
+                                                       Transcript_repr.Dup _;
+                                                       Transcript_repr.Idx _;
+                                                       Transcript_repr.Idx _;
+                                                       Transcript_repr.Popeq _;
+                                                      ] -> (
+                                                          match
+                                                            (try
+                                                               Ok
+                                                                 (Transcript_repr
+                                                                  .encode program)
+                                                             with
+                                                            | Invalid_argument
+                                                              message ->
+                                                                Error
+                                                                  [
+                                                                    label
+                                                                    ^ " transcript \
+                                                                       program \
+                                                                       is not \
+                                                                       field-encodable: \
+                                                                       "
+                                                                    ^ message;
+                                                                  ])
+                                                          with
+                                                          | Error errors ->
+                                                              Error errors
+                                                          | Ok encoded -> (
+                                                              match
+                                                                (match
+                                                                   transcript_ops
+                                                                 with
+                                                                | None -> Ok ()
+                                                                | Some ops_json ->
+                                                                    map_read_public_check_gathered_ops
+                                                                      label
+                                                                      ops_json
+                                                                      encoded)
+                                                              with
+                                                              | Error errors ->
+                                                                  Error errors
+                                                              | Ok () ->
+                                                                  Ok
+                                                                    {
+                                                                  contract_name;
+                                                                  circuit_name;
+                                                                  map_name;
+                                                                  enrollment_key =
+                                                                    map_read_public_metadata_enrollment_key
+                                                                      ~contract_name
+                                                                      ~circuit_name
+                                                                      ~map_name;
+                                                                  cell;
+                                                                  ledger_layout;
+                                                                  key_compact_type;
+                                                                  key_width =
+                                                                    32;
+                                                                  value_compact_type;
+                                                                  value_width =
+                                                                    8;
+                                                                  selected_key_hex;
+                                                                  claim_integer =
+                                                                    claimed_integer;
+                                                                  op_vocabulary =
+                                                                    [
+                                                                      "dup";
+                                                                      "idx";
+                                                                      "idx";
+                                                                      "popeq";
+                                                                    ];
+                                                                  transcript_fields =
+                                                                    List.map
+                                                                      Z.to_string
+                                                                      encoded;
+                                                                }))
+                                                      | _ ->
+                                                          Error
+                                                            [
+                                                              label
+                                                              ^ " transcript \
+                                                                 program is \
+                                                                 outside the \
+                                                                 enrolled \
+                                                                 map-read \
+                                                                 vocabulary";
+                                                            ])))
+                                          | _ ->
+                                              Error
+                                                [
+                                                  label
+                                                  ^ " C1 enrollment requires \
+                                                     a Uint64 (uint, 8-byte) \
+                                                     map value boundary";
+                                                ]))
+                                  | _ ->
+                                      Error
+                                        [
+                                          label
+                                          ^ " C1 enrollment requires a \
+                                             Bytes32 (bytes, 32-byte) map key \
+                                             boundary";
+                                        ]))))))))
+
+let map_read_public_metadata_json metadata =
+  let layout_json (name, storage, kind, compact) =
+    `Assoc
+      [
+        ("compactName", `String name);
+        ("storage", `String storage);
+        ("boundaryKind", `String kind);
+        ("compactType", `String compact);
+      ]
+  in
+  `Assoc
+    [
+      ("metadataFormat", `String "cabol-midnight-map-replay-public-metadata");
+      ("version", `Int 1);
+      ("enrollmentKey", `String metadata.enrollment_key);
+      ("contract", `String metadata.contract_name);
+      ("circuit", `String metadata.circuit_name);
+      ("map", `String metadata.map_name);
+      ("cell", `Int metadata.cell);
+      ("ledgerLayout", `List (List.map layout_json metadata.ledger_layout));
+      ( "key",
+        `Assoc
+          [
+            ("compactType", `String metadata.key_compact_type);
+            ("width", `Int metadata.key_width);
+          ] );
+      ( "value",
+        `Assoc
+          [
+            ("compactType", `String metadata.value_compact_type);
+            ("width", `Int metadata.value_width);
+          ] );
+      ("selectedKeyHex", `String metadata.selected_key_hex);
+      ("claimInteger", `String metadata.claim_integer);
+      ( "opVocabulary",
+        `List (List.map (fun op -> `String op) metadata.op_vocabulary) );
+      ( "transcriptFields",
+        `List
+          (List.map (fun field -> `String field) metadata.transcript_fields)
+      );
+    ]
 
 let map_abi_contract_machine_diagnostics json payload =
   match
@@ -2157,6 +2595,7 @@ let generated_map_abi_contract_replay json payload =
                     ~requested_official:true ~output_dir:dir
                     ~midnight_abi:mutated_abi ~proof_artifacts_file
                     ~replay_input_path:(Some replay_input_path)
+                ()
                 in
                 if validation.Backend.replay_input_valid then
                   [ "map ABI contract exact replay unexpectedly validated" ]
@@ -2318,6 +2757,7 @@ let generated_map_proof_spoof_replay json payload =
                         ~requested_official:true ~output_dir:dir
                         ~midnight_abi ~proof_artifacts_file
                         ~replay_input_path:(Some replay_input_path)
+                    ()
                     in
                     if validation.Backend.replay_input_valid then
                       [ "map proof-spoof exact replay unexpectedly validated" ]
@@ -2604,6 +3044,7 @@ let generated_map_lookup_fail_closed_replay json payload =
                     ~midnight_abi:midnight_abi_for_validation
                     ~proof_artifacts_file
                     ~replay_input_path:(Some replay_input_path)
+                ()
                 in
                 if validation.Backend.replay_input_valid then
                   [
@@ -3687,6 +4128,7 @@ let generated_map_read_transcript_replay json payload =
                     ~requested_official:true ~output_dir:dir ~midnight_abi
                     ~proof_artifacts_file
                     ~replay_input_path:(Some replay_input_path)
+                ()
                 in
                 if not validation.Backend.replay_input_valid then
                   [

@@ -77,6 +77,7 @@ if args[0] == "check":
             reject(2)
         if "vacant-clear-scenarios" in option("--prove"):
             scenario = json.loads(Path(option("--prove")).read_text())
+            assert scenario["scenarios"][0]["privateState"].get("secretKey", {}).get("kind") == "bytes"
             assert scenario["scenarios"][0]["calls"] == [{"entrypoint": "CLEAR-MESSAGE", "arguments": []}]
             reject(5)
         family = json.loads((path / "manifest.json").read_text())["family"]

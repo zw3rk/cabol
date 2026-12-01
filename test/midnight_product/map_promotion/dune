@@ -1,0 +1,4 @@
+(executable
+ (name descriptor)
+ (modules descriptor)
+ (libraries cabol.midnight yojson))

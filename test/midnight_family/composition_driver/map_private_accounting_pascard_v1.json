@@ -1,0 +1,4 @@
+{
+  "entries": {"initialize": "initialize", "debit": "debit", "read": "readBalance"},
+  "values": {"initial": "171205"}
+}

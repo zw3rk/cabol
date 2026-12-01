@@ -1,6 +1,7 @@
 // Copyright 2026 Moritz Angermann, zw3rk pte. ltd. SPDX-License-Identifier: Apache-2.0
 import { readFile } from "node:fs/promises";
 import { resolve, isAbsolute } from "node:path";
+import { isIP } from "node:net";
 
 const messages = Object.freeze({
   INPUT: ["Invalid runtime input", 2],
@@ -35,11 +36,45 @@ export function redactError({ error }) {
     exitCode: messages[known][1],
   };
 }
-/** The pinned SDK wraps a Compact assertion in Error -> ContractRuntimeError
- * -> CompactError. CompactError also describes type/configuration defects, so
- * only the runtime's assertion form is a contract rejection. No SDK diagnostic
- * text or cause is copied to the public journal/result. */
-export async function localTransactionError(error, { preparing = false } = {}) {
+/** The pinned SDK wraps executor failures in Error -> ContractRuntimeError ->
+ * CompactError. CompactError also describes type/configuration defects, so
+ * only known assertions and loader-authorized empty-map reads are
+ * rejections. No SDK diagnostic text or cause reaches public results. */
+function mapAbsenceContext(context) {
+  const c1 = context?.kind === 'c1-map-absence-read' &&
+    context.capabilityId === 'c1-map-bytes32-uint64-v1' &&
+    context.queryShape === 'present-read';
+  const c2 = context?.kind === 'c2-map-absence-read' &&
+    context.capabilityId === 'c2-map-rmw-bytes32-uint64-v1' &&
+    ['present-read', 'credit-present-read', 'debit-present-read'].includes(context.queryShape);
+  const c3 = context?.kind === 'c3-map-absence-read' &&
+    context.capabilityId === 'c3-map-guarded-rmw-bytes32-uint64-v1' &&
+    ['present-read', 'guarded-credit-present-read',
+      'guarded-debit-present-read'].includes(context.queryShape);
+  const c4 = context?.kind === 'c4-map-absence-read' &&
+    context.capabilityId === 'c4-map-transfer-bytes32-uint64-v1' &&
+    ['present-read', 'transfer-present-read'].includes(context.queryShape);
+  const c5 = context?.kind === 'c5-map-absence-read' &&
+    context.capabilityId === 'c5-map-cross-cell-transfer-bytes32-uint64-v1' &&
+    ['cell0-present-read', 'cell1-present-read',
+      'cross-cell-transfer-present-read'].includes(context.queryShape);
+  const c7 = context?.kind === 'c7-map-absence-read' &&
+    context.capabilityId === 'c7-map-guarded-transfer-bytes32-uint64-v1' &&
+    ['present-read', 'guarded-transfer-present-read'].includes(context.queryShape);
+  const c8 = context?.kind === 'c8-map-absence-read' &&
+    context.capabilityId === 'c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1' &&
+    ['guarded-cross-cell-transfer-present-read', 'cell0-present-read', 'cell1-present-read']
+      .includes(context.queryShape);
+  return (c1 || c2 || c3 || c4 || c5 || c7 || c8) &&
+    ((c5 || c8) ? (context.queryShape === 'cross-cell-transfer-present-read' ||
+      context.queryShape === 'guarded-cross-cell-transfer-present-read'
+      ? JSON.stringify(context.cells) === '[0,1]'
+      : [0, 1].includes(context.cell)) : context.cell === 0) &&
+    context.keyWidth === 32 && context.valueWidth === 8 &&
+    typeof context.compactName === 'string' && context.compactName.length > 0;
+}
+export async function localTransactionError(error, { preparing = false,
+  preparationErrorContext = null } = {}) {
   if (error instanceof RuntimeError) {
     const safe = redactError({ error });
     return new RuntimeError(
@@ -57,6 +92,8 @@ export async function localTransactionError(error, { preparing = false } = {}) {
         : error instanceof Error && error.cause instanceof ContractRuntimeError
           ? error.cause.cause
           : null;
+      if (cause instanceof CompactError && cause.message === 'Error: expected a cell, received null' &&
+          mapAbsenceContext(preparationErrorContext)) return new RuntimeError('REJECT');
       if (
         cause instanceof CompactError && typeof cause.message === "string" &&
         cause.message.startsWith("failed assert: ")
@@ -131,6 +168,30 @@ export function validateProfile({ profile, network, requireWallet = false }) {
     profile.irMinor !== 0
   )
     fail("ENVIRONMENT");
+  if (profile.nativeVerifier !== undefined) {
+    const pin = profile.nativeVerifier;
+    if (!pin || typeof pin !== "object" || Array.isArray(pin) ||
+        typeof pin.path !== "string" || !isAbsolute(pin.path) ||
+        typeof pin.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(pin.sha256) ||
+        pin.sourceRevision !== "615be91b079ed8df4026c1fd75352ea6d49de1a4")
+      fail("ENVIRONMENT");
+  }
+  const genesisState = profile.wallet?.genesisState;
+  if (genesisState !== undefined) {
+    if (!genesisState || typeof genesisState !== "object" || Array.isArray(genesisState) ||
+        typeof genesisState.path !== "string" || !isAbsolute(genesisState.path) ||
+        typeof genesisState.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(genesisState.sha256) ||
+        typeof genesisState.genesisHash !== "string" || !/^[0-9a-f]{64}$/.test(genesisState.genesisHash))
+      fail("INPUT");
+    if (profile.networkId !== "devnet") fail("ENVIRONMENT");
+    let rpc;
+    try { rpc = new URL(profile.endpoints?.rpc); } catch { fail("INPUT"); }
+    const host = rpc.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const loopback = host === "localhost" || host === "::1" ||
+      (isIP(host) === 4 && host.startsWith("127."));
+    if (!loopback || rpc.username || rpc.password || rpc.search || rpc.hash || profile.credentials?.rpc)
+      fail("ENVIRONMENT");
+  }
   for (const key of ["rpc", "indexer", "indexerWS", "proofServer"]) {
     try {
       const u = new URL(profile.endpoints?.[key]);

@@ -1,0 +1,5 @@
+(test
+ (name test_pascard_privacy)
+ (libraries cabol.pascard cabol.midnight str)
+ (modules test_pascard_privacy)
+ (deps ../fixtures/privacy_bulletin_board.pas))

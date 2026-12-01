@@ -1,0 +1,17 @@
+(copy_files ../midnight_product_cli.ml)
+(copy_files ../midnight_product_cli.mli)
+(copy_files ../midnight_product_config.ml)
+(copy_files ../midnight_product_config.mli)
+(copy_files ../midnight_product_bridge.ml)
+(copy_files ../midnight_product_bridge.mli)
+(copy_files ../midnight_product_json.ml)
+(copy_files ../midnight_product_json.mli)
+
+(library
+ (name cabol_midnight_frontend)
+ (public_name cabol.midnight.frontend)
+ (modules
+  frontend_cli frontend_bundle
+  midnight_product_cli midnight_product_config
+  midnight_product_bridge midnight_product_json)
+ (libraries cabol.midnight yojson unix digestif))

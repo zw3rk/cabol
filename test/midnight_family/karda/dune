@@ -1,0 +1,5 @@
+(test
+ (name test_midnight_boolean)
+ (libraries cabol.karda cabol.midnight)
+ (deps boolean_transition.karda)
+ (action (chdir %{workspace_root} (run %{test}))))

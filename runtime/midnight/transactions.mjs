@@ -47,6 +47,7 @@ async function runLocked({
   operation,
   privateStore,
   prepare,
+  preparationErrorContext,
   prove,
   balance,
   sign,
@@ -65,13 +66,18 @@ async function runLocked({
     }));
   const step = (action) => withDeadline({ deadlineEpochMs, action });
   let sending = false,
-    preparing = true;
+    preparing = true,
+    sdkPreparing = false;
   try {
     if (
       (await privateStore.read(scope(op))).revision !== op.expectedStateRevision
     )
       fail("REVISION");
-    const prepared = await step((signal) => prepare({ operation: op, signal }));
+    const prepared = await step((signal) => {
+      sdkPreparing = true;
+      return prepare({ operation: op, signal });
+    });
+    sdkPreparing = false;
     if (
       !prepared?.recovery ||
       !Object.hasOwn(prepared.recovery, "nextPrivateState")
@@ -141,7 +147,8 @@ async function runLocked({
         ? error
         : new RuntimeError("ENVIRONMENT");
     }
-    const localError = await localTransactionError(error, { preparing });
+    const localError = await localTransactionError(error, { preparing,
+      preparationErrorContext: sdkPreparing ? preparationErrorContext : null });
     await update({
       phase: "reconciled",
       localOutcome: { kind: "error", code: localError.code },

@@ -1,0 +1,5 @@
+(test
+ (name test_karda_privacy)
+ (libraries cabol.karda cabol.midnight yojson)
+ (deps ../fixtures/privacy_bulletin_board.karda ../karda/boolean_transition.karda)
+ (action (chdir %{workspace_root} (run %{test}))))

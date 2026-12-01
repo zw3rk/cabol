@@ -1,0 +1,36 @@
+Native CABOL C2 integrated source review
+Reviewer: /root/native_composition_astra; assigned GPT-6 Astra internal agent.
+Date: 2026-10-15. Candidate: 6ec80dfcc relative to f281527bd, read-only review in cabol-midnight-native-composition-20261015.
+Verdict: No new consequential C2 source-semantic blocker found in this bounded inspection. NOT native qualification: SDK/proofs remain pending and full-range C2 delta evidence is incomplete in the current scenario. Earlier design defects are addressed in the inspected source.
+
+Inspected scope
+Changed checked-map input/lowering and CABOL adapter; direct_zkir_plan/emit arithmetic and read identities; OCaml/JS C2 admission; executor range refusal; runtime missing-key classification; composition SDK scenario; four-family proposal at cabol-midnight-native-sdk_scenario-20261015/build/native-composition-proposals.md. This is not a whole-tree audit or acceptance of later privacy/multicell composition.
+
+Resolved earlier findings
+- map_input_lower.ml:54-67 now expands an adjustment to old map lookup +/- amount exactly once before the shared plan/executor consume it. Insert carries the computed result, not the delta.
+- direct_zkir_emit.ml:12381 onward now requires old read on LEFT, matching debit semantics and product classifier.
+- direct_zkir_plan.ml:1836 and 3834 introduces RMW-specific occurrence generations, preserving existing non-RMW interning. Old and post-write map lookups become separate expression identities; existing repeated_deferred_map_read_blockers is retained. This is the right scope for C2 without claiming general multioperation scheduling.
+- direct_executor_template.ml:249/252 gates less-than/subtract to map_rmw. Generic scalar and C1 audit entrypoints pass map_rmw=false. C2 narrow classifier admits only exact single-cell read/arithmetic/insert/read/return with old-left arithmetic and public/canonical literal delta. C1 audit registry files were not changed by this batch.
+- midnight_js_package.ml:545-553 makes a BigInt C2 out-of-range arithmetic result a real RT.assert failure BEFORE map insertion. Non-BigInt malformed values still use type-error handling. config.mjs:40-76 narrows absence reclassification to loader-derived C1/C2 shapes and exact pinned CompactError, preserving unexpected failures as environment failures.
+
+Remaining evidence requirements before the stated full-Uint64 milestone
+1. scripts/test/midnight_composition_runtime.mjs currently proves UINT64_MAX only as INITIALIZE input. Accepted credit/debit deltas are small (7/5/8); rejected overflow/underflow deltas are 1. That does not qualify full-width C2 delta arithmetic. Add authentic accepted zero + UINT64_MAX, UINT64_MAX - UINT64_MAX, max + 0 and 0 - 0. Include a missing-key zero-delta rejection. Sent root this probe requirement. It is an evidence blocker for claiming the full-range milestone, not a reason to stop implementing.
+2. The alternate-amount scenario proves a different valid statement and verifies its result; this is useful, but is not an adversarial changed-statement/invalid-proof test. Native statement binding needs at least a controlled mutation of proved amount/read/output or proof swapping between differing statements, with rejection at the authentic proof/ledger boundary. Stale-state replay is complementary and does not establish amount binding by itself. Do not report these unrun or different checks as completed.
+3. The rejection scenario checks the application ledger snapshot and proof counter remain unchanged. Actual SDK execution is still needed to establish the real refusal class, as synthetic admission tests cannot prove it. For future multiwrite composition, this single-write-before-assert ordering does not establish rollback of partially executed writes.
+
+Source-width nuance (not introduced by C2)
+CABOL map_accounting.cabol uses AMOUNT PIC 9. The existing map route preserves picture metadata but exposes full Uint64 native ABI; no decimal picture bound is enforced at argument decoding. privacy_input.ml:198 independently documents the general native descriptor limitation. midnight_ir.ml:2028 intentionally rejects >19-digit numeric pictures (TYPE-007); do not weaken it to manufacture a full-range source spelling. Describe tested capability as the effective Uint64 map ABI and preserve the current source contract. A future explicit PIC-bound claim or change needs separate semantics, not a silent assertion that PIC 9 enforces 0..9 here.
+
+Four-family proposal review
+The concrete additive forms are consistent with the current broad user authorization, as conveyed in this task. No additional permission ceremony is required merely because a combinator is new; implementation should follow one genuinely proved CABOL seam.
+- AdaBasic: existing WRITE cell(key) := cell(key) +/- amount syntax can lower to Adjust_disclosed only after exact same-cell/key and typed amount validation. Reject arbitrary expressions without claiming support.
+- PasCard: MidnightV1.credit/debit are coherent additive typed combinators; preserve existing insert/read, alias rules and parser grammar.
+- Karda: disclosedCredit/disclosedDebit compose with existing insertThenRead ordering. Preserve exact action/cell/key identity and single tail read; no rename needed.
+- CardaLog: add/subtract terms in write_after_success are coherent typed actions; validate argument positions/types and matching read, rather than treating Horn facts as authorization.
+- Proposal text says initialize inserts into an empty map. Existing insert semantics are ordinary insertion/upsert, not a once-only initialization guard; do not add or claim absence enforcement without explicit semantics. Phrase this as insertion into the initially empty ledger map, with existing overwrite behavior preserved.
+- Proposal labels saying new forms categorically require approval/do not authorize implementation are historical proposal status, not an override of this current user task. Privacy/witness and atomic multicell outlines remain outside C2 admission and need actual shared typed implementation/proof before frontend proliferation.
+
+Verification performed
+node --test scripts/test/runtime/c1-map-capability.test.mjs scripts/test/runtime/c2-map-preparation.test.mjs
+Result: 22 tests passed, 0 failed (exit 0). These establish admission/control checks only; they are not SDK/native arithmetic proofs.
+Read-only git diff, rg and sed inspection. No heavy builds, native prover jobs, chain services, or repository edits performed. Only this temporary report written. Preserve this verdict verbatim with its limits; re-review actual integrated changes and native evidence when available.

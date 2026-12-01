@@ -2330,6 +2330,336 @@ moved unit is listed in the lane report with its value check).
 
 ## Subcommands
 
+### Native Midnight source frontends
+
+CABOL, AdaBasic, PasCard, Karda and CardaLog use the same installed `check`,
+`compile` and `check BUNDLE --prove` route while keeping their own source
+syntax. The opt-in qualification covers C1–C8 in all five frontends. C1–C5
+and C7–C8 are exact map shapes and require `CABOL_MIDNIGHT_MAP_READS=1`;
+C6 is a bounded vector form. This is not general map, array or relation
+support.
+
+| Case | Qualified shape |
+| --- | --- |
+| C1 | One initially empty public `Map<Bytes32, Uint64>` cell; keyed read, standalone disclosed insert returning `Unit`, disclosed insert followed by same-key read, or all three shapes combined in one multi-entry contract |
+| C2 | Full-width `Uint64` map credit/debit |
+| C3 | `Bytes32` private witness, persistent-hash ownership guard and map debit |
+| C4 | Atomic transfer between two keys in one map |
+| C5 | Atomic same-key transfer between two maps |
+| C6 | Fixed two-element `Vector<Uint64>` input, literal indexes 1/2 in CABOL/AdaBasic/PasCard or 0/1 in Karda/CardaLog, and direct element or same-cell scalar `Uint64` read-after-write return |
+| C7 | Privately guarded transfer between keys in one map |
+| C8 | Privately guarded transfer between two maps |
+
+C6 admits no vector ledger, witness or result, dynamic index, computed return,
+post-write guard or capture, or Boolean return. Across the map cases,
+unsupported shapes and unsafe ordering refuse before provider work. The
+[capability boundaries and current qualification status](lode/MIDNIGHT_NEXT.md)
+are the maintained reference; [the canonical installed coverage index](lode/critical-review/midnight-native-product-2026-10-16/installed-public-coverage.json)
+links the immutable reports. Existing family fixtures are the source examples:
+[C1](test/golden/midnight/map_read_js/map_read_js.cabol),
+[C2](test/midnight_family/fixtures/map_accounting.cabol),
+[C3](test/midnight_family/fixtures/map_private_accounting.cabol),
+[C4](test/midnight_family/fixtures/map_transfer.cabol),
+[C5](test/midnight_family/fixtures/map_cross_cell_transfer.cabol), and
+[C6](test/midnight_family/vector_boundary/bounded_vector_working_return.cabol).
+The C6–C8 canonical files are linked for every frontend here:
+
+| Frontend | C6 bounded vector | C7 private transfer | C8 private cross-cell transfer |
+| --- | --- | --- | --- |
+| CABOL | [bounded_vector_working_return.cabol](test/midnight_family/vector_boundary/bounded_vector_working_return.cabol) | [map_private_transfer.cabol](test/midnight_family/fixtures/map_private_transfer.cabol) | [map_private_cross_cell_transfer.cabol](test/midnight_family/fixtures/map_private_cross_cell_transfer.cabol) |
+| AdaBasic | [bounded_vector_working_return.abas](test/midnight_family/vector_boundary/bounded_vector_working_return.abas) | [map_private_transfer.abas](test/midnight_family/fixtures/map_private_transfer.abas) | [map_private_cross_cell_transfer.abas](test/midnight_family/fixtures/map_private_cross_cell_transfer.abas) |
+| PasCard | [bounded_vector_working_return.pas](test/midnight_family/vector_boundary/bounded_vector_working_return.pas) | [map_private_transfer.pas](test/midnight_family/fixtures/map_private_transfer.pas) | [map_private_cross_cell_transfer.pas](test/midnight_family/fixtures/map_private_cross_cell_transfer.pas) |
+| Karda | [bounded_vector_working_return.karda](test/midnight_family/vector_boundary/bounded_vector_working_return.karda) | [map_private_transfer.karda](test/midnight_family/fixtures/map_private_transfer.karda) | [map_private_cross_cell_transfer.karda](test/midnight_family/fixtures/map_private_cross_cell_transfer.karda) |
+| CardaLog | [bounded_vector_working_return.clog](test/midnight_family/vector_boundary/bounded_vector_working_return.clog) | [map_private_transfer.clog](test/midnight_family/fixtures/map_private_transfer.clog) | [map_private_cross_cell_transfer.clog](test/midnight_family/fixtures/map_private_cross_cell_transfer.clog) |
+
+For an installed proof, select the matching immutable frontend executable and
+source file, then use that same executable for all three steps. For example,
+with installed CABOL and C7 (change the CLI and suffix for another language):
+
+```bash
+export CABOL_MIDNIGHT_MAP_READS=1
+CLI=/nix/store/zsqzmn8n410hv6x1b2x7if1vq236qi33-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol
+SOURCE=test/midnight_family/fixtures/map_private_transfer.cabol
+PROFILE=/absolute/local-proof-profile.json
+PRIVATE=/absolute/private/fresh-c7-run
+mkdir -m 700 -p "$PRIVATE"
+"$CLI" check "$SOURCE" --json
+"$CLI" compile "$SOURCE" -o "$PRIVATE/bundle" --profile "$PROFILE" --timeout 180 --json
+"$CLI" check "$PRIVATE/bundle" --prove "$PRIVATE/scenarios.json" \
+  --profile "$PROFILE" --state-dir "$PRIVATE/state" --timeout 180 --json \
+  --witness-config "$PRIVATE/witness.json"
+```
+
+`scenarios.json` and `witness.json` must use the versioned formats produced by
+`scripts/test/midnight_product_installed.py`; the private C7/C8 scenario holds
+the 32-byte `secret` as hex, and the witness config maps the ABI callback to
+that state field. Keep both files, proof state, and encrypted evidence inside
+the fresh private directory outside Git. The profile is public configuration
+with the pinned verifier and an evidence password-file path; this proof route
+needs an owned local proof service but no wallet seed or chain/indexer. Encode
+`Uint64` values as decimal strings in typed JSON, never JavaScript numbers.
+The command sequence checks the source, emits an unproved bundle, then asks
+the same frontend to prove that bundle; inspect the encrypted evidence to
+verify exact ledger values. See the qualification driver below for focused
+selectors and the fuller C7/C8 adversarial replay.
+
+Run the real native family check with configured ZKIR/runtime tools, a running
+proof server, and a profile that names an encrypted-storage password file:
+
+```bash
+MIDNIGHT_FAMILY_PROFILE=/absolute/profile.json \
+MIDNIGHT_RUNTIME_ROOT=/absolute/installed/runtime \
+  nix develop -c make test-midnight-family-native
+```
+
+The target writes public validation results to
+`build/midnight-family-native/results.json` and leaves private proof evidence in
+the configured runtime state directory.
+
+The approved privacy forms use a separate checked boundary for exact bytes,
+fresh `GET-LOCAL-WITNESS` callbacks, persistent hashing, rejecting authorization
+guards and ordered disclosed writes. The complete references are
+[AdaBasic](test/midnight_family/fixtures/privacy_bulletin_board.abas),
+[PasCard](test/midnight_family/fixtures/privacy_bulletin_board.pas),
+[Karda](test/midnight_family/fixtures/privacy_bulletin_board.karda) and
+[CardaLog](test/midnight_family/fixtures/privacy_bulletin_board.clog).
+They use the same public `check` and `compile` commands. A claimed privacy
+source receives its own located diagnostics and cannot fall back to Boolean
+admission. Only the narrow direct scalar `Uint64` read-after-write return
+listed for C6 is admitted; post-write guards, captures, computed returns and
+Boolean returns remain outside the qualified forms.
+
+Run the real privacy batch with a fresh private directory outside Git:
+
+```bash
+MIDNIGHT_FAMILY_PROFILE=/absolute/local-profile.json \
+MIDNIGHT_RUNTIME_ROOT=/absolute/installed/runtime/share/cabol/midnight \
+MIDNIGHT_FAMILY_PRIVATE_DIR=/absolute/private/fresh-run \
+  nix develop -c make test-midnight-privacy-family-native
+```
+
+The driver checks all three public cells, contract refusals and witness
+freshness, then requests two locally verified proofs per language. It keeps
+scenarios, witnesses and encrypted evidence outside Git, and writes an
+allowlisted public report to `build/midnight-privacy-family-native/results.json`.
+The profile needs an evidence password file and a running local proof server.
+Use `--language` with `scripts/test/midnight_privacy_family_native.py` for a
+single reference. See [current execution results](lode/MIDNIGHT_NEXT.md#executed-results-and-remaining-work-2026-10-14)
+for qualification status; a passing local batch does not submit a transaction.
+
+### Concurrent Midnight implementation workflow
+
+The current lane ownership, dependencies and qualification limits are in
+[MIDNIGHT_NEXT](lode/MIDNIGHT_NEXT.md). Seed the reviewed thirteen-lane workflow
+from the intended integration candidate, then create and run its isolated
+branches/worktrees:
+
+```bash
+python3 scripts/midnight/workflow_lanes.py --base HEAD --stamp 20261014
+python3 scripts/midnight/workflow.py prepare --control-dir build/midnight-workflow-20261014
+python3 scripts/midnight/workflow.py run --control-dir build/midnight-workflow-20261014 --workers 13
+python3 scripts/midnight/workflow.py status --control-dir build/midnight-workflow-20261014
+```
+
+Choose a fresh stamp/control directory for a new workflow. Seeding refuses to
+overwrite an existing configuration. `--model` selects the actual configured
+Muse provider model; the current author preflight used
+`muse-spark-1.3-contributor`. Luna and Astra native-agent roles are recorded
+separately. The driver retains bounded per-run JSONL/stderr/status under ignored
+`build/`, reports failure/incomplete terminal events, and never merges or removes
+worktrees. Select a subset with repeated `--lane <id>` arguments. Root reviews
+and integrates commits serially; private proof captures are never committed.
+
+All heavyweight commands from every task checkout use the same absolute
+controller directory and lock:
+
+```bash
+python3 /absolute/integration/scripts/midnight/workflow.py heavy \
+  --control-dir /absolute/integration/build/midnight-workflow-20261014 \
+  --seconds 1200 --wait-seconds 1200 -- \
+  nix develop -c make test-midnight-map-transcripts
+```
+
+Keep Dune/Cargo at one build job and OUnit sequential. The helper bounds both
+lock waiting and execution; it forwards live output and stops only its own
+child process group on timeout. These transcript checks cover encoding/replay;
+source admission is limited to the opt-in C1–C5 and C7–C8 shapes above, plus
+bounded C6.
+An audit artifact is not itself an installable product bundle.
+
+#### Installed native map and vector qualification
+
+`make test-midnight-product-installed-sources` checks all 35 C2–C8 source forms
+through the immutable installed CLIs without a profile, proof service, wallet or
+key generation. Set `MIDNIGHT_COMPILER_OUTPUT`, `MIDNIGHT_RUNTIME_ROOT` to its
+`share/cabol/midnight` directory, and `MIDNIGHT_INSTALLED_PRIVATE_DIR` to a fresh
+directory outside Git for command logs. Its separate source-check report marks
+proof and chain outcomes `not-requested`. The driver accepts repeated `--case`
+and `--language` selectors with `--source-checks-only` for focused checks.
+
+`make test-midnight-product-installed-proofs` runs C2 accounting, C3 private
+debit, C4/C5 transfers, C6 bounded vectors and C7/C8 guarded transfers through
+all five immutable installed CLIs. Set `MIDNIGHT_COMPILER_OUTPUT` to the Nix
+compiler output, `MIDNIGHT_RUNTIME_ROOT` to its embedded
+`share/cabol/midnight` runtime, `MIDNIGHT_INSTALLED_PROFILE` to a local proof
+profile with the pinned official native verifier and an evidence password
+file, and `MIDNIGHT_INSTALLED_PRIVATE_DIR` to a fresh directory outside Git.
+This route needs an owned proof service, no wallet seed or chain/indexer. It
+checks exact full-width results from encrypted evidence, including ledger
+read circuits after writes. The helper never constructs or proves
+transactions. Use repeated `--case` and `--language` selectors for focused
+replay.
+
+`make test-midnight-product-guarded-proofs` adds the C7/C8 adversarial native
+replay across those installed CLIs. Use the same compiler/runtime/profile
+variables, `MIDNIGHT_NATIVE_VERIFIER`, and a different fresh
+`MIDNIGHT_INSTALLED_PRIVATE_DIR`. It checks authorization, missing/equal keys,
+arithmetic limits, unchanged rejected state, swapped proofs and stale-state
+application. The canonical source links, per-language C7/C8 matrix, and
+manual same-frontend command sequence are in [Native Midnight source frontends](#native-midnight-source-frontends).
+
+`test-midnight-map-drivers` runs offline validation/process-cleanup controls.
+For checked map credit/debit, use `test-midnight-composition-native` with
+`MIDNIGHT_COMPOSITION_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`, `MIDNIGHT_NATIVE_VERIFIER`, a fresh
+`MIDNIGHT_COMPOSITION_PRIVATE_DIR` outside Git, and optionally
+`MIDNIGHT_COMPOSITION_BUILD_INFO` pointing to the native server build receipt.
+`MIDNIGHT_COMPOSITION_CASES` selects the source/entry mapping;
+`MIDNIGHT_COMPOSITION_REPORT` selects the public result file. The C2 driver
+requires twelve accepted local SDK proofs, including full-width credit/debit
+amounts and zero/max boundaries, an alternative valid amount proof, twelve
+pre-proof semantic refusals with unchanged state, and stale-proof refusal.
+It uses the same exact opt-in flag and a separate C2 capability. The native
+verifier is built with `make build-midnight-native-verifier`; its executable
+path is printed at completion. Each accepted transaction is cryptographically
+verified by the official native ledger before local SDK application. The
+pinned ledger WASM disables contract proof verification at build time, so its
+strictness flags alone cannot establish that result. Frozen Rust audit proofs
+use separate explicit verifier calls and retain their original scope. A
+successful compile alone does not establish proof outcomes.
+
+For the atomic two-key transfer scenario, use `test-midnight-transfer-native`
+with `MIDNIGHT_TRANSFER_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`,
+`MIDNIGHT_NATIVE_VERIFIER` and a fresh `MIDNIGHT_TRANSFER_PRIVATE_DIR` outside
+Git. It compiles `map_transfer.cabol` through the public CLI and production
+descriptor, then runs the SDK state cycle, full-width transfer and refusal
+controls with the pinned native verifier. Its single JSON result goes to stdout;
+raw transaction, ledger and tool logs remain in the private directory.
+Set `MIDNIGHT_TRANSFER_CASE=c5` to run the same-key transfer between the
+`BALANCES` and `RESERVES` ledger cells instead.
+
+`test-midnight-composition-family-native` replays privacy plus map debit (C3),
+same-map two-key transfer (C4) and two-map same-key transfer (C5) across all five
+frontends. It uses `MIDNIGHT_COMPOSITION_PROFILE`, `MIDNIGHT_RUNTIME_ROOT`,
+`MIDNIGHT_NATIVE_VERIFIER` and a fresh `MIDNIGHT_COMPOSITION_PRIVATE_DIR` outside
+Git. It serializes proof requests, prints per-source progress and preserves exact
+driver output and a partial `results.json` in that directory. For a
+focused rerun, invoke `scripts/test/midnight_composition_family_native.py` with
+the corresponding path flags and repeatable `--case c3|c4|c5` and
+`--language cabol|adabasic|pascard|karda|cardalog` selectors. Each rerun needs a
+fresh private directory. Source/entry mappings live beside the existing C2
+mappings in `test/midnight_family/composition_driver/`.
+
+`test-midnight-vector-native` uses `MIDNIGHT_VECTOR_PROFILE`,
+`MIDNIGHT_RUNTIME_ROOT`, `MIDNIGHT_NATIVE_VERIFIER` and a fresh
+`MIDNIGHT_VECTOR_PRIVATE_DIR` outside Git. It checks fixed two-element Uint64
+public inputs, both static indexes, scalar state writes and subsequent proved
+reads. Typed JSON represents a pair as
+`{"kind":"vector","items":[{"kind":"uint","decimal":"7"},{"kind":"uint","decimal":"99"}]}`.
+The ABI must explicitly declare length two. Vector ledger cells, witness
+callbacks, results and dynamic indexing remain outside this slice.
+
+`test-midnight-family-installed` checks installed CLI identities and read-only
+Boolean routes; it requires `MIDNIGHT_COMPILER_OUTPUT` and
+`MIDNIGHT_RUNTIME_ROOT` pointing to package output roots. Native map proofs are
+qualified separately by the map-family driver.
+The CABOL identity probe uses `--help`; the family CLIs use `version`.
+The report records the probe kind and actual installed bytes separately.
+
+A live map cycle uses `scripts/test/midnight_map_chain_cycle.py --live` with an
+installed compiler, already compiled bundle, explicit profile/network/private
+state, and source-name mapping. It drives ordinary `deploy`, `contract --read`,
+entry calls and `transaction status|resume`, requiring confirmed receipts and
+unchanged-state refusals. Use `--help` for required paths and deadlines.
+The bounded reference cycle uses `171205`, tests empty/nonempty absent reads,
+and rejects wrong-width keys and Uint64 overflow before submission. Runtime
+proofs and local-devnet chain receipts are recorded separately in
+`lode/MIDNIGHT_NEXT.md`.
+
+`scripts/test/midnight_devnet_wallet_ready.mjs` checks the local genesis wallet
+using the installed runtime package root, an explicit devnet profile and a
+fresh private directory outside Git. It requires positive NIGHT and spendable
+DUST after all three SDK sync streams complete. `--register` explicitly allows
+registration when needed; no funding transfer is performed. The source header
+documents required paths and bounded sync/dust waits. Password
+files used by the private-state SDK must meet its password policy; use fresh
+private state when changing an ephemeral password.
+
+Preprod's old Midnight-hosted endpoints retired on October 9, 2026. The public
+replacement is Blockfrost; a Midnight Preprod project token is required.
+Keep it in a mode-600 file and reference it through each endpoint's existing
+`credentials` configuration, for example:
+
+```json
+"credentials": {
+  "rpc": {"tokenFile": "/absolute/private/preprod-token", "queryParameter": "project_id"},
+  "indexer": {"tokenFile": "/absolute/private/preprod-token", "queryParameter": "project_id"},
+  "indexerWS": {"tokenFile": "/absolute/private/preprod-token", "queryParameter": "project_id"}
+}
+```
+
+Use `https://rpc.midnight-preprod.blockfrost.io`,
+`https://midnight-preprod.blockfrost.io/api/v0` and
+`wss://midnight-preprod.blockfrost.io/api/v0/ws` as the endpoint bases. Do not
+embed token values in saved URLs or reports. A local devnet indexer queries
+only its local chain. Running a separate Preprod node/indexer is also supported;
+see [Midnight's network guide](https://docs.midnight.network/guides/networks-and-environments).
+NightForge documents a public REST explorer API. The October 14 live Preprod
+probe returned May 26 data and the retired hosted RPC URL; no compatible
+NightForge RPC/GraphQL provider was established. Explorer REST endpoints
+cannot be placed directly in the SDK's GraphQL indexer configuration. The
+current connection findings and execution limits are in `lode/MIDNIGHT_NEXT.md`.
+
+#### Self-hosted Preprod stack
+
+The private self-hosted stack runs the Midnight Preprod follower and its three
+indexer services alongside Cardano node 11.1.3, db-sync 13.7.2.1, PostgreSQL
+17, and NATS 2.12.3. It uses Midnight node 1.0.400 and indexer 4.3.800-rc.1
+(the security release candidate on the v8 line). Cardano db-sync runs as
+`linux/amd64`; on Apple Silicon it uses Docker's amd64 emulation. No wallet is
+mounted, and the stack does not require Blockfrost or an SPO/block-producing
+component.
+
+The default private data directory is
+`$HOME/.local/share/cabol-midnight-preprod`; set `MIDNIGHT_PREPROD_BASE` to use
+another location outside Git. Prepare the stack, then start it:
+
+```sh
+make midnight-preprod-prepare
+MIDNIGHT_PREPROD_WS_NODE=/absolute/path/to/node make midnight-preprod-up
+```
+
+Preparation may pull the pinned Midnight node image if its bundled Preprod
+chain specification is not cached. Startup reuses available pinned images by
+default; set `MIDNIGHT_PREPROD_PULL=1` on the `up` command to pull them. Set
+`MIDNIGHT_PREPROD_WS_NODE` to a Node.js 22+ binary to include the bounded
+GraphQL WebSocket acknowledgement check. The private API endpoints bind only
+to loopback: Midnight RPC at `http://127.0.0.1:29444` or
+`ws://127.0.0.1:29444`, GraphQL at
+`http://127.0.0.1:28088/api/v4/graphql`, and WebSocket at
+`ws://127.0.0.1:28088/api/v4/graphql/ws`. PostgreSQL has no host-published
+port. The follower exposes Safe RPC methods with unrestricted CORS so Docker's
+forwarded host works; loopback binding does not restrict browser origins.
+
+The stack restarts unless explicitly stopped. Cardano, PostgreSQL, db-sync,
+Midnight archive state, and NATS data persist under the private base directory;
+`make midnight-preprod-stop` stops the owned services and keeps those files.
+Reserve 16 GiB for Docker Desktop. Service memory limits total about 14.5 GiB.
+`make midnight-preprod-status` checks the current Cardano tip, Midnight
+node/indexer best-block parity, container state, and (when `--ws-node` is
+provided) WebSocket acknowledgement. Starting the services alone does not
+establish current-chain readiness, wallet balances, or installed-SDK runtime
+acceptance; wallet and SDK acceptance remain separate checks.
+
 ### Midnight product commands
 
 These commands use a source with `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`.
@@ -2400,6 +2730,201 @@ Offline `--describe` still selects a profile through the native CLI. Pass the
 same `board-profile.json` so its network matches the bundle; a prior compile
 or deploy does not persist that selection for later commands.
 
+#### Midnight ZKIR v3 / Ledger v9 (opt-in; v2 default)
+
+The version flags live on the `cabol` CLI (`src/cli_args.ml`) and the
+family frontends (`src/midnight_product_cli.ml`,
+`src/midnight_frontend/frontend_cli.ml`). There is no separate
+`cabol_midnight` / `src/midnight/main.exe` executable; Midnight sources
+compile through `cabol compile` / `cabol check` with
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`. The authority for `--ir-major`,
+`--zkir-version`, and `--ledger-version` is
+`src/midnight/official_external_contract.ml` (`resolve_version_selection`
+/ `version_selection_of_env_exn`); conflicting selections fail closed.
+`CABOL_MIDNIGHT_IR_MINOR` is read separately in
+`src/midnight/direct_zkir_emit.ml` (`ir_minor_version_env_var`) and
+`src/cabol.ml`.
+
+| Setting | Flag | Env (blank = unset) | Default | v3 line |
+| --- | --- | --- | --- | --- |
+| IR major | `--ir-major 2\|3` | `CABOL_MIDNIGHT_IR_MAJOR` (alias `CABOL_MIDNIGHT_IR_MAJOR_VERSION`) | `2` | `3` |
+| ZKIR release | `--zkir-version V` | `CABOL_MIDNIGHT_ZKIR_VERSION` (alias `..._OVERRIDE`) | `2.1.0` | `3.0.0` / `3.1.0` (short `3.0` / `3.1` canonicalize) |
+| Ledger release | `--ledger-version V` | `CABOL_MIDNIGHT_LEDGER_VERSION` (alias `..._OVERRIDE`) | `8.0.3` | `9.1.0` / `9.1.0.0` / `9.1.0.1` |
+| IR minor | — | `CABOL_MIDNIGHT_IR_MINOR=0\|1` | `1` on v2, `0` on v3 | `0` only |
+
+```bash
+cabol compile examples/midnight/r7_ledger_loop.cabol -o build/r7-loop --json
+cabol compile examples/midnight/r7_ledger_loop.cabol -o build/r7-loop-v3 \
+  --ir-major 3 --zkir-version 3.1.0 --ledger-version 9.1.0.1 \
+  --profile test/midnight_product/fixtures/profile-v9-zkir-v3.json
+CABOL_MIDNIGHT_IR_MAJOR=3 CABOL_MIDNIGHT_ZKIR_VERSION=3.1.0 \
+  CABOL_MIDNIGHT_LEDGER_VERSION=9.1.0.1 \
+  cabol check examples/midnight/r7_ledger_loop.cabol --json
+```
+
+v2 JSON is `{"version":{"major":2,"minor":m},"num_inputs":n,"instructions":[...]}` with
+`declare_pub_input` / `load_imm` immediates (`m` defaults to `1`, `0` with
+`CABOL_MIDNIGHT_IR_MINOR=0`). v3 JSON is
+`{"version":{"major":3,"minor":0},"inputs":[{"name":"%inK","type":"..."}],
+"outputs":[...],"instructions":[...]}` with `%in`/`%v` SSA names,
+`copy` for immediates (`{"op":"copy","val":"0x..."}`), and canonical
+`0x` little-endian hex with trailing zero bytes stripped
+(`src/midnight/direct_zkir_emit.ml`, `v3_canonical_imm`). The `.bzkir`
+binary writer is `Zkir_binary_emit.serialize_json_text`
+(`src/midnight/zkir_binary_emit.ml`) and emits the tagged envelope
+`midnight:ir-source[v3-generic]:` (version `u8` `0`, inputs
+`Vec<TypedIdentifier>`, outputs `Vec<IrType>`,
+`do_communications_commitment`, `Arc<Vec<Instruction>>`); `IrType`
+discriminants cover `Scalar<BLS12-381>`, `Bytes<32>`,
+`Point<Jubjub>`, `Scalar<Jubjub>`, `Point<Secp256k1>`,
+`Base<Secp256k1>`, `Scalar<Secp256k1>`, and instruction discriminants
+are the upstream `ir.rs` declaration order (`0..32`), including the
+v3-specific `encode`, `impact`, `into_coordinates`,
+`from_coordinates`, `into_bytes32`, `from_bytes32`,
+`bytes32_into_low_high`, `bytes32_from_low_high`, and
+`jubjub_scalar_from_native`. The 15-constructor
+`zkir_v3_type` mapping lives in `src/midnight/midnight_ir.ml`. The v9
+line pins `@midnightntwrk/ledger-v9` `9.1.0.1`, zkir crate `3.0.0`
+(accepted `3.0.0` / `3.1.0`), and profile fixture
+`test/midnight_product/fixtures/profile-v9-zkir-v3.json`; coverage
+lives in `test/test_midnight_zkir_v3_ledger_v9.ml`. Authentic upstream
+3.x keygen still needs an installed upstream `zkir` 3.x binary.
+
+#### Shipped Midnight examples and golden bundles
+
+- Bounded loops with ledger effects:
+  [r7_ledger_loop.cabol](examples/midnight/r7_ledger_loop.cabol) runs
+  bounded `PERFORM VARYING` / `UNTIL` accumulation, then disclosed
+  scalar writes (`ACCUMULATED-TOTAL`, `ITERATION-COUNT`) and
+  straight-line disclosed `BALANCES` map inserts. Value-level and
+  proof-output validation live in
+  `test/test_midnight_ledger_loop.ml` (`officialIrSourceJsonCandidateReady = true`,
+  `officialIrSourceJsonCandidateBlockers = []` across v2 and v3; an
+  insert inside a dynamically bounded loop is refused with
+  `official-duplicate-output-wire`).
+- Map goldens (sources live under `test/golden/midnight/`, not
+  `examples/midnight/`): key-existence lookup plus disclosed
+  insert-then-lookup read in
+  [map_read_js.cabol](test/golden/midnight/map_read_js/map_read_js.cabol)
+  (`MAP-READ-JS`, circuits `insert_and_read` and `read_balance`);
+  integer disclosed insert in
+  [map_insert_abi.cabol](test/golden/midnight/map_insert_abi/map_insert_abi.cabol)
+  (`MAP-INSERT-ABI`, circuit `update_balance`, with
+  `replay.valid.json` / `replay.malformed.json` and
+  `zkir.update_balance[.minor1].bzkir.golden`); opaque `USAGE DATA`
+  (`Field`) disclosed insert in
+  [map_data_insert.cabol](test/golden/midnight/map_data_insert/map_data_insert.cabol)
+  (`MAP-DATA-INSERT`, circuit `update_registry`, 32-byte `Field`
+  value slot in the `0x11` push); two-key insert in
+  `test/golden/midnight/map_insert_twice/map_insert_twice.cabol`
+  (`MAP-INSERT-TWICE`). The M4 replay bundle is
+  `test_midnight_map_insert_positive_bundle` (`M4/map_insert positive
+  bundle validates (Lane M4)` in `test/test_midnight.ml`); chained
+  insert-then-read transcript coverage also lives in
+  `test/midnight_map_transcript/test_map_insert_read.ml`. In the Rust
+  proof adapter (`src/midnight_audit/proof_adapter/src/map_registry.rs`,
+  `map_request.rs`, `map_adapter.rs`), `enrolled_map_boundaries()`
+  enrolls six rows: `MAP-READ-JS` (`insert_and_read`, `read_balance`
+  under `c1-bytes32-uint64-v1`), `MAP-INSERT-ABI` (`update_balance`,
+  `insert5`, `[]` under `c1-bytes32-uint64-v1`), `MAP-DATA-INSERT`
+  (`update_registry`, `insert5`, `[]` under `c1-bytes32-field-v1`), and
+  `MAP-DATA-READ` (`insert_and_read_registry`, `insert5-read4`, `Field`;
+  `read_registry`, `read4`, `Field`; both under `c1-bytes32-field-v1`), with
+  deterministic pending-certificate placeholders on ungenerated
+  controller prover-key/verifier-key slots so uncertified runtime bundles fail closed.
+  `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+  `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+  and
+  `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+  are committed repository goldens whose SHA-256 digests are pinned in
+  `UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+  `prover-key` and `verifier-key` slots on deterministic
+  pending-certificate placeholders
+  (`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+  with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+  documented for the helper).
+  Map promotion stays opt-in with `CABOL_MIDNIGHT_MAP_READS=1`
+  (`src/midnight/midnight_map_policy.ml`). `Map<Bytes<32>, Field>`
+  (capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`, audited via
+  `Direct_executor_template.validate_field_map_audit` and
+  `Midnight_map_policy`) now has full C1 query-shape parity — `insert-unit`
+  (standalone disclosed insert, return `[]`), `present-read` (same-key read
+  returning `Field`), and `insert-present-read` (disclosed insert + same-key
+  read returning `Field`), including multi-entry contracts combining all
+  three shapes on one cell — supported end-to-end across all five languages
+  (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source
+  checking, `prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`)
+  and ZKIR v3 (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission
+  (`valueFieldByteWidths: [32]`, pinned by
+  `test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready`
+  and `[]` blockers on v2 minor 0/1 and v3), Rust audit proof-adapter
+  enrollment for standalone `insert-unit` (`c1-bytes32-field-v1`; `Field`
+  reads prove via Direct ZKIR transcript + JS/product runtime), product CLI
+  runtime argument encoding
+  (`Midnight_product_values.encode_arguments`), and the JS runtime
+  (`runtime/midnight/values.mjs` public-argument codec,
+  `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
+  `read` map readback, `describe`). Witness-guarded private ownership
+  (`c3-map-guarded-bytes32-field-v1`: `GET-LOCAL-WITNESS` + `bboard:pk:`
+  `persistent_hash` + key equality guard) covers `Map<Bytes<32>, Field>`
+  (`guarded-insert-unit`, `guarded-present-read`,
+  `guarded-insert-present-read`, plus unguarded cell-0 helpers) across all
+  five frontends, the JS runtime (`abi.mjs`, `map-capability.mjs`), and ZKIR
+  v2 and v3 (`--ir-major 2` and `--ir-major 3`), pinned end to end by
+  `Frontend_cli` composition bundles. The scalar value codec
+  (`toRuntimeValue` / `encodeValue` / `decodeValue`) stays closed on
+  `raw-data`; only public `Field` arguments for the enrolled field map
+  decode via the sanitized scalar. Arithmetic credit/debit RMW (`c2`/`c3`
+  `Uint<64>`) and multi-key/cross-cell value transfers (`c4`/`c5`/`c7`/`c8`
+  `Uint<64>`) remain `Uint<64>`-specific (`Field` has no ordered
+  non-negative balance subtraction); arbitrary `member()` / nested maps stay
+  out of scope. Both map capabilities are supported
+  standalone and multi-entry across all five frontends (`CABOL`, `AdaBasic`,
+  `PasCard`, `Karda`, `CardaLog`) for ZKIR v2 (`--ir-major 2`) and ZKIR v3
+  (`--ir-major 3`); the product CLI
+  (`Midnight_product_values.encode_arguments` with the hardened
+  `Map<Bytes<32>, Field>` storage-row invariant) and the JS runtime
+  (`map-capability.mjs` derivation, `abi.mjs` enrolled-capability loading,
+  `call` checkedCall, `read` map readback) cover `c1-map-bytes32-field-v1`
+  and `c1-map-bytes32-uint64-v1` `insert-unit`/`present-read`/`insert-present-read`,
+  and `Frontend_cli` bundle compilation covers both capabilities end to end.
+  `Mzkr_readiness_inventory` is synced with October MRE map capabilities,
+  scalar `USAGE DATA` (`Field`), and opt-in ZKIR v3 / `ledger-v9`.
+- Scalar `Field` (`ZK-FIELD-ELEMENT` and scalar `USAGE DATA`): both
+  native `ZK-FIELD-ELEMENT` (`COMPUTATIONAL-X`) and scalar `USAGE DATA`
+  (`Field`) public input, `identity<Field>`, `GOBACK RETURNING` (when
+  declared `returnType` is `Field`), `=` / `<>`, conditional selection,
+  working-storage `MOVE`, disclosed scalar ledger writes (32-byte
+  `Field` widths, `fieldByteWidths: [32]`), disclosed map value
+  inserts, `includes` needles on `Vector<Field>`, branch-selected
+  disclosed `Field` ledger writes, and branch-return-reject on `Field`
+  lower on the direct-ZKIR path to `copy` / `test_eq` / `output`
+  official text (`src/midnight/direct_zkir_emit.ml`; e.g.
+  [field_public_return.cabol](test/golden/midnight/field_public_return/field_public_return.cabol)).
+  `official-irsource-assign-type-mismatch` and
+  `official-irsource-return-type-mismatch` guard all wires at the IR
+  emitter boundary. Pure circuits stay `ir_source_ready=false` through
+  the pure-circuit gate
+  (`official-irsource-pure-circuit-platform-unprovable`). Rejection layers:
+  a CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails
+  at the lowering/plan stage with
+  `unsupported-binary-numeric-operand-type`; cross-type assignments and
+  `IDENTITY` operations between `USAGE DATA` (`Field`) and numeric
+  `PIC 9(...)` items (`Uint<64>`) fail at the frontend with
+  `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`, while cross-type
+  `GOBACK RETURNING` (returning a `USAGE DATA` item from a `Uint<64>`
+  entry or vice versa) fails at the frontend with `MIDNIGHT-GOBACK-001`
+  (`Midnight_ir.return_type_for_body` via `goback_return_type_diagnostic`
+  validates `GOBACK RETURNING` against the entry's inferred return type
+  and emits `MIDNIGHT-GOBACK-001`); the emitter codes
+  `official-irsource-data-boundary-semantics-not-lowered` and
+  `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  inputs. Plutus `Constr` tag/field extraction (`Expr_data_constr_call`,
+  `WHEN CONSTR`, `data_constr_*`) stays fail-closed with
+  `official-irsource-data-constr-semantics-not-lowered`; Uint arithmetic
+  outside the pinned exact-or-abort range policy is refused.
+
 The supported command grammar is:
 
 ```text
@@ -2422,6 +2947,69 @@ circuits, keys, and deterministic manifest. `check BUNDLE` checks package
 integrity offline. Neither offline check unlocks a wallet or runs a prover.
 `check BUNDLE --prove` uses explicit private scenarios and a prover. A valid
 proof attestation is separate from package integrity and from chain acceptance.
+
+`make test-midnight-product-installed-proofs` qualifies C2 accounting, C3 private debit,
+C4 two-key transfer, C5 two-map transfer, bounded C6 vectors and privately guarded
+C7/C8 transfers across all five immutable installed CLIs. Set
+`MIDNIGHT_COMPILER_OUTPUT` to the Nix compiler output,
+`MIDNIGHT_RUNTIME_ROOT` to its embedded `share/cabol/midnight` runtime,
+`MIDNIGHT_INSTALLED_PROFILE` to a local proof profile with the pinned official
+native verifier and a fresh evidence password file, and
+`MIDNIGHT_INSTALLED_PRIVATE_DIR` to a new directory outside Git. This route needs
+an owned proof service, no wallet seed or chain/indexer. It runs the public
+`compile` → `check BUNDLE --prove` commands and checks exact full-width results
+from encrypted evidence, including ledger read circuits after writes. The
+helper never constructs or proves transactions. The driver supports repeated
+`--case` and `--language` selectors for focused replay; partial reports remain
+incomplete after a failed or interrupted run.
+
+`make test-midnight-product-guarded-proofs` adds the C7/C8 adversarial native
+replay across the same installed CLIs. Use the same compiler/runtime/profile
+variables, `MIDNIGHT_NATIVE_VERIFIER`, and a different fresh
+`MIDNIGHT_INSTALLED_PRIVATE_DIR`. It checks authorization, missing/equal keys,
+arithmetic limits, unchanged rejected state, swapped proofs and stale-state
+application. A cryptographically valid old proof is distinct from permission
+to apply its transcript to the current ledger.
+
+For local Kalxas integration, prepare a new wallet without opening an existing
+wallet profile:
+
+```sh
+python3 scripts/test/midnight_kalxas_product_lifecycle.py prepare \
+  --runtime-root "$MIDNIGHT_RUNTIME_ROOT" \
+  --private-dir "$MIDNIGHT_KALXAS_PRIVATE_DIR"
+```
+
+The directory must be new, absolute and outside Git. Give the owner workstream
+only its public `funding-request.json`. Keep its wallet and witness files
+private. Kalxas must provide a live disposable stack with successful local SDK
+lifecycle controls, its bound node/genesis receipts, loopback GraphQL/WebSocket
+and prover URLs, and funding for this fresh wallet on that same genesis.
+The current counter-fixture receipt is not a CABOL receipt.
+
+Compile `test/midnight_family/fixtures/map_private_transfer.cabol` with the
+installed CABOL CLI, `CABOL_MIDNIGHT_MAP_READS=1`, and a devnet profile pointing
+to those endpoints, the newly prepared wallet files, exact
+`wallet.genesisState`, and the pinned native verifier. The probe's
+`check-bundle` command checks this installed source/package route read-only.
+Its `run --live` command takes explicit `--cli`, `--runtime-runner`, `--bundle`,
+`--profile`, `--hold-receipt`, `--indexer-http`, `--indexer-ws`, `--proof-url`,
+`--funding-tx-hash`, and fresh private `--state-directory`,
+`--command-directory` and `--report` paths; see `run --help` for the bounded
+arguments. It drives deploy, seed, guarded transfer, rejection and reconnect
+through separate public CLI processes and checks inclusion and indexed state.
+Before deployment it registers only this wallet's indexed native NIGHT funding
+for DUST through the pinned official wallet SDK, then waits for registration
+inclusion, the registered replacement outputs and spendable DUST. A durable
+public transaction identifier is saved before submission. An interrupted
+bootstrap resumes that identifier; it never signs or submits a second
+registration automatically. If the recorded transaction was never submitted,
+the run stays pending and needs an explicit recovery decision.
+
+`make test-midnight-kalxas-probe MIDNIGHT_RUNTIME_OUTPUT=PATH` runs the bounded
+offline admission, bootstrap and owned-process cleanup checks. These checks use
+marked fixtures; they do not qualify a live indexer or establish inclusion.
+An incomplete report or successful wallet preparation is not chain evidence.
 
 `deploy` prints only the confirmed contract address to stdout by default.
 Progress and the recovery operation ID go to stderr. `--json` requests a
@@ -2478,6 +3066,22 @@ contents, in the profile. The seed file contains the raw SDK hexadecimal seed,
 not a wallet recovery phrase. Optional endpoint credentials use a `tokenFile`
 and exactly one of `header` or `queryParameter`.
 
+For a generated disposable local chain, optional
+`wallet.genesisState` contains an absolute `path` to its public serialized
+ledger state, the file's lowercase `sha256`, and the node's lowercase
+`genesisHash` (both 64 hex digits). This is devnet-only with a loopback RPC.
+Before reading the seed, the runtime checks the bounded regular file, canonical
+pinned-SDK decoding, and `chain_getBlockHash(0)`. Wallet cost calculation and
+DUST setup then use that state's exact parameters. Omitting this object keeps
+the existing profile behavior. This binding does not establish SDK/node
+compatibility; the disposable lifecycle must still qualify that combination.
+
+The `prove` operation also requires a `nativeVerifier` profile pin containing
+the absolute executable `path`, its 64-character lowercase SHA-256 digest, and
+the official ledger source `sourceRevision`. The runtime checks the executable
+bytes and its `--version` identity before accepting each proof. Profiles without
+this pin remain usable for other operations, but proof acceptance fails closed.
+
 Use a matching local proof server and an already funded, synced wallet with
 spendable DUST. The proof server processes private inputs. Devnet and preprod
 are the supported profile names; this interface makes no mainnet compatibility
@@ -2486,6 +3090,26 @@ For a development build, the prepared runtime runner must be an absolute executa
 `CABOL_MIDNIGHT_RUNTIME_RUNNER` (legacy alias `CABOL_MIDNIGHT_RUNTIME`).
 Development tool overrides use `CABOL_MIDNIGHT_ZKIR` and
 `CABOL_MIDNIGHT_ZKIR_SHA256`; the resolver validates their identity.
+
+#### ZKIR/ledger version selection (`--zkir-version`, `--ledger-version`, `--ir-major`)
+
+The deployed default is ZKIR `2.1.0` with ledger `8.0.3` (IR major 2).
+Explicit selection of the ledger-v9 / ZKIR v3 line uses
+`--zkir-version 3.0` (or `3.0.0` / `3.1` / `3.1.0`), `--ledger-version 9.1.0.1`
+(or `9.1.0` / `9.1.0.0`), and `--ir-major 3`, together with a matching v9
+profile fixture such as `test/midnight_product/fixtures/profile-v9-zkir-v3.json`.
+The environment equivalents are `CABOL_MIDNIGHT_ZKIR_VERSION`,
+`CABOL_MIDNIGHT_LEDGER_VERSION`, and `CABOL_MIDNIGHT_IR_MAJOR`. CLI flags win
+over env; env wins over the deployed defaults; short and long spellings of
+one release compare equal (`3.1` equals `3.1.0`, `9.1.0` equals `9.1.0.1`).
+Unknown versions, a `CABOL_MIDNIGHT_ZKIR_VERSION` /
+`CABOL_MIDNIGHT_IR_MAJOR` conflict (for example `2.1.0` with major `3`),
+and any cross-era mix (for example ledger `8.0.3` with IR major `3`) fail
+closed with a `[MIDNIGHT-VERSION-001]` diagnostic on the legacy route and a
+`profile-incompatible` / `configuration-invalid` error on the product route.
+The same single authority backs both routes, including the legacy
+`--midnight-summary-json` route. A v3 compile names its emitted candidates
+`*.ir-source-v3.zkir` and `*.ir-source-v3.zkir.map.json`.
 
 `devnet` maps to the SDK local-ledger identity `undeployed`; `preprod` maps to
 the SDK identity `preprod`. The product labels remain the profile and registry
@@ -2516,7 +3140,22 @@ values and typed byte JSON must have the exact ABI length. `OCTET-VECTOR`
 requires exact bytes. Read output preserves byte values as hex, including
 zero bytes. There is no built-in text view. The historical manual client
 displayed decoded text instead.
-Composite boundary values are not supported.
+The bounded public-input exception is exactly two `Uint64` values:
+`{"kind":"vector","items":[{"kind":"uint","decimal":"7"},{"kind":"uint","decimal":"99"}]}`.
+Both elements must be present, correctly typed, and in the full Uint64 range.
+Static selection can return an element directly or write one scalar ledger
+cell and return its read-after-write value. The five language examples are in
+`test/midnight_family/vector_boundary/bounded_vector_working_return.*`.
+Other composite boundaries, vector ledger/witness/results, and dynamic indexing
+remain unsupported.
+
+Private transfers compose the fresh ownership witness and persistent hash
+guard with C4/C5 arithmetic. They derive separate capabilities
+`c7-map-guarded-transfer-bytes32-uint64-v1` and
+`c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1`; C1–C5 keep their meanings
+and the existing map opt-in. Authorization and both arithmetic checks precede
+either ledger write. See `test/midnight_family/fixtures/map_private_transfer.*`
+and `map_private_cross_cell_transfer.*` for the idiomatic source forms.
 
 For this board, save the following non-secret configuration as
 `board-witnesses.json` and pass `--witness-config board-witnesses.json` on
@@ -2585,6 +3224,89 @@ precedence over ambient legacy runner/replay variables.
 with product selection. Use `--json` for product compile output. The audit
 route retains its proof gate; product compilation does not claim proof
 verification or chain acceptance.
+
+Build the pinned ZKIR key-generation tool closure (upstream Compact
+archive) before any live tool invocation:
+
+```bash
+make build-midnight-tools
+```
+
+Assert the Midnight CLI failure pre-checks exit 1 with stable machine
+tokens:
+
+```bash
+make test-midnight-cli-tokens
+```
+
+The tokens target builds `src/cabol.exe` with one Dune job, then runs
+`scripts/test/midnight_cli_machine_tokens.sh` against the installed
+preprod profile and tools manifest. Version-selection failures on the
+legacy route exit 1 with a `[MIDNIGHT-VERSION-001]` diagnostic; the
+`--zkir-version`, `--ledger-version`, and `--ir-major` flags (and their
+`CABOL_MIDNIGHT_ZKIR_VERSION`, `CABOL_MIDNIGHT_LEDGER_VERSION`, and
+`CABOL_MIDNIGHT_IR_MAJOR` env equivalents) are documented under
+"ZKIR/ledger version selection" above.
+
+#### Rust proof-adapter tests
+
+The Rust proof adapter has a separate edition-2024 development shell so the
+default OCaml environment stays unchanged. Run its locked unit tests with:
+
+```bash
+make test-midnight-proof-adapter
+```
+
+The command uses `devShells.midnight-proof-adapter`, pins dependencies through
+the adapter's `Cargo.lock`, runs one Cargo job, and writes build output and a
+live test log under `build/midnight-proof-adapter/`. Set
+`MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS` to change the 1200-second deadline.
+This target tests the existing proof adapter; it does not extend its supported
+proof contract or establish network qualification.
+
+Build the pinned upstream proof-server executable locally with:
+
+```bash
+make build-midnight-proof-server
+```
+
+The script reads the selected ledger source revision from
+`src/midnight/official_external_contract.ml`, resolves that revision through
+Nix, verifies the upstream `Cargo.lock` digest, and builds only
+`midnight-proof-server` with `cargo build --locked` and one job. Its default
+1200-second deadline has a 30-second kill grace; set
+`MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS` to change it. The binary, live build
+log, and `build-info.json` receipt are written under `build/midnight-proof-server/`.
+
+At the selected `b355195` source revision, the upstream Cargo workspace reports
+package version 8.1.0. That source version is distinct from the deployed proof-server
+8.0.3 line described elsewhere in this guide. This target builds the executable;
+it does not start a server or claim proof qualification.
+
+To build the profile's 8.0.3 line instead, select the independently pinned
+upstream release:
+
+```bash
+MIDNIGHT_PROOF_SERVER_SOURCE_RELEASE=8.0.3 make build-midnight-proof-server
+```
+
+The receipt records the selected source commit and lock digest, host/target,
+Rust/Cargo versions, build command and binary digest. A native proof server can
+serve local SDK proofs without Docker, a chain node, an indexer or a wallet.
+
+#### Focused Midnight map transcript tests
+
+Run the transcript-to-ledger binding checks and public builder-control tests
+without invoking the monolithic Midnight suite:
+
+```bash
+make test-midnight-map-transcripts
+```
+
+The target builds only `test_binding.exe` and `test_builder_controls.exe` with
+Dune `-j1`, then runs both through the isolated OCaml environment wrapper with
+the OUnit runner set to sequential. Build and test timeouts use
+`MIDNIGHT_BUILD_TIMEOUT_SECONDS` and `MIDNIGHT_TEST_TIMEOUT_SECONDS`.
 
 ### Compile + evaluate with pluc
 ```bash

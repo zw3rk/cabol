@@ -31,16 +31,372 @@ let selected_proof_tool_binary_tool_name = "zkir"
 let selected_proof_runner_binary_tool_name = "midnight-proof-runner"
 let pre_release_channel = "pre-release"
 let pre_release_ledger = "ledger-v9"
+(* Historical node-2.0.0-alpha.1 pre-release observation. This record is
+   embedded verbatim in the default v2 legacy manifests, so every string
+   here must stay byte-identical to the recorded observation (zkir 2.2.0);
+   the ledger-v9 / ZKIR v3 era lives in the v9_* descriptors below and is
+   only referenced when ir_major = 3 / V3_ledger9 is explicitly selected. *)
 let pre_release_zkir_crate_version = "2.2.0"
 let pre_release_observed_in = "node-2.0.0-alpha.1"
 let pre_release_selection_status = "observed-not-selected"
+
+(* WP1/WP2: central version/pin authority. Defaults preserve the deployed
+   ledger-v8 + ZKIR 2.x line byte-identically; v3/v9 values are accepted
+   only behind explicit --zkir-version/--ledger-version (or env) selection. *)
+type era = V2_ledger8 | V3_ledger9
+
+(* ledger-v9 era descriptors (midnight-zkir 3.x line): ledger 9.1.0.1 +
+   onchain-runtime-v4 4.0.1 + serde-json-ir-source-v3-generic + Compact
+   0.36.0 (v3-only). Referenced only on the explicit v3 / V3_ledger9 path
+   (era_descriptor_json V3_ledger9); never on the default v2 route. *)
+let v9_selected_zkir_crate_version = "3.0.0"
+let v9_selected_zkir_crate_versions = [ "3.0.0"; "3.1.0" ]
+let v9_ledger_package = "@midnightntwrk/ledger-v9"
+let v9_ledger_package_version = "9.1.0.1"
+let v9_ledger_package_versions = [ "9.1.0"; "9.1.0.0"; "9.1.0.1" ]
+let v9_runtime_family = "onchain-runtime-v4"
+let v9_runtime_version = "4.0.1"
+let v9_ir_source_format = "serde-json-ir-source-v3-generic"
+let v9_ir_source_tag = "ir-source[v3-generic]"
+let v9_ir_instruction_tag = "ir-instruction[v3]"
+let v9_compact_version = "0.36.0"
+
 let retarget_policy = "do-not-retarget-to-pre-release-without-explicit-slice"
+
+let supported_zkir_versions =
+  [ "2.0"; "2.0.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ]
+
+let supported_ledger_versions =
+  [ "8.0.3"; "8.1.0"; "8.1.2"; "8.1.3"; "9.1.0"; "9.1.0.0"; "9.1.0.1" ]
+
+let default_zkir_version = "2.1.0"
+
+let default_ledger_version = "8.0.3"
+
+let string_of_era = function V2_ledger8 -> "V2_ledger8" | V3_ledger9 -> "V3_ledger9"
+
+let normalize_version v = String.trim v
+
+let era_of_zkir_version v =
+  match normalize_version v with
+  | "2.0" | "2.0.0" | "2.1" | "2.1.0" -> Some V2_ledger8
+  | "3.0" | "3.0.0" | "3.1" | "3.1.0" -> Some V3_ledger9
+  | _ -> None
+
+let era_of_ledger_version v =
+  match normalize_version v with
+  | "8.0.3" | "8.1.0" | "8.1.2" | "8.1.3" -> Some V2_ledger8
+  | "9.1.0" | "9.1.0.0" | "9.1.0.1" -> Some V3_ledger9
+  | _ -> None
+
+let is_supported_zkir_version v = List.mem (normalize_version v) supported_zkir_versions
+
+let is_supported_ledger_version v =
+  List.mem (normalize_version v) supported_ledger_versions
+
+let v8_tags =
+  [
+    "contract-deploy[v4]";
+    "contract-state[v6]";
+    "contract-operation[v4]";
+    "event[v9]";
+    "ir-source[v2-generic]";
+    "ir-instruction[v2]";
+  ]
+
+let v9_tags =
+  [
+    "contract-deploy[v6]";
+    "contract-state[v8]";
+    "contract-operation[v6]";
+    "event[v14]";
+    "ir-source[v3-generic]";
+    "ir-instruction[v3]";
+    "VersionedVerifierKey V4";
+  ]
+
+let tags_for_era = function V2_ledger8 -> v8_tags | V3_ledger9 -> v9_tags
+
+let ir_source_tag_for_era = function
+  | V2_ledger8 -> "ir-source[v2-generic]"
+  | V3_ledger9 -> "ir-source[v3-generic]"
+
+let ir_instruction_tag_for_era = function
+  | V2_ledger8 -> "ir-instruction[v2]"
+  | V3_ledger9 -> "ir-instruction[v3]"
+
+let eras_compatible zkir_version ledger_version =
+  match (era_of_zkir_version zkir_version, era_of_ledger_version ledger_version) with
+  | Some a, Some b -> a = b
+  | _ -> false
+
+let check_compatible ~zkir_version ~ledger_version =
+  let zkir = normalize_version zkir_version and ledger = normalize_version ledger_version in
+  if not (is_supported_zkir_version zkir) then
+    Error
+      (Printf.sprintf
+         "Unsupported ZKIR version %S; supported set: %s (default %s). Pair ledger 8.x with zkir 2.x and ledger 9.x with zkir 3.x."
+         zkir_version (String.concat ", " supported_zkir_versions) default_zkir_version)
+  else if not (is_supported_ledger_version ledger) then
+    Error
+      (Printf.sprintf
+         "Unsupported ledger version %S; supported set: %s (default %s). Pair ledger 8.x with zkir 2.x and ledger 9.x with zkir 3.x."
+         ledger_version (String.concat ", " supported_ledger_versions) default_ledger_version)
+  else if not (eras_compatible zkir ledger) then
+    Error
+      (Printf.sprintf
+         "Incompatible ZKIR/ledger era: zkir %s pairs with %s, not ledger %s. Use zkir 2.1.0 with ledger 8.0.3/8.1.x, or zkir 3.0/3.1 with ledger 9.1.0.x (explicit v3/v9 selection required)."
+         zkir_version
+         (match era_of_zkir_version zkir with
+         | Some V2_ledger8 -> "ledger 8.x"
+         | Some V3_ledger9 -> "ledger 9.x"
+         | None -> "a supported ledger")
+         ledger_version)
+  else Ok (match era_of_zkir_version zkir with Some e -> e | None -> V2_ledger8)
+
+(* ------------------------------------------------------------------ *)
+(* Unified (zkir_version, ledger_version, ir_major) resolution.         *)
+(*                                                                     *)
+(* Single authority for every route (legacy --midnight-summary-json,    *)
+(* Direct_zkir_emit defaults, Direct_toolchain.environment_overrides,  *)
+(* Midnight_product_config.toolchain): CLI args win over env, env wins *)
+(* over the deployed defaults. Unknown versions, ZKIR/IR_MAJOR         *)
+(* conflicts, and cross-era mixes all fail closed with an actionable   *)
+(* message. Short/long spellings of the same release compare equal     *)
+(* (2.0 = 2.0.0, 2.1 = 2.1.0, 3.0 = 3.0.0, 3.1 = 3.1.0,               *)
+(* 9.1.0 = 9.1.0.1).                                                   *)
+(* ------------------------------------------------------------------ *)
+
+type version_selection = {
+  sel_zkir_version : string;
+  sel_ledger_version : string;
+  sel_ir_major : int;
+}
+
+let default_version_selection =
+  {
+    sel_zkir_version = default_zkir_version;
+    sel_ledger_version = default_ledger_version;
+    sel_ir_major = 2;
+  }
+
+let canonical_zkir_version v =
+  match normalize_version v with
+  | "2.0" | "2.0.0" -> "2.0.0"
+  | "2.1" | "2.1.0" -> "2.1.0"
+  | "3.0" | "3.0.0" -> "3.0.0"
+  | "3.1" | "3.1.0" -> "3.1.0"
+  | other -> other
+
+let canonical_ledger_version v =
+  match normalize_version v with "9.1.0" -> "9.1.0.1" | other -> other
+
+let nonblank_opt = function
+  | None -> None
+  | Some s -> (
+      let t = String.trim s in
+      if t = "" then None else Some t)
+
+let unsupported_version_error what supported default v =
+  Error
+    (Printf.sprintf
+       "Unsupported %s version %S; supported set: %s (default %s). Pair \
+        ledger 8.x with zkir 2.x and ledger 9.x with zkir 3.x."
+       what v (String.concat ", " supported) default)
+
+let resolve_version_selection ?zkir_version ?ledger_version ?ir_major () =
+  let zkir = Option.map canonical_zkir_version (nonblank_opt zkir_version) in
+  let ledger =
+    Option.map canonical_ledger_version (nonblank_opt ledger_version)
+  in
+  match zkir with
+  | Some v when not (is_supported_zkir_version v) ->
+      unsupported_version_error "ZKIR" supported_zkir_versions
+        default_zkir_version v
+  | _ -> (
+      match ledger with
+      | Some v when not (is_supported_ledger_version v) ->
+          unsupported_version_error "ledger" supported_ledger_versions
+            default_ledger_version v
+      | _ -> (
+          match ir_major with
+          | Some m when m <> 2 && m <> 3 ->
+              Error
+                (Printf.sprintf
+                   "Unsupported IR major %d (want 2 or 3)" m)
+          | _ -> (
+              let implied_era = Option.bind zkir era_of_zkir_version in
+              let ledger_era = Option.bind ledger era_of_ledger_version in
+              let major_era =
+                match ir_major with
+                | Some 3 -> Some V3_ledger9
+                | Some 2 -> Some V2_ledger8
+                | _ -> None
+              in
+              match (implied_era, ir_major) with
+              | Some V3_ledger9, Some 2 | Some V2_ledger8, Some 3 ->
+                  Error
+                    (Printf.sprintf
+                       "Conflicting ZKIR/IR selection: ZKIR version %s \
+                        selects IR major %d, not %d. Pair zkir 2.x with IR \
+                        major 2 and zkir 3.x with IR major 3."
+                       (Option.value zkir ~default:"")
+                       (match implied_era with
+                       | Some V3_ledger9 -> 3
+                       | _ -> 2)
+                       (Option.value ir_major ~default:2))
+              | _ -> (
+                  match (implied_era, ledger_era) with
+                  | Some a, Some b when a <> b ->
+                      Error
+                        (Printf.sprintf
+                           "Incompatible ZKIR/ledger era: zkir %s pairs with \
+                            %s, not ledger %s. Use zkir 2.1.0 with ledger \
+                            8.0.3/8.1.x, or zkir 3.0/3.1 with ledger \
+                            9.1.0.x (explicit v3/v9 selection required)."
+                           (Option.value zkir ~default:"")
+                           (match implied_era with
+                           | Some V3_ledger9 -> "ledger 9.x"
+                           | _ -> "ledger 8.x")
+                           (Option.value ledger ~default:""))
+                  | _ -> (
+                      match (major_era, ledger_era) with
+                      | Some a, Some b when a <> b ->
+                          Error
+                            (Printf.sprintf
+                               "Incompatible IR/ledger selection: IR major \
+                                %d pairs with %s, not ledger %s. Pair IR \
+                                major 2 with ledger 8.x and IR major 3 with \
+                                ledger 9.x."
+                               (Option.value ir_major ~default:2)
+                               (match major_era with
+                               | Some V3_ledger9 -> "ledger 9.x"
+                               | _ -> "ledger 8.x")
+                               (Option.value ledger ~default:""))
+                      | _ ->
+                          let era =
+                            match implied_era with
+                            | Some e -> e
+                            | None -> (
+                                match ledger_era with
+                                | Some e -> e
+                                | None -> (
+                                    match major_era with
+                                    | Some e -> e
+                                    | None -> V2_ledger8))
+                          in
+                          Ok
+                            {
+                              sel_zkir_version =
+                                Option.value zkir
+                                  ~default:
+                                    (if era = V3_ledger9 then
+                                       v9_selected_zkir_crate_version
+                                     else default_zkir_version);
+                              sel_ledger_version =
+                                Option.value ledger
+                                  ~default:
+                                    (if era = V3_ledger9 then
+                                       v9_ledger_package_version
+                                     else default_ledger_version);
+                              sel_ir_major =
+                                Option.value ir_major
+                                  ~default:
+                                    (if era = V3_ledger9 then 3 else 2);
+                            })))))
+
+let version_selection_of_env ?(getenv = Sys.getenv_opt) ?zkir_version
+    ?ledger_version ?ir_major () =
+  (* CLI overrides win per setting; env fills the rest. Blank strings count
+     as unset on both sides so `VAR= cmd --flag ...` cannot smuggle an
+     empty value past conflict detection. *)
+  let get2 a b =
+    match nonblank_opt (getenv a) with
+    | Some _ as v -> v
+    | None -> nonblank_opt (getenv b)
+  in
+  let zkir =
+    match nonblank_opt zkir_version with
+    | Some _ as v -> v
+    | None ->
+        get2 "CABOL_MIDNIGHT_ZKIR_VERSION"
+          "CABOL_MIDNIGHT_ZKIR_VERSION_OVERRIDE"
+  in
+  let ledger =
+    match nonblank_opt ledger_version with
+    | Some _ as v -> v
+    | None ->
+        get2 "CABOL_MIDNIGHT_LEDGER_VERSION"
+          "CABOL_MIDNIGHT_LEDGER_VERSION_OVERRIDE"
+  in
+  let major =
+    match ir_major with
+    | Some _ as m -> Ok m
+    | None -> (
+        match
+          get2 "CABOL_MIDNIGHT_IR_MAJOR" "CABOL_MIDNIGHT_IR_MAJOR_VERSION"
+        with
+        | None -> Ok None
+        | Some s -> (
+            match int_of_string_opt s with
+            | Some n -> Ok (Some n)
+            | None ->
+                Error
+                  (Printf.sprintf
+                     "Unsupported CABOL_MIDNIGHT_IR_MAJOR %S (want 2 or 3)"
+                     s)))
+  in
+  match major with
+  | Error _ as e -> e
+  | Ok major -> resolve_version_selection ?zkir_version:zkir ?ledger_version:ledger ?ir_major:major ()
+
+let version_selection_of_env_exn ?getenv ?zkir_version ?ledger_version
+    ?ir_major () =
+  match version_selection_of_env ?getenv ?zkir_version ?ledger_version ?ir_major () with
+  | Ok selection -> selection
+  | Error detail -> invalid_arg detail
 
 let official_success_policy =
   "pinning-alone-never-produces-official-success; text, binary/key, replay, verifier, and verified runner gates must all pass"
 
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
+
+(* Era descriptor for v3 queries: the ledger-v9 / ZKIR 3.x line as a JSON
+   record. V2_ledger8 selects the historical pre-release observation
+   above; V3_ledger9 selects the v9 line below. *)
+let v9_era_descriptor_json =
+  `Assoc
+    [
+      ("channel", `String pre_release_channel);
+      ("ledger", `String pre_release_ledger);
+      ("ledgerPackage", `String v9_ledger_package);
+      ("ledgerPackageVersion", `String v9_ledger_package_version);
+      ("runtimeFamily", `String v9_runtime_family);
+      ("runtimeVersion", `String v9_runtime_version);
+      ("zkirCrate", `String selected_zkir_crate);
+      ("zkirCrateVersion", `String v9_selected_zkir_crate_version);
+      ("zkirCrateVersions", string_list_json v9_selected_zkir_crate_versions);
+      ("irSourceFormat", `String v9_ir_source_format);
+      ("irSourceTag", `String v9_ir_source_tag);
+      ("compactVersion", `String v9_compact_version);
+      ("observedIn", `String pre_release_observed_in);
+      ("selectionStatus", `String "explicit-v3-selection-required");
+    ]
+
+let pre_release_observation_json =
+  `Assoc
+    [
+      ("channel", `String pre_release_channel);
+      ("ledger", `String pre_release_ledger);
+      ("zkirCrateVersion", `String pre_release_zkir_crate_version);
+      ("observedIn", `String pre_release_observed_in);
+      ("selectionStatus", `String pre_release_selection_status);
+    ]
+
+let era_descriptor_json = function
+  | V2_ledger8 -> pre_release_observation_json
+  | V3_ledger9 -> v9_era_descriptor_json
 
 let selected_contract_evidence_status =
   "selected-public-contracts-structured-audited-execution-pending"

@@ -1,0 +1,6 @@
+(test
+ (name test_adabasic_map)
+ (libraries cabol.adabasic cabol.midnight cabol.midnight.frontend ounit2 yojson zarith unix)
+ (modules test_adabasic_map)
+ (deps ../fixtures/map_balance.abas ../fixtures/map_accounting.abas ../fixtures/boolean_transition.abas ../fixtures/privacy_bulletin_board.abas ../fixtures/map_private_accounting.abas ../fixtures/map_transfer.abas ../fixtures/map_cross_cell_transfer.abas ../fixtures/map_private_transfer.abas ../fixtures/map_private_cross_cell_transfer.abas)
+ (action (chdir %{workspace_root} (run %{test}))))

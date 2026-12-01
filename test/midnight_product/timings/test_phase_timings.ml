@@ -92,7 +92,7 @@ let test_enabled () =
 
 let emit output_dir =
   Midnight_js_package.emit_package ~output_dir ~contract_name:"public-test"
-    ~backend_mode:"official-direct-zkir" ~ir_minor:0
+    ~backend_mode:"official-direct-zkir" ~ir_minor:0 ~ir_major:2
     ~exec_ir_text:"{\"circuits\":[],\"descriptors\":[],\"ledger\":[]}"
     ~circuits:[]
 

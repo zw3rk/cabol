@@ -1,0 +1,1762 @@
+{
+  "allPassed": true,
+  "cabolEncoder": "not imported; no CABOL-expected outputs used",
+  "cases": [
+    {
+      "detail": {
+        "gasCost": {
+          "bytesDeleted": 0,
+          "bytesWritten": 0,
+          "computeTime": 195029125,
+          "readTime": 170000000
+        },
+        "stackTop": "Array(1) [Map {<[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f]: b32>: <[ffffffffffffffff]: b8>}]"
+      },
+      "expectOk": true,
+      "fieldsHex": [
+        "0x70",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x10",
+        "0x1",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0x11",
+        "0x1",
+        "0x1",
+        "0x8",
+        "0xffffffffffffffff",
+        "0x91",
+        "0xa1"
+      ],
+      "name": "c1-insert-ascending-max",
+      "note": "positive insert; resulting stack top threads into S1",
+      "operations": [
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": true
+          }
+        },
+        {
+          "push": {
+            "storage": false,
+            "value": {
+              "content": {
+                "alignment": [
+                  {
+                    "tag": "atom",
+                    "value": {
+                      "length": 32,
+                      "tag": "bytes"
+                    }
+                  }
+                ],
+                "value": [
+                  [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8,
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
+                    16,
+                    17,
+                    18,
+                    19,
+                    20,
+                    21,
+                    22,
+                    23,
+                    24,
+                    25,
+                    26,
+                    27,
+                    28,
+                    29,
+                    30,
+                    31
+                  ]
+                ]
+              },
+              "tag": "cell"
+            }
+          }
+        },
+        {
+          "push": {
+            "storage": true,
+            "value": {
+              "content": {
+                "alignment": [
+                  {
+                    "tag": "atom",
+                    "value": {
+                      "length": 8,
+                      "tag": "bytes"
+                    }
+                  }
+                ],
+                "value": [
+                  [
+                    255,
+                    255,
+                    255,
+                    255,
+                    255,
+                    255,
+                    255,
+                    255
+                  ]
+                ]
+              },
+              "tag": "cell"
+            }
+          }
+        },
+        {
+          "ins": {
+            "cached": false,
+            "n": 1
+          }
+        },
+        {
+          "ins": {
+            "cached": true,
+            "n": 1
+          }
+        }
+      ],
+      "outcome": "ok",
+      "passed": true
+    },
+    {
+      "detail": {
+        "gasCost": {
+          "bytesDeleted": 0,
+          "bytesWritten": 0,
+          "computeTime": 264495191,
+          "readTime": 255000000
+        },
+        "stackTop": "Array(1) [Map {<[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f]: b32>: <[ffffffffffffffff]: b8>}]"
+      },
+      "expectErr": null,
+      "expectOk": true,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0xffffffffffffffff"
+      ],
+      "name": "c1-read-ascending-max",
+      "note": "positive present read against post-insert state",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "ok",
+      "passed": true
+    },
+    {
+      "detail": {
+        "gasCost": {
+          "bytesDeleted": 0,
+          "bytesWritten": 0,
+          "computeTime": 195026589,
+          "readTime": 170000000
+        },
+        "stackTop": "Array(1) [Map {<[1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a090807060504030201]: b32>: <[c59c02]: b8>, <[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f]: b32>: <[ffffffffffffffff]: b8>}]"
+      },
+      "expectOk": true,
+      "fieldsHex": [
+        "0x70",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x10",
+        "0x1",
+        "0x1",
+        "0x20",
+        "0x0",
+        "0x102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "0x11",
+        "0x1",
+        "0x1",
+        "0x8",
+        "0x29cc5",
+        "0x91",
+        "0xa1"
+      ],
+      "name": "c1-second-insert-descending-171205",
+      "note": "second pair populates S2; outcome asserted by following read",
+      "operations": [
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": true
+          }
+        },
+        {
+          "push": {
+            "storage": false,
+            "value": {
+              "content": {
+                "alignment": [
+                  {
+                    "tag": "atom",
+                    "value": {
+                      "length": 32,
+                      "tag": "bytes"
+                    }
+                  }
+                ],
+                "value": [
+                  [
+                    31,
+                    30,
+                    29,
+                    28,
+                    27,
+                    26,
+                    25,
+                    24,
+                    23,
+                    22,
+                    21,
+                    20,
+                    19,
+                    18,
+                    17,
+                    16,
+                    15,
+                    14,
+                    13,
+                    12,
+                    11,
+                    10,
+                    9,
+                    8,
+                    7,
+                    6,
+                    5,
+                    4,
+                    3,
+                    2,
+                    1
+                  ]
+                ]
+              },
+              "tag": "cell"
+            }
+          }
+        },
+        {
+          "push": {
+            "storage": true,
+            "value": {
+              "content": {
+                "alignment": [
+                  {
+                    "tag": "atom",
+                    "value": {
+                      "length": 8,
+                      "tag": "bytes"
+                    }
+                  }
+                ],
+                "value": [
+                  [
+                    197,
+                    156,
+                    2
+                  ]
+                ]
+              },
+              "tag": "cell"
+            }
+          }
+        },
+        {
+          "ins": {
+            "cached": false,
+            "n": 1
+          }
+        },
+        {
+          "ins": {
+            "cached": true,
+            "n": 1
+          }
+        }
+      ],
+      "outcome": "ok",
+      "passed": true
+    },
+    {
+      "detail": {
+        "gasCost": {
+          "bytesDeleted": 0,
+          "bytesWritten": 0,
+          "computeTime": 349490467,
+          "readTime": 340000000
+        },
+        "stackTop": "Array(1) [Map {<[1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a090807060504030201]: b32>: <[c59c02]: b8>, <[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f]: b32>: <[ffffffffffffffff]: b8>}]"
+      },
+      "expectErr": null,
+      "expectOk": true,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x0",
+        "0x102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0x29cc5"
+      ],
+      "name": "c1-read-descending-171205",
+      "note": "positive present read of second pair",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      31,
+                      30,
+                      29,
+                      28,
+                      27,
+                      26,
+                      25,
+                      24,
+                      23,
+                      22,
+                      21,
+                      20,
+                      19,
+                      18,
+                      17,
+                      16,
+                      15,
+                      14,
+                      13,
+                      12,
+                      11,
+                      10,
+                      9,
+                      8,
+                      7,
+                      6,
+                      5,
+                      4,
+                      3,
+                      2,
+                      1
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  197,
+                  156,
+                  2
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "ok",
+      "passed": true
+    },
+    {
+      "detail": {
+        "gasCost": {
+          "bytesDeleted": 0,
+          "bytesWritten": 0,
+          "computeTime": 349495962,
+          "readTime": 340000000
+        },
+        "stackTop": "Array(1) [Map {<[1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a090807060504030201]: b32>: <[c59c02]: b8>, <[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f]: b32>: <[ffffffffffffffff]: b8>}]"
+      },
+      "expectErr": null,
+      "expectOk": true,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0xffffffffffffffff"
+      ],
+      "name": "c1-reread-ascending-max",
+      "note": "repeated-insert control: distinct pairs coexist",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "ok",
+      "passed": true
+    },
+    {
+      "detail": {
+        "gasCost": {
+          "bytesDeleted": 0,
+          "bytesWritten": 0,
+          "computeTime": 264495191,
+          "readTime": 255000000
+        },
+        "stackTop": "Array(1) [Map {<[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f]: b32>: <[ffffffffffffffff]: b8>}]"
+      },
+      "expectOk": true,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0xffffffffffffffff"
+      ],
+      "gasControl": "measured-limit",
+      "name": "gas-reread-measured-limit",
+      "note": "same present-read program with gas_limit Some(measured) accepts identically",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "ok",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "expectOk": false,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0xffffffffffffffff"
+      ],
+      "gasControl": "tiny-limit",
+      "name": "gas-tiny-limit-out-of-gas",
+      "note": "resource control: tiny limit yields OutOfGas, distinct from semantic rejections",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "err:OutOfGas",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "expectErr": "ReadMismatch",
+      "expectOk": false,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0x2b"
+      ],
+      "name": "c1-read-wrong-claim-43-for-42",
+      "note": "must reject: claimed != actual (pinned ReadMismatch)",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  43
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "err:ReadMismatch",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "expectErr": "ReadMismatch",
+      "expectOk": false,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0x2a"
+      ],
+      "name": "c1-read-vs-wrong-value-state",
+      "note": "must reject: ledger state holds 43, transcript claims 42 (pinned ReadMismatch)",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  42
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "err:ReadMismatch",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "expectErr": "ExpectedCell",
+      "expectOk": false,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0x2a"
+      ],
+      "name": "c1-read-vs-absent-key-state",
+      "note": "must reject: absent key yields Null, never the claimed cell (pinned ExpectedCell)",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  42
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "err:ExpectedCell",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "expectErr": "TypeError",
+      "expectOk": false,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0xffffffffffffffff"
+      ],
+      "name": "c1-read-wrong-cell-index-1",
+      "note": "must reject: out-of-range cell binding (pinned TypeError, never Ok)",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      1
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "err:TypeError",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "expectErr": "Decode",
+      "expectOk": false,
+      "fieldsHex": [
+        "0x30",
+        "0x50",
+        "0x1",
+        "0x20",
+        "0x1f",
+        "0x1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+        "0x50",
+        "0x1",
+        "0x1",
+        "0x0",
+        "0xc",
+        "0x1",
+        "0x8",
+        "0xffffffffffffffff"
+      ],
+      "name": "c1-read-wrong-op-order",
+      "note": "must reject: swapped index order cannot resolve (pinned Decode, never Ok)",
+      "operations": [
+        {
+          "dup": {
+            "n": 0
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 32,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    [
+                      0,
+                      1,
+                      2,
+                      3,
+                      4,
+                      5,
+                      6,
+                      7,
+                      8,
+                      9,
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      17,
+                      18,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      26,
+                      27,
+                      28,
+                      29,
+                      30,
+                      31
+                    ]
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "idx": {
+            "cached": false,
+            "path": [
+              {
+                "tag": "value",
+                "value": {
+                  "alignment": [
+                    {
+                      "tag": "atom",
+                      "value": {
+                        "length": 1,
+                        "tag": "bytes"
+                      }
+                    }
+                  ],
+                  "value": [
+                    []
+                  ]
+                }
+              }
+            ],
+            "pushPath": false
+          }
+        },
+        {
+          "popeq": {
+            "cached": false,
+            "result": {
+              "alignment": [
+                {
+                  "tag": "atom",
+                  "value": {
+                    "length": 8,
+                    "tag": "bytes"
+                  }
+                }
+              ],
+              "value": [
+                [
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255,
+                  255
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "outcome": "err:Decode",
+      "passed": true
+    }
+  ],
+  "fieldEncoding": "canonical hexadecimal unsigned field elements",
+  "gasConvention": "onchain_vm::cost_model::INITIAL_COST_MODEL, gas_limit None (measured); gasControl rows re-run Some(measured) and tiny-limit",
+  "ledgerRevision": "b3551952593f44e82308ca4802bfb849453ea199",
+  "onchainVm": "midnight-onchain-vm 3.1.0",
+  "oracle": "upstream run_program<ResultModeVerify,InMemoryDB> with INITIAL_COST_MODEL (verify-mode VM execution, not field_vec)"
+}

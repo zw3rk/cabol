@@ -893,8 +893,8 @@ type official_proof_runner_contract_result = {
 val official_serializer_artifact_specs : string -> (string * string) list
 val official_text_candidate_path : string -> string
 val official_text_candidate_map_path : string -> string
-val official_ir_source_candidate_path : string -> string
-val official_ir_source_candidate_map_path : string -> string
+val official_ir_source_candidate_path : ?ir_major:int -> string -> string
+val official_ir_source_candidate_map_path : ?ir_major:int -> string -> string
 type official_serializer_candidate_input_report = {
   candidate_inputs_ready : bool;
   candidate_input_status : string;
@@ -2234,11 +2234,34 @@ val redacted_map_lookup_evidence_row_json :
   map_snapshot_commitment:(string * string * int) option ->
   selected_entry_commitment_material:(string * string) option ->
   [> `Assoc of (string * Yojson.Safe.t) list ]
+val replay_ledger_map_cell_index :
+  midnight_abi:Yojson.Safe.t -> map_name:string -> int option
+
+(** Resolve a unique ledger map cell from the live ABI's full ordered
+    declaration layout. Selected snapshots and replay order are not layouts.
+    Missing, ambiguous or invalid bindings return [None]. *)
 val replay_map_lookup_evidence_validation :
+  ?midnight_abi:Yojson.Safe.t ->
   proof_semantic_spoofed:bool ->
+  ?ledger_v9:bool ->
   Yojson.Safe.t ->
   Yojson.Safe.t ->
   string list * [> `Assoc of (string * Yojson.Safe.t) list ] list
+val replay_transcript_programs :
+  ?ledger_v9:bool ->
+  fail:(string -> string -> string) ->
+  row_names:string list ->
+  Yojson.Safe.t ->
+  (Transcript_repr.op list, string) result list option * string list
+val replay_transcript_program_failures :
+  ?ledger_v9:bool ->
+  fail:(string -> string -> string) ->
+  map_name:string ->
+  (Transcript_repr.op list, string) result ->
+  expected_cell:Transcript_repr.aligned_value option ->
+  expected_key:Transcript_repr.aligned_value option ->
+  expected_claimed:Transcript_repr.aligned_value option ->
+  (Transcript_repr.aligned_value option * bool * bool) * string list
 type official_replay_input_validation_result = {
   replay_input_path : string option;
   replay_input_circuit : string option;
@@ -2302,7 +2325,10 @@ val official_replay_input_validation_json :
                       | `String of string ])
                     list ] ->
   proof_artifacts_file:string ->
-  replay_input_path:string option -> official_replay_input_validation_result
+  ?ledger_v9:bool ->
+  replay_input_path:string option ->
+  unit ->
+  official_replay_input_validation_result
 val official_proof_runner_command :
   prove_and_verify_template:string option ->
   runner_command:string ->
@@ -2832,6 +2858,7 @@ val official_proof_runner_contract_result :
   official_proof_runner_config:official_proof_runner_config ->
   official_proof_tool_lifecycle:official_proof_tool_lifecycle_result option ->
   midnight_abi:[> `Assoc of (string * Yojson.Safe.t) list ] ->
+  ?ledger_v9:bool ->
   unit -> official_proof_runner_contract_result
 val json_string_byte_length :
   'a ->
@@ -3920,6 +3947,9 @@ val compile_ir_to_directory :
   ?official_proof_runner_config:official_proof_runner_config ->
   ?official_serializer_tool_config:official_serializer_tool_config ->
   ?official_serializer_pin:Direct_zkir_emit.official_serializer_pin ->
+  ?ir_minor:int ->
+  ?ir_major:int ->
+  ?ledger_v9:bool ->
   output_dir:String.t -> Midnight_ir.t -> compile_result
 val compile_to_directory :
   ?invoke_toolchain:bool ->
@@ -3931,6 +3961,9 @@ val compile_to_directory :
   ?official_proof_runner_config:official_proof_runner_config ->
   ?official_serializer_tool_config:official_serializer_tool_config ->
   ?official_serializer_pin:Direct_zkir_emit.official_serializer_pin ->
+  ?ir_minor:int ->
+  ?ir_major:int ->
+  ?ledger_v9:bool ->
   output_dir:String.t -> Cabol_common.Ast.program -> compile_result
 val has_errors : compile_result -> bool
 

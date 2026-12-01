@@ -1,0 +1,5 @@
+(test
+ (name test_adapter)
+ (libraries cabol.midnight cabol.parser yojson str)
+ (deps ../../midnight_product/boolean/boolean_transition.cabol)
+ (action (chdir %{workspace_root} (run %{test}))))

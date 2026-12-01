@@ -518,6 +518,87 @@ let compact_type_of_storage_description storage (desc : data_description) =
 let has_elementary_shape (desc : data_description) =
   desc.picture <> None || desc.usage <> None || desc.map_of <> None || desc.value <> None
 
+(* WP3/WP4: ZKIR v3 typed IR (midnight-zkir 3.x). v2 is an untyped Fr
+   register file; v3 is a typed named value store with Encode at every
+   boundary. Serde spellings follow the v3 spec (HEAD: Bool, Byte,
+   Bytes(n) with ceil(n/31) Fr elements; Native is Scalar<BLS12-381>).
+
+   Lane 44 r7 (Fable note #5): PERFORM TIMES, WITH TEST AFTER, and
+   EXIT PERFORM CYCLE stay explicitly refused on the Midnight target
+   (see perform_times_diagnostic / perform_test_after_diagnostic /
+   exit_perform_cycle_diagnostic below and their lowering call sites).
+   The v3 emitter lists them as explicit non-goals, not lowering
+   candidates. *)
+type zkir_v3_type =
+  | V3Native
+  | V3Bool
+  | V3Byte
+  | V3Bytes of int
+  | V3JubjubPoint
+  | V3JubjubScalar
+  | V3K256Point
+  | V3K256Base
+  | V3K256Scalar
+  | V3R1Point
+  | V3R1Base
+  | V3R1Scalar
+  | V3Curve25519Point
+  | V3Curve25519Base
+  | V3Curve25519Scalar
+
+let zkir_v3_type_to_string = function
+  | V3Native -> "Scalar<BLS12-381>"
+  | V3Bool -> "Bool"
+  | V3Byte -> "Byte"
+  | V3Bytes n -> Printf.sprintf "Bytes<%d>" n
+  | V3JubjubPoint -> "Point<JubJub>"
+  | V3JubjubScalar -> "Scalar<JubJub>"
+  | V3K256Point -> "Point<K256>"
+  | V3K256Base -> "Base<K256>"
+  | V3K256Scalar -> "Scalar<K256>"
+  | V3R1Point -> "Point<R1>"
+  | V3R1Base -> "Base<R1>"
+  | V3R1Scalar -> "Scalar<R1>"
+  | V3Curve25519Point -> "Point<Curve25519>"
+  | V3Curve25519Base -> "Base<Curve25519>"
+  | V3Curve25519Scalar -> "Scalar<Curve25519>"
+
+let zkir_v3_encoded_len = function
+  | V3Native | V3Bool | V3Byte | V3JubjubScalar -> 1
+  | V3Bytes n -> Field_policy.field_elements_for_bytes n
+  | V3JubjubPoint | V3K256Scalar | V3R1Scalar | V3Curve25519Scalar -> 2
+  | V3K256Base | V3R1Base | V3Curve25519Base -> 4
+  | V3K256Point | V3R1Point -> 4
+  | V3Curve25519Point -> 5
+
+let zkir_v3_type_of_compact_type compact_type =
+  if compact_type = "Field" then Some V3Native
+  else if compact_type = "Boolean" then Some V3Bool
+  else if compact_type = "Uint<64>" then Some V3Native
+  else
+    let len = String.length compact_type in
+    if len >= 8 && String.sub compact_type 0 6 = "Bytes<" && compact_type.[len - 1] = '>' then
+      match int_of_string_opt (String.sub compact_type 6 (len - 7)) with
+      | Some n when n >= 0 -> Some (V3Bytes n)
+      | _ -> None
+    else None
+
+let zkir_v3_serde_json v3type = `String (zkir_v3_type_to_string v3type)
+
+(* ledger-v9 storage 3.0.0: map keys must implement serialize::EncodingShape
+   via MapKey. Scalar/bytes/uint key shapes are encodable; nested
+   Vector/Map keys are rejected. *)
+let validate_map_key_for_ledger_v9 compact_key_type =
+  match zkir_v3_type_of_compact_type compact_key_type with
+  | Some (V3Native | V3Bool | V3Byte | V3Bytes _) -> Ok ()
+  | Some _ -> Error ("ledger-v9 map key not encodable as MapKey: " ^ compact_key_type)
+  | None ->
+      if String.length compact_key_type >= 7 && String.sub compact_key_type 0 7 = "Vector<" then
+        Error ("ledger-v9 map key must satisfy EncodingShape via MapKey; nested vectors are not MapKeys: " ^ compact_key_type)
+      else if String.length compact_key_type >= 4 && String.sub compact_key_type 0 4 = "Map<" then
+        Error ("ledger-v9 map key must satisfy EncodingShape via MapKey; nested maps are not MapKeys: " ^ compact_key_type)
+      else Error ("ledger-v9 map key not encodable as MapKey: " ^ compact_key_type)
+
 let collect_declarations storage entries =
   let declarations = ref [] in
   let conditions = ref [] in
@@ -3647,6 +3728,19 @@ let linkage_occurs_vector_index_range_guard ?active loc (decl : declaration)
       else_body = [];
       loc;
     }
+
+let vector_index_is_statically_in_range index count =
+  let index =
+    match index with
+    | OpInteger n -> Some n
+    | OpLiteral text -> int_of_string_opt text
+    | _ -> None
+  in
+  match index with Some n -> n >= 1 && n <= count | None -> false
+
+let vector_index_range_guards loc decl count index index_expr =
+  if vector_index_is_statically_in_range index count then []
+  else [ linkage_occurs_vector_index_range_guard loc decl count index_expr ]
 
 type dynamic_loop_guarded_operand = {
   dynamic_operand_expr : expression;
@@ -9226,10 +9320,8 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
                         index_read.expr;
                     guards =
                       index_read.guards
-                      @ [
-                          linkage_occurs_vector_index_range_guard loc decl count
-                            index_read.expr;
-                        ];
+                      @ vector_index_range_guards loc decl count index
+                          index_read.expr;
                     diagnostics = index_read.diagnostics;
                   }
               | None ->
@@ -9282,10 +9374,8 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
                     index_read.expr;
                 guards =
                   index_read.guards
-                  @ [
-                      linkage_occurs_vector_index_range_guard loc decl count
-                        index_read.expr;
-                    ];
+                  @ vector_index_range_guards loc decl count index
+                      index_read.expr;
                 diagnostics = index_read.diagnostics;
               }
           | None ->

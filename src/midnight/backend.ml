@@ -2914,11 +2914,11 @@ let official_text_candidate_path circuit =
 let official_text_candidate_map_path circuit =
   official_text_candidate_path circuit ^ ".map.json"
 
-let official_ir_source_candidate_path circuit =
-  Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" circuit
+let official_ir_source_candidate_path ?ir_major circuit =
+  Direct_zkir_emit.official_ir_source_candidate_path ?ir_major circuit
 
-let official_ir_source_candidate_map_path circuit =
-  official_ir_source_candidate_path circuit ^ ".map.json"
+let official_ir_source_candidate_map_path ?ir_major circuit =
+  official_ir_source_candidate_path ?ir_major circuit ^ ".map.json"
 
 let fake_serializer_artifact_status_json ~path ~artifact_kind state =
   let content =
@@ -10052,6 +10052,46 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
 
 let transcript_ops_section = "transcriptOps"
 
+(* The execution and native emitters enumerate all ledger declarations in
+   source order. A circuit's selected snapshots are only a subset of that
+   layout, and replay order is caller-controlled. Resolve the cell from the
+   live ABI's full declaration list, not either of those partial lists. *)
+let replay_ledger_map_cell_index ~midnight_abi ~map_name =
+  match assoc "declarationAbi" midnight_abi with
+  | Some declaration_abi -> (
+      match assoc "storage" declaration_abi with
+      | Some (`List declarations)
+        when List.for_all
+               (fun declaration ->
+                 match assoc_string "storage" declaration with
+                 | Some ("working" | "ledger" | "witness" | "linkage") -> true
+                 | _ -> false)
+               declarations ->
+          let ledger =
+            List.filter
+              (fun declaration -> assoc_string "storage" declaration = Some "ledger")
+              declarations
+          in
+          let matches =
+            List.mapi (fun index declaration -> (index, declaration)) ledger
+            |> List.filter (fun (_, declaration) ->
+                   match assoc_string "compactName" declaration with
+                   | Some name ->
+                       String.equal (normalized_replay_name name)
+                         (normalized_replay_name map_name)
+                   | None -> false)
+          in
+          (match matches with
+          | [ (index, declaration) ]
+            when index >= 0 && index <= 255
+                 && assoc_string "boundaryKind" declaration = Some "map"
+                 && (match assoc_string "compactType" declaration with
+                    | Some typ -> String.starts_with ~prefix:"Map<" typ
+                    | None -> false) -> Some index
+          | _ -> None)
+      | _ -> None)
+  | None -> None
+
 let replay_transcript_hex_bytes hex =
   let length = String.length hex in
   if length mod 2 <> 0 then None
@@ -10075,15 +10115,15 @@ let replay_transcript_hex_bytes hex =
     in
     if length = 0 then Some [] else loop (length - 1) []
 
-(* Minimal big-endian byte leaf of a magnitude (the gathered-transcript
-   form: leading zero bytes stripped, [[]] for zero). *)
+(* Minimal little-endian byte leaf of a magnitude (the gathered-transcript
+   form: trailing zero bytes stripped, [[]] for zero). *)
 let replay_transcript_minimal_leaf (magnitude : Z.t) =
   if Z.sign magnitude <= 0 then []
   else
     let rec loop rest acc =
       let q, r = Z.div_rem rest (Z.of_int 256) in
       let acc' = Z.to_int r :: acc in
-      if Z.sign q > 0 then loop q acc' else acc'
+      if Z.sign q > 0 then loop q acc' else List.rev acc'
     in
     loop magnitude []
 
@@ -10234,9 +10274,14 @@ let replay_transcript_program_shape ops =
    absent (standing behavior, no failures); a non-list section or a
    program count different from the evidence-row count fails every
    evidence row's name (unique_strings dedups). *)
-let replay_transcript_programs ~(fail : string -> string -> string)
-    ~(row_names : string list) (replay_json : Yojson.Safe.t) :
+let replay_transcript_programs ?(ledger_v9 = false)
+    ~(fail : string -> string -> string) ~(row_names : string list)
+    (replay_json : Yojson.Safe.t) :
     (Transcript_repr.op list, string) result list option * string list =
+  (* The frozen replay route stays on the v2 line (proof-server 8.0.3), so
+     v9 conformance is opt-in: ledger-v9 callers pass ledger_v9:true and
+     any noop-0 / non-canonical / array-bound / backstop violation fails
+     the row exactly like a malformed program. *)
   let fail_all code = row_names |> List.map (fun name -> fail name code) in
   match assoc transcript_ops_section replay_json with
   | None -> (None, [])
@@ -10244,7 +10289,7 @@ let replay_transcript_programs ~(fail : string -> string -> string)
       let parsed =
         programs
         |> List.map (fun program ->
-               (program, Transcript_repr.of_json program))
+               (program, Transcript_repr.of_json ~ledger_v9 program))
       in
       let malformed =
         parsed
@@ -10287,8 +10332,10 @@ let replay_transcript_value_fields_equal left right =
    row, no matched entry) skip the corresponding check — those already
    fail the input through the standing evidence validation — and the
    returned flags record which semantic checks actually ran. *)
-let replay_transcript_program_failures ~(fail : string -> string -> string)
+let replay_transcript_program_failures ?(ledger_v9 = false)
+    ~(fail : string -> string -> string)
     ~map_name (program : (Transcript_repr.op list, string) result)
+    ~expected_cell:(expected_cell : Transcript_repr.aligned_value option)
     ~expected_key:(expected_key : Transcript_repr.aligned_value option)
     ~expected_claimed :
     (Transcript_repr.aligned_value option * bool * bool) * string list =
@@ -10312,8 +10359,40 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
                 "official-proof-runner-replay-transcript-ops-vocabulary-mismatch";
             ] )
       | Some _encoded -> (
+          (* ledger-v9 conformance on the parsed program (opt-in): noop
+             counts, canonical fields, the array bound, and the
+             public-input backstop. Violations fail the row before the
+             shape checks run. *)
+          let v9_failures =
+            if not ledger_v9 then []
+            else
+              match
+                (try
+                   Transcript_repr.validate_transcript_for_ledger_v9 ops;
+                   None
+                 with Invalid_argument _ ->
+                   Some
+                     (fail map_name
+                        "official-proof-runner-replay-transcript-ops-ledger-v9-conformance"))
+              with
+              | None -> []
+              | Some failure -> [ failure ]
+          in
+          if v9_failures <> [] then ((None, false, false), v9_failures)
+          else (
           match replay_transcript_program_shape ops with
-          | Transcript_map_read { cell = _; key; claimed } -> (
+          | Transcript_map_read { cell; key; claimed } -> (
+              let cell_failures =
+                match expected_cell with
+                | None ->
+                    [ fail map_name
+                        "official-proof-runner-replay-transcript-ops-cell-binding-missing" ]
+                | Some expected
+                  when not (replay_transcript_value_fields_equal cell expected) ->
+                    [ fail map_name
+                        "official-proof-runner-replay-transcript-ops-cell-mismatch" ]
+                | Some _ -> []
+              in
               let key_checked = Option.is_some expected_key in
               let key_failures =
                 match expected_key with
@@ -10338,7 +10417,7 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
                 | _ -> []
               in
               ( (Some claimed, key_checked, claim_checked),
-                key_failures @ claimed_failures ))
+                cell_failures @ key_failures @ claimed_failures ))
           | _ ->
               (* A member/insert/init/scalar program in a ledger-map-lookup
                  evidence row is outside this circuit's op vocabulary. *)
@@ -10346,10 +10425,11 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
                 [
                   fail map_name
                     "official-proof-runner-replay-transcript-ops-vocabulary-mismatch";
-                ] )))
+                ] ))))
 
-let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
-    (adapter_row : Yojson.Safe.t) (replay_json : Yojson.Safe.t) =
+let replay_map_lookup_evidence_validation ?midnight_abi ~proof_semantic_spoofed
+    ?(ledger_v9 = false) (adapter_row : Yojson.Safe.t)
+    (replay_json : Yojson.Safe.t) =
   let section = "mapLookupEvidence" in
   let fail name code = replay_failure ~section ~name code in
   let entry_rows = assoc_list "entryArguments" replay_json in
@@ -10363,9 +10443,12 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
              ~default:"<unnamed-map>")
   in
   (* Lane M3/replay: parse the claimed transcriptOps programs once; the
-     count must match the evidence rows (one program per map lookup). *)
+     count must match the evidence rows (one program per map lookup).
+     ledger_v9:true additionally enforces the v9 conformance bundle
+     (noop/canonical/array/backstop) at parse time. *)
   let transcript_programs, transcript_section_failures =
-    replay_transcript_programs ~fail ~row_names:evidence_row_names replay_json
+    replay_transcript_programs ~ledger_v9 ~fail
+      ~row_names:evidence_row_names replay_json
   in
   List.mapi
     (fun evidence_index evidence ->
@@ -10707,7 +10790,13 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
            | None -> ([], "absent")
            | Some program -> (
                let (_claimed, key_checked, claim_checked), failures =
-                 replay_transcript_program_failures ~fail ~map_name program
+                 let expected_cell =
+                   Option.bind midnight_abi (fun abi ->
+                       Option.map Transcript_repr.field_index_value
+                         (replay_ledger_map_cell_index ~midnight_abi:abi ~map_name))
+                 in
+                 replay_transcript_program_failures ~ledger_v9 ~fail
+                   ~map_name program ~expected_cell
                    ~expected_key:expected_transcript_key
                    ~expected_claimed:expected_transcript_claimed
                in
@@ -10985,8 +11074,19 @@ let official_verified_replay_run_summary_json run =
       ("proofRunnerOutputValidation", run.verified_replay_output_validation);
     ]
 
+(* ledger-v9 replay conformance follows the selected era: v3/v9 era
+   selection activates the transcript bundle on the production replay
+   path, while the frozen v2/v8 line keeps the historical behavior. *)
+let ledger_v9_of_env () =
+  match Official_external_contract.version_selection_of_env () with
+  | Ok selection ->
+      selection.Official_external_contract.sel_ir_major = 3
+  | Error _ -> false
+
 let official_replay_input_validation_json ~requested_official ~output_dir
-    ~midnight_abi ~proof_artifacts_file ~replay_input_path =
+    ~midnight_abi ~proof_artifacts_file
+    ?(ledger_v9 = ledger_v9_of_env ())
+    ~replay_input_path () =
   let file_status =
     match replay_input_path with
     | None -> `Null
@@ -11209,10 +11309,10 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                         replay_rows_for_section "ledgerSnapshots" )
                     with
                     | ([], _), ([], _) ->
-                        replay_map_lookup_evidence_validation
+                        replay_map_lookup_evidence_validation ~midnight_abi
                           ~proof_semantic_spoofed:
                             (proof_semantic_spoof_failures <> [])
-                          row replay_json
+                          ~ledger_v9 row replay_json
                     | _ -> ([], [])
                   in
                   let witness_failures, witness_rows = validate "witnessReturns" in
@@ -12500,6 +12600,7 @@ let proof_output_validation_json ~expected_circuit ~output_contract
 let official_proof_runner_contract_result ?proof_artifacts_file
     ?preflight_version_probe_result ~requested_official ~output_dir
     ~official_proof_runner_config ~official_proof_tool_lifecycle ~midnight_abi
+    ?(ledger_v9 = ledger_v9_of_env ())
     () =
   let runner_command = official_proof_runner_config.runner_command in
   let replay_input_path =
@@ -13068,6 +13169,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file
 	                      ~output_dir ~midnight_abi
 	                      ~proof_artifacts_file:proof_artifacts
 	                      ~replay_input_path:(Some replay_input)
+	                      ~ledger_v9 ()
 	                  in
 	                  if not validation.replay_input_valid then
 	                    let runtime_status =
@@ -15295,6 +15397,11 @@ let contract_interface_json ~backend_mode (ir : Midnight_ir.t) circuit_rows =
     ]
 
 let declaration_abi_json (decl : Midnight_ir.declaration) =
+  let occurs_count =
+    match vector_element_type decl.value_type.compact_type, decl.occurs with
+    | Some _, Some (count, _) -> [ ("occursCount", `Int count) ]
+    | _ -> []
+  in
   `Assoc
     ([
        ("sourceName", `String decl.source_name);
@@ -15312,6 +15419,7 @@ let declaration_abi_json (decl : Midnight_ir.declaration) =
          | Some usage -> `String (string_of_usage usage) );
        ("exactByteLength", exact_byte_length_json decl.value_type.compact_type);
      ]
+    @ occurs_count
     @ abi_boundary_fields ?usage:decl.value_type.usage
         decl.value_type.compact_type
     @ [
@@ -16814,10 +16922,30 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
-    ?official_serializer_pin
+    ?official_serializer_pin ?ir_minor ?ir_major ?ledger_v9
     ~output_dir (base_ir : Midnight_ir.t) =
   let timings = Phase_timings.from_env () in
   let time phase body = Phase_timings.with_phase timings phase body in
+  (* Explicit CLI/env version selection wins; otherwise the single version
+     authority resolves the effective line from the environment. The
+     defaults preserve the v2/v8 line byte-identically. *)
+  let effective_ir_major =
+    match ir_major with
+    | Some major -> major
+    | None -> Direct_zkir_emit.ir_major_version_from_env ()
+  in
+  let effective_ir_minor =
+    match ir_minor with
+    | Some minor -> minor
+    | None ->
+        Direct_zkir_emit.ir_minor_version_from_env
+          ~ir_major:effective_ir_major ()
+  in
+  let effective_ledger_v9 =
+    match ledger_v9 with
+    | Some selected -> selected
+    | None -> effective_ir_major = 3
+  in
   time Compile_ir (fun () ->
   ensure_dir output_dir;
   let mode_diagnostics = backend_mode_diagnostics backend_mode in
@@ -16909,7 +17037,8 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
   in
   let direct_zkir_official_text =
     time Official_text (fun () ->
-      Direct_zkir_emit.render_official_text ?official_serializer_pin ir)
+      Direct_zkir_emit.render_official_text ~ir_minor:effective_ir_minor
+        ~ir_major:effective_ir_major ?official_serializer_pin ir)
   in
   let direct_zkir_raw_preview =
     time Raw_preview (fun () -> Direct_zkir_raw_preview.render ir)
@@ -17170,6 +17299,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ~official_proof_runner_config:official_proof_runner_preflight_config
       ~official_proof_tool_lifecycle
       ~midnight_abi:midnight_abi_sidecar_json
+      ~ledger_v9:effective_ledger_v9
       ())
   in
   let replay_input_requested =
@@ -17205,6 +17335,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
         ~official_proof_runner_config
         ~official_proof_tool_lifecycle
         ~midnight_abi:midnight_abi_sidecar_json
+        ~ledger_v9:effective_ledger_v9
         ()
     else official_proof_runner_preflight_contract)
   in
@@ -17378,7 +17509,8 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
    Midnight_js_package.emit_package ~output_dir
      ~contract_name:final_ir.Midnight_ir.contract_name
      ~backend_mode:(backend_mode_name backend_mode)
-     ~ir_minor:(Direct_zkir_emit.ir_minor_version_from_env ())
+     ~ir_minor:effective_ir_minor
+     ~ir_major:effective_ir_major
      ~exec_ir_text:(time Exec_ir (fun () -> Exec_ir_emit.render ir)) ~circuits:package_circuits);
   { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir })
 
@@ -17388,7 +17520,7 @@ let compile_to_directory ?(invoke_toolchain = true)
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
-    ?official_serializer_pin
+    ?official_serializer_pin ?ir_minor ?ir_major ?ledger_v9
     ~output_dir program =
   let timings = Phase_timings.from_env () in
   let time phase body = Phase_timings.with_phase timings phase body in
@@ -17405,7 +17537,8 @@ let compile_to_directory ?(invoke_toolchain = true)
   compile_ir_to_directory ~invoke_toolchain ~backend_mode ?compact_tool
     ?compactc_tool ?managed_reference_root ~official_proof_tool_config
     ~official_proof_runner_config ~official_serializer_tool_config
-    ?official_serializer_pin ~output_dir base_ir)
+    ?official_serializer_pin ?ir_minor ?ir_major ?ledger_v9
+    ~output_dir base_ir)
 
 let has_errors result =
   diagnostics_have_errors result.diagnostics

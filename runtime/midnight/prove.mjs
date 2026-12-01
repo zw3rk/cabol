@@ -10,6 +10,7 @@ import { prepareWitnesses } from './witnesses.mjs';
 import { createSdkProviders } from './wallet.mjs';
 import { createPrivateStore } from './private-state.mjs';
 import { atomicJson } from './journal.mjs';
+import { verifyNativeTransaction } from './native-verification.mjs';
 
 /** JSON private material uses the same lossless scalars as public arguments. */
 export function decodePrivateState(value, depth = 0) {
@@ -50,9 +51,9 @@ export function assertProofConstructor({ transaction, ContractDeploy }) {
       intents[0].guaranteedUnshieldedOffer || intents[0].fallibleUnshieldedOffer || intents[0].dustActions) fail('PACKAGE');
 }
 
-/** Real public pinned SDK APIs: isolated constructor and sequential calls. The
- * ledger verifies contract proofs; no wallet balancing, signing or submission.
- * Disabling balancing/signatures here is specific to explicit dry proof checks. */
+/** Real public pinned SDK APIs: isolated constructor and sequential calls.
+ * The official native verifier checks call proofs before local ledger apply;
+ * this path does no wallet balancing, signing or submission. */
 export async function createProofSession({ loaded, witnesses, initialPrivateState, providers, profile,
   importModule = (s) => import(s) }) {
   const networkId = sdkNetworkId({ profile });
@@ -68,11 +69,14 @@ export async function createProofSession({ loaded, witnesses, initialPrivateStat
   const strictness = new ledger.WellFormedStrictness();
   strictness.enforceBalancing = false;
   strictness.verifySignatures = false;
-  strictness.verifyContractProofs = true;
+  // WASM ledger-v8 is built without proof verification. Calls are checked by
+  // the official native verifier before reaching this apply path; constructor
+  // setup is separately restricted to one proof-free deploy below.
+  strictness.verifyContractProofs = false;
   strictness.verifyNativeProofs = true;
   strictness.enforceLimits = true;
-  function verifyAndApply(transaction) {
-    const now = new Date(), seconds = BigInt(Math.floor(now.getTime() / 1000));
+  function verifyAndApply(transaction, now = new Date()) {
+    const seconds = BigInt(Math.floor(now.getTime() / 1000));
     const verified = transaction.wellFormed(chain, strictness, now);
     const context = new ledger.TransactionContext(chain, { secondsSinceEpoch: seconds,
       secondsSinceEpochErr: 0, parentBlockHash: '00'.repeat(32), lastBlockTime: seconds });
@@ -104,8 +108,12 @@ export async function createProofSession({ loaded, witnesses, initialPrivateStat
       if (!calls.length || calls.some((action) => !(action.proof instanceof ledger.Proof)) ||
           !Buffer.from(transaction.eraseProofs().serialize()).equals(
             Buffer.from(prepared.private.unprovenTx.eraseProofs().serialize()))) fail('REJECT');
-      verifyAndApply(transaction);
+      const now = new Date();
+      const verification = await verifyNativeTransaction({ profile, transaction, state: chain,
+        timestampSeconds: Math.floor(now.getTime() / 1000), deadlineEpochMs: now.getTime() + 30000 });
+      verifyAndApply(transaction, now);
       privateState = structuredClone(prepared.private.nextPrivateState);
+      return verification;
     },
   };
 }
@@ -128,7 +136,7 @@ export async function prove(options) {
   await evidenceStore.read(evidenceScope);
   const providers = await (dependencies.createSdkProviders ?? createSdkProviders)({ profile, bundleRoot: loaded.root, zkConfigProvider: loaded.zkConfigProvider,
     walletContext: { walletProvider: {}, midnightProvider: {} }, deadlineEpochMs });
-  const proofs = [], executions = [], circuits = new Set();
+  const proofs = [], executions = [], circuits = new Set(), nativeVerifications = [];
   for (const scenario of scenarios) {
     const { witnesses, initialPrivateState } = await (dependencies.prepareWitnesses ?? prepareWitnesses)({
       abi: loaded.abi, configPath: witnessConfigPath, initialPrivateState: structuredClone(scenario.privateState) });
@@ -142,7 +150,9 @@ export async function prove(options) {
       catch (error) { throw error instanceof RuntimeError ? error : new RuntimeError('REJECT'); }
       const transaction = await withDeadline({ deadlineEpochMs, action: () => providers.proofProvider.proveTx(prepared.private.unprovenTx) });
       // Proof service success alone is not acceptance. Verify before evidence.
-      await withDeadline({ deadlineEpochMs, action: () => session.accept({ prepared, transaction }) });
+      const verification = await withDeadline({ deadlineEpochMs,
+        action: () => session.accept({ prepared, transaction }) });
+      nativeVerifications.push(verification);
       proofs.push(new Uint8Array(transaction.serialize()));
       execution.calls.push({ circuitId: invocation.entry.compactName, args: structuredClone(invocation.args),
         nextPrivateState: structuredClone(prepared.private.nextPrivateState),
@@ -155,7 +165,8 @@ export async function prove(options) {
     recovery: { nextPrivateState: null, packageDigest: loaded.packageDigest, scenarios: raw, executions, proofs } });
   const attestation = { format: 'cabol-midnight-proof-attestation', version: 1, proofVerified: true,
     packageDigest: loaded.packageDigest, networkId: profile.networkId, evidenceRef,
-    circuits: [...circuits], scenarioCount: scenarios.length, proofCount: proofs.length };
+    circuits: [...circuits], scenarioCount: scenarios.length, proofCount: proofs.length,
+    nativeVerifier: { ...nativeVerifications[0], verifiedCallCount: nativeVerifications.length } };
   await mkdir(join(stateDirectory, 'evidence'), { recursive: true, mode: 0o700 });
   await atomicJson({ path: join(stateDirectory, 'evidence', `${evidenceRef}.json`), value: attestation });
   return attestation;

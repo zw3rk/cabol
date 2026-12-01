@@ -1,0 +1,700 @@
+{
+  "format": "cabol-midnight-current-installed-compatibility",
+  "version": 1,
+  "compilerSourceSnapshot": "afd6a0a1a",
+  "compilerNixOutput": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "runtimeNixOutput": "/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0",
+  "installedReadOnlyQualification": {
+    "format": "cabol-midnight-family-installed",
+    "version": 4,
+    "candidate": "f10ee89e76ab8da99aed7aa3fad466c776858b57",
+    "installRoot": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "installRootReal": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "inNixStore": true,
+    "runtime": {
+      "root": "/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0",
+      "realRoot": "/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0",
+      "inNixStore": true,
+      "sharePresent": true,
+      "nodePresent": true,
+      "runnerPresent": true,
+      "runtimeBinaryPresent": true,
+      "entries": [
+        {
+          "name": "abi.mjs",
+          "kind": "file",
+          "size": 4565,
+          "sha256": "acdbfd60c983aefb179f6f414f5c8b6e76a317b1389a565c47b1964211492e25"
+        },
+        {
+          "name": "call.mjs",
+          "kind": "file",
+          "size": 11320,
+          "sha256": "a3e4064f05b802d0b664a392e46a74e43bce278da33fac799ea85f3b48ff0b05"
+        },
+        {
+          "name": "config.mjs",
+          "kind": "file",
+          "size": 9464,
+          "sha256": "ed4da2b89cac1bbb3118d9cce271dcd6bb8d293b1db8c76dac512255f0e4bd0f"
+        },
+        {
+          "name": "deploy.mjs",
+          "kind": "file",
+          "size": 9313,
+          "sha256": "1ffa29b43c96ac97e99f8d88ba92059b15869eebc82e94f65f8a0dc52ce320a6"
+        },
+        {
+          "name": "describe.mjs",
+          "kind": "file",
+          "size": 1726,
+          "sha256": "3f1017a5db8151b8452c59a5fcc68decb16274ae59de159e5829bc7c399a7870"
+        },
+        {
+          "name": "journal.mjs",
+          "kind": "file",
+          "size": 12298,
+          "sha256": "ccbd6253a7ee1eb5136075aab670d6bfc421e5576db0c7d4b77023fa30bf418a"
+        },
+        {
+          "name": "loader.mjs",
+          "kind": "file",
+          "size": 7935,
+          "sha256": "82f51c069eca9200cbe8e42d45d08068d97b02515b89e2b3b8856bf79dee5c66"
+        },
+        {
+          "name": "map-capability.mjs",
+          "kind": "file",
+          "size": 24247,
+          "sha256": "10d208c6360e6a6559e56ebe233b869cb4251ed56115f9881cebe8afb2f9f772"
+        },
+        {
+          "name": "node",
+          "kind": "symlink"
+        },
+        {
+          "name": "node_modules",
+          "kind": "symlink"
+        },
+        {
+          "name": "package-lock.json",
+          "kind": "file",
+          "size": 89701,
+          "sha256": "3c7abdc745a2800e3471c2a96222047be09487c0c9763db953f68d9b1a2892c8"
+        },
+        {
+          "name": "package.json",
+          "kind": "file",
+          "size": 1173,
+          "sha256": "f09eb0e8fbbcca022551a1f7ee7672c0f85215ca54469436e285ac2e1ba70a03"
+        },
+        {
+          "name": "private-state.mjs",
+          "kind": "file",
+          "size": 7165,
+          "sha256": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9"
+        },
+        {
+          "name": "prove.mjs",
+          "kind": "file",
+          "size": 9996,
+          "sha256": "59746ba674b82c7acdca3095f113029af933ccd522487740619bc74624b3daa9"
+        },
+        {
+          "name": "read.mjs",
+          "kind": "file",
+          "size": 3206,
+          "sha256": "39d93f27d528eee234e06c9bab74350dac206aa4d8b8fb1bbc839719245a7041"
+        },
+        {
+          "name": "reconcile.mjs",
+          "kind": "file",
+          "size": 3215,
+          "sha256": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5"
+        },
+        {
+          "name": "registry.mjs",
+          "kind": "file",
+          "size": 6326,
+          "sha256": "9bef4c93844c9bcaabddbbcf016f2a436177c387ee2ce181d406b58832c4c554"
+        },
+        {
+          "name": "runner.mjs",
+          "kind": "file",
+          "size": 8697,
+          "sha256": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4"
+        },
+        {
+          "name": "transactions.mjs",
+          "kind": "file",
+          "size": 9230,
+          "sha256": "0e4a7dcdd72356c064499cc2e9a426441f702bb367346612aabf93ca11b9ba40"
+        },
+        {
+          "name": "values.mjs",
+          "kind": "file",
+          "size": 7326,
+          "sha256": "4c4c5d49d01971e05caeef2364dad856fb3e0343fc676e32aa4519a820463768"
+        },
+        {
+          "name": "wallet.mjs",
+          "kind": "file",
+          "size": 10921,
+          "sha256": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15"
+        },
+        {
+          "name": "witnesses.mjs",
+          "kind": "file",
+          "size": 5675,
+          "sha256": "ce4b21952ecbfbe72af6549e0e2e3fe9b159c02aaeac30bb0ea29235fa5e7119"
+        }
+      ],
+      "truncatedEntries": false,
+      "summarySha256": "5d98f23864ae24a979542cd73b3777e31854658c594f13fed4bf72a02eb48f16"
+    },
+    "languages": [
+      {
+        "frontend": "cabol",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+        "source": "test/midnight_product/boolean/boolean_transition.cabol",
+        "present": true,
+        "cliSha256": "36dff918a2656cffaea6c6b7fd30b6192a71be0f4b5a6c405de3fc148ed5ab5e",
+        "sourceSha256": "456716617d3dc3400e12ce2b857e5b4a3546597b1e702839e9e9bf4bad8730a7",
+        "probeKind": "help",
+        "helpReturncode": 0,
+        "helpLine": "Usage: cabol <command> [options] <file>",
+        "checkReturncode": 0,
+        "checkStdoutBytes": 425,
+        "invocations": 2,
+        "sourceChecked": true,
+        "target": "MIDNIGHT-ZKIR-V1",
+        "proofVerified": "not-requested",
+        "status": "pass"
+      },
+      {
+        "frontend": "adabasic",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/adabasic",
+        "source": "test/midnight_family/fixtures/boolean_transition.abas",
+        "present": true,
+        "cliSha256": "0fb7c7835c3fc008c4b7e464428d118b246a806ba5a17fd99d167468ed7ead99",
+        "sourceSha256": "b95b1f28eef35cbf32eb19705d974dbea97def34c67b1f4c538d36ee637fbdd5",
+        "probeKind": "version",
+        "versionReturncode": 0,
+        "versionLine": "adabasic 0.0.0 (language_id=adabasic)",
+        "checkReturncode": 0,
+        "checkStdoutBytes": 425,
+        "invocations": 2,
+        "sourceChecked": true,
+        "target": "MIDNIGHT-ZKIR-V1",
+        "proofVerified": "not-requested",
+        "status": "pass"
+      },
+      {
+        "frontend": "pascard",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/pascard",
+        "source": "test/midnight_family/fixtures/boolean_transition.pascard",
+        "present": true,
+        "cliSha256": "1e5f71c6ee419da93aef7bcc9b4790208d08f47cd3cb1b4ac51ada5b25209eb6",
+        "sourceSha256": "7c8b1f550b151cbddd2297e62e6ecb8c86a975605df887776a73066633d52061",
+        "probeKind": "version",
+        "versionReturncode": 0,
+        "versionLine": "pascard 0.1.0-rc1 (language_id=pascard)",
+        "checkReturncode": 0,
+        "checkStdoutBytes": 425,
+        "invocations": 2,
+        "sourceChecked": true,
+        "target": "MIDNIGHT-ZKIR-V1",
+        "proofVerified": "not-requested",
+        "status": "pass"
+      },
+      {
+        "frontend": "karda",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/karda",
+        "source": "test/midnight_family/fixtures/boolean_transition.karda",
+        "present": true,
+        "cliSha256": "eeae76f530a631d9a34ebfd0b462aa5eff5ebea4fec779a7f2f1973968c36bf0",
+        "sourceSha256": "2ff286ccae2d3d8ce4d5a385929479f3f3bb9dfa4b62cd35fa4192cc202f4d10",
+        "probeKind": "version",
+        "versionReturncode": 0,
+        "versionLine": "karda 0.0.0 (language_id=karda)",
+        "checkReturncode": 0,
+        "checkStdoutBytes": 425,
+        "invocations": 2,
+        "sourceChecked": true,
+        "target": "MIDNIGHT-ZKIR-V1",
+        "proofVerified": "not-requested",
+        "status": "pass"
+      },
+      {
+        "frontend": "cardalog",
+        "cli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cardalog",
+        "source": "test/midnight_family/fixtures/boolean_transition.clog",
+        "present": true,
+        "cliSha256": "296e953f3abf4279d54bbe180aebced01f9de1a29cb192424af340332331e78d",
+        "sourceSha256": "4f3f571166a147867be44d22a28990fb077df71dc9a1673122efd839636e8277",
+        "probeKind": "version",
+        "versionReturncode": 0,
+        "versionLine": "cardalog 0.0.0 (language_id=cardalog)",
+        "checkReturncode": 0,
+        "checkStdoutBytes": 425,
+        "invocations": 2,
+        "sourceChecked": true,
+        "target": "MIDNIGHT-ZKIR-V1",
+        "proofVerified": "not-requested",
+        "status": "pass"
+      }
+    ],
+    "mapCases": {
+      "requested": false,
+      "status": "not-requested",
+      "invocations": 0
+    },
+    "limits": {
+      "compilation": "not-requested",
+      "proof": "not-requested",
+      "network": "not-contacted",
+      "privateDir": "none",
+      "perInvocationTimeout": 60,
+      "invocations": 10
+    }
+  },
+  "offlineCompatibility": {
+    "artifacts": {
+      "board": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "75dae5ab1a292fb69731fef67589c757cbb1293f9c6873ec9e4e9a8476f3afe5",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "43bd33b2bafd35ee174db0fd94bc23ac608eea5815ef5d7aa91ab1ef7aa9aefe"
+      },
+      "scalar": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "75dae5ab1a292fb69731fef67589c757cbb1293f9c6873ec9e4e9a8476f3afe5",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "43bd33b2bafd35ee174db0fd94bc23ac608eea5815ef5d7aa91ab1ef7aa9aefe"
+      }
+    },
+    "elapsedSeconds": 12.781,
+    "evidenceKind": "installed-product",
+    "existingPublicToolCache": true,
+    "finishedEpochSeconds": 1791970758,
+    "format": "cabol-midnight-product-acceptance",
+    "installedCli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "36dff918a2656cffaea6c6b7fd30b6192a71be0f4b5a6c405de3fc148ed5ab5e",
+    "mode": "offline",
+    "networkId": "devnet",
+    "observations": [],
+    "packages": {
+      "board": "7c42984c59b3f04a8c3d28f8e395faec7e1bb45d563dcf2181800d92e52556e7",
+      "scalar": "fe2135a324d557a979163c8e8cd338301e3e7145b85b87e05b1d8d261e11c3e0"
+    },
+    "pins": {
+      "irMinor": 0,
+      "runtime": {
+        "compactJs": "2.5.0",
+        "compactRuntime": "0.16.0",
+        "midnightJs": "4.0.4",
+        "nodeMajor": 24,
+        "proofServer": "8.0.3",
+        "walletFacade": "3.0.0"
+      },
+      "serializer": {
+        "format": "ir-source-v2",
+        "kind": "cabol-ocaml",
+        "major": 2,
+        "minor": 0,
+        "revision": "b3551952593f44e82308ca4802bfb849453ea199"
+      },
+      "zkirSha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+      "zkirVersion": "2.1.0"
+    },
+    "prerequisites": [],
+    "proofs": [],
+    "reads": [],
+    "runId": "7d92a357-45d1-4811-a679-4c73b4a6442e",
+    "sources": {
+      "board": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+      "scalar": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc"
+    },
+    "startedEpochSeconds": 1791970745,
+    "status": "pass",
+    "steps": [
+      {
+        "elapsedSeconds": 0.076,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-source-check"
+      },
+      {
+        "elapsedSeconds": 5.374,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-compile"
+      },
+      {
+        "elapsedSeconds": 6.088,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-recompile"
+      },
+      {
+        "elapsedSeconds": 0.113,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-bundle-check"
+      },
+      {
+        "elapsedSeconds": 0.028,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-source-check"
+      },
+      {
+        "elapsedSeconds": 0.363,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-compile"
+      },
+      {
+        "elapsedSeconds": 0.371,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-recompile"
+      },
+      {
+        "elapsedSeconds": 0.062,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-bundle-check"
+      },
+      {
+        "elapsedSeconds": 0.025,
+        "exitCode": 2,
+        "expectedExitCode": 2,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-failed-rebuild"
+      },
+      {
+        "elapsedSeconds": 0.043,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-preserved-check"
+      },
+      {
+        "elapsedSeconds": 0.042,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-relocated-check"
+      },
+      {
+        "elapsedSeconds": 0.029,
+        "exitCode": 3,
+        "expectedExitCode": 3,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-tamper"
+      }
+    ],
+    "transactions": [],
+    "version": 2
+  },
+  "replayCompatibility": {
+    "artifacts": {
+      "board": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "75dae5ab1a292fb69731fef67589c757cbb1293f9c6873ec9e4e9a8476f3afe5",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "43bd33b2bafd35ee174db0fd94bc23ac608eea5815ef5d7aa91ab1ef7aa9aefe"
+      },
+      "scalar": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "75dae5ab1a292fb69731fef67589c757cbb1293f9c6873ec9e4e9a8476f3afe5",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "43bd33b2bafd35ee174db0fd94bc23ac608eea5815ef5d7aa91ab1ef7aa9aefe"
+      }
+    },
+    "elapsedSeconds": 58.086,
+    "evidenceKind": "installed-product",
+    "existingPublicToolCache": true,
+    "finishedEpochSeconds": 1791973004,
+    "format": "cabol-midnight-product-acceptance",
+    "installedCli": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "36dff918a2656cffaea6c6b7fd30b6192a71be0f4b5a6c405de3fc148ed5ab5e",
+    "mode": "replay",
+    "networkId": "devnet",
+    "observations": [],
+    "packages": {
+      "board": "7c42984c59b3f04a8c3d28f8e395faec7e1bb45d563dcf2181800d92e52556e7",
+      "scalar": "fe2135a324d557a979163c8e8cd338301e3e7145b85b87e05b1d8d261e11c3e0"
+    },
+    "pins": {
+      "irMinor": 0,
+      "runtime": {
+        "compactJs": "2.5.0",
+        "compactRuntime": "0.16.0",
+        "midnightJs": "4.0.4",
+        "nodeMajor": 24,
+        "proofServer": "8.0.3",
+        "walletFacade": "3.0.0"
+      },
+      "serializer": {
+        "format": "ir-source-v2",
+        "kind": "cabol-ocaml",
+        "major": 2,
+        "minor": 0,
+        "revision": "b3551952593f44e82308ca4802bfb849453ea199"
+      },
+      "zkirSha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+      "zkirVersion": "2.1.0"
+    },
+    "prerequisites": [
+      {
+        "mode": "offline",
+        "networkId": "devnet",
+        "sha256": "6806bee28cc2242a0996168809e5ab8510c3f38620c28eef3d6ec25aa52a4c2a"
+      }
+    ],
+    "proofs": [
+      {
+        "circuits": [
+          "clear_message",
+          "post_message"
+        ],
+        "evidenceRef": "ef0cdb33-1f5e-4e89-8843-8ad8f2e9afb6",
+        "family": "board",
+        "packageDigest": "7c42984c59b3f04a8c3d28f8e395faec7e1bb45d563dcf2181800d92e52556e7",
+        "proofCount": 2,
+        "proofVerified": true,
+        "scenarioCount": 1
+      },
+      {
+        "circuits": [
+          "set_counter"
+        ],
+        "evidenceRef": "4c5f4e86-e0a7-456b-b78c-765cba560ec1",
+        "family": "scalar",
+        "packageDigest": "fe2135a324d557a979163c8e8cd338301e3e7145b85b87e05b1d8d261e11c3e0",
+        "proofCount": 1,
+        "proofVerified": true,
+        "scenarioCount": 1
+      }
+    ],
+    "reads": [],
+    "runId": "f8076f00-081e-42e6-8434-b9860640d859",
+    "sources": {
+      "board": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+      "scalar": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc"
+    },
+    "startedEpochSeconds": 1791972946,
+    "status": "pass",
+    "steps": [
+      {
+        "elapsedSeconds": 0.082,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-source-check"
+      },
+      {
+        "elapsedSeconds": 4.581,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-compile"
+      },
+      {
+        "elapsedSeconds": 4.785,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-recompile"
+      },
+      {
+        "elapsedSeconds": 0.109,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-bundle-check"
+      },
+      {
+        "elapsedSeconds": 0.026,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-source-check"
+      },
+      {
+        "elapsedSeconds": 0.241,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-compile"
+      },
+      {
+        "elapsedSeconds": 0.275,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-recompile"
+      },
+      {
+        "elapsedSeconds": 0.026,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-bundle-check"
+      },
+      {
+        "elapsedSeconds": 0.021,
+        "exitCode": 2,
+        "expectedExitCode": 2,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-failed-rebuild"
+      },
+      {
+        "elapsedSeconds": 0.03,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-preserved-check"
+      },
+      {
+        "elapsedSeconds": 0.038,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-relocated-check"
+      },
+      {
+        "elapsedSeconds": 0.276,
+        "exitCode": 2,
+        "expectedExitCode": 2,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "empty-replay-rejected"
+      },
+      {
+        "elapsedSeconds": 1.63,
+        "exitCode": 5,
+        "expectedExitCode": 5,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-vacant-replay-rejected"
+      },
+      {
+        "elapsedSeconds": 41.671,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-prove"
+      },
+      {
+        "elapsedSeconds": 0.085,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "board-post-proof-check"
+      },
+      {
+        "elapsedSeconds": 4.057,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-prove"
+      },
+      {
+        "elapsedSeconds": 0.018,
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-post-proof-check"
+      },
+      {
+        "elapsedSeconds": 0.015,
+        "exitCode": 3,
+        "expectedExitCode": 3,
+        "ownedProcessGroupStopped": true,
+        "passed": true,
+        "step": "scalar-tamper"
+      }
+    ],
+    "transactions": [],
+    "version": 2
+  },
+  "ownedReplayProofService": {
+    "format": "cabol-midnight-owned-service",
+    "version": 1,
+    "image": "midnightntwrk/proof-server@sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
+    "containerId": "8b051a8d2062d20e37df924e4ae146aa02a4e0fee6b2d4970eb4beced26e92e0",
+    "containerName": "cabol-remaining-proof-803-20261014",
+    "binaryPath": "/nix/store/5wc0kc1qa3pbxzcsh6llsxjlzvlgnk5i-ledger-8.0.3/bin/midnight-proof-server",
+    "binarySha256": "e518b6119bb47053a9a9d398cfe5689766316d22238371220bb8d47f96ececd9",
+    "observedVersion": "8.0.3",
+    "endpoint": "http://127.0.0.1:16300",
+    "arguments": [
+      "--port",
+      "6300",
+      "--num-workers",
+      "1",
+      "--job-capacity",
+      "1",
+      "--job-timeout",
+      "300",
+      "--no-fetch-params"
+    ],
+    "lifetimeSeconds": 1800,
+    "nativeProofQualified": false,
+    "imageAndLaunchObserved": true
+  },
+  "limits": {
+    "installedReadOnly": "Actual ten CLI invocations: supported identity probe plus Boolean source check per frontend; no proofs or chain queries.",
+    "compatibility": "Existing bulletin-board/scalar product routes: 12 offline steps and 18 replay steps with 3 actual proofs; these are distinct from the new native family map qualification.",
+    "sdkComposition": "make test-midnight-product-sdk passed 6 tests with zero skips against the same installed runtime; live console result, no synthesized structured receipt.",
+    "installedRuntime": "11 current installed-runtime tests passed before offline acceptance; compiler/runtime bytes unchanged.",
+    "chainSubmitted": false,
+    "setupRepair": "Ephemeral devnet profile uses a fresh SDK-policy-compliant local password and fresh state; durable profiles untouched. Previous invalid-password setup failure report is retained under workflow control."
+  }
+}

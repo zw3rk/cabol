@@ -163,6 +163,7 @@ type token = {
 val lex_tokens : ?filename:string -> string -> (token list, parse_error) result
 
 val looks_like_typed_declaration : string -> bool
+val is_lower_identifier : string -> bool
 
 val parse : ?filename:string -> string -> (program, parse_error) result
 val parse_string : ?filename:string -> string -> (program, parse_error) result

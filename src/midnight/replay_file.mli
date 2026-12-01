@@ -43,6 +43,60 @@ val value_path :
 val string_list_path :
   ([> `Assoc of ('b * 'a) list | `List of [> `String of 'c ] list ] as 'a) ->
   'b list -> 'c list option
+val map_lookup_transcript_replay_input_for :
+  ?selected_key_hex:string -> ?claimed_integer:string -> ?cell:int ->
+  contract_name:string -> circuit_name:string -> map_name:string ->
+  Yojson.Safe.t -> (string, string list) Stdlib.result
+
+(** Strict map replay public metadata: a pure structural helper deriving
+    the caller-visible public side of a prove-map-and-verify request.
+    [cell] is resolved from the live ABI full ledger order (all-and-only
+    ledger declarations, unused scalar/map cells included); an explicit
+    cell must equal that layout cell (requests cannot self-enroll
+    arbitrary cells). Only the exact C1 shape is enrolled: a [bytes]/32
+    key boundary (Bytes32) and a [uint]/8 value boundary (Uint64);
+    anything else is [Error]. [transcript_fields] carries the decimal
+    [field_repr] encoding of the actual read-op program built over the
+    same wire data the positive replay builder binds. Read-op subset
+    only: the 4-op map-read program; the 5-op insert leg of a full
+    insert_and_read transcript is not represented here. [transcript_ops]
+    optionally carries the actual gathered op array for this read
+    (existing public transcriptOps shape); when supplied it must encode
+    to the same fields or the request is refused. Public-only: no
+    witness, preimage or secret material appears in the record or its
+    JSON. This helper derives structural metadata only: actual
+    code-owned digest/circuit enrollment lives in the M1 registry, and
+    valid metadata alone never enrolls a circuit or promotes a proof. *)
+type map_read_public_metadata = {
+  contract_name : string;
+  circuit_name : string;
+  map_name : string;
+  enrollment_key : string;
+  cell : int;
+  ledger_layout : (string * string * string * string) list;
+  key_compact_type : string;
+  key_width : int;
+  value_compact_type : string;
+  value_width : int;
+  selected_key_hex : string;
+  claim_integer : string;
+  op_vocabulary : string list;
+  transcript_fields : string list;
+}
+val map_read_public_metadata_enrollment_key :
+  contract_name:string -> circuit_name:string -> map_name:string -> string
+val map_read_public_metadata_for :
+  ?selected_key_hex:string -> ?claimed_integer:string -> ?cell:int ->
+  ?transcript_ops:Yojson.Safe.t ->
+  contract_name:string -> circuit_name:string -> map_name:string ->
+  Yojson.Safe.t -> (map_read_public_metadata, string list) Stdlib.result
+val map_read_public_metadata_json :
+  map_read_public_metadata -> Yojson.Safe.t
+
+(** Build map-read transcript replay input from live ABI-shaped wire values.
+    The default cell is resolved from the full ledger layout. An explicit cell
+    supports existing replay controls; replay validation still checks it
+    against that layout. Values must satisfy the selected ABI boundaries. *)
 val add_error : 'a list -> 'a -> 'a list
 val require_string :
   ([> `Assoc of (string * 'a) list | `String of String.t ] as 'a) ->

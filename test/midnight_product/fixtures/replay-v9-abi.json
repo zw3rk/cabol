@@ -1,0 +1,15 @@
+{
+  "contract": "replay-v9-gate",
+  "inputAdapterContract": {
+    "circuits": [
+      {
+        "compactName": "gate",
+        "mapLookupEvidence": [
+          {
+            "mapName": "m"
+          }
+        ]
+      }
+    ]
+  }
+}

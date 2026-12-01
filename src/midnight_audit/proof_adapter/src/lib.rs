@@ -30,6 +30,10 @@ use transient_crypto::proofs::{
 };
 use transient_crypto::repr::{FieldRepr, FromFieldRepr};
 
+pub mod map_adapter;
+pub mod map_registry;
+pub mod map_request;
+
 pub const SELECTED_SOURCE_REF: &str = "b3551952593f44e82308ca4802bfb849453ea199";
 pub const SELECTED_ZKIR_VERSION: &str = "2.1.0";
 pub const SELECTED_LEDGER_LINE: &str = "8";
@@ -1008,7 +1012,7 @@ mod tests {
             *byte = index as u8;
         }
         let (low, high) = encode_secret(&secret).expect("32 bytes always encode");
-        let mut fields = [low, high];
+        let fields = [low, high];
         let mut view = &fields[..];
         let bytes =
             bytes_from_field_repr(&mut view, COMMIT_SECRET_BYTES).expect("packing inverts");

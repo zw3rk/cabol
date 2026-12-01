@@ -195,6 +195,41 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
       Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] %s\n" msg;
       exit 1
   | Ok output_dir ->
+      (* The legacy route resolves through the same single version authority
+         as the product route: CLI flags win over env, env wins over the
+         deployed defaults. Conflicting, cross-era, or unknown versions
+         fail closed before any artifact is written. *)
+      (* Per-setting merge: each CLI flag overrides only its own
+         CABOL_MIDNIGHT_* counterpart, so a CLI --ir-major cannot drop an
+         unrelated env ledger pin past conflict detection. *)
+      let sel =
+        match
+          Cabol_midnight.Official_external_contract.version_selection_of_env
+            ?zkir_version:opts.midnight_zkir_version
+            ?ledger_version:opts.midnight_ledger_version
+            ?ir_major:opts.midnight_ir_major ()
+        with
+        | Ok sel -> sel
+        | Error detail ->
+            Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
+            exit 1
+      in
+      let ir_minor =
+        match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MINOR" with
+        | Some value when String.trim value <> "" -> (
+            match String.trim value with
+            | "0" -> Some 0
+            | "1" when sel.sel_ir_major <> 3 -> Some 1
+            | _ ->
+                Printf.eprintf
+                  "error: [MIDNIGHT-VERSION-001] ZKIR IR minor is not \
+                   supported: %s (want %s)\n"
+                  value
+                  (if sel.sel_ir_major = 3 then "0" else "0 or 1");
+                exit 1)
+        | _ ->
+            Some (if sel.sel_ir_major = 3 then 0 else 1)
+      in
       let official_serializer_pin =
         match
           Cli_support.load_midnight_official_serializer_pin
@@ -209,6 +244,8 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
         Cabol_midnight.Backend.compile_to_directory
           ?official_serializer_pin ~backend_mode:opts.midnight_backend
           ?managed_reference_root:opts.midnight_managed_reference_root
+          ?ir_minor ~ir_major:sel.sel_ir_major
+          ~ledger_v9:(sel.sel_ir_major = 3)
           ~output_dir program
       in
       List.iter Cli_support.print_midnight_diagnostic result.diagnostics;
@@ -238,8 +275,11 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
   let common = opts.midnight_product_common in
   let product_selected = common.json || common.profile_path <> None ||
     common.network <> None || common.state_directory <> None || common.timeout_seconds <> None ||
+    common.zkir_version <> None || common.ledger_version <> None || common.ir_major <> None ||
+    opts.midnight_zkir_version <> None || opts.midnight_ledger_version <> None || opts.midnight_ir_major <> None ||
     List.exists (fun name -> Sys.getenv_opt name <> None)
-      ["CABOL_MIDNIGHT_PROFILE";"CABOL_MIDNIGHT_DEFAULT_PROFILE";"CABOL_MIDNIGHT_STATE_DIR"] ||
+      ["CABOL_MIDNIGHT_PROFILE";"CABOL_MIDNIGHT_DEFAULT_PROFILE";"CABOL_MIDNIGHT_STATE_DIR";
+       "CABOL_MIDNIGHT_ZKIR_VERSION";"CABOL_MIDNIGHT_LEDGER_VERSION";"CABOL_MIDNIGHT_IR_MAJOR"] ||
     (match Midnight_product_config.state_directory common with
      | Ok state -> Sys.file_exists (Filename.concat state "profiles/active.json")
      | Error _ -> false) in
@@ -259,7 +299,11 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
         Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] Midnight compile requires a bundle directory.\n";
         compile_error_exit opts "INPUT"
     | Ok output_dir -> exit (Midnight_product_commands.compile
-        ~common:opts.midnight_product_common ~input_file:opts.input_file ~program ~output_dir
+        ~common:opts.midnight_product_common
+        ~zkir_version:opts.midnight_zkir_version
+        ~ledger_version:opts.midnight_ledger_version
+        ~ir_major:opts.midnight_ir_major
+        ~input_file:opts.input_file ~program ~output_dir
         ~serializer_pin_path:opts.midnight_official_serializer_pin ~summary_json:false)
   end
 
@@ -742,7 +786,13 @@ let compile_command (opts : Cli_args.compile_options) =
          opts.midnight_product_common.profile_path <> None ||
          opts.midnight_product_common.network <> None ||
          opts.midnight_product_common.state_directory <> None ||
-         opts.midnight_product_common.timeout_seconds <> None then begin
+         opts.midnight_product_common.timeout_seconds <> None ||
+         opts.midnight_product_common.zkir_version <> None ||
+         opts.midnight_product_common.ledger_version <> None ||
+         opts.midnight_product_common.ir_major <> None ||
+         opts.midnight_zkir_version <> None ||
+         opts.midnight_ledger_version <> None ||
+         opts.midnight_ir_major <> None then begin
         Printf.eprintf "error: [TARGET-COMMAND] Midnight product compile options require COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
         compile_error_exit opts "INPUT"
       end;

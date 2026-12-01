@@ -56,6 +56,8 @@ type wire = {
   role : string option;
   storage : string option;
   constant : string option;
+  occurs_count : int option;
+  vector_element_type : string option;
 }
 
 let wire_of_json json =
@@ -69,6 +71,8 @@ let wire_of_json json =
       (match assoc "constantValue" json with
       | Some (`String value) -> Some value
       | _ -> None);
+    occurs_count = assoc_int "occursCount" json;
+    vector_element_type = assoc_string "vectorElementType" json;
   }
 
 (* ---------- typed expression/operation row projection ---------- *)
@@ -219,7 +223,85 @@ let parse_decimal text =
   if String.length text > 0 && String.for_all is_ascii_digit text then Some text
   else None
 
-(* Parse pad(N, quoted) constants with minimal backslash escapes. *)
+(* Decode one Compact string-literal body produced by
+   [Midnight_ir.compact_string_escaped] (midnight_ir.ml:907): the only escapes
+   the escaper emits are [\\], an escaped double quote, and [\xHH] for control / non-ASCII
+   bytes. Anything else after a backslash, a trailing backslash, or [\x]
+   not followed by two hex digits is malformed and fails closed with a
+   located error — never silently kept or dropped. *)
+let decode_compact_literal_body ~context body =
+  let len = String.length body in
+  let buf = Buffer.create len in
+  let hex_value ch =
+    match ch with
+    | '0' .. '9' -> Some (Char.code ch - Char.code '0')
+    | 'a' .. 'f' -> Some (Char.code ch - Char.code 'a' + 10)
+    | 'A' .. 'F' -> Some (Char.code ch - Char.code 'A' + 10)
+    | _ -> None
+  in
+  let located code detail index =
+    Result.Error
+      (code, Printf.sprintf "%s: %s at body byte %d" context detail index)
+  in
+  let rec loop index =
+    if index >= len then Ok (Buffer.contents buf)
+    else
+      match body.[index] with
+      | '\\' -> (
+          if index + 1 >= len then
+            located "constant-pad-escape-truncated" "trailing backslash"
+              index
+          else
+            match body.[index + 1] with
+            | '\\' ->
+                Buffer.add_char buf '\\';
+                loop (index + 2)
+            | '"' ->
+                Buffer.add_char buf '"';
+                loop (index + 2)
+            | 'x' -> (
+                if index + 3 >= len then
+                  located "constant-pad-escape-truncated"
+                    "truncated \\x escape" index
+                else
+                  match
+                    ( hex_value body.[index + 2],
+                      hex_value body.[index + 3] )
+                  with
+                  | Some high, Some low ->
+                      Buffer.add_char buf (Char.chr ((high lsl 4) lor low));
+                      loop (index + 4)
+                  | _ ->
+                      located "constant-pad-escape-nonhex"
+                        "non-hex \\x escape" index)
+            | ch ->
+                located "constant-pad-escape-malformed"
+                  (Printf.sprintf "unknown escape \\%c" ch)
+                  index)
+      | ch ->
+          Buffer.add_char buf ch;
+          loop (index + 1)
+  in
+  loop 0
+
+(** The emitted hex string needs two characters per byte. Refuse widths
+    that cannot fit the OCaml string representation before allocating.
+    This is a representation limit, not a Midnight type-width policy. *)
+let max_wire_constant_bytes = Sys.max_string_length / 2
+
+let is_negative_decimal text =
+  let len = String.length text in
+  len >= 2 && text.[0] = '-'
+  && (let rest = String.sub text 1 (len - 1) in
+      String.length rest > 0 && String.for_all is_ascii_digit rest)
+
+(* Parse pad(N, quoted) constants, decoding the quoted body with
+   [decode_compact_literal_body]. [None] is not pad-shaped (the caller
+   reports [constant-unparseable]); [Some (Error ...)] is pad-shaped but
+   malformed with a located width or escape error. Width uses checked
+   conversion ([int_of_string_opt], never bare [int_of_string]) and is
+   bounded by [max_wire_constant_bytes] BEFORE the quoted body is
+   decoded or any width-sized allocation happens. *)
 let parse_pad text =
   let text = String.trim text in
   let prefix = "pad(" in
@@ -241,28 +323,38 @@ let parse_pad text =
             (String.sub rest (comma + 1) (String.length rest - comma - 1))
         in
         match parse_decimal width_text with
-        | None -> None
-        | Some width -> (
-            let len = String.length after in
-            if len < 3 || after.[0] <> '"' || after.[len - 1] <> ')' then None
-            else if after.[len - 2] <> '"' then None
-            else
-              let body = String.sub after 1 (len - 3) in
-              let buf = Buffer.create (String.length body) in
-              let rec unescape i escaped bad =
-                if i >= String.length body then (not bad, Buffer.contents buf)
+        | None ->
+            (* Negative widths are pad-shaped but malformed: checked
+               structured refusal, not silent unparseable. Anything
+               else non-numeric keeps the existing not-pad-shaped
+               contract (caller reports constant-unparseable). *)
+            if is_negative_decimal width_text then
+              Some (Result.Error ("constant-pad-width-malformed", text))
+            else None
+        | Some width_digits -> (
+            match int_of_string_opt width_digits with
+            | None ->
+                (* Oversized decimal: all digits but beyond int range.
+                   Checked structured refusal, never Failure. *)
+                Some (Result.Error ("constant-pad-width-malformed", text))
+            | Some width when width > max_wire_constant_bytes ->
+                Some
+                  (Result.Error ("constant-pad-width-too-large", text))
+            | Some width when width < 0 ->
+                Some (Result.Error ("constant-pad-width-malformed", text))
+            | Some width -> (
+                let len = String.length after in
+                if len < 3 || after.[0] <> '"' || after.[len - 1] <> ')' then
+                  None
+                else if after.[len - 2] <> '"' then None
                 else
-                  let ch = body.[i] in
-                  if escaped then (
-                    Buffer.add_char buf ch;
-                    unescape (i + 1) false bad)
-                  else if ch = '\\' then unescape (i + 1) true bad
-                  else (
-                    Buffer.add_char buf ch;
-                    unescape (i + 1) false bad)
-              in
-              let ok, raw = unescape 0 false false in
-              if ok then Some (int_of_string width, raw) else None))
+                  let body = String.sub after 1 (len - 3) in
+                  Some
+                    (match
+                       decode_compact_literal_body ~context:text body
+                     with
+                    | Ok raw -> Ok (width, raw)
+                    | Result.Error _ as problem -> problem))))
 
 let hex_of_bytes bytes =
   let buf = Buffer.create (String.length bytes * 2) in
@@ -274,22 +366,59 @@ let pad_bytes_right ~width raw =
   if len > width then None
   else Some (raw ^ String.make (width - len) '\x00')
 
-(* Resolve a wire constantValue string against its compact type. *)
+(* Declared Bytes<N> width of a wire type, via checked conversion.
+   [None] is not a well-formed Bytes width (caller reports
+   constant-type-mismatch); never raises. *)
+let bytes_declared_width typ =
+  let prefix_len = String.length "Bytes<" in
+  let len = String.length typ in
+  if len < prefix_len + 2 then None
+  else
+    let inner =
+      String.sub typ prefix_len (len - prefix_len - 1) |> String.trim
+    in
+    match int_of_string_opt inner with
+    | Some width when width >= 0 -> Some width
+    | _ -> None
+
+(* Resolve a wire constantValue string against its compact type.
+   The pad width must equal the declared Bytes<N> width exactly,
+   checked BEFORE any width-sized allocation (the caller has no other
+   width validation); content longer than the width is still
+   constant-pad-overflow, never silently truncated. *)
 let resolve_wire_constant ~typ const_text =
   let trimmed = String.trim const_text in
-  match parse_decimal trimmed with
-  | Some decimal -> (
+  match trimmed with
+  | "true" | "false" -> (
       match typ with
-      | Some t when String.length t >= 4 && String.sub t 0 4 = "Uint" ->
-          Ok (VUint decimal)
+      | Some "Boolean" -> Ok (VBool (String.equal trimmed "true"))
       | _ -> error ("constant-type-mismatch", trimmed))
-  | None -> (
-      match parse_pad trimmed with
-      | Some (width, raw) -> (
-          match pad_bytes_right ~width raw with
-          | Some bytes -> Ok (VBytes (hex_of_bytes bytes))
-          | None -> error ("constant-pad-overflow", trimmed))
-      | None -> error ("constant-unparseable", trimmed))
+  | _ -> (
+      match parse_decimal trimmed with
+      | Some decimal -> (
+          match typ with
+          | Some t when String.length t >= 4 && String.sub t 0 4 = "Uint" ->
+              Ok (VUint decimal)
+          | _ -> error ("constant-type-mismatch", trimmed))
+      | None -> (
+          match parse_pad trimmed with
+          | None -> error ("constant-unparseable", trimmed)
+          | Some (Result.Error _ as problem) -> problem
+          | Some (Ok (width, raw)) -> (
+              match typ with
+              | Some t
+                when String.length t >= 7
+                     && String.sub t 0 6 = "Bytes<"
+                     && t.[String.length t - 1] = '>' -> (
+                  match bytes_declared_width t with
+                  | None -> error ("constant-type-mismatch", trimmed)
+                  | Some declared when declared <> width ->
+                      error ("constant-pad-width-mismatch", trimmed)
+                  | Some _ -> (
+                      match pad_bytes_right ~width raw with
+                      | Some bytes -> Ok (VBytes (hex_of_bytes bytes))
+                      | None -> error ("constant-pad-overflow", trimmed)))
+              | _ -> error ("constant-type-mismatch", trimmed))))
 
 (* ---------- descriptors ---------- *)
 
@@ -305,6 +434,7 @@ type descriptor = {
      sub-descriptors (None for scalar kinds). *)
   desc_key : descriptor option;
   desc_value : descriptor option;
+  desc_element : descriptor option;
 }
 
 let uint_max_decimal bits = Z.(to_string (pred (shift_left one bits)))
@@ -312,6 +442,15 @@ let uint_max_decimal bits = Z.(to_string (pred (shift_left one bits)))
 let string_has_prefix prefix text =
   String.length text >= String.length prefix
   && String.sub text 0 (String.length prefix) = prefix
+
+let vector_element_type_of_compact compact =
+  let prefix = "Vector<" in
+  if string_has_prefix prefix compact
+     && String.length compact > String.length prefix
+     && compact.[String.length compact - 1] = '>' then
+    Some (String.sub compact (String.length prefix)
+      (String.length compact - String.length prefix - 1) |> String.trim)
+  else None
 
 (* Split at the top-level '<'-'>' depth-0 comma (shape mirror of
    Direct_zkir_emit.top_level_comma, direct_zkir_emit.ml:2413-2424). *)
@@ -363,6 +502,8 @@ let parse_compact_type compact =
        key/value sub-descriptors are interned by [intern_descriptor]
        through the same table (see its recursive map arm). *)
     Some ("map", None, None, None)
+  else if vector_element_type_of_compact compact <> None then
+    Some ("vector", None, None, None)
   else
     let parse_param prefix =
       let plen = String.length prefix in
@@ -439,6 +580,15 @@ let descriptor_json desc =
     | None -> fields
   in
   let fields =
+    match desc.desc_element with
+    | Some element ->
+        ("element", `Assoc [
+          ("descriptor", `String element.desc_id);
+          ("compactType", `String element.desc_compact);
+        ]) :: fields
+    | None -> fields
+  in
+  let fields =
     if desc.desc_synthetic then
       ("synthetic", `Bool true)
       :: ("note", `String "cell-index encoding (compactc _descriptor_9)")
@@ -456,9 +606,13 @@ type desc_table = {
 let make_desc_table () =
   { next_id = 0; entries = []; by_compact = Hashtbl.create 16 }
 
-let rec intern_descriptor table compact =
+let rec intern_descriptor ?occurs_count table compact =
   match Hashtbl.find_opt table.by_compact compact with
-  | Some desc -> Ok desc
+  | Some desc ->
+      (match desc.desc_kind, occurs_count with
+      | "vector", Some count when desc.desc_length <> Some count ->
+          error ("exec-ir-vector-length-conflict", compact)
+      | _ -> Ok desc)
   | None -> (
       match parse_compact_type compact with
       | None -> error ("unknown-compact-type", compact)
@@ -489,6 +643,7 @@ let rec intern_descriptor table compact =
                               desc_synthetic = false;
                               desc_key = Some key_desc;
                               desc_value = Some value_desc;
+                              desc_element = None;
                             }
                           in
                           Hashtbl.add table.by_compact compact desc;
@@ -497,6 +652,26 @@ let rec intern_descriptor table compact =
               (* Unreachable: parse_compact_type only yields kind "map"
                  when map_type_parts splits. Kept for totality. *)
               | None -> error ("unknown-compact-type", compact))
+          | "vector" -> (
+              match occurs_count, vector_element_type_of_compact compact with
+              | Some count, Some element_compact when count = 2 ->
+                  (match intern_descriptor table element_compact with
+                  | Result.Error _ as problem -> problem
+                  | Ok element_desc ->
+                      let id = Printf.sprintf "d%d" table.next_id in
+                      table.next_id <- table.next_id + 1;
+                      let desc =
+                        { desc_id = id; desc_kind = kind; desc_bits = None;
+                          desc_max = None; desc_length = Some count;
+                          desc_compact = compact; desc_synthetic = false;
+                          desc_key = None; desc_value = None;
+                          desc_element = Some element_desc }
+                      in
+                      Hashtbl.add table.by_compact compact desc;
+                      table.entries <- table.entries @ [desc];
+                      Ok desc)
+              | Some _, Some _ -> error ("exec-ir-vector-length-unsupported", compact)
+              | _ -> error ("exec-ir-vector-length-missing", compact))
           | _ ->
               let id = Printf.sprintf "d%d" table.next_id in
               table.next_id <- table.next_id + 1;
@@ -511,6 +686,7 @@ let rec intern_descriptor table compact =
                   desc_synthetic = false;
                   desc_key = None;
                   desc_value = None;
+                  desc_element = None;
                 }
               in
               Hashtbl.add table.by_compact compact desc;
@@ -533,6 +709,7 @@ let cell_index_descriptor table =
           desc_synthetic = true;
           desc_key = None;
           desc_value = None;
+          desc_element = None;
         }
       in
       Hashtbl.add table.by_compact "Uint<8>" desc;
@@ -638,6 +815,25 @@ let wire_type ctx wire_id =
   | Some wire -> wire.typ
   | None -> None
 
+(* The ZKIR draft gives repeated ledger references occurrence names such as
+   [balances@v2]. Resolve only that generated suffix form, and only for a
+   ledger wire whose canonical base is an enrolled cell. *)
+let cell_for_ledger_wire ctx (wire : wire) =
+  match wire.role, wire.storage, wire.name with
+  | Some "ledger", Some "ledger", Some name ->
+      (match Hashtbl.find_opt ctx.cells_by_name name with
+      | Some cell -> Some cell
+      | None ->
+          (match String.rindex_opt name '@' with
+          | Some index when index + 2 < String.length name
+                            && name.[index + 1] = 'v' ->
+              let base = String.sub name 0 index in
+              let version = String.sub name (index + 2) (String.length name - index - 2) in
+              if version <> "" && String.for_all (function '0'..'9' -> true | _ -> false) version
+              then Hashtbl.find_opt ctx.cells_by_name base else None
+          | _ -> None))
+  | _ -> None
+
 let descriptor_for_type ctx typ what =
   match typ with
   | None -> error ("exec-ir-missing-type", what)
@@ -653,14 +849,11 @@ let subst_wire subst wire =
 let map_cell_for_wire ctx wire_id =
   match Hashtbl.find_opt ctx.wires wire_id with
   | None -> error ("exec-ir-map-read-no-cell", wire_id)
-  | Some wire -> (
-      match wire.name with
-      | None -> error ("exec-ir-ledger-wire-nameless", wire_id)
-      | Some name -> (
-          match Hashtbl.find_opt ctx.cells_by_name name with
-          | Some cell when Option.is_some cell.cell_desc.desc_key -> Ok cell
-          | Some _ -> error ("exec-ir-map-read-not-map", name)
-          | None -> error ("exec-ir-ledger-wire-no-cell", name)))
+  | Some wire ->
+      (match cell_for_ledger_wire ctx wire with
+      | Some cell when Option.is_some cell.cell_desc.desc_key -> Ok cell
+      | Some _ -> error ("exec-ir-map-read-not-map", Option.value wire.name ~default:wire_id)
+      | None -> error ("exec-ir-ledger-wire-no-cell", Option.value wire.name ~default:wire_id))
 
 (* M2a (found rendering the first map-read fixture): the draft's
    mapInputWireId is the map OPERAND's expression wire — the child
@@ -697,16 +890,11 @@ let emit_eval_row ctx ~stale_subst row =
           | Ok source -> (
               match wire_role ctx source with
               | Some "ledger" -> (
-                  let wire_name =
-                    match Hashtbl.find_opt ctx.wires source with
-                    | Some wire -> wire.name
-                    | None -> None
-                  in
-                  match wire_name with
+                  match Hashtbl.find_opt ctx.wires source with
                   | None -> error ("exec-ir-ledger-wire-nameless", source)
-                  | Some name -> (
-                      match Hashtbl.find_opt ctx.cells_by_name name with
-                      | None -> error ("exec-ir-ledger-wire-no-cell", name)
+                  | Some wire -> (
+                    match cell_for_ledger_wire ctx wire with
+                      | None -> error ("exec-ir-ledger-wire-no-cell", Option.value wire.name ~default:source)
                       | Some cell when Option.is_some cell.cell_desc.desc_key ->
                           (* E1: a map cell has no scalar read op — the
                              field Idx is folded into the consuming
@@ -1026,8 +1214,30 @@ let emit_eval_row ctx ~stale_subst row =
                         ("descriptor", `String cell.cell_desc.desc_id);
                         ("keyWire", `String key_wire);
                         ("into", `String into);
-                      ]))
+                              ]))
           | _ -> error ("exec-ir-bad-map-lookup", row.instr_id))
+      | Some "index-access" -> (
+          match row.input_wires, row.expr_type with
+          | [ receiver_wire; index_wire ], Some result_type ->
+              (match wire_type ctx receiver_wire, wire_type ctx index_wire with
+              | Some receiver_type, Some "Uint<64>" ->
+                  (match Hashtbl.find_opt ctx.descs.by_compact receiver_type with
+                  | Some { desc_kind = "vector"; desc_length = Some 2;
+                      desc_element = Some element; _ }
+                    when element.desc_compact = result_type ->
+                      Ok (`Assoc [
+                        ("step", `String "eval");
+                        ("into", `String into);
+                        ("expr", `Assoc [
+                          ("kind", `String "index-access");
+                          ("receiver", `Assoc [("wire", `String receiver_wire)]);
+                          ("index", `Assoc [("wire", `String index_wire)]);
+                          ("length", `Int 2);
+                        ]);
+                      ])
+                  | _ -> error ("exec-ir-vector-index-shape", row.instr_id))
+              | _ -> error ("exec-ir-vector-index-types", row.instr_id))
+          | _ -> error ("exec-ir-bad-vector-index", row.instr_id))
       | Some other -> error ("exec-ir-unknown-expr-kind", other)
       | None -> error ("exec-ir-expr-kind-missing", row.instr_id))
 
@@ -1059,17 +1269,54 @@ let eval_closure ctx roots =
 
 (* A skipped (already emitted) row must be pure: reusing a ledger read would
    drop a transcript query vs compactc's per-use-site queries. *)
+let bounded_public_static_index_is_pure ctx row =
+  let child id = Hashtbl.find_opt ctx.expr_by_id id in
+  let static_index = function
+    | Some (`Int 0 | `String "0" | `Int 1 | `String "1") -> true
+    | _ -> false
+  in
+  match row.kind, row.input_wires, row.children, row.output_wires,
+      row.expr_type with
+  | Some "index-access", [ receiver_wire; index_wire ],
+    [ receiver_expr_id; index_expr_id ], [ output_wire ], Some "Uint<64>" ->
+      let receiver_is_public_vector =
+        match child receiver_expr_id with
+        | Some { kind = Some "reference"; input_wires = [ source_wire ];
+            output_wires = [ child_output ]; _ }
+          when child_output = receiver_wire ->
+            (match Hashtbl.find_opt ctx.wires source_wire with
+             | Some source ->
+                 source.typ = Some "Vector<Uint<64>>"
+                 && source.vector_element_type = Some "Uint<64>"
+                 && source.occurs_count = Some 2
+                 && source.role = Some "public-input"
+                 && source.storage = Some "linkage"
+                 && not (Hashtbl.mem ctx.assign_points source_wire)
+             | None -> false)
+        | _ -> false
+      in
+      let index_is_static_literal =
+        match child index_expr_id with
+        | Some { kind = Some "uint-literal"; literal; output_wires = [ child_output ]; _ }
+          when child_output = index_wire -> static_index literal
+        | _ -> false
+      in
+      receiver_is_public_vector && index_is_static_literal
+      && wire_type ctx output_wire = Some "Uint<64>"
+  | _ -> false
+
 let skipped_row_is_pure ctx row =
   match row.kind with
   | Some "reference" -> (
       match row.input_wires with
       | [ source ] -> wire_role ctx source <> Some "ledger"
       | _ -> false)
-  | Some
+      | Some
       ( "uint-literal" | "boolean-literal" | "bytes-literal" | "pad-bytes-literal"
       | "bytes-concat" | "slice" | "binary-op" | "unary-op" | "conditional"
       | "persistent-hash" ) ->
       true
+  | Some "index-access" -> bounded_public_static_index_is_pure ctx row
   | _ -> false
 
 let is_ledger_ref_row ctx row =
@@ -1132,11 +1379,13 @@ let dup_emitted_row ctx ~stale subst subst_stale dup_counter steps result
   match single_wire expr_row.output_wires instr_id with
   | Result.Error problem -> result := Result.Error problem
   | Ok orig -> (
-      let count =
-        Option.value (Hashtbl.find_opt dup_counter instr_id) ~default:0 + 1
-      in
+      let rec unused count =
+        let candidate = Printf.sprintf "%s_dup_%d" orig count in
+        if Hashtbl.mem ctx.wires candidate then unused (count+1)
+        else count,candidate in
+      let count,fresh = unused
+        (Option.value (Hashtbl.find_opt dup_counter instr_id) ~default:0 + 1) in
       Hashtbl.replace dup_counter instr_id count;
-      let fresh = Printf.sprintf "%s#%d" orig count in
       Hashtbl.add subst orig fresh;
       if stale then Hashtbl.add subst_stale orig fresh;
       (match Hashtbl.find_opt ctx.wires orig with
@@ -1699,7 +1948,7 @@ let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
     (fun _ wire ->
       match wire.typ with
       | Some compact -> (
-          match intern_descriptor ctx.descs compact with
+          match intern_descriptor ?occurs_count:wire.occurs_count ctx.descs compact with
           | Ok _ -> ()
           | Result.Error _ -> ())
       | None -> ())
@@ -1762,7 +2011,9 @@ let emit_circuit ctx (ir_circuit : circuit) wire_circuit_json =
             in
             match arg_wires with
             | [ wire_id ] -> (
-                match intern_descriptor ctx.descs decl.value_type.compact_type with
+                match intern_descriptor
+                    ?occurs_count:(Option.map fst decl.occurs)
+                    ctx.descs decl.value_type.compact_type with
                 | Result.Error (code, detail) -> error (code, detail)
                 | Ok desc ->
                     Ok

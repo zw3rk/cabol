@@ -1794,6 +1794,112 @@ cap outcome stands as measured. Full table:
   accept/reject at default and `-O1` through pinned pluc, older-route
   GEN-6 twin with identical verdicts, E3009/E3010/E3017/E3103 refusals).
   Older routes support only sha256, so no blake/sha3 was added.
+## 2026-11-14 Midnight docs-state verification — standalone map insert enrollment and scalar DATA lowering
+
+- **Rust proof adapter (6 enrolled rows in `map_registry.rs`):**
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`
+  `enrolled_map_boundaries()` enrolls six boundaries: `MAP-READ-JS` /
+  `insert_and_read` (`c1-bytes32-uint64-v1`, `insert5-read4`, `Uint<64>`),
+  `MAP-READ-JS` / `read_balance` (`c1-bytes32-uint64-v1`, `read4`,
+  `Uint<64>`), `MAP-INSERT-ABI` / `update_balance`
+  (`c1-bytes32-uint64-v1`, `insert5`, `[]`), `MAP-DATA-INSERT` /
+  `update_registry` (`c1-bytes32-field-v1`, `insert5`, `[]`, 32-byte
+  `Field` value), and `MAP-DATA-READ` / `insert_and_read_registry`
+  (`c1-bytes32-field-v1`, `insert5-read4`, `Field`) plus `MAP-DATA-READ` /
+  `read_registry` (`c1-bytes32-field-v1`, `read4`, `Field`), with request
+  validation and verify-mode transcript replay in `map_request.rs` and
+  `map_adapter.rs` (`lookup_enrollment` fails any other triple with
+  `map-enrollment-missing`).
+  `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+  `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+  and `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+  are committed repository goldens whose SHA-256 digests are pinned in
+  `UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+  `prover-key` and `verifier-key` slots on deterministic
+  pending-certificate placeholders
+  (`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+  with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+  documented for the helper) that fail closed at runtime until
+  controller-certificate digests are captured.
+- **Scalar `Field` and `USAGE DATA` (direct-ZKIR lowering):** both native
+  `ZK-FIELD-ELEMENT` (`COMPUTATIONAL-X`) and scalar `USAGE DATA` (`Field`:
+  public input, `identity<Field>`, `GOBACK RETURNING` for `Field` exports,
+  `=` / `<>`, conditional selection, working `MOVE`, disclosed scalar
+  ledger writes with `fieldByteWidths: [32]`, disclosed map value inserts,
+  `includes` needles on `Vector<Field>`, branch-selected disclosed `Field`
+  ledger writes, and branch-return-reject on `Field`) lower on the
+  direct-ZKIR path (`src/midnight/direct_zkir_emit.ml`), with
+  `official-irsource-assign-type-mismatch` and
+  `official-irsource-return-type-mismatch` guarding all wires at the IR
+  emitter boundary; pure circuits stay `ir_source_ready=false` via
+  `official-irsource-pure-circuit-platform-unprovable`. Rejection layers: a
+  CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails at
+  the lowering/plan stage with `unsupported-binary-numeric-operand-type`;
+  cross-type assignments and `IDENTITY` operations between `USAGE DATA`
+  (`Field`) and numeric `PIC 9(...)` items (`Uint<64>`) fail at the
+  frontend with `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`, while
+  cross-type `GOBACK RETURNING` (returning a `USAGE DATA` item from a
+  `Uint<64>` entry or vice versa) fails at the frontend with
+  `MIDNIGHT-GOBACK-001` (`Midnight_ir.return_type_for_body` via
+  `goback_return_type_diagnostic` validates `GOBACK RETURNING` against the
+  entry's inferred return type and emits `MIDNIGHT-GOBACK-001`); the
+  emitter codes `official-irsource-data-boundary-semantics-not-lowered`
+  and `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  inputs. Plutus `Constr` tag/field extraction (`Expr_data_constr_call` /
+  `WHEN CONSTR` / `data_constr_*`) stays fail-closed with
+  `official-irsource-data-constr-semantics-not-lowered`; Uint arithmetic
+  outside the pinned exact-or-abort range policy stays refused. Standalone
+  disclosed `Field` map (`Map<Bytes<32>, Field>`, capability
+  `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`, audited via
+  `Direct_executor_template.validate_field_map_audit` and
+  `Midnight_map_policy`) now has full C1 query-shape parity (`insert-unit`,
+  `present-read` returning `Field`, `insert-present-read` returning `Field`,
+  including multi-entry) supported end-to-end across all five languages
+  (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source checking,
+  `prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`) and ZKIR v3
+  (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, Rust audit
+  proof-adapter enrollment for standalone `insert-unit` (`c1-bytes32-field-v1`;
+  `Field` reads prove via Direct ZKIR transcript + JS/product runtime), product
+  CLI runtime argument encoding
+  (`Midnight_product_values.encode_arguments`), and the JS runtime
+  (`runtime/midnight/values.mjs` public-argument codec,
+  `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
+  `read` map readback, `describe`). Witness-guarded private ownership
+  (`c3-map-guarded-bytes32-field-v1`: `GET-LOCAL-WITNESS` + `bboard:pk:`
+  `persistent_hash` + key equality guard) covers `Map<Bytes<32>, Field>`
+  (`guarded-insert-unit`, `guarded-present-read`,
+  `guarded-insert-present-read`, plus unguarded cell-0 helpers) across all
+  five frontends, the JS runtime (`abi.mjs`, `map-capability.mjs`), and ZKIR
+  v2 and v3. The scalar value codec stays closed on
+  `raw-data` (only public `Field` arguments for the enrolled field map decode
+  via the sanitized scalar; `valueFieldByteWidths: [32]` pinned by
+  `test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready` and
+  `[]` blockers on v2 minor 0/1 and v3). Arithmetic credit/debit RMW
+  (`c2`/`c3` `Uint<64>`) and multi-key/cross-cell value transfers
+  (`c4`/`c5`/`c7`/`c8` `Uint<64>`) remain `Uint<64>`-specific (`Field` has no
+  ordered non-negative balance subtraction); arbitrary `member()` / nested
+  maps stay out of scope. Both `c1-map-bytes32-field-v1` and
+  `c1-map-bytes32-uint64-v1` admit `insert-unit`/`present-read`/`insert-present-read`,
+  including multi-entry contracts combining all three shapes on one cell,
+  supported standalone and
+  multi-entry across all five frontends for ZKIR v2 and ZKIR v3; the product
+  CLI hardens the `Map<Bytes<32>, Field>` storage-row invariant
+  (`Midnight_product_values.encode_arguments`) and the JS runtime checks the
+  enrolled capability on load (`abi.mjs`), with `Frontend_cli` bundle
+  compilation covering both capabilities end to end. `Mzkr_readiness_inventory`
+  is synced with October MRE map capabilities, scalar `USAGE DATA` (`Field`), and
+  opt-in ZKIR v3 / `ledger-v9`.
+- **Paths that do not exist at HEAD:** `src/midnight/main.ml`
+  (`cabol_midnight` / `src/midnight/main.exe`), `src/midnight/loop_unroll.ml`,
+  and `tools/midnight-zkir-v3-probe/`. The CLI surface is `cabol`
+  (`src/cli_args.ml`, `src/cabol.ml`) plus
+  `src/midnight_product_cli.ml` / `src/midnight_frontend/frontend_cli.ml`;
+  loop coverage is `examples/midnight/r7_ledger_loop.cabol` with
+  `test/test_midnight_ledger_loop.ml`; the v9 fixture is
+  `test/midnight_product/fixtures/profile-v9-zkir-v3.json`
+  (`@midnightntwrk/ledger-v9` `9.1.0.1`, zkir `3.0.0`/`3.1.0`).
+
 ## 2026-11-14 lane 97 paid-sum Set-dedup — wrong-verdict defect FIXED in four lowerings; CardaLog value-dedup relayed to lane 94
 
 - **DEFECT (pre-existing on main, wrong verdict, found via l96-adabasic
@@ -1909,6 +2015,47 @@ cap outcome stands as measured. Full table:
 - Matches `lode/GAPS.md` ox-alpha R-1/R-2 (2026-08-23: readers reject,
   ignorers accept) and the lane 93 survey
   (`T/muse/btriage-r2/report.md` "DATUM-NONE SURVEY").
+## 2026-10-15 Midnight loop-wire assertions — resolved 2026-10-16
+
+The two reported failures in `Midnight backend:15:loop temp wiring (MZK-O R7)`
+were stale test predictions; generated execution behavior was correct:
+
+- `16:exec-IR stale dup fires` looked for `#` in the replacing return wire.
+  Exec-IR's collision-safe duplicate spelling is `_dup_N`, so the actual fresh
+  wire was `wire-0028_dup_1`. The test now checks that it is separately and
+  uniquely declared, differs from its base wire, and is consumed by the return.
+  It also runs the generated Exec-IR through the embedded Lane E interpreter.
+  `SEARCH-TEXT` A returns `ZBZBZBZBZBZB`, B returns `AZAZAZAZAZAZ`, and absent C
+  returns the unchanged `ABABABABABAB`. This confirms read-after-write behavior.
+- `17:exec-IR stable sharing unsplit` counted `#` characters in serialized JSON.
+  That count missed the `_dup_N` spelling. It now compares duplicate wire-table
+  entries against each fixture's golden and requires unique IDs in every
+  circuit; `ledger_read_abi` retains its one expected fresh ledger-read wire.
+- The exact exec-IR goldens for `r7_inspect_replacing` and `ledger_read_abi` now
+  record `_dup_N` names and their updated references.
+
+The bounded build passed:
+
+```sh
+timeout --kill-after=10s 240 /bin/bash -p scripts/test/midnight_ocaml_env.sh \
+  dune build -j 1 test/test_midnight.exe
+```
+
+The exact sequential selection passed in 23.16 seconds; it ran 3 selected tests
+and skipped 772 unrelated rows:
+
+```sh
+timeout --kill-after=10s 180 /bin/bash -p scripts/test/midnight_ocaml_env.sh \
+  _build/default/test/test_midnight.exe \
+  -only-test 'Midnight backend:15:loop temp wiring (MZK-O R7):16:exec-IR stale dup fires' \
+  -only-test 'Midnight backend:15:loop temp wiring (MZK-O R7):17:exec-IR stable sharing unsplit' \
+  -only-test 'Midnight backend:250:exec-IR goldens match' -runner sequential
+```
+
+No Exec-IR emitter change was needed. The earlier
+broad run was stopped with exit 143 and still does not establish a full-suite
+pass; the composition handoff records its affected checks and actual native
+proof results separately.
 
 ## 2026-10-03 Midnight MAP-OF type pincer — original report retained; two M2b emission bugs resolved; DATA identity remains open
 
@@ -1917,10 +2064,16 @@ cap outcome stands as measured. Full table:
   implemented and pinned. See the captured [M2b finisher report](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/finisher/REPORT.md)
   and [review](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/REVIEW.md)
   for exact scope and tests.
-- **OPEN:** DATA identity/transcript lowering remains unsupported. The
-  `map_data_insert` path still reports `data-boundary-semantics-not-lowered`
-  and related raw-data wire blockers. Keep this separate from the fixed
-  field-width encoding. No general DATA map support is claimed.
+- **UPDATE:** `map_data_insert` (`MAP-OF ... TO DATA` disclosed insert of a
+  `USAGE DATA` public input) and general scalar `USAGE DATA` (`Field`)
+  lowering (public input, `identity<Field>`, `GOBACK RETURNING` for `Field`
+  exports, `=` / `<>` equality, conditional selection, working assignment,
+  and disclosed scalar `Field` ledger writes) now lower on the direct-ZKIR
+  path (`officialIrSourceJsonCandidateReady = true`), while Plutus `Constr`
+  extraction (`Expr_data_constr_call` / `WHEN CONSTR` / `data_constr_*`),
+  arithmetic/ordering on `USAGE DATA`, and cross-type non-`Field`
+  returns/assigns remain fail-closed. Keep this separate from the fixed
+  field-width encoding. No general DATA map proof qualification is claimed.
 - The original type-pincer and OCCURS findings below are historical context;
   their resolved dispositions remain as recorded.
 

@@ -416,6 +416,22 @@ let assert_not_contains label needle haystack =
        false
      with Not_found -> true)
 
+(* N4: ordered-sequence check — each needle must occur strictly after the
+   previous match's end index. This pins the causal lowering order instead
+   of unordered substring presence (range guards also emit less_than/not/
+   assert/constrain_bits, so only an ordered check proves the subtract
+   lowered). *)
+let assert_ordered_contains_all label needles haystack =
+  let pos = ref 0 in
+  List.iter
+    (fun needle ->
+      try
+        let next = Str.search_forward (Str.regexp_string needle) haystack !pos in
+        pos := next + String.length needle
+      with Not_found ->
+        assert_failure (label ^ ": missing in order: " ^ needle))
+    needles
+
 (* Lane S: transcript write blocks repeat per selected target; count literal
    occurrences to pin multiplicities. *)
 let count_occurrences needle haystack =
@@ -26234,7 +26250,7 @@ let test_midnight_official_irsource_lowers_field_identity_function_call _ =
   assert_not_contains "field identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
 
-let test_midnight_official_irsource_blocks_raw_data_identity_function_call_row
+let test_midnight_official_irsource_lowers_raw_data_identity_function_call_row
     _ =
   let encoder_input =
     identity_function_call_encoder_input
@@ -26256,23 +26272,52 @@ let test_midnight_official_irsource_blocks_raw_data_identity_function_call_row
     {|"functionName": "identity<Field>"|} emitter;
   assert_contains "raw data identity row records data usage"
     {|"usage": "DATA"|} emitter;
-  let ir_source_validation =
-    ir_source_validation_for_encoder_input encoder_input
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
   in
-  assert_contains "raw data identity row blocks irsource"
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "raw data identity irsource is not ready (pure)"
     {|"internalShapeReady": false|} ir_source_validation;
-  assert_contains "raw data identity row names data identity blocker"
-    "official-irsource-data-identity-semantics-not-lowered"
-    ir_source_validation;
-  assert_contains "raw data identity row names data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered"
-    ir_source_validation;
+  assert_contains "raw data identity records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
+  assert_contains "raw data identity irsource records one proof input"
+    {|"numInputs": 1|} ir_source_validation;
+  assert_contains "raw data identity irsource emits one input"
+    {|"num_inputs": 1|} ir_source_result.ir_source_text;
+  assert_contains "raw data identity irsource copies scalar input"
+    {|"op": "copy", "var": 0|} ir_source_result.ir_source_text;
+  assert_contains "raw data identity irsource emits public output"
+    {|"op": "output"|} ir_source_result.ir_source_text;
+  let ir_source_map_content =
+    match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure "expected raw data identity irsource map"
+  in
+  assert_contains "raw data identity map records public field input"
+    {|"bindingKind": "public-input"|} ir_source_map_content;
+  assert_contains "raw data identity map records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    ir_source_map_content;
+  assert_contains "raw data identity map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "raw data identity map records function-call source opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content;
   assert_not_contains "raw data identity avoids unsupported scalarizer"
     "official-irsource-type-unsupported" ir_source_validation;
   assert_not_contains "raw data identity avoids unbound-wire fallback"
     "official-irsource-wire-memory-unbound" ir_source_validation;
   assert_not_contains "raw data identity avoids generic function blocker"
-    "official-irsource-function-call-unsupported" ir_source_validation
+    "official-irsource-function-call-unsupported" ir_source_validation;
+  assert_not_contains "raw data identity avoids data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered"
+    ir_source_validation;
+  assert_not_contains "raw data identity avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered"
+    ir_source_validation
 
 let test_midnight_official_irsource_lowers_source_field_return _ =
   let assert_source_field_return ~label ~filename ~source
@@ -26720,7 +26765,7 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-REJECT-RETURN.
     "source field reject/return no longer requires two return arms"
     "official-irsource-branch-return-arms-required" official_text
 
-let test_midnight_official_irsource_blocks_source_data_identity_function_call
+let test_midnight_official_irsource_lowers_source_data_identity_function_call
     _ =
   let source =
     {|
@@ -26755,20 +26800,40 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "source data identity preserves function name"
     {|"functionName": "identity<Field>"|} official_text;
-  assert_contains "source data identity blocks irsource candidate"
+  assert_contains "source data identity official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source data identity records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "source data identity irsource candidate is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source data identity records data identity blocker"
-    "official-irsource-data-identity-semantics-not-lowered" official_text;
-  assert_contains "source data identity records data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data identity records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "source data identity records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "source data identity avoids unsupported scalarizer"
     "official-irsource-type-unsupported" official_text;
   assert_not_contains "source data identity avoids unbound-wire fallback"
     "official-irsource-wire-memory-unbound" official_text;
   assert_not_contains "source data identity does not use generic function blocker"
-    "official-irsource-function-call-unsupported" official_text
+    "official-irsource-function-call-unsupported" official_text;
+  assert_not_contains "source data identity avoids data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered" official_text;
+  assert_not_contains "source data identity avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data identity irsource emits one input"
+    {|"num_inputs": 1|} official_text;
+  assert_contains "source data identity irsource copies scalar input"
+    {|"op": "copy", "var": 0|} official_text;
+  assert_contains "source data identity irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "source data identity map records public field input"
+    {|"bindingKind": "public-input"|} official_text;
+  assert_contains "source data identity map records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|} official_text;
+  assert_contains "source data identity map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
 
-let test_midnight_official_irsource_blocks_source_data_return_boundary _ =
+let test_midnight_official_irsource_lowers_source_data_return _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -26796,14 +26861,507 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source data return blocks irsource candidate"
+  assert_contains "source data return official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source data return records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "source data return irsource candidate is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source data return records data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data return records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "source data return records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "source data return avoids unsupported scalarizer"
     "official-irsource-type-unsupported" official_text;
   assert_not_contains "source data return avoids unbound-wire fallback"
-    "official-irsource-wire-memory-unbound" official_text
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_not_contains "source data return avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_contains "source data return irsource emits one input"
+    {|"num_inputs": 1|} official_text;
+  assert_contains "source data return irsource declares public input"
+    {|"op": "declare_pub_input"|} official_text;
+  assert_contains "source data return irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "source data return map records public field input"
+    {|"bindingKind": "public-input"|} official_text;
+  assert_contains "source data return map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "source data return map records return output"
+    {|"outputKind": "return-value"|} official_text
+
+let test_midnight_official_irsource_lowers_source_data_identity_return_field _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY-RETURN-FIELD.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-DATA USAGE DATA.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PAYLOAD USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PAYLOAD.
+    MOVE FUNCTION IDENTITY(PAYLOAD) TO OUT-DATA.
+    GOBACK RETURNING OUT-DATA.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY-RETURN-FIELD.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_data_identity_return_field.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data identity return official text ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data identity return preserves function name"
+    {|"functionName": "identity<Field>"|} official_text;
+  assert_contains "data identity return records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "data identity return irsource not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data identity return records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data identity return records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_not_contains "data identity return avoids data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered" official_text;
+  assert_not_contains "data identity return avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data identity return avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data identity return irsource emits one input"
+    {|"num_inputs": 1|} official_text;
+  assert_contains "data identity return irsource copies scalar input"
+    {|"op": "copy", "var": 0|} official_text;
+  assert_contains "data identity return irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "data identity return map records public input"
+    {|"bindingKind": "public-input"|} official_text;
+  assert_contains "data identity return map records identity binding"
+    {|"bindingKind": "identity-function-call-output"|} official_text;
+  assert_contains "data identity return map records native width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "data identity return map records return output"
+    {|"outputKind": "return-value"|} official_text;
+  let official_v3 =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major:3
+      ~ir_minor:0 ir
+  in
+  assert_contains "data identity return v3 uses generic envelope"
+    "ir-source[v3-generic]" official_v3;
+  assert_contains "data identity return v3 types scalars"
+    "Scalar<BLS12-381>" official_v3
+
+let test_midnight_official_irsource_lowers_source_data_equality_conditional_selection
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-EQUALITY-CONDITIONAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-DATA USAGE DATA.
+   05 RIGHT-DATA USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-DATA RIGHT-DATA.
+    IF LEFT-DATA IS EQUAL TO RIGHT-DATA
+        GOBACK RETURNING LEFT-DATA
+    ELSE
+        GOBACK RETURNING RIGHT-DATA
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-EQUALITY-CONDITIONAL.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_equality_conditional.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data equality conditional official text ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data equality conditional records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} official_text;
+  assert_contains "data equality conditional records equal operator"
+    {|"operatorKind": "equal"|} official_text;
+  assert_contains "data equality conditional irsource not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data equality conditional records purity blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data equality conditional records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_not_contains "data equality conditional avoids data boundary"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data equality conditional avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data equality conditional emits equality test"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "data equality conditional emits branch select"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "data equality conditional emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "data equality conditional records native width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
+
+(* O2: scalar USAGE DATA (Field) admitted as an `includes` needle on
+   Vector<Field> — the DATA needle gets native [32] slots like a
+   COMPUTATIONAL-X needle, lowering to test_eq/cond_select/output. *)
+let test_midnight_official_irsource_lowers_source_data_includes_needle _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-INCLUDES-NEEDLE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+   05 NEEDLE USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES NEEDLE.
+    IF FIELD-VALUES CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-INCLUDES-NEEDLE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_includes_needle.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data includes needle official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data includes needle records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text;
+  assert_contains "data includes needle records receiver type"
+    {|"receiverType": "Vector<Field>"|} official_text;
+  assert_contains "data includes needle records element type"
+    {|"receiverVectorElementType": "Field"|} official_text;
+  assert_contains "data includes needle irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data includes needle records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data includes needle scalarizes vector plus needle"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
+  assert_not_contains "data includes needle avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data includes needle avoids receiver type blocker"
+    "official-irsource-includes-call-receiver-type-unsupported"
+    official_text;
+  assert_not_contains "data includes needle avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    official_text;
+  assert_not_contains "data includes needle avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data includes needle irsource emits equality checks"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "data includes needle irsource emits boolean selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "data includes needle irsource emits public output"
+    {|"op": "output"|} official_text;
+  assert_contains "data includes needle map records includes output"
+    {|"bindingKind": "includes-call-output"|} official_text;
+  assert_contains "data includes needle map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
+
+(* O2: scalar USAGE DATA (Field) admitted in branch-selected disclosed
+   ledger writes — both branches write the same DATA target with
+   disclosure, lowering to a ready candidate with a
+   branch-selected-ledger-write-output binding. *)
+let test_midnight_official_irsource_lowers_source_data_selected_branch_ledger_write
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-SELECTED-BRANCH-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-DATA USAGE DATA VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR  PIC 9.
+   05 THEN-DATUM USAGE DATA.
+   05 ELSE-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING SELECTOR THEN-DATUM ELSE-DATUM.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-DATUM TO CURRENT-DATA WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-DATUM TO CURRENT-DATA WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-SELECTED-BRANCH-LEDGER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_selected_branch_ledger.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data selected branch ledger official text ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data selected branch ledger candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "data selected branch ledger has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_contains "data selected branch ledger records three proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_not_contains "data selected branch ledger avoids data boundary"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data selected branch ledger avoids assign mismatch"
+    "official-irsource-assign-type-mismatch" official_text;
+  assert_not_contains "data selected branch ledger avoids return mismatch"
+    "official-irsource-return-type-mismatch" official_text;
+  assert_not_contains "data selected branch ledger avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data selected branch ledger records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "data selected branch ledger records selected binding"
+    {|"bindingKind": "branch-selected-ledger-write-output"|} official_text;
+  assert_contains "data selected branch ledger records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text
+
+(* O2: scalar USAGE DATA (Field) admitted in branch-return-reject —
+   returning the DATA input on one arm and rejecting on the other lowers
+   with native [32] slots, an assertion, and a public output. *)
+let test_midnight_official_irsource_lowers_source_data_return_reject_branch
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN-REJECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 FLAG        PIC BOOLEAN.
+   05 SOURCE-DATA USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAG SOURCE-DATA.
+    IF FLAG
+        GOBACK RETURNING SOURCE-DATA
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "DATA NOT AUTHORIZED"
+            CODE "DATA-001"
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN-REJECT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_data_return_reject.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data return/reject official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data return/reject records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "data return/reject records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "data return/reject records reject opcode"
+    {|"wireOpcode": "wire.reject"|} official_text;
+  assert_contains "data return/reject irsource candidate is not ready (pure)"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data return/reject records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "data return/reject records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "data return/reject records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_not_contains "data return/reject avoids data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data return/reject avoids assign mismatch"
+    "official-irsource-assign-type-mismatch" official_text;
+  assert_not_contains "data return/reject avoids return mismatch"
+    "official-irsource-return-type-mismatch" official_text;
+  assert_not_contains "data return/reject avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_not_contains "data return/reject needs no two-return-arms blocker"
+    "official-irsource-branch-return-arms-required" official_text;
+  assert_contains "data return/reject emits assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "data return/reject emits public output"
+    {|"op": "output"|} official_text
+
+let test_midnight_official_irsource_lowers_disclosed_source_data_ledger_write
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-DATA USAGE DATA VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PAYLOAD USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-DATA USING PAYLOAD.
+    MOVE PAYLOAD TO CURRENT-DATA WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-LEDGER-WRITE.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_data_ledger_write.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data ledger write candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "data ledger write has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_contains "data ledger write records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_not_contains "data ledger write avoids data boundary"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "data ledger write avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_contains "data ledger write records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "data ledger write declares push header op"
+    {|{ "op": "load_imm", "imm": "10" }|} official_text;
+  assert_contains "data ledger write declares push value op"
+    {|{ "op": "load_imm", "imm": "11" }|} official_text;
+  assert_contains "data ledger write declares field byte length"
+    {|{ "op": "load_imm", "imm": "20" }|} official_text;
+  assert_contains "data ledger write declares ins seal op"
+    {|{ "op": "load_imm", "imm": "91" }|} official_text;
+  let candidate =
+    match Yojson.Safe.from_string official_text with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> (
+            match circuit with
+            | `Assoc circuit_fields -> (
+                match
+                  List.assoc_opt "officialIrSourceJsonCandidate"
+                    circuit_fields
+                with
+                | Some candidate -> candidate
+                | None ->
+                    assert_failure "data ledger write: candidate missing")
+            | _ -> assert_failure "data ledger write: circuit not an object")
+        | _ -> assert_failure "data ledger write: circuits not a list")
+    | _ -> assert_failure "data ledger write: official text not an object"
+  in
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (Cabol_midnight.Midnight_ir.pp_json candidate)
+   with
+  | Ok _ -> ()
+  | Error err ->
+      assert_failure
+        ("data ledger write candidate serializes: "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err));
+  let official_v3 =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major:3
+      ~ir_minor:0 ir
+  in
+  assert_contains "data ledger write v3 candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_v3;
+  assert_contains "data ledger write v3 has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_v3;
+  assert_contains "data ledger write v3 uses generic envelope"
+    "ir-source[v3-generic]" official_v3;
+  assert_contains "data ledger write v3 types scalars"
+    "Scalar<BLS12-381>" official_v3
+
+let test_midnight_official_irsource_blocks_source_data_cross_type_return _ =
+  let encoder_input =
+    identity_function_call_encoder_input
+      ~contract:"IDENTITY-RAW-DATA-CROSS-TYPE-RETURN"
+      ~circuit:"identity_raw_data_cross_type_return"
+      ~source_name:"IDENTITY-RAW-DATA-CROSS-TYPE-RETURN"
+      ~return_type:"Uint<64>"
+      ~public_wires:[ ("wire-data", "Field") ]
+      ~public_wire_usages:[ ("wire-data", "DATA") ]
+      ~instruction_input_wire_ids:[ "wire-data" ]
+      ~output_wire_type:"Field" ~expression_type:"Field" ()
+  in
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "cross-type data return blocks candidate"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "cross-type data return keeps data boundary closed"
+    "official-irsource-data-boundary-semantics-not-lowered"
+    ir_source_validation;
+  assert_contains "cross-type data return avoids unbound fallback confusion"
+    {|"typedModelValid": true|}
+    (Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+       encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json)
 
 let test_midnight_official_irsource_stages_data_constr_call _ =
   let source =
@@ -29450,7 +30008,12 @@ let test_midnight_official_irsource_lowers_guarded_uint_subtract_delta _ =
       "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
     ~expected_hex:"0000000000000000"
 
-let test_midnight_official_irsource_blocks_wide_guarded_uint_decrement _ =
+(* R7 GUARD-RANGE (checked subtract from d86d295c6e): the wide range defeats
+   the bounded case-split, but checked-Uint<64> subtract needs no case split —
+   the subtract lowers exact-or-abort with an underflow check
+   (less_than/not/assert) plus field negation (neg), field addition (add),
+   and a 64-bit range abort (constrain_bits). *)
+let test_midnight_official_irsource_lowers_wide_guarded_uint_decrement _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -29492,15 +30055,87 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "wide guarded uint decrement official text candidate is ready"
     {|"status": "official-text-candidate-ready"|} official_text;
-  assert_contains "wide guarded uint decrement irsource remains blocked"
+  assert_contains "wide guarded uint decrement irsource is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "wide guarded uint decrement records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
   assert_contains "wide guarded uint decrement records one public input"
     {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_contains "wide guarded uint decrement records upper guard"
     {|"operatorKind": "greater-than"|} official_text;
-  assert_contains "wide guarded uint decrement keeps subtract policy blocker"
+  assert_contains "wide guarded uint decrement records subtract operator"
+    {|"operatorKind": "subtract"|} official_text;
+  assert_not_contains "wide guarded uint decrement avoids subtract range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
     official_text;
+  assert_not_contains "wide guarded uint decrement avoids unsupported subtract"
+    "official-irsource-binary-op-unsupported:subtract" official_text;
+  (* N4: ordered causal lowering — the entry IF guard also emits its own
+     less_than/not/assert (instructions 6-12) and input range checks emit
+     constrain_bits, so only an ordered guard-triple -> underflow-triple ->
+     neg -> add -> constrain_bits check proves the subtract lowered. The
+     64-bit abort is pinned after the subtract's add so it cannot match an
+     input range check; the upper guard operatorKind above pins the
+     expected guard field. *)
+  assert_ordered_contains_all "wide guarded uint decrement lowers in order"
+    [
+      {|"op": "less_than"|};
+      {|"op": "not"|};
+      {|"op": "assert"|};
+      {|"op": "less_than"|};
+      {|"op": "not"|};
+      {|"op": "assert"|};
+      {|"op": "neg"|};
+      {|"op": "add"|};
+      {|"op": "constrain_bits"|};
+    ]
+    official_text;
+  (* Review Note 1: pin adjacency — the 64-bit abort must be the
+     constrain_bits instruction immediately following the subtract add,
+     not a later "bits": 64 elsewhere in the candidate map. *)
+  (let json = Yojson.Safe.from_string official_text in
+   let rec instructions_lists = function
+     | `Assoc fields ->
+         let here =
+           List.filter_map
+             (fun (key, value) ->
+               if key = "instructions" then
+                 match value with
+                 | `List items -> Some items
+                 | _ -> None
+               else None)
+             fields
+         in
+         here @ List.concat_map (fun (_, value) -> instructions_lists value) fields
+     | `List items -> List.concat_map instructions_lists items
+     | _ -> []
+   in
+   let is_add = function
+     | `Assoc fields -> List.assoc_opt "op" fields = Some (`String "add")
+     | _ -> false
+   in
+   let is_constrain_bits_64 = function
+     | `Assoc fields ->
+         List.assoc_opt "op" fields = Some (`String "constrain_bits")
+         && List.assoc_opt "bits" fields = Some (`Int 64)
+     | _ -> false
+   in
+   let has_adjacent_add_constrain64 instructions =
+     let cells = Array.of_list instructions in
+     let count = Array.length cells in
+     let rec scan index =
+       if index + 1 >= count then false
+       else if is_add cells.(index) && is_constrain_bits_64 cells.(index + 1) then true
+       else scan (index + 1)
+     in
+     scan 0
+   in
+   let lists = instructions_lists json in
+   assert_bool "wide guarded uint decrement has instructions to check"
+     (lists <> []);
+   assert_bool
+     "wide guarded uint decrement range abort directly follows subtract add (constrain_bits 64)"
+     (List.exists has_adjacent_add_constrain64 lists));
   assert_not_contains "wide guarded uint decrement does not emit bounded subtract"
     {|"bindingKind": "binary-op-bounded-uint-decrement-output"|}
     official_text;
@@ -29563,16 +30198,15 @@ let test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds _ =
         ir_source_validation)
     cases
 
-(* R7 GUARD-RANGE (M3): Uint +/* are pinned exact-or-abort and emit;
-   subtract/divide stay refused with the honest range-policy reason. *)
+(* R7 GUARD-RANGE (M3): Uint +/*/- are pinned exact-or-abort and emit;
+   division stays refused with the honest range-policy reason. *)
 let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
   let emit_cases =
-    [ ("add", "add"); ("plus", "+"); ("multiply", "multiply"); ("times", "*") ]
+    [ ("add", "add"); ("plus", "+"); ("multiply", "multiply"); ("times", "*");
+      ("subtract", "subtract"); ("minus", "-") ]
   in
   let refuse_cases =
     [
-      ("subtract", "subtract", "subtract");
-      ("minus", "-", "subtract");
       ("divide", "divide", "divide");
       ("slash", "/", "divide");
     ]
@@ -29658,6 +30292,29 @@ let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
         "official-irsource-wire-memory-unbound" ir_source_validation)
     refuse_cases
 
+let test_midnight_official_irsource_lowers_checked_uint64_subtraction _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-UINT64-CHECKED-SUBTRACT"
+      ~circuit:"binary_uint64_checked_subtract"
+      ~source_name:"BINARY-UINT64-CHECKED-SUBTRACT"
+      ~return_type:"Uint<64>" ~operator:"-" ~operator_kind:"subtract"
+      ~expression_type:"Uint<64>" ~output_wire_type:"Uint<64>" ()
+  in
+  let _circuit, result = ir_source_candidate_for_encoder_input encoder_input in
+  let source = result.ir_source_text in
+  assert_contains "Uint64 subtraction checks underflow with unsigned comparison"
+    {|"op": "less_than"|} source;
+  assert_contains "Uint64 subtraction rejects underflow"
+    {|"op": "assert"|} source;
+  assert_contains "Uint64 subtraction computes field negation"
+    {|"op": "neg"|} source;
+  assert_contains "Uint64 subtraction computes field difference"
+    {|"op": "add"|} source;
+  assert_contains "Uint64 subtraction rejects results outside Uint64"
+    {|"op": "constrain_bits"|} source;
+  assert_not_contains "Uint64 subtraction avoids unsupported arithmetic blocker"
+    "official-irsource-binary-op-unsupported:subtract" source
+
 let test_midnight_official_irsource_lowers_field_scalar_equality _ =
   let cases =
     [
@@ -29733,41 +30390,137 @@ let test_midnight_official_irsource_lowers_field_scalar_equality _ =
         "official-irsource-wire-memory-unbound" ir_source_validation)
     cases
 
-let test_midnight_official_irsource_blocks_raw_data_field_scalar_equality _ =
-  let encoder_input =
-    binary_op_encoder_input ~contract:"BINARY-RAW-DATA-FIELD-EQUALITY"
-      ~circuit:"binary_raw_data_field_equality"
-      ~source_name:"BINARY-RAW-DATA-FIELD-EQUALITY"
-      ~return_type:"Boolean" ~operator:"==" ~operator_kind:"=="
-      ~left_type:"Field" ~right_type:"Field" ~expression_type:"Boolean"
-      ~output_wire_type:"Boolean"
-      ~public_wire_usages:
-        [ ("wire-left", "DATA"); ("wire-right", "COMPUTATIONAL-X") ]
-      ()
+let test_midnight_official_irsource_lowers_raw_data_field_scalar_equality _ =
+  let cases =
+    [
+      ("equal", "==", "==", false);
+      ("not_equal", "!=", "!=", true);
+    ]
   in
-  let emitter =
-    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
-    |> Cabol_midnight.Midnight_ir.pp_json
+  List.iter
+    (fun (case_id, operator, operator_kind, expect_not) ->
+      let encoder_input =
+        binary_op_encoder_input
+          ~contract:("BINARY-RAW-DATA-FIELD-EQUALITY-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_raw_data_field_equality_" ^ case_id)
+          ~source_name:
+          ("BINARY-RAW-DATA-FIELD-EQUALITY-" ^ String.uppercase_ascii case_id)
+          ~return_type:"Boolean" ~operator ~operator_kind ~left_type:"Field"
+          ~right_type:"Field" ~expression_type:"Boolean"
+          ~output_wire_type:"Boolean"
+          ~public_wire_usages:
+            [ ("wire-left", "DATA"); ("wire-right", "DATA") ]
+          ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains
+        (case_id ^ " raw DATA field equality row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      let circuit, ir_source_result =
+        ir_source_candidate_for_encoder_input encoder_input
+      in
+      let ir_source_validation =
+        Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+          ~circuit ir_source_result
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains
+        (case_id ^ " raw DATA field equality irsource is not ready (pure)")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains
+        (case_id ^ " raw DATA field equality records purity blocker")
+        "official-irsource-pure-circuit-platform-unprovable" ir_source_validation;
+      assert_contains
+        (case_id ^ " raw DATA field equality records two proof inputs")
+        {|"numInputs": 2|} ir_source_validation;
+      assert_contains
+        (case_id ^ " raw DATA field equality declares public inputs")
+        {|"op": "declare_pub_input"|} ir_source_result.ir_source_text;
+      assert_contains
+        (case_id ^ " raw DATA field equality compares scalar fields")
+        {|"op": "test_eq"|} ir_source_result.ir_source_text;
+      if expect_not then
+        assert_contains
+          (case_id ^ " raw DATA field inequality negates equality")
+          {|"op": "not"|} ir_source_result.ir_source_text;
+      assert_contains
+        (case_id ^ " raw DATA field equality emits public output")
+        {|"op": "output"|} ir_source_result.ir_source_text;
+      let ir_source_map_content =
+        match ir_source_result.ir_source_map with
+        | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+        | None -> assert_failure "expected raw DATA equality irsource map"
+      in
+      assert_contains
+        (case_id ^ " raw DATA field equality map records public inputs")
+        {|"bindingKind": "public-input"|} ir_source_map_content;
+      assert_contains
+        (case_id ^ " raw DATA field equality map records native width")
+        {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+      assert_contains
+        (case_id ^ " raw DATA field equality map records binary output")
+        {|"bindingKind": "binary-op-output"|} ir_source_map_content;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids data boundary blocker")
+        "official-irsource-data-boundary-semantics-not-lowered"
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids type unsupported")
+        "official-irsource-binary-op-scalar-equality-type-unsupported"
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids Field fallback")
+        "official-irsource-type-unsupported" ir_source_validation;
+      assert_not_contains
+        (case_id ^ " raw DATA field equality avoids unbound wires")
+        "official-irsource-wire-memory-unbound" ir_source_validation)
+    cases
+
+let test_midnight_official_irsource_blocks_source_data_arithmetic_ordering _ =
+  let cases =
+    [
+      ("greater_than", ">", "greater-than");
+      ("add", "+", "add");
+    ]
   in
-  assert_contains "raw DATA field equality row keeps typed model valid"
-    {|"typedModelValid": true|} emitter;
-  let circuit, ir_source_result =
-    ir_source_candidate_for_encoder_input encoder_input
-  in
-  let ir_source_validation =
-    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
-      ~circuit ir_source_result
-    |> Cabol_midnight.Midnight_ir.pp_json
-  in
-  assert_contains "raw DATA field equality blocks official irsource"
-    {|"internalShapeReady": false|} ir_source_validation;
-  assert_contains "raw DATA field equality records data boundary blocker"
-    "official-irsource-data-boundary-semantics-not-lowered"
-    ir_source_validation;
-  assert_not_contains "raw DATA field equality does not emit native equality"
-    {|"op": "test_eq"|} ir_source_result.ir_source_text;
-  assert_not_contains "raw DATA field equality avoids scalar equality promotion"
-    {|"bindingKind": "binary-op-output"|} ir_source_validation
+  List.iter
+    (fun (case_id, operator, operator_kind) ->
+      let encoder_input =
+        binary_op_encoder_input
+          ~contract:("BINARY-RAW-DATA-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_raw_data_arithmetic_" ^ case_id)
+          ~source_name:
+          ("BINARY-RAW-DATA-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~return_type:"Boolean" ~operator ~operator_kind ~left_type:"Field"
+          ~right_type:"Field" ~expression_type:"Boolean"
+          ~output_wire_type:"Boolean"
+          ~public_wire_usages:
+            [ ("wire-left", "DATA"); ("wire-right", "DATA") ]
+          ()
+      in
+      let circuit, ir_source_result =
+        ir_source_candidate_for_encoder_input encoder_input
+      in
+      let ir_source_validation =
+        Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+          ~circuit ir_source_result
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains
+        (case_id ^ " data arithmetic/ordering blocks candidate")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains
+        (case_id ^ " data arithmetic/ordering keeps data boundary closed")
+        "official-irsource-data-boundary-semantics-not-lowered"
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " data arithmetic/ordering emits no native equality")
+        {|"op": "test_eq"|} ir_source_result.ir_source_text)
+    cases
 
 let test_midnight_official_irsource_blocks_malformed_field_scalar_equality_row
     _ =
@@ -32982,7 +33735,7 @@ END CONTRACT MAP-READ-MODIFY-ARTIFACTS.
   assert_contains "map RMW official text stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains "map RMW official text names RMW blocker"
-    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    "official-irsource-map-read-modify-old-value-binding-unproven"
     official_text
 
 let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
@@ -44931,6 +45684,9 @@ let test_midnight_map_insert_twice_abi_matches_golden _ =
 let test_midnight_map_data_insert_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "map_data_insert" "map_data_insert.cabol"
 
+let test_midnight_map_data_read_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "map_data_read" "map_data_read.cabol"
+
 let test_midnight_scalar_public_return_abi_matches_golden _ =
   assert_midnight_abi_golden_matches "scalar_public_return"
     "scalar_public_return.cabol"
@@ -44978,6 +45734,7 @@ let midnight_exec_families =
        the Field identity widening for MAP-OF BYTESTRING TO DATA. *)
     "map_insert_twice";
     "map_data_insert";
+    "map_data_read";
   ]
 
 let midnight_exec_render name =
@@ -45143,21 +45900,14 @@ let midnight_exec_crosscheck_skipped =
     (* map_read_js/read_balance removed 2026-10-05 (Lane M2b): the map
        read now lowers transcript-bound (dup/idx/idx/popeq program), so
        the ZKIR candidate is Ready and the lock applies. *)
-    (* map_read_js (Lane M2a, 2026-10-04; M2b note): insert_and_read
-       interleaves a disclosed insert (write) before the read, and the
-       transcript walk fail-closes read-after-write order — the exec side
-       is ready and executor-tested (Lane M2a), the ZKIR candidate is
-       blocked on official-irsource-query-order-interleaved, so the lock
-       legitimately skips. *)
-    ("map_read_js", "insert_and_read");
-    (* map_data_insert (Lane M2b, 2026-10-05): the Field widening closed
-       the value-type blocker, but the DATA value wire is a raw-data wire
-       with no transcript binding — the candidate fail-closes on
-       official-irsource-data-boundary-semantics-not-lowered (+
-       official-irsource-type-unsupported and
-       official-irsource-map-transcript-value-unbound on that wire), the
-       open DATA-identity item, so the lock legitimately skips. *)
-    ("map_data_insert", "update_registry");
+    (* map_read_js/insert_and_read removed: the insert-then-read
+       now lowers transcript-bound (insert program followed by the
+       deferred read program), so the ZKIR candidate is Ready and the
+       lock applies. *)
+    (* map_data_insert/update_registry removed (Lane M2b DATA-value
+       binding): the disclosed USAGE DATA value now lowers
+       transcript-bound (Field 32-byte value slot in the 0x11 push), so
+       the ZKIR candidate is Ready and the lock applies. *)
     ("field_public_return", "run");
     ("pure_hash_commitment", "commit");
     ("r7_dyn_if_defer", "run");
@@ -45355,12 +46105,178 @@ let test_midnight_map_insert_twice_versions_per_generation _ =
   assert_equal ~msg:"one ins op per insert generation" 2 (imm_count "91");
   assert_equal ~msg:"one cached ins op per insert generation" 2 (imm_count "A1")
 
-(* Lane M2b (2026-10-05): DATA-valued map insert (M2b/bugs BUG-2). The
-   Field identity widening takes MAP-OF BYTESTRING TO DATA inserts
-   through the Field identity width path, so the insert's value boundary
-   (compact type Field) no longer fails the width check. The raw-data
-   value wire keeps the open DATA-identity blockers — pinned here so the
-   residual gap stays explicit and does not silently regress. *)
+(* Lane M2b deferred item 2 (WO 3b, 2026-11-12): unrolled PERFORM map inserts
+   on the direct ZKIR path. An unrolled loop writing an invariant key must
+   NOT trip the collapsed-wire failure — per-generation <name>@v<N> output
+   wires are minted, as in map_insert_twice. The same-key collision is
+   instead governed by the duplicate-key policy
+   (reject-duplicate-normalized-map-output-keys-v1), enforced at
+   proof-output time. A contract with distinct keys across multiple inserts
+   mints distinct per-generation wires with no wire failure and passes the
+   same proof-output guard. *)
+let test_midnight_map_insert_unrolled_perform_key_policy _ =
+  let invariant_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-INSERT-INVARIANT-KEY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+        MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-INSERT-INVARIANT-KEY.
+|}
+  in
+  let distinct_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-INSERT-DISTINCT-KEYS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY-A OCTET-VECTOR LENGTH 32.
+    05  ACCOUNT-KEY-B OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY-A ACCOUNT-KEY-B NEW-BALANCE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY-A) WITH DISCLOSURE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY-B) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-INSERT-DISTINCT-KEYS.
+|}
+  in
+  let lower_source ~filename source =
+    let program = parse_source ~filename source in
+    let ir = Cabol_midnight.Midnight_ir.lower_program program in
+    assert_equal [] ir.diagnostics;
+    (program, ir)
+  in
+  let assert_per_generation_wires label ir =
+    let official = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+    assert_not_contains
+      (label ^ " avoids the collapsed-wire failure")
+      "official-duplicate-output-wire" official;
+    assert_contains
+      (label ^ " mints the first-generation output wire")
+      "balances@v1" official;
+    assert_contains
+      (label ^ " mints the second-generation output wire")
+      "balances@v2" official;
+    assert_contains
+      (label ^ " ir source candidate is ready")
+      {|"officialIrSourceJsonCandidateReady": true|} official;
+    assert_contains
+      (label ^ " ir source candidate has no blockers")
+      {|"officialIrSourceJsonCandidateBlockers": []|} official
+  in
+  let invariant_program, invariant_ir =
+    lower_source ~filename:"map_insert_invariant_key.cabol" invariant_source
+  in
+  assert_per_generation_wires "invariant unrolled key" invariant_ir;
+  let _, distinct_ir =
+    lower_source ~filename:"map_insert_distinct_keys.cabol" distinct_source
+  in
+  assert_per_generation_wires "distinct keys" distinct_ir;
+  (* The same-key collision is governed by the duplicate-key policy carried
+     by this compile's own proof output contract — not by the wire check. *)
+  let dir = make_temp_dir "cabol_midnight_map_insert_unrolled_key_policy" in
+  ignore
+    (Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+       ~output_dir:dir invariant_program);
+  let output_contract =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+    |> Yojson.Safe.from_string
+    |> json_field "officialDirectProofRunner"
+    |> json_field "proofRunnerOutputContract"
+  in
+  let output_circuit =
+    output_contract |> json_list_field "circuits"
+    |> only_json "unrolled key policy output circuits"
+  in
+  assert_equal ~msg:"unrolled inserts record two map writes" 2
+    (json_int_field "mapLedgerWriteOutputCount" output_circuit);
+  assert_equal ~msg:"unrolled inserts carry the duplicate-key policy"
+    "reject-duplicate-normalized-map-output-keys-v1"
+    (json_string_field "mapLedgerWriteDuplicateKeyPolicy" output_circuit);
+  assert_equal ~msg:"duplicate-key policy is enforced at proof-output"
+    "proof-output"
+    (json_string_field "mapLedgerWriteDuplicateKeyPolicyPhase" output_circuit);
+  assert_equal ~msg:"duplicate-key policy failure code"
+    "official-proof-runner-output-duplicate-map-key"
+    (json_string_field "mapLedgerWriteDuplicateKeyFailureCode" output_circuit);
+  let same_key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let other_key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e20"
+  in
+  let proof_output label key_a key_b =
+    let path = Filename.concat dir ("proof." ^ label ^ ".json") in
+    write_text_file path
+      (Printf.sprintf
+         {|{"circuit":"update_balance","proof":"fake-proof","mapLedgerWrites":[{"writeEventId":"ledger-write-event:balances:1","compactName":"balances","key":{"bytesHex":"%s"},"value":{"integer":"7"}},{"writeEventId":"ledger-write-event:balances:2","compactName":"balances","key":{"bytesHex":"%s"},"value":{"integer":"9"}}]}|}
+         key_a key_b);
+    path
+  in
+  let _, same_key_failures =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"update_balance" ~output_contract
+      ~proof_output:(proof_output "same_key" same_key_hex same_key_hex)
+      ~proof_output_file_failures:[]
+  in
+  assert_contains "invariant key collision caught by duplicate-key policy"
+    "official-proof-runner-output-duplicate-map-key:proof-output:mapLedgerWrites:balances"
+    (String.concat "\n" same_key_failures);
+  let distinct_json, distinct_failures =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"update_balance" ~output_contract
+      ~proof_output:(proof_output "distinct_keys" same_key_hex other_key_hex)
+      ~proof_output_file_failures:[]
+  in
+  assert_equal ~msg:"distinct keys pass the duplicate-key guard" []
+    distinct_failures;
+  assert_contains "distinct keys validate"
+    {|"status": "proof-output-valid"|} (Yojson.Safe.pretty_to_string distinct_json)
+
+(* Lane M2b (2026-10-05; DATA-value binding): MAP-OF BYTESTRING TO DATA
+   disclosed insert of a USAGE DATA public input. The Field identity
+   widening takes the value boundary through the Field width path, and the
+   DATA wire is transcript-bound as the insert's Field value (32-byte slot
+   in the 0x11 push). General USAGE DATA scalar
+   return/identity/equality/constructor lowering outside disclosed
+   map-value insert stays fail-closed — pinned by the negative case
+   below. *)
 let test_midnight_map_data_insert_field_widening _ =
   let program = parse_midnight_golden "map_data_insert" "map_data_insert.cabol" in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -45372,13 +46288,507 @@ let test_midnight_map_data_insert_field_widening _ =
     "official-irsource-map-insert-value-type-unsupported" official;
   assert_not_contains "key widths fine (Bytes<32> key)"
     "official-irsource-map-insert-key-type-unsupported" official;
-  (* The candidate honestly fail-closes on the DATA value wire. *)
-  assert_contains "data boundary semantics still not lowered"
+  (* The disclosed DATA value now lowers transcript-bound. *)
+  assert_contains "map_data_insert candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official;
+  assert_contains "map_data_insert candidate has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official;
+  assert_not_contains "DATA value no longer hits the boundary blocker"
     "official-irsource-data-boundary-semantics-not-lowered" official;
-  assert_contains "raw-data value wire has no transcript binding"
+  assert_not_contains "DATA value is transcript-bound"
     "official-irsource-map-transcript-value-unbound" official;
-  assert_contains "map_data_insert candidate not ready"
-    {|"officialIrSourceJsonCandidateReady": false|} official
+  let candidate =
+    match Yojson.Safe.from_string official with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> (
+            match exec_json_field "officialIrSourceJsonCandidate" circuit with
+            | Some candidate -> candidate
+            | None ->
+                assert_failure "map_data_insert: ir source candidate missing")
+        | _ -> assert_failure "map_data_insert: official circuits not a list")
+    | _ -> assert_failure "map_data_insert: official text not an object"
+  in
+  assert_equal ~msg:"map_data_insert num_inputs (2 key + 1 value)"
+    (Some 3) (exec_json_int "num_inputs" candidate);
+  let imm_count hex =
+    List.fold_left
+      (fun count instruction ->
+        if
+          exec_json_string "op" instruction = Some "load_imm"
+          && exec_json_string "imm" instruction = Some hex
+        then count + 1
+        else count)
+      0 (exec_json_list "instructions" candidate)
+  in
+  assert_equal ~msg:"one idx{pushPath} op" 1 (imm_count "70");
+  assert_equal ~msg:"one push-key op" 1 (imm_count "10");
+  assert_equal ~msg:"one push-value op" 1 (imm_count "11");
+  assert_equal ~msg:"one ins op" 1 (imm_count "91");
+  assert_equal ~msg:"one cached ins op" 1 (imm_count "A1");
+  assert_equal ~msg:"32-byte lengths for key and value" 2 (imm_count "20");
+  (* Directly verify that the 0x11 push-value group declares the copy of
+     public input slot 0 (PAYLOAD, declared before ACCOUNT-KEY in
+     map_data_insert.cabol) as its value operand, and the 0x10 push-key
+     group declares the copies of public input slots 1 and 2 (ACCOUNT-KEY). *)
+  let v2_instructions = exec_json_list "instructions" candidate in
+  let v2_next_var = ref 3 in
+  let v2_payload_copy_var = ref None in
+  let v2_key_lo_copy_var = ref None in
+  let v2_key_hi_copy_var = ref None in
+  let v2_imm_10_var = ref None in
+  let v2_imm_11_var = ref None in
+  let v2_groups = ref [] in
+  let v2_current_pub_inputs = ref [] in
+  List.iter
+    (fun instruction ->
+      match exec_json_string "op" instruction with
+      | Some "load_imm" ->
+          let v = !v2_next_var in
+          incr v2_next_var;
+          if exec_json_string "imm" instruction = Some "10" then
+            v2_imm_10_var := Some v;
+          if exec_json_string "imm" instruction = Some "11" then
+            v2_imm_11_var := Some v
+      | Some "copy" ->
+          let v = !v2_next_var in
+          incr v2_next_var;
+          (match exec_json_int "var" instruction with
+          | Some 0 -> v2_payload_copy_var := Some v
+          | Some 1 -> v2_key_lo_copy_var := Some v
+          | Some 2 -> v2_key_hi_copy_var := Some v
+          | _ -> ())
+      | Some ("public_input" | "private_input" | "cond_select" | "test_eq"
+             | "not" | "add" | "neg" | "mul" | "less_than") ->
+          incr v2_next_var
+      | Some "declare_pub_input" -> (
+          match exec_json_int "var" instruction with
+          | Some v -> v2_current_pub_inputs := !v2_current_pub_inputs @ [ v ]
+          | None -> ())
+      | Some "pi_skip" ->
+          v2_groups := !v2_groups @ [ !v2_current_pub_inputs ];
+          v2_current_pub_inputs := []
+      | _ -> ())
+    v2_instructions;
+  let payload_copy_var =
+    match !v2_payload_copy_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing copy of PAYLOAD slot 0"
+  in
+  let key_lo_copy_var =
+    match !v2_key_lo_copy_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing copy of ACCOUNT-KEY slot 1"
+  in
+  let key_hi_copy_var =
+    match !v2_key_hi_copy_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing copy of ACCOUNT-KEY slot 2"
+  in
+  let imm_10_var =
+    match !v2_imm_10_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing load_imm 10"
+  in
+  let imm_11_var =
+    match !v2_imm_11_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing load_imm 11"
+  in
+  let push_10_group =
+    match
+      List.find_opt
+        (function first :: _ -> first = imm_10_var | [] -> false)
+        !v2_groups
+    with
+    | Some group -> group
+    | None -> assert_failure "map_data_insert v2: missing 0x10 declare_pub_input group"
+  in
+  assert_equal ~msg:"0x10 group has 6 vars (opcode, 1, 1, len=0x20, key0, key1)" 6
+    (List.length push_10_group);
+  assert_equal ~msg:"0x10 group key0 is copy of slot 1" key_lo_copy_var
+    (List.nth push_10_group 4);
+  assert_equal ~msg:"0x10 group key1 is copy of slot 2" key_hi_copy_var
+    (List.nth push_10_group 5);
+  let push_11_group =
+    match
+      List.find_opt
+        (function first :: _ -> first = imm_11_var | [] -> false)
+        !v2_groups
+    with
+    | Some group -> group
+    | None -> assert_failure "map_data_insert v2: missing 0x11 declare_pub_input group"
+  in
+  assert_equal ~msg:"0x11 group has 5 vars (opcode, 1, 1, len=0x20, value)" 5
+    (List.length push_11_group);
+  assert_equal
+    ~msg:"0x11 group value operand is the copy of PAYLOAD public input slot 0"
+    payload_copy_var
+    (List.nth push_11_group 4);
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (Cabol_midnight.Midnight_ir.pp_json candidate)
+   with
+  | Ok _ -> ()
+  | Error err ->
+      assert_failure
+        ("map_data_insert v2 candidate serializes: "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err));
+  let official_v3 =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major:3
+      ~ir_minor:0 ir
+  in
+  assert_contains "map_data_insert v3 candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_v3;
+  assert_contains "map_data_insert v3 candidate has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_v3;
+  assert_contains "map_data_insert v3 fuses transcript inputs into impact"
+    {|"op": "impact"|} official_v3;
+  assert_contains "map_data_insert v3 uses v3-generic envelope"
+    "ir-source[v3-generic]" official_v3;
+  assert_contains "map_data_insert v3 types inputs as BLS12-381 scalars"
+    "Scalar<BLS12-381>" official_v3;
+  let candidate_v3 =
+    match Yojson.Safe.from_string official_v3 with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> (
+            match exec_json_field "officialIrSourceJsonCandidate" circuit with
+            | Some candidate -> candidate
+            | None ->
+                assert_failure
+                  "map_data_insert v3: ir source candidate missing")
+        | _ ->
+            assert_failure "map_data_insert v3: official circuits not a list")
+    | _ -> assert_failure "map_data_insert v3: official text not an object"
+  in
+  (* Directly verify that in v3 the 0x11 impact op binds the SSA copy of
+     input %in0 (PAYLOAD) as its value operand. *)
+  let v3_instructions = exec_json_list "instructions" candidate_v3 in
+  let v3_payload_copy_out =
+    List.find_map
+      (fun instruction ->
+        if
+          exec_json_string "op" instruction = Some "copy"
+          && exec_json_string "val" instruction = Some "%in0"
+        then exec_json_string "output" instruction
+        else None)
+      v3_instructions
+  in
+  let v3_imm_11_out =
+    List.find_map
+      (fun instruction ->
+        if
+          exec_json_string "op" instruction = Some "copy"
+          && exec_json_string "val" instruction = Some "0x11"
+        then exec_json_string "output" instruction
+        else None)
+      v3_instructions
+  in
+  (match (v3_payload_copy_out, v3_imm_11_out) with
+  | Some payload_out, Some imm_11_out -> (
+      let impact_inputs =
+        List.find_map
+          (fun instruction ->
+            if exec_json_string "op" instruction = Some "impact" then
+              let inputs =
+                exec_json_list "inputs" instruction
+                |> List.filter_map (function `String s -> Some s | _ -> None)
+              in
+              match inputs with
+              | first :: _ when String.equal first imm_11_out -> Some inputs
+              | _ -> None
+            else None)
+          v3_instructions
+      in
+      match impact_inputs with
+      | Some inputs ->
+          assert_equal ~msg:"v3 0x11 impact has 5 inputs" 5 (List.length inputs);
+          assert_equal
+            ~msg:"v3 0x11 impact value operand is the copy of %in0 (PAYLOAD)"
+            payload_out (List.nth inputs 4)
+      | None -> assert_failure "map_data_insert v3: missing 0x11 impact op")
+  | _ ->
+      assert_failure
+        "map_data_insert v3: missing copy of %in0 or 0x11 immediate output");
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (Cabol_midnight.Midnight_ir.pp_json candidate_v3)
+   with
+  | Ok _ -> ()
+  | Error err ->
+      assert_failure
+        ("map_data_insert v3 candidate serializes: "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err));
+  (* A USAGE DATA input that is BOTH inserted into a map AND returned
+     still fail-closes on the DATA boundary. *)
+  let both_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-DATA-INSERT-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-REGISTRY USING PAYLOAD ACCOUNT-KEY.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING PAYLOAD.
+
+END CONTRACT MAP-DATA-INSERT-RETURN.
+|}
+  in
+  let both_program =
+    parse_source ~filename:"map_data_insert_return.cabol" both_source
+  in
+  let both_ir = Cabol_midnight.Midnight_ir.lower_program both_program in
+  assert_equal ~msg:"insert-and-return lowers without diagnostics" []
+    both_ir.diagnostics;
+  let both_official =
+    Cabol_midnight.Direct_zkir_emit.render_official_text both_ir
+  in
+  assert_contains "insert-and-return candidate not ready"
+    {|"officialIrSourceJsonCandidateReady": false|} both_official;
+  assert_contains "insert-and-return keeps the DATA boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" both_official
+
+(* N1: OCaml-side golden-sync for the standalone disclosed map inserts.
+   Regenerates the committed .zkir goldens through the real
+   parse -> lower -> official_ir_source_candidate_files (~ir_minor:0,
+   ~ir_major:2) route and pins the bzkir bytes via serialize_json_text,
+   so compiler drift goes red here instead of failing closed at runtime. *)
+let test_midnight_standalone_map_insert_goldens_sync _ =
+  let find_candidate_text files circuit =
+    match
+      List.find_opt
+        (fun (name, _, _) -> String.equal name circuit)
+        files
+    with
+    | Some (_, path, content) ->
+        assert_contains
+          (circuit ^ " candidate path names circuit")
+          circuit path;
+        content
+    | None ->
+        assert_failure
+          (circuit ^ ": missing ir source candidate (expected "
+         ^ circuit ^ ")")
+  in
+  let check_sync ~family ~circuit ~zkir_golden ~bzkir_golden =
+    let program = parse_midnight_golden family (family ^ ".cabol") in
+    let ir = Cabol_midnight.Midnight_ir.lower_program program in
+    assert_equal ~msg:(family ^ " lowers without diagnostics") []
+      ir.Cabol_midnight.Midnight_ir.diagnostics;
+    let files =
+      Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files
+        ~ir_minor:0 ~ir_major:2 ir
+    in
+    let emitted = find_candidate_text files circuit in
+    let dir = midnight_golden_dir family in
+    assert_equal
+      ~msg:(family ^ "/" ^ circuit ^ ": zkir golden sync")
+      (read_file (project_file (Filename.concat dir zkir_golden)))
+      emitted;
+    let bytes =
+      match Cabol_midnight.Zkir_binary_emit.serialize_json_text emitted with
+      | Ok bytes -> bytes
+      | Error err ->
+          assert_failure
+            (family ^ "/" ^ circuit ^ ": serializer failed: "
+            ^ Cabol_midnight.Zkir_binary_emit.error_to_string err)
+    in
+    assert_equal
+      ~msg:(family ^ "/" ^ circuit ^ ": bzkir golden sync")
+      (read_file (project_file (Filename.concat dir bzkir_golden)))
+      bytes
+  in
+  check_sync ~family:"map_insert_abi" ~circuit:"update_balance"
+    ~zkir_golden:"zkir.update_balance.zkir.golden"
+    ~bzkir_golden:"zkir.update_balance.bzkir.golden";
+  check_sync ~family:"map_data_insert" ~circuit:"update_registry"
+    ~zkir_golden:"zkir.update_registry.zkir.golden"
+    ~bzkir_golden:"zkir.update_registry.bzkir.golden";
+  check_sync ~family:"map_data_read" ~circuit:"insert_and_read_registry"
+    ~zkir_golden:"zkir.insert_and_read_registry.zkir.golden"
+    ~bzkir_golden:"zkir.insert_and_read_registry.bzkir.golden";
+  check_sync ~family:"map_data_read" ~circuit:"read_registry"
+    ~zkir_golden:"zkir.read_registry.zkir.golden"
+    ~bzkir_golden:"zkir.read_registry.bzkir.golden"
+
+(* End-to-end CABOL -> Midnight IR -> Direct ZKIR v2/v3 + .bzkir
+   for a 3-entry Map<Bytes<32>, Field> contract. Entry 1 is standalone
+   disclosed insert (insert-unit), entry 2 is disclosed insert + same-key
+   read (insert-present-read), entry 3 is a present read returning Field
+   (present-read). All three circuits must be ir_source_ready with zero
+   blockers on v2 (minor 0 and 1) and v3, and the map-lookup evidence for
+   the two read circuits must carry keyFieldByteWidths [1; 31] and
+   valueFieldByteWidths [32]. *)
+let field_map_three_entry_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-FIELD-THREE-ENTRY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ENTRY-KEY OCTET-VECTOR LENGTH 32.
+    05  ENTRY-VAL USAGE DATA.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-REGISTRY USING ENTRY-KEY ENTRY-VAL.
+    MOVE ENTRY-VAL TO REGISTRY(ENTRY-KEY) WITH DISCLOSURE.
+    GOBACK.
+
+ENTRY-POINT INSERT-AND-READ-REGISTRY USING ENTRY-KEY ENTRY-VAL.
+    MOVE ENTRY-VAL TO REGISTRY(ENTRY-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING REGISTRY(ENTRY-KEY).
+
+ENTRY-POINT READ-REGISTRY USING ENTRY-KEY.
+    GOBACK RETURNING REGISTRY(ENTRY-KEY).
+
+END CONTRACT MAP-FIELD-THREE-ENTRY.
+|}
+
+let test_midnight_field_map_three_entry_end_to_end _ =
+  let program =
+    parse_source ~filename:"map_field_three_entry.cabol"
+      field_map_three_entry_source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal ~msg:"field 3-entry lowers without diagnostics" []
+    ir.Cabol_midnight.Midnight_ir.diagnostics;
+  assert_equal ~msg:"field 3-entry has three circuits" 3
+    (List.length ir.Cabol_midnight.Midnight_ir.circuits);
+  (* Backend route: the official-direct ABI renders without diagnostics. *)
+  let _abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let check_official ~label ~ir_major ~ir_minor =
+    let official_text =
+      Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major ~ir_minor
+        ir
+    in
+    let json = Yojson.Safe.from_string official_text in
+    let circuits = json_list_field "circuits" json in
+    assert_equal ~msg:(label ^ ": three official-text circuits") 3
+      (List.length circuits);
+    List.iter
+      (fun row ->
+        let circuit =
+          match json_string_field_opt "compactName" row with
+          | Some name -> name
+          | None -> "<unknown>"
+        in
+        assert_equal
+          ~msg:(label ^ "/" ^ circuit ^ ": ir source ready")
+          true
+          (json_bool_field "officialIrSourceJsonCandidateReady" row);
+        assert_equal
+          ~msg:(label ^ "/" ^ circuit ^ ": no ir source blockers")
+          []
+          (json_list_field "officialIrSourceJsonCandidateBlockers" row))
+      circuits;
+    (* Map-lookup evidence: the two read circuits bind transcript reads
+       with exact Bytes<32> key and Field value widths. *)
+    assert_contains (label ^ ": key widths are Bytes<32> split")
+      {|"keyFieldByteWidths": [ 1, 31 ]|} official_text;
+    assert_contains (label ^ ": value widths are Field 32")
+      {|"valueFieldByteWidths": [ 32 ]|} official_text;
+    assert_not_contains
+      (label ^ ": Field value widths are not null")
+      {|"valueFieldByteWidths": null|} official_text;
+    (* Every ready candidate serializes through the .bzkir writer. *)
+    List.iter
+      (fun row ->
+        let circuit =
+          match json_string_field_opt "compactName" row with
+          | Some name -> name
+          | None -> "<unknown>"
+        in
+        let candidate =
+          match json_field "officialIrSourceJsonCandidate" row with
+          | `Assoc _ as candidate ->
+              Cabol_midnight.Midnight_ir.pp_json candidate
+          | `Null -> (
+              match json_field "officialIrSourceJsonCandidateText" row with
+              | `String text -> text
+              | _ ->
+                  assert_failure
+                    (label ^ "/" ^ circuit
+                   ^ ": candidate has neither JSON nor text"))
+          | _ ->
+              assert_failure
+                (label ^ "/" ^ circuit ^ ": candidate is not an object")
+        in
+        match Cabol_midnight.Zkir_binary_emit.serialize_json_text candidate
+        with
+        | Ok _ -> ()
+        | Error err ->
+            assert_failure
+              (label ^ "/" ^ circuit ^ ": candidate serializes: "
+              ^ Cabol_midnight.Zkir_binary_emit.error_to_string err))
+      circuits;
+    official_text
+  in
+  let _v2_minor1 = check_official ~label:"v2m1" ~ir_major:2 ~ir_minor:1 in
+  let _v2_minor0 = check_official ~label:"v2m0" ~ir_major:2 ~ir_minor:0 in
+  let official_v3 = check_official ~label:"v3m0" ~ir_major:3 ~ir_minor:0 in
+  assert_contains "v3 uses v3-generic envelope" "ir-source[v3-generic]"
+    official_v3;
+  assert_contains "v3 types inputs as BLS12-381 scalars" "Scalar<BLS12-381>"
+    official_v3;
+  (* v3 .bzkir header: the tagged envelope magic for ir-source[v3-generic]
+     (version u8 0) followed by the typed input/output legs. *)
+  let json_v3 = Yojson.Safe.from_string official_v3 in
+  let circuits_v3 = json_list_field "circuits" json_v3 in
+  List.iter
+    (fun row ->
+      let circuit =
+        match json_string_field_opt "compactName" row with
+        | Some name -> name
+        | None -> "<unknown>"
+      in
+      let candidate =
+        match json_field "officialIrSourceJsonCandidate" row with
+        | `Assoc _ as candidate ->
+            Cabol_midnight.Midnight_ir.pp_json candidate
+        | _ -> assert_failure (circuit ^ ": v3 candidate missing")
+      in
+      let bytes =
+        match Cabol_midnight.Zkir_binary_emit.serialize_json_text candidate
+        with
+        | Ok bytes -> bytes
+        | Error err ->
+            assert_failure
+              (circuit ^ ": v3 candidate serializes: "
+              ^ Cabol_midnight.Zkir_binary_emit.error_to_string err)
+      in
+      assert_bool
+        (circuit ^ ": v3 bzkir carries ir-source[v3-generic] magic")
+        (let prefix = "midnight:ir-source[v3-generic]:" in
+         String.length bytes >= String.length prefix
+         && String.sub bytes 0 (String.length prefix) = prefix))
+    circuits_v3
 
 (* Lane M2a: the map_read_js exec-IR runs end-to-end through the embedded
    M2a executor. The executor sources are materialized from the PINNED
@@ -45610,7 +47020,7 @@ let test_midnight_malformed_replay_fixture (family, expected_failure) =
   let result =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:out_dir ~midnight_abi:abi_json
-      ~proof_artifacts_file ~replay_input_path:(Some replay_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_path) ()
   in
   if Sys.getenv_opt "CABOL_MIDNIGHT_MALFORMED_PROBE" = Some "1" then
     print_endline
@@ -47319,7 +48729,7 @@ END CONTRACT VECTOR-REPLAY-VALIDATION.
     write_text_file replay_input_path (replay_input_for entry_arguments);
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   let valid =
     validate "valid"
@@ -47474,7 +48884,7 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir
       ~midnight_abi:midnight_abi_json
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   let mutate_map_lookup_evidence_contract_field field replacement abi =
     let mutated = ref false in
@@ -48447,7 +49857,7 @@ let test_midnight_official_replay_validates_witness_returns _ =
     write_text_file replay_input_path (replay_input_for witness_returns);
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   let assert_valid label witness_returns expected_value_ref_present
       expected_payload_shape expected_payload_shape_status
@@ -50120,10 +51530,78 @@ END CONTRACT MAP-ADD-DISCLOSURE.
   assert_contains "map add IrSource stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains "map add names read-modify IrSource blocker"
-    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    "official-irsource-map-read-modify-old-value-binding-unproven"
     official_text;
   assert_not_contains "map add avoids legacy catch-all map blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text
+
+let test_midnight_map_accounting_read_occurrences_are_distinct _ =
+  let filename = "test/midnight_family/fixtures/map_accounting.cabol" in
+  let program = read_file filename |> parse_source ~filename in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let plan =
+    Cabol_midnight.Direct_zkir_plan.render ir |> Yojson.Safe.from_string
+  in
+  let exec =
+    Cabol_midnight.Exec_ir_emit.render ir |> Yojson.Safe.from_string
+  in
+  let circuit name circuits =
+    match
+      List.find_opt
+        (fun row -> json_string_field "compactName" row = name)
+        circuits
+    with
+    | Some row -> row
+    | None -> assert_failure ("missing circuit " ^ name)
+  in
+  let lookup_ids plan_circuit =
+    json_list_field "expressions" plan_circuit
+    |> List.filter_map (fun expression ->
+           if json_path [ "node"; "kind" ] expression = `String "map-lookup"
+           then Some (json_string_field "id" expression)
+           else None)
+  in
+  let check_entry name =
+    let plan_circuit = circuit name (json_list_field "circuits" plan) in
+    (match lookup_ids plan_circuit with
+    | [ old_read; result_read ] ->
+        assert_bool (name ^ " old and result lookup IDs differ")
+          (old_read <> result_read)
+    | _ -> assert_failure (name ^ " must plan two map lookup occurrences"));
+    let exec_circuit = circuit name (json_list_field "circuits" exec) in
+    let body = json_list_field "body" exec_circuit in
+    let reads =
+      List.filter
+        (fun step -> json_field "step" step = `String "query-map-read")
+        body
+    in
+    let inserts =
+      List.filter
+        (fun step -> json_field "step" step = `String "query-map-insert")
+        body
+    in
+    match (reads, inserts) with
+    | [ old_read; result_read ], [ insert ] ->
+        let old_wire = json_string_field "into" old_read in
+        let result_wire = json_string_field "into" result_read in
+        assert_bool (name ^ " read result wires differ") (old_wire <> result_wire);
+        let value_wire = json_string_field "valueWire" insert in
+        let arithmetic =
+          List.find
+            (fun step -> json_field "into" step = `String value_wire)
+            body
+        in
+        assert_equal old_wire
+          (json_path [ "expr"; "left"; "wire" ] arithmetic
+          |> function `String value -> value | _ -> "");
+        assert_equal result_wire
+          (json_path [ "wire" ] (List.hd (List.rev body))
+          |> function `String value -> value | _ -> "")
+    | _ -> assert_failure (name ^ " must emit read, insert, read")
+  in
+  check_entry "credit";
+  check_entry "debit"
 
 let test_midnight_map_add_occurs_key_lowers _ =
   let source =
@@ -50315,7 +51793,7 @@ END CONTRACT MAP-SUBTRACT-DISCLOSURE.
   assert_contains "map subtract IrSource stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains "map subtract names read-modify IrSource blocker"
-    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    "official-irsource-map-read-modify-old-value-binding-unproven"
     official_text;
   assert_not_contains "map subtract avoids legacy catch-all map blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text
@@ -64361,7 +65839,7 @@ let test_defect_e14_replay_input_verdicts _ =
       Cabol_midnight.Backend.official_replay_input_validation_json
         ~requested_official:true ~output_dir:dir ~midnight_abi:(`Assoc [])
         ~proof_artifacts_file:(Filename.concat dir "proof-artifacts.json")
-        ~replay_input_path:(Some replay_path)
+        ~replay_input_path:(Some replay_path) ()
     in
     result
   in
@@ -65538,7 +67016,7 @@ let test_midnight_replay_schema_freeze_contract _ =
     write_text_file path content;
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:out_dir ~midnight_abi:abi_json
-      ~proof_artifacts_file ~replay_input_path:(Some path)
+      ~proof_artifacts_file ~replay_input_path:(Some path) ()
   in
   let replay_input ~format ~version =
     Printf.sprintf
@@ -65685,7 +67163,7 @@ let test_midnight_replay_schema_freeze_fixtures _ =
       ~requested_official:true ~output_dir:out_dir
       ~midnight_abi:(freeze_family_abi family)
       ~proof_artifacts_file
-      ~replay_input_path:(Some (freeze_fixture_path fixture))
+      ~replay_input_path:(Some (freeze_fixture_path fixture)) ()
   in
   (* Positive: the frozen valid replay input validates. *)
   let valid = validate_replay "pure_hash_commitment" "replay.valid.json" in
@@ -67102,7 +68580,7 @@ let test_midnight_map_replay_rejects_duplicate_keys _ =
   let validation =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   assert_bool "duplicate map keys fail replay validation"
     (not validation.Cabol_midnight.Backend.replay_input_valid);
@@ -67390,6 +68868,50 @@ let test_midnight_failure_surface_inventory_closed _ =
     (List.map
        (fun (entry : Inventory.entry) -> entry.id)
        Inventory.pin_added_without_pin);
+  let map_row =
+    match Inventory.find "emitter-map-blocked" with
+    | Some entry -> entry
+    | None -> assert_failure "failure inventory covers emitter-map-blocked"
+  in
+  let contains ~needle haystack =
+    let needle_length = String.length needle in
+    let rec search offset =
+      offset + needle_length <= String.length haystack
+      && (String.sub haystack offset needle_length = needle
+         || search (offset + 1))
+    in
+    search 0
+  in
+  assert_equal Inventory.Covered map_row.status;
+  let unique_codes = List.sort_uniq String.compare map_row.codes in
+  assert_equal ~msg:"map refusal codes are distinct" (List.length map_row.codes)
+    (List.length unique_codes);
+  List.iter
+    (fun code ->
+      assert_bool ("map inventory includes " ^ code) (List.mem code map_row.codes))
+    [
+      "MIDNIGHT-PRODUCT-INPUT";
+      "executor-invalid";
+      "map-transcript-shape-unsupported";
+      "map-enrollment-missing";
+      "map-program-mismatch";
+      "map-claim-mismatch";
+      "map-replay-failed";
+    ];
+  List.iter
+    (fun obsolete ->
+      assert_bool ("map inventory drops phantom field " ^ obsolete)
+        (not (List.mem obsolete map_row.codes)))
+    [
+      "membershipProofBound=false";
+      "selectedValueMembershipBindingBound=false";
+    ];
+  assert_bool "map inventory retains historical R4 provenance"
+    (contains ~needle:"2d732d6a44b0ea6512bed8c0f0f61fc3f577453c"
+       map_row.evidence);
+  assert_bool "map inventory describes current opt-in and supported shape"
+    (contains ~needle:"CABOL_MIDNIGHT_MAP_READS=1" map_row.evidence
+    && contains ~needle:"Bytes32-key/Uint64-value" map_row.evidence);
   List.iter
     (fun id ->
       assert_bool
@@ -69117,43 +70639,173 @@ let test_midnight_r7_trap_tests_split _ =
   assert_equal ~msg:"trap tests use distinct wires" 2
     (List.length (List.sort_uniq String.compare wires))
 
-(* Stale reads across an assignment re-emit into fresh wires: the
-   inspect-replacing return must read the post-assign value. *)
+let r7_stale_replacing_driver_source =
+  {|// Execute generated R7 exec-IR with the embedded Lane E interpreter.
+// argv: exec.json out.json. Values exercise replacement, nonreplacement,
+// and a searched byte that is absent from the target.
+import { readFileSync, writeFileSync } from 'node:fs';
+import * as RT from '@midnight-ntwrk/compact-runtime';
+const [execPath, outPath] = process.argv.slice(2);
+const results = [];
+try {
+  const ir = JSON.parse(readFileSync(execPath, 'utf8'));
+  const { loadExecIr } = await import(
+    new URL('./cabol-compact-executor/src/contract.mjs', import.meta.url).href
+  );
+  const E = loadExecIr(ir);
+  const circuit = ir.circuits.find((row) => row.compactName === 'run');
+  if (!circuit) throw new Error('run circuit is missing');
+  const COIN = new Uint8Array(32).fill(7);
+  for (const [name, needle, expected] of [
+    ['replace_all_A', 0x41, 'ZBZBZBZBZBZB'],
+    ['replace_all_B', 0x42, 'AZAZAZAZAZAZ'],
+    ['absent_C_unchanged', 0x43, 'ABABABABABAB'],
+  ]) {
+    const inst = new E.Contract({});
+    const init = inst.initialState({
+      initialPrivateState: {},
+      initialZswapLocalState: { coinPublicKey: COIN },
+    });
+    const ctx = RT.createCircuitContext(
+      RT.dummyContractAddress(), COIN, init.currentContractState.data, {});
+    const result = inst.circuits.run(ctx, new Uint8Array([needle])).result;
+    const actual = Buffer.from(result).toString('ascii');
+    results.push({ name, actual, expected, ok: actual === expected });
+  }
+} catch (e) {
+  results.push({ name: 'harness', ok: false,
+    error: `${e.name}: ${String(e.message)}` });
+}
+writeFileSync(outPath, JSON.stringify(results, null, 2) + '\n');
+|}
+
+(* Stale reads across an assignment re-emit into a fresh wire. Check that the
+   fresh exec wire differs from its original and is uniquely declared, then
+   run the generated Exec-IR through Lane E and check read-after-write results
+   for replacement and nonreplacement inputs. *)
 let test_midnight_exec_stale_dup_fires _ =
   let _ir, exec = midnight_exec_render "r7_inspect_replacing" in
   let json = Yojson.Safe.from_string exec in
-  let returns =
-    match r7_json_field "circuits" json with
-    | Some (`List circuits) ->
+  let circuits = r7_json_field "circuits" json |> Option.value ~default:(`List []) in
+  let circuit =
+    match circuits with
+    | `List rows -> List.find_opt (fun row ->
+        r7_json_field "compactName" row = Some (`String "run")) rows
+    | _ -> None
+  in
+  let circuit = Option.value circuit ~default:`Null in
+  let ids =
+    match r7_json_field "wires" circuit with
+    | Some (`List wires) ->
         List.filter_map
-          (fun circuit ->
-            match r7_json_field "body" circuit with
-            | Some (`List steps) ->
-                List.find_opt
-                  (fun step ->
-                    match r7_json_field "step" step with
-                    | Some (`String "return") -> true
-                    | _ -> false)
-                  (List.rev steps)
-            | _ -> None)
-          circuits
+          (fun wire -> match r7_json_field "id" wire with
+            | Some (`String id) -> Some id | _ -> None)
+          wires
     | _ -> []
   in
-  assert_bool "replacing has a return" (returns <> []);
-  List.iter
-    (fun ret ->
-      match r7_json_field "wire" ret with
-      | Some (`String wire) ->
-          assert_bool
-            ("replacing return reads a fresh wire, got " ^ wire)
-            (String.contains wire '#')
-      | _ -> assert_failure "replacing return lacks a wire")
-    returns
+  assert_bool "replacing circuit wire table is present" (ids <> []);
+  let returns =
+    match r7_json_field "body" circuit with
+    | Some (`List steps) ->
+        List.filter_map
+          (fun step -> if r7_json_field "step" step = Some (`String "return")
+            then Some step else None) steps
+    | _ -> []
+  in
+  let ret = match List.rev returns with
+    | ret :: _ -> ret
+    | [] -> assert_failure "replacing has a return"
+  in
+  let wire = match r7_json_field "wire" ret with
+    | Some (`String wire) -> wire
+    | _ -> assert_failure "replacing return lacks a wire"
+  in
+  let fresh_suffix = "_dup_" in
+  assert_bool ("return reads a stale-value duplicate, got " ^ wire)
+    (count_occurrences fresh_suffix wire = 1);
+  let base = String.sub wire 0 (String.index wire '_') in
+  assert_bool "the original base wire remains declared" (List.mem base ids);
+  assert_bool "fresh duplicate is distinct from its original wire" (wire <> base);
+  assert_equal ~msg:"fresh duplicate wire has one declaration" 1
+    (List.length (List.filter ((=) wire) ids));
+  (match Sys.command "command -v node >/dev/null 2>&1" with
+  | 0 -> ()
+  | _ -> skip_if true "node is not available");
+  let node_modules = project_file "build/midnight-direct/executor/node_modules" in
+  skip_if (not (Sys.file_exists node_modules))
+    "compact-runtime modules are not installed";
+  let node_modules =
+    if Filename.is_relative node_modules then
+      Filename.concat (Sys.getcwd ()) node_modules
+    else node_modules
+  in
+  let dir = make_temp_dir "r7_stale_replacing" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try
+         let rec remove_tree path =
+           if (Unix.lstat path).Unix.st_kind = Unix.S_DIR then (
+             Array.iter (fun name ->
+               if name <> "." && name <> ".." then
+                 remove_tree (Filename.concat path name)) (Sys.readdir path);
+             Unix.rmdir path)
+           else Sys.remove path
+         in
+         remove_tree dir
+       with _ -> ()))
+    (fun () ->
+      let exec_root = Filename.concat dir "cabol-compact-executor/src" in
+      Unix.mkdir (Filename.concat dir "cabol-compact-executor") 0o755;
+      Unix.mkdir exec_root 0o755;
+      List.iter
+        (fun (name, content) -> write_text_file (Filename.concat exec_root name) content)
+        Cabol_midnight.Midnight_js_package.executor_sources;
+      write_text_file (Filename.concat exec_root "index.mjs")
+        {|export { loadExecIr } from './contract.mjs';
+export { buildDescriptorMap, zeroValue, constantValue, checkValue } from './descriptors.mjs';
+export { evalExpr, mapInitProgram, mapReadProgram, mapInsertProgram, readProgram, writeProgram, runSteps, runCircuitBody } from './runner.mjs';
+|};
+      Unix.symlink node_modules (Filename.concat dir "node_modules");
+      let exec_path = Filename.concat dir "r7_inspect_replacing.exec.json" in
+      write_text_file exec_path exec;
+      let driver_path = Filename.concat dir "driver.mjs" in
+      write_text_file driver_path r7_stale_replacing_driver_source;
+      let out_path = Filename.concat dir "results.json" in
+      let command = Printf.sprintf "%s %s %s %s" "node"
+        (Filename.quote driver_path) (Filename.quote exec_path)
+        (Filename.quote out_path) in
+      let code, stdout_path, stderr_path =
+        Cabol_midnight.Backend.run_shell_command_bounded ~timeout_seconds:120 command
+      in
+      Fun.protect
+        ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with _ -> ())
+          [stdout_path; stderr_path])
+        (fun () ->
+          let diagnostic =
+            Printf.sprintf "stale replacing Lane E driver exits 0 (stdout=%s stderr=%s)"
+              (read_file stdout_path) (read_file stderr_path)
+          in
+          assert_equal ~msg:diagnostic 0 code;
+          let results = match Yojson.Safe.from_string (read_file out_path) with
+            | `List rows -> rows
+            | _ -> assert_failure "stale replacing driver returned no results"
+          in
+          assert_equal ~msg:"all value-level cases ran" 3 (List.length results);
+          List.iter (fun row ->
+            assert_equal ~msg:(Option.value (exec_json_string "name" row)
+              ~default:"R7 replacing value case") (Some true)
+              (match exec_json_field "ok" row with Some (`Bool value) -> Some value | _ -> None);
+            assert_equal ~msg:"R7 replacing result matches its post-assign value"
+              (exec_json_string "expected" row) (exec_json_string "actual" row)) results))
 
 (* Executor-template validation accepts the pinned stale-dup wire shape:
-   the replacing return reads "wire-0028#1". The '#' suffix is the
-   emitter's dup form (dup_emitted_row); anything outside "<base>#<n>"
-   still refuses, so a non-numeric suffix fails here. *)
+   the replacing return reads "wire-0028_dup_1" (the emitter's dup form,
+   dup_emitted_row renders "<wire>_dup_<n>"). The validator additionally
+   hardens the "<base>#<n>" shape: a numeric suffix validates, while
+   anything outside "<base>#<n>" still refuses, so a non-numeric suffix
+   fails here. Both replacements anchor on the actually-emitted dup wire;
+   replacing a literal that never occurs would be a silent no-op and make
+   the negative check vacuous. *)
 let test_midnight_template_accepts_stale_dup_wire _ =
   let program =
     parse_midnight_golden "r7_inspect_replacing" "r7_inspect_replacing.cabol"
@@ -69171,18 +70823,42 @@ let test_midnight_template_accepts_stale_dup_wire _ =
        assert_failure
          ("template rejected the pinned stale-dup wire: "
          ^ e.Cabol_midnight.Direct_executor_template.detail));
-  let bad_exec =
+  let renamed new_suffix =
     Yojson.Safe.from_string
-      (Str.global_replace (Str.regexp_string "wire-0028#1") "wire-0028#x"
+      (Str.global_replace (Str.regexp_string "wire-0028_dup_1") new_suffix
          exec_text)
   in
-  (match Cabol_midnight.Direct_executor_template.validate ~abi ~exec:bad_exec with
+  (* Numeric '#' suffix validates (validator's "<base>#<n>" shape). *)
+  (match
+     Cabol_midnight.Direct_executor_template.validate ~abi
+       ~exec:(renamed "wire-0028#1")
+   with
+   | Ok _ -> ()
+   | Error e ->
+       assert_failure
+         ("template rejected a numeric dup suffix: "
+         ^ e.Cabol_midnight.Direct_executor_template.detail));
+  (* Non-numeric '#' suffix must refuse. *)
+  (match
+     Cabol_midnight.Direct_executor_template.validate ~abi
+       ~exec:(renamed "wire-0028#x")
+   with
    | Ok _ -> assert_failure "template accepted a non-numeric dup suffix"
    | Error _ -> ())
 
 (* Fresh-wire dups fire only where staleness demands: no family gains dup
    wires beyond what its golden pins (ledger dups predate this fix). *)
 let test_midnight_exec_stable_sharing_unsplit _ =
+  let duplicate_wire_ids rendered =
+    let json = Yojson.Safe.from_string rendered in
+    exec_json_list "circuits" json
+    |> List.concat_map (fun circuit ->
+         exec_json_list "wires" circuit
+         |> List.filter_map (exec_json_string "id")
+         |> List.filter (fun id ->
+              String.contains id '#'
+              || count_occurrences "_dup_" id > 0))
+  in
   List.iter
     (fun name ->
       let _ir, rendered = midnight_exec_render name in
@@ -69191,9 +70867,20 @@ let test_midnight_exec_stable_sharing_unsplit _ =
         project_file (Filename.concat dir "contract.midnight-exec.json.golden")
       in
       let golden = read_file golden_path in
-      assert_equal ~msg:("no new dup wires in " ^ name)
-        (count_occurrences "#" golden)
-        (count_occurrences "#" rendered))
+      let golden_dups = duplicate_wire_ids golden
+      and rendered_dups = duplicate_wire_ids rendered in
+      assert_equal ~msg:("no new duplicate wires in " ^ name)
+        (List.length golden_dups) (List.length rendered_dups);
+      let json = Yojson.Safe.from_string rendered in
+      List.iter
+        (fun circuit ->
+          let ids =
+            exec_json_list "wires" circuit
+            |> List.filter_map (exec_json_string "id")
+          in
+          assert_equal ~msg:("wire ids stay unique in " ^ name)
+            (List.length ids) (List.length (List.sort_uniq String.compare ids)))
+        (exec_json_list "circuits" json))
     midnight_exec_families
 
 let r7_convergence_driver_source =
@@ -70497,10 +72184,11 @@ ENTRY-POINT RUN USING LEFT-VALUE RIGHT-VALUE.
 END CONTRACT GUARD-RANGE-DYNAMIC-SUBTRACT.
 |}
 
-(* Fail-closed: subtract is NOT covered by the M3 pin (add and mul
-   only) — a genuinely dynamic subtract still refuses with the honest
-   range-policy reason, never silently emits field arithmetic. *)
-let test_guard_range_subtract_refused _ =
+(* R7 GUARD-RANGE (checked subtract from d86d295c6e): a genuinely dynamic
+   Uint<64> subtract lowers exact-or-abort — underflow-checked
+   less_than/not/assert plus field negation (neg), field addition (add),
+   and a 64-bit range abort (constrain_bits) — never silently wrapping. *)
+let test_guard_range_subtract_checked_lowering _ =
   let program =
     parse_source ~filename:"guard_range_dynamic_subtract.cabol"
       guard_range_dynamic_subtract_source
@@ -70508,13 +72196,44 @@ let test_guard_range_subtract_refused _ =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal ~msg:"subtract lowers without diagnostics" [] ir.diagnostics;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "subtract irsource refused"
+  assert_contains "subtract official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "subtract irsource is not ready (pure)"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "subtract refusal names range policy"
+  assert_contains "subtract records platform-unprovable blocker"
+    "official-irsource-pure-circuit-platform-unprovable" official_text;
+  assert_contains "subtract records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "subtract records subtract operator"
+    {|"operatorKind": "subtract"|} official_text;
+  (* N4: ordered causal lowering — only an ordered
+     less_than -> not -> assert -> neg -> add -> constrain_bits sequence
+     proves the dynamic subtract lowered (input checks alone also emit
+     constrain_bits). The 64-bit abort and the subtract operatorKind above
+     pin the expected bits/guard fields. *)
+  assert_ordered_contains_all "subtract lowers in order"
+    [
+      {|"op": "less_than"|};
+      {|"op": "not"|};
+      {|"op": "assert"|};
+      {|"op": "neg"|};
+      {|"op": "add"|};
+      {|"op": "constrain_bits"|};
+    ]
+    official_text;
+  assert_contains "subtract range abort is 64-bit" {|"bits": 64|}
+    official_text;
+  assert_contains "subtract emits public output"
+    {|"op": "output"|} official_text;
+  assert_not_contains "subtract avoids subtract range policy"
     "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
     official_text;
-  assert_not_contains "subtract emits no field arithmetic" {|"op": "add"|}
-    official_text
+  assert_not_contains "subtract avoids unsupported subtract"
+    "official-irsource-binary-op-unsupported:subtract" official_text;
+  assert_not_contains "subtract does not emit bounded decrement"
+    {|"bindingKind": "binary-op-bounded-uint-decrement-output"|} official_text;
+  assert_not_contains "subtract avoids unbound fallback"
+    "official-irsource-wire-memory-unbound" official_text
 
 (* Fail-closed: mixed-width Uint add (Uint<64> + Uint<32>) refuses with
    the honest width-mismatch reason — the exact pin covers uniform
@@ -70546,7 +72265,7 @@ let midnight_guard_range_tests =
     "GR varying structure" >:: test_guard_range_varying;
     "GR until structure" >:: test_guard_range_until;
     "GR if-defer structure" >:: test_guard_range_if_defer;
-    "GR subtract refused" >:: test_guard_range_subtract_refused;
+    "GR subtract checked lowering" >:: test_guard_range_subtract_checked_lowering;
     "GR width mismatch refused" >:: test_guard_range_width_mismatch_refused;
   ]
 
@@ -70859,7 +72578,7 @@ let mzk_n_validate_replay ~label ~midnight_abi replay_text =
   write_text_file replay_path replay_text;
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi
-    ~proof_artifacts_file ~replay_input_path:(Some replay_path)
+    ~proof_artifacts_file ~replay_input_path:(Some replay_path) ()
 
 let mzk_n_replay_skeleton ~contract ~circuit ~entries ~snapshots ~witnesses
     ?(target = "MIDNIGHT-ZKIR-V1")
@@ -70911,7 +72630,7 @@ let test_midnight_mzk_n_replay_file _ =
   let validate path =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:path
+      ~proof_artifacts_file ~replay_input_path:path ()
   in
   let missing =
     validate (Some (Filename.concat dir "does-not-exist.json"))
@@ -73368,9 +75087,9 @@ let midnight_package_executor_pins =
        digests applied from the M2b/accessors cell, each recomputed over
        the embedded literals (OCaml sha256 oracle) by the finisher cell. *)
     ( "descriptors.mjs",
-      "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
+      "9fc7b8f02fcd5849ffe011968f1a6f2a73183e9107269567ca35456b2a84a4ed" );
     ( "runner.mjs",
-      "af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4" );
+      "f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]
@@ -73807,19 +75526,18 @@ let test_midnight_zkir_binary_serializer_fails_closed _ =
 
 
 (* ------------------------------------------------------------------ *)
-(* Lane M3 (2026-10-05): transcript_repr — field_repr encoding of the  *)
-(* transcript-VM op programs (ANALYSIS §2.1/§2.2, op-tables.json, the  *)
-(* C1 read/insert ZKIR load_imm multisets, the s1/s2/s3 gathered      *)
-(* transcripts). Every constant is derived in                          *)
-(* SCRATCH/midnight-membership-re-2026-10-04/lanes/M3/encoder/REPORT.md. *)
+(* Lane M3: transcript_repr — field_repr encoding of transcript-VM ops. *)
+(* Independent aligned-value vectors from the pinned ledger revision    *)
+(* are preserved at lode/critical-review/midnight-membership-reverse-    *)
+(* eng-2026-10-04/captured/upstream-aligned-2026-10-13.                  *)
 (* ------------------------------------------------------------------ *)
 
 module Tr = Cabol_midnight.Transcript_repr
 
-let tr_z_be bytes =
-  List.fold_left
-    (fun a b -> Z.add (Z.mul a (Z.of_int 256)) (Z.of_int b))
-    Z.zero bytes
+let tr_z_le bytes =
+  List.fold_right
+    (fun b a -> Z.add (Z.mul a (Z.of_int 256)) (Z.of_int b))
+    bytes Z.zero
 
 let tr_zi n = Z.of_int n
 
@@ -73845,7 +75563,7 @@ let tr_submultiset subset whole =
     subset
 
 let tr_key32 : Tr.aligned_value =
-  { leaves = [ List.init 32 (fun _ -> 171) ]; atoms = [ Tr.Bytes 32 ] }
+  { leaves = [ List.init 32 Fun.id ]; atoms = [ Tr.Bytes 32 ] }
 
 let tr_claimed42 : Tr.aligned_value =
   { leaves = [ [ 42 ] ]; atoms = [ Tr.Bytes 8 ] }
@@ -73861,16 +75579,16 @@ let test_midnight_transcript_repr_map_read_program _ =
     Tr.map_read_program ~cell:0 ~key:tr_key32 ~claimed:tr_claimed42
   in
   let fields = Tr.encode program in
-  (* key magnitude chunking: 32 bytes = 1-byte high chunk + 31-byte
-     chunk (the IR's 8-bit var0 + 248-bit var1 pair, in that order) *)
-  let key_hi = tr_zi 171
-  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  (* The pinned oracle vector uses ascending bytes 00..1f. Its little-endian
+     magnitude splits into high byte 1f, then the lower 31-byte field. *)
+  let key_hi = tr_zi 31
+  and key_lo = tr_z_le (List.init 31 Fun.id) in
   tr_assert_fields
     ~msg:"C1 map read field_repr"
     [
-      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00; (* Dup; Idx field *)
-      tr_zi 0x50; tr_zi 0x20; key_hi; key_lo; (* Idx key (Bytes<32> width tag) *)
-      tr_zi 0x0c; tr_zi 0x08; tr_zi 42; (* Popeq + Bytes<8> width + claim *)
+      tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0; (* Dup; Idx; count, tag, payload *)
+      tr_zi 0x50; tr_zi 1; tr_zi 32; key_hi; key_lo; (* Idx key; count, tag, LE payload *)
+      tr_zi 0x0c; tr_zi 1; tr_zi 8; tr_zi 42; (* Popeq; count, tag, claim *)
     ]
     fields;
   (* BOTH Idx opcodes present — the defining map property *)
@@ -73886,7 +75604,7 @@ let test_midnight_transcript_repr_map_read_program _ =
          ~claimed:{ leaves = [ [ 7 ] ]; atoms = [ Tr.Bytes 8 ] })
   in
   tr_assert_fields ~msg:"C0 scalar read field_repr"
-    [ tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00; tr_zi 0x0c; tr_zi 0x08; tr_zi 7 ]
+    [ tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0; tr_zi 0x0c; tr_zi 1; tr_zi 8; tr_zi 7 ]
     scalar;
   assert_equal ~msg:"scalar read emits exactly one Idx opcode" 1
     (tr_count_field (tr_zi 0x50) scalar);
@@ -73902,18 +75620,18 @@ let test_midnight_transcript_repr_map_read_program _ =
   assert_bool "read opcode bytes 30/50/0C occur in the encoder output"
     (tr_submultiset (List.map tr_zi [ 0x30; 0x50; 0x0c ]) fields)
 
-let test_midnight_transcript_repr_insert_and_init _ =
+let test_midnight_transcript_repr_insert_and_unsupported_init _ =
   let insert =
     Tr.encode (Tr.map_insert_program ~cell:0 ~key:tr_key32 ~value:tr_claimed42)
   in
-  let key_hi = tr_zi 171
-  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  let key_hi = tr_zi 31
+  and key_lo = tr_z_le (List.init 31 Fun.id) in
   tr_assert_fields
     ~msg:"C1 map insert field_repr"
     [
-      tr_zi 0x70; tr_zi 0x01; tr_zi 0x00; (* Idx pushPath + field entry *)
-      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo; (* Push key *)
-      tr_zi 0x11; tr_zi 0x08; tr_zi 42; (* Push value (storage) *)
+      tr_zi 0x70; tr_zi 1; tr_zi 1; tr_zi 0; (* Idx pushPath; cell count, tag, payload *)
+      tr_zi 0x10; tr_zi 1; tr_zi 1; tr_zi 32; key_hi; key_lo; (* Push Cell; one atom and LE key *)
+      tr_zi 0x11; tr_zi 1; tr_zi 1; tr_zi 8; tr_zi 42; (* Push storage Cell; value *)
       tr_zi 0x91; (* Ins cached=false n=1 *)
       tr_zi 0xa1; (* Ins cached=true n=1 *)
     ]
@@ -73923,15 +75641,19 @@ let test_midnight_transcript_repr_insert_and_init _ =
     (tr_submultiset
        (List.map tr_zi [ 0x01; 0x70; 0x00; 0x10; 0x20; 0x11; 0x08; 0x91; 0xa1 ])
        insert);
-  (* constructor map init: push fieldIdx / push empty map / ins; the
-     empty map has no atoms so its push emits the opcode alone *)
-  tr_assert_fields ~msg:"C1 initialState map-init field_repr"
-    [ tr_zi 0x10; tr_zi 0x01; tr_zi 0x00; tr_zi 0x11; tr_zi 0x91 ]
-    (Tr.encode (Tr.map_init_program ~cell:0))
+  (* A StateMap initializer is not a flat Cell aligned value. The generic
+     transcript builder must reject this unsupported representation. *)
+  (try
+     ignore (Tr.map_init_program ~cell:0);
+     assert_failure "map initialization must reject emptyCell for emptyMap"
+   with Invalid_argument message ->
+     assert_bool ("map initialization rejection: " ^ message)
+       (let re = Str.regexp_string "map initialization requires a StateValue map" in
+        try ignore (Str.search_forward re message 0); true with Not_found -> false))
 
 let test_midnight_transcript_repr_member_program _ =
-  let key_hi = tr_zi 171
-  and key_lo = tr_z_be (List.init 31 (fun _ -> 171)) in
+  let key_hi = tr_zi 31
+  and key_lo = tr_z_le (List.init 31 Fun.id) in
   (* member guard claims its boolean through a CACHED popeq (0x0d);
      the s3 capture claims false ([[]] leaf) *)
   let member claimed =
@@ -73940,18 +75662,18 @@ let test_midnight_transcript_repr_member_program _ =
   tr_assert_fields
     ~msg:"C2 member (claim true) field_repr"
     [
-      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00;
-      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo; (* key pushed as a cell *)
+      tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0;
+      tr_zi 0x10; tr_zi 1; tr_zi 1; tr_zi 32; key_hi; key_lo; (* Cell-tagged key *)
       tr_zi 0x18; (* Member *)
-      tr_zi 0x0d; tr_zi 0x01; tr_zi 1; (* cached Popeq + Bytes<1> claim *)
+      tr_zi 0x0d; tr_zi 1; tr_zi 1; tr_zi 1; (* cached Popeq; count, tag, claim *)
     ]
     (member true);
   tr_assert_fields
     ~msg:"C2 member (claim false, the s3 capture) field_repr"
     [
-      tr_zi 0x30; tr_zi 0x50; tr_zi 0x01; tr_zi 0x00;
-      tr_zi 0x10; tr_zi 0x20; key_hi; key_lo;
-      tr_zi 0x18; tr_zi 0x0d; tr_zi 0x01; tr_zi 0;
+      tr_zi 0x30; tr_zi 0x50; tr_zi 1; tr_zi 1; tr_zi 0;
+      tr_zi 0x10; tr_zi 1; tr_zi 1; tr_zi 32; key_hi; key_lo;
+      tr_zi 0x18; tr_zi 0x0d; tr_zi 1; tr_zi 1; tr_zi 0;
     ]
     (member false);
   assert_bool "member booleans ride a cached popeq (0x0d present)"
@@ -73968,17 +75690,22 @@ let test_midnight_transcript_repr_edge_cases _ =
   tr_assert_fields ~msg:"Ins uncached n=1 is 0x91"
     [ tr_zi 0x91 ]
     (Tr.encode_op (Tr.Ins { cached = false; n = 1 }));
+  (* Stack encodes key=-1 in the selected scalar field. *)
+  let stack_key = Z.pred (Z.of_string Cabol_midnight.Field_policy.modulus) in
   tr_assert_fields ~msg:"Idx cached is the 0x60 arm"
-    [ tr_zi 0x60 ]
+    [ tr_zi 0x60; stack_key ]
     (Tr.encode_op
        (Tr.Idx { cached = true; push_path = false; path = [ Tr.Stack ] }));
   tr_assert_fields ~msg:"Idx cached+pushPath is the 0x80 arm"
-    [ tr_zi 0x80 ]
+    [ tr_zi 0x80; stack_key ]
     (Tr.encode_op
        (Tr.Idx { cached = true; push_path = true; path = [ Tr.Stack ] }));
-  (* Stack path entries contribute nothing extra (ANALYSIS §2.2) *)
+  tr_assert_fields ~msg:"Idx Stack path carries the field encoding of -1"
+    [ tr_zi 0x50; stack_key ]
+    (Tr.encode_op
+       (Tr.Idx { cached = false; push_path = false; path = [ Tr.Stack ] }));
   tr_assert_fields ~msg:"16 Stack entries reach the (len-1)=0xf cap"
-    [ tr_zi 0x5f ]
+    (tr_zi 0x5f :: List.init 16 (fun _ -> stack_key))
     (Tr.encode_op
        (Tr.Idx
           {
@@ -73988,6 +75715,16 @@ let test_midnight_transcript_repr_edge_cases _ =
           }));
   tr_assert_fields ~msg:"Size op" [ tr_zi 0x04 ] (Tr.encode_op Tr.Size);
   tr_assert_fields ~msg:"Eq op" [ tr_zi 0x02 ] (Tr.encode_op Tr.Eq);
+  tr_assert_fields ~msg:"aligned value emits atom count, all tags, then LE payloads"
+    [
+      tr_zi 2; tr_zi 1; tr_zi 32; tr_zi 1; tr_zi 31;
+      tr_z_le (List.init 31 Fun.id);
+    ]
+    (Tr.value_fields
+       {
+         Tr.leaves = [ [ 1 ]; List.init 32 Fun.id ];
+         atoms = [ Tr.Bytes 1; Tr.Bytes 32 ];
+       });
   let expect_invalid ~contains f =
     try
       ignore (f ());
@@ -74025,7 +75762,7 @@ let test_midnight_transcript_repr_edge_cases _ =
    and the s3 C2 guarded_insert capture (member guard + insert tail) *)
 let test_midnight_transcript_repr_of_json _ =
   let key_bytes_json =
-    "[" ^ String.concat "," (List.init 32 (fun _ -> "171")) ^ "]"
+    "[" ^ String.concat "," (List.init 32 string_of_int) ^ "]"
   in
   let c1_read_json =
     Printf.sprintf
@@ -74137,7 +75874,7 @@ let map_read_transcript_validate ~dir ~midnight_abi path =
   write_text_file proof_artifacts_file "{}\n";
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi
-    ~proof_artifacts_file ~replay_input_path:(Some path)
+    ~proof_artifacts_file ~replay_input_path:(Some path) ()
 
 (* positive bundle: the golden replay input validates against the live
    map_read_js ABI, and the generated-transcript exact-replay leg binds
@@ -74383,7 +76120,7 @@ let test_midnight_map_read_transcript_wide_values _ =
        mismatched.Cabol_midnight.Backend.replay_input_failures);
   let multi_byte =
     map_read_transcript_validate ~dir ~midnight_abi
-      (write "multibyte" (rewrite "171205" [ 2; 156; 197 ]))
+      (write "multibyte" (rewrite "171205" [ 197; 156; 2 ]))
   in
   assert_bool "multi-byte (>= 256) claimed value validates when consistent"
     multi_byte.Cabol_midnight.Backend.replay_input_valid
@@ -74438,12 +76175,164 @@ let test_midnight_map_read_transcript_absent_fails_closed _ =
     {|"readOnlyLookupEvidencePromotionStatus":"blocked-official-map-membership-proof-not-lowered"|}
     validation_json
 
+(* Lane M3 deferred item (WO 3b, 2026-11-12): builder-leg wide case. The
+   map_lookup_transcript_replay_input_for builder with a wide Uint<64>
+   claimed value must emit transcriptOps whose popeq result bytes match
+   Transcript_repr (minimal little-endian leaves over the claimed
+   magnitude) and must validate cleanly through the official replay-input
+   validation. Both the full-width 2^64-1 and an asymmetric multi-byte
+   value (pinning byte ORDER, not just width) are covered. *)
+let test_midnight_map_lookup_builder_wide_claim _ =
+  let _, midnight_abi = map_read_transcript_fixture () in
+  let dir = make_temp_dir "cabol_midnight_map_lookup_builder_wide" in
+  let cell =
+    match
+      Cabol_midnight.Backend.replay_ledger_map_cell_index ~midnight_abi
+        ~map_name:"balances"
+    with
+    | Some cell -> cell
+    | None ->
+        assert_failure "map_read_js ABI lacks the balances ledger cell binding"
+  in
+  let ops_printer ops = tr_field_list_printer (Tr.encode ops) in
+  let ops_equal left right =
+    try tr_field_list_equal (Tr.encode left) (Tr.encode right)
+    with Invalid_argument _ -> false
+  in
+  let leaf_printer leaf =
+    "[" ^ String.concat ";" (List.map string_of_int leaf) ^ "]"
+  in
+  let check_wide_claim claimed_integer =
+    (* minimal little-endian magnitude, the Transcript_repr leaf
+       convention (transcript_repr.mli: leaves carry one minimal
+       little-endian byte magnitude per atom) *)
+    let rec le_bytes magnitude =
+      if Z.equal magnitude Z.zero then []
+      else
+        Z.to_int (Z.rem magnitude (Z.of_int 256))
+        :: le_bytes (Z.div magnitude (Z.of_int 256))
+    in
+    let claimed_z = Z.of_string claimed_integer in
+    let expected_leaf = le_bytes claimed_z in
+    let builder_text =
+      match
+        Cabol_midnight.Replay_file.map_lookup_transcript_replay_input_for
+          ~claimed_integer ~contract_name:"MAP-READ-JS"
+          ~circuit_name:"read_balance" ~map_name:"balances" midnight_abi
+      with
+      | Ok text -> text
+      | Error errors ->
+          assert_failure
+            ("wide builder unexpectedly failed: " ^ String.concat "\n" errors)
+    in
+    let program_json =
+      match Yojson.Safe.from_string builder_text with
+      | `Assoc fields -> (
+          match List.assoc_opt "transcriptOps" fields with
+          | Some (`List [ program ]) -> program
+          | _ ->
+              assert_failure
+                "wide builder replay input lacks a single transcriptOps program"
+          )
+      | _ -> assert_failure "wide builder replay input is not an object"
+    in
+    let builder_ops =
+      match Tr.of_json program_json with
+      | Ok ops -> ops
+      | Error message ->
+          assert_failure
+            ("wide builder transcriptOps do not parse: " ^ message)
+    in
+    let expected_ops =
+      Tr.map_read_program ~cell ~key:tr_key32
+        ~claimed:{ leaves = [ expected_leaf ]; atoms = [ Tr.Bytes 8 ] }
+    in
+    assert_equal ~cmp:ops_equal ~printer:ops_printer
+      ~msg:("wide builder program matches Transcript_repr for " ^ claimed_integer)
+      expected_ops builder_ops;
+    let popeq_leaf =
+      match
+        List.find_opt
+          (function Tr.Popeq _ -> true | _ -> false)
+          builder_ops
+      with
+      | Some (Tr.Popeq { result = { leaves = [ leaf ]; _ }; _ }) -> leaf
+      | _ -> assert_failure "wide builder program lacks a single-leaf popeq"
+    in
+    assert_equal ~printer:leaf_printer
+      ~msg:("wide builder popeq result bytes for " ^ claimed_integer)
+      expected_leaf popeq_leaf;
+    assert_bool
+      ("wide builder popeq leaf decodes to " ^ claimed_integer)
+      (Z.equal (tr_z_le popeq_leaf) claimed_z);
+    let path =
+      Filename.concat dir ("builder-wide-" ^ claimed_integer ^ ".json")
+    in
+    write_text_file path builder_text;
+    let validation = map_read_transcript_validate ~dir ~midnight_abi path in
+    assert_bool
+      ("wide builder claim validates for " ^ claimed_integer)
+      validation.Cabol_midnight.Backend.replay_input_valid;
+    assert_equal ~msg:("wide builder claim status for " ^ claimed_integer)
+      "replay-input-valid"
+      validation.Cabol_midnight.Backend.replay_input_status;
+    assert_contains
+      ("wide builder claim records validated read for " ^ claimed_integer)
+      {|"transcriptOpsStatus":"validated-map-read"|}
+      (Yojson.Safe.to_string
+         validation.Cabol_midnight.Backend.replay_input_json)
+  in
+  check_wide_claim "18446744073709551615";
+  check_wide_claim "12345678901234567890"
+
+(* Lane M4 (WO 3b, 2026-11-12): E5 positive map-insert replay bundle. The
+   frozen bundle test/golden/midnight/map_insert_abi/replay.valid.json
+   carries valid entryArguments for the update_balance circuit and must
+   validate cleanly through the official replay-input validation. *)
+let test_midnight_map_insert_positive_bundle _ =
+  let program =
+    parse_midnight_golden "map_insert_abi" "map_insert_abi.cabol"
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let dir = make_temp_dir "cabol_midnight_map_insert_positive_bundle" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let golden_path =
+    project_file
+      (Filename.concat (midnight_golden_dir "map_insert_abi")
+         "replay.valid.json")
+  in
+  let validation =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~proof_artifacts_file ~replay_input_path:(Some golden_path) ()
+  in
+  assert_bool
+    ("positive map insert bundle validates: "
+    ^ String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures)
+    validation.Cabol_midnight.Backend.replay_input_valid;
+  assert_equal ~msg:"positive map insert bundle status" "replay-input-valid"
+    validation.Cabol_midnight.Backend.replay_input_status;
+  assert_equal ~msg:"positive map insert bundle has no failures" []
+    validation.Cabol_midnight.Backend.replay_input_failures;
+  assert_contains "positive map insert bundle binds update_balance"
+    {|"replayInputCircuit":"update_balance"|}
+    (Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json)
+
 let midnight_transcript_repr_tests =
   [
     "M3 transcript map read pins two idx ops (Lane M3)"
     >:: test_midnight_transcript_repr_map_read_program;
-    "M3 transcript insert and init programs (Lane M3)"
-    >:: test_midnight_transcript_repr_insert_and_init;
+    "M3 transcript insert and unsupported init (Lane M3)"
+    >:: test_midnight_transcript_repr_insert_and_unsupported_init;
     "M3 transcript member program cached popeq (Lane M3)"
     >:: test_midnight_transcript_repr_member_program;
     "M3 transcript edge cases and bounds (Lane M3)"
@@ -74462,6 +76351,10 @@ let midnight_map_read_transcript_tests =
     >:: test_midnight_map_read_transcript_wide_values;
     "M3/replay absent transcript ops fail closed (Lane M3)"
     >:: test_midnight_map_read_transcript_absent_fails_closed;
+    "M3/replay builder wide Uint64 claim matches Transcript_repr (Lane M3)"
+    >:: test_midnight_map_lookup_builder_wide_claim;
+    "M4/map_insert positive bundle validates (Lane M4)"
+    >:: test_midnight_map_insert_positive_bundle;
   ]
 
 
@@ -74575,9 +76468,9 @@ let suite =
          >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
          "official irsource lowers field identity function call"
          >:: test_midnight_official_irsource_lowers_field_identity_function_call;
-         "official irsource blocks raw data identity function call row"
+         "official irsource lowers raw data identity function call row"
          >::
-         test_midnight_official_irsource_blocks_raw_data_identity_function_call_row;
+         test_midnight_official_irsource_lowers_raw_data_identity_function_call_row;
          "official irsource lowers source field return"
          >:: test_midnight_official_irsource_lowers_source_field_return;
          "official irsource lowers source field identity function call"
@@ -74590,10 +76483,34 @@ let suite =
          "official irsource lowers source field reject return branch"
          >::
          test_midnight_official_irsource_lowers_source_field_reject_return_branch;
-         "official irsource blocks source data identity function call"
-         >:: test_midnight_official_irsource_blocks_source_data_identity_function_call;
-         "official irsource blocks source data return boundary"
-         >:: test_midnight_official_irsource_blocks_source_data_return_boundary;
+         "official irsource lowers source data identity function call"
+         >:: test_midnight_official_irsource_lowers_source_data_identity_function_call;
+         "official irsource lowers source data return"
+         >:: test_midnight_official_irsource_lowers_source_data_return;
+         "official irsource lowers source data identity return field"
+         >::
+         test_midnight_official_irsource_lowers_source_data_identity_return_field;
+         "official irsource lowers source data equality conditional selection"
+         >::
+         test_midnight_official_irsource_lowers_source_data_equality_conditional_selection;
+         "official irsource lowers source data includes needle"
+         >::
+         test_midnight_official_irsource_lowers_source_data_includes_needle;
+         "official irsource lowers source data selected branch ledger write"
+         >::
+         test_midnight_official_irsource_lowers_source_data_selected_branch_ledger_write;
+         "official irsource lowers source data return reject branch"
+         >::
+         test_midnight_official_irsource_lowers_source_data_return_reject_branch;
+         "official irsource lowers disclosed source data ledger write"
+         >::
+         test_midnight_official_irsource_lowers_disclosed_source_data_ledger_write;
+         "official irsource blocks source data cross-type return"
+         >::
+         test_midnight_official_irsource_blocks_source_data_cross_type_return;
+         "official irsource blocks source data arithmetic ordering"
+         >::
+         test_midnight_official_irsource_blocks_source_data_arithmetic_ordering;
          "official irsource stages data-constr call"
          >:: test_midnight_official_irsource_stages_data_constr_call;
          "official irsource blocks malformed data-constr call row"
@@ -74721,21 +76638,23 @@ let suite =
          "official irsource lowers guarded uint subtract delta"
          >::
          test_midnight_official_irsource_lowers_guarded_uint_subtract_delta;
-         "official irsource blocks wide guarded uint decrement"
+         "official irsource lowers wide guarded uint decrement"
          >::
-         test_midnight_official_irsource_blocks_wide_guarded_uint_decrement;
+         test_midnight_official_irsource_lowers_wide_guarded_uint_decrement;
          "official irsource blocks constant uint arithmetic bounds"
          >::
          test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds;
          "official irsource blocks uint arithmetic policy"
          >::
          test_midnight_official_irsource_blocks_uint_arithmetic_policy;
+         "official irsource lowers checked uint64 subtraction"
+         >:: test_midnight_official_irsource_lowers_checked_uint64_subtraction;
          "official irsource lowers field scalar equality"
          >::
          test_midnight_official_irsource_lowers_field_scalar_equality;
-         "official irsource blocks raw data field scalar equality"
+         "official irsource lowers raw data field scalar equality"
          >::
-         test_midnight_official_irsource_blocks_raw_data_field_scalar_equality;
+         test_midnight_official_irsource_lowers_raw_data_field_scalar_equality;
          "official irsource blocks malformed field scalar equality row"
          >::
          test_midnight_official_irsource_blocks_malformed_field_scalar_equality_row;
@@ -75061,8 +76980,14 @@ let suite =
          >:: test_midnight_map_read_js_executor;
          "map insert twice versions per generation (Lane M2b)"
          >:: test_midnight_map_insert_twice_versions_per_generation;
+         "map insert unrolled PERFORM key policy (Lane M2b)"
+         >:: test_midnight_map_insert_unrolled_perform_key_policy;
          "map data insert Field widening (Lane M2b)"
          >:: test_midnight_map_data_insert_field_widening;
+         "standalone map insert goldens sync (N1)"
+         >:: test_midnight_standalone_map_insert_goldens_sync;
+         "field map three-entry end-to-end v2+v3+bzkir"
+         >:: test_midnight_field_map_three_entry_end_to_end;
          "ledger read ABI matches golden"
          >:: test_midnight_ledger_read_abi_matches_golden;
          "map insert ABI matches golden"
@@ -75071,6 +76996,8 @@ let suite =
          >:: test_midnight_map_insert_twice_abi_matches_golden;
          "map data insert ABI matches golden (Lane M2b)"
          >:: test_midnight_map_data_insert_abi_matches_golden;
+         "map data read ABI matches golden"
+         >:: test_midnight_map_data_read_abi_matches_golden;
          "scalar public return ABI matches golden"
          >:: test_midnight_scalar_public_return_abi_matches_golden;
          "field public return ABI matches golden"
@@ -75203,6 +77130,8 @@ let suite =
          >:: test_midnight_map_arithmetic_update_is_diagnostic;
          "map add with disclosure lowers"
          >:: test_midnight_map_add_with_disclosure_lowers;
+         "map accounting binds separate old and result read occurrences"
+         >:: test_midnight_map_accounting_read_occurrences_are_distinct;
          "map add occurs key lowers"
          >:: test_midnight_map_add_occurs_key_lowers;
          "map add occurs source lowers"

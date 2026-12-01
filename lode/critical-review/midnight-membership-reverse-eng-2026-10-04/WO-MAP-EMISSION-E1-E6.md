@@ -208,3 +208,81 @@ Lane briefs are generated from LANES.md sections, not from the prose above.
   proof_adapter extension remains deferred (no toolchain; LANES.md E4
   spec). Remaining lanes: M4 (E5 replay bundles/goldens) and M5 (E6
   un-gating + opt-in flag).
+
+## Lane booking: M4/M5 + WO-3b deferred items (2026-11-12)
+
+Work order 3b (branch `midnight/map-m4-m5-20261112`, owned files only:
+`src/midnight/direct_zkir_emit.{ml,mli}`, `src/midnight/replay_file.{ml,mli}`,
+`test/golden/midnight/map_insert_abi/replay.valid.json`,
+`test/test_midnight.ml`, this dossier file).
+
+- **Prerequisite repair (pre-existing, required to build):** HEAD did not
+  build. Commit `c76aa3076` added `?(ledger_v9) -> unit ->` to
+  `Backend.official_replay_input_validation_json` without updating the 11
+  call sites in `test/test_midnight.ml` (e.g. `:45640`). Fixed by appending
+  the trailing `()` at all 11 sites (mechanical, no semantic change).
+  `dune build -j 1 src/midnight test/test_midnight.exe` is green again.
+  `src/midnight` callers (incl. `replay_file.ml`) already passed `()`.
+- **M2b deferred item 1 (`.mli` sweep of dead phantom exports): DONE.**
+  Removed `emit_map_lookup_selected_entry_commitment_assertion` and
+  `emit_map_lookup_selected_value_membership_binding_assertion` (bodies +
+  `.mli` declarations) and the three dead ctx fields they alone read
+  (`map_lookup_selected_entry_commitment_indices`,
+  `map_lookup_membership_proof_indices`,
+  `map_lookup_selected_value_membership_binding_indices` — record fields in
+  `.ml`/`.mli` + `Hashtbl.create` lines). Verified zero references in
+  `src/` and `test/` before removal (the hashtables were created but never
+  filled). `dune build -j 1 src/midnight` green. Still deferred (out of WO
+  3b scope): transcriptBound naming, reconstructed-report numeric fix.
+- **M2b deferred item 2 (`DEMO REPORT` invariant-key leg): DONE** via new
+  focused test `test_midnight_map_insert_unrolled_perform_key_policy`
+  ("map insert unrolled PERFORM key policy (Lane M2b)"). An unrolled
+  `PERFORM VARYING` loop writing an invariant key lowers with no
+  diagnostics, emits per-generation `balances@v1`/`balances@v2` wires with
+  NO `official-duplicate-output-wire`, and the ir-source candidate is
+  Ready with empty blockers. The same-key collision is instead governed by
+  the duplicate-key policy: this compile's own proof output contract
+  carries `reject-duplicate-normalized-map-output-keys-v1`
+  (phase `proof-output`, 2 map writes), a synthetic same-key proof output
+  is rejected with
+  `official-proof-runner-output-duplicate-map-key:proof-output:mapLedgerWrites:balances`,
+  and distinct keys validate (`proof-output-valid`). The distinct-keys leg
+  uses two top-level disclosed inserts (the map_insert_twice shape):
+  conditional keys inside unrolled loops still fail closed
+  (`official-irsource-conditional-query-unlowered`) and `OCCURS` key tables
+  are unsupported, so a distinct-keys-in-one-loop form is not expressible
+  on the current direct path — recorded, not worked around.
+- **M3 deferred item (builder-leg wide case before E5): DONE** via new
+  test `test_midnight_map_lookup_builder_wide_claim`
+  ("M3/replay builder wide Uint64 claim matches Transcript_repr (Lane
+  M3)"). `Replay_file.map_lookup_transcript_replay_input_for` with claimed
+  `"18446744073709551615"` (2^64-1) and asymmetric
+  `"12345678901234567890"` (pins byte ORDER, not just width): the
+  transcriptOps popeq result leaves equal the independently computed
+  minimal little-endian magnitudes, the parsed program equals
+  `Transcript_repr.map_read_program` over the ABI cell/key, and both
+  bundles validate cleanly (`replay_input_valid`, `transcriptOpsStatus`
+  `validated-map-read`).
+- **M4 (E5 positive map-insert replay bundle & golden): DONE.**
+  New `test/golden/midnight/map_insert_abi/replay.valid.json` (valid
+  `entryArguments` for `update_balance`: 32-byte `account_key`, integer
+  `new_balance`; empty `ledgerSnapshots`/`witnessReturns`) plus
+  `test_midnight_map_insert_positive_bundle`
+  ("M4/map_insert positive bundle validates (Lane M4)"), asserting
+  `replay_input_valid = true` via
+  `Backend.official_replay_input_validation_json` against the live direct
+  ABI. `map_insert_abi` now mirrors `map_read_js` (valid + malformed).
+- **M5 (E6 un-gating + opt-in flag): COMPLETE per prior commits,
+  verified present** — no new change in this work order.
+  `4918b5eb80` + `674f84b6bb` are ancestors of HEAD; the phantom
+  `membershipProofBound=false` /
+  `selectedValueMembershipBindingBound=false` codes are gone from
+  `failure_surface_inventory.ml`, replaced by the `emitter-map-blocked`
+  row (real C1 admission/refusal codes, `Covered`, `CABOL_MIDNIGHT_MAP_READS=1`
+  opt-in, explicit no-qualification scope). Map promotion stays fail-closed
+  by default (e.g. the product CLI still refuses unflagged map circuits).
+- Gates: `dune build -j 1 src/midnight test/test_midnight.exe` green; the
+  3 new tests plus the neighboring map/transcript/freeze suites pass
+  (sequential OUnit, focused runs; the `map-read-js executor` case skips —
+  `build/midnight-direct/executor/node_modules` not installed, pre-existing
+  environmental skip).

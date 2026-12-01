@@ -1,0 +1,60 @@
+:- module(map_cross_cell_transfer, [seed_balance/2, seed_reserve/2, move_to_reserve/2, read_balance/1, read_reserve/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(balances, map(bytes32, uint64), empty_map).
+:- new_ledger(reserves, map(bytes32, uint64), empty_map).
+:- host_callback('GET-LOCAL-WITNESS', 0, bytes32).
+
+:- predicate(seed_balance/2).
+:- argument(seed_balance/2, 1, bytes32, in).
+:- argument(seed_balance/2, 2, uint64, in).
+:- determinism(seed_balance/2, det).
+:- public_input(seed_balance/2, 1, account_key, bytes32).
+:- public_input(seed_balance/2, 2, amount, uint64).
+:- write_after_success(seed_balance/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(seed_balance/2, balances, key(argument(1)), once).
+:- entry(seed_balance/2, uint64).
+
+:- predicate(seed_reserve/2).
+:- argument(seed_reserve/2, 1, bytes32, in).
+:- argument(seed_reserve/2, 2, uint64, in).
+:- determinism(seed_reserve/2, det).
+:- public_input(seed_reserve/2, 1, account_key, bytes32).
+:- public_input(seed_reserve/2, 2, amount, uint64).
+:- write_after_success(seed_reserve/2, reserves, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(seed_reserve/2, reserves, key(argument(1)), once).
+:- entry(seed_reserve/2, uint64).
+
+:- predicate(move_to_reserve/2).
+:- entry_local(move_to_reserve/2, local_secret, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(move_to_reserve/2, derived_key, bytes32, derived(persistent_hash("bboard:pk:", local_secret))).
+:- require_after_success(move_to_reserve/2, equal(local(derived_key), argument(1)), "NOT THE SOURCE ACCOUNT OWNER").
+:- argument(move_to_reserve/2, 1, bytes32, in).
+:- argument(move_to_reserve/2, 2, uint64, in).
+:- determinism(move_to_reserve/2, det).
+:- public_input(move_to_reserve/2, 1, account_key, bytes32).
+:- public_input(move_to_reserve/2, 2, amount, uint64).
+:- write_after_success(move_to_reserve/2, balances, subtract(argument(1), argument(2)), once, disclosed).
+:- write_after_success(move_to_reserve/2, reserves, add(argument(1), argument(2)), once, disclosed).
+:- read_after_success(move_to_reserve/2, reserves, key(argument(1)), once).
+:- entry(move_to_reserve/2, uint64).
+
+:- predicate(read_balance/1).
+:- argument(read_balance/1, 1, bytes32, in).
+:- determinism(read_balance/1, det).
+:- public_input(read_balance/1, 1, account_key, bytes32).
+:- read_after_success(read_balance/1, balances, key(argument(1)), once).
+:- entry(read_balance/1, uint64).
+
+:- predicate(read_reserve/1).
+:- argument(read_reserve/1, 1, bytes32, in).
+:- determinism(read_reserve/1, det).
+:- public_input(read_reserve/1, 1, account_key, bytes32).
+:- read_after_success(read_reserve/1, reserves, key(argument(1)), once).
+:- entry(read_reserve/1, uint64).
+
+seed_balance(AccountKey, Amount).
+seed_reserve(AccountKey, Amount).
+move_to_reserve(AccountKey, Amount).
+read_balance(AccountKey).
+read_reserve(AccountKey).

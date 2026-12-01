@@ -1,0 +1,6 @@
+(test
+ (name test_adabasic_privacy)
+ (libraries cabol.adabasic cabol.midnight ounit2 yojson zarith)
+ (modules test_adabasic_privacy)
+ (deps ../fixtures/privacy_bulletin_board.abas ../fixtures/boolean_transition.abas)
+ (action (chdir %{workspace_root} (run %{test}))))

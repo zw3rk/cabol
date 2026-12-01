@@ -7,7 +7,10 @@ COMPILE_EXAMPLES_TIMEOUT_SECONDS ?= 300
 MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180
 MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
+MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS ?= 1200
+MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS ?= 1200
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
+MIDNIGHT_TOOLS_OUTPUT ?= build/midnight-tools
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
 MIDNIGHT_WALLET_SYNC_SECONDS ?= 180
 MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS ?= 1800
@@ -21,9 +24,19 @@ MIDNIGHT_ACCEPTANCE_OUTPUT ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/$(MIDNIGHT_ACCEP
 MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/offline.json
 MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE ?= $(MIDNIGHT_ACCEPTANCE_OUTPUT_DIR)/replay.json
 MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE ?= $(CURDIR)/build/midnight-product-evidence/devnet/devnet.json
+MIDNIGHT_C1_REPORT ?= build/midnight-c1-public/results.json
+MIDNIGHT_MAP_FAMILY_CASES ?= test/midnight_family/fixtures/map_family_cases_v1.json
+MIDNIGHT_MAP_FAMILY_REPORT ?= build/midnight-map-family-native/results.json
+MIDNIGHT_COMPOSITION_CASES ?= test/midnight_family/composition_driver/map_accounting_cases_v1.json
+MIDNIGHT_COMPOSITION_REPORT ?= build/midnight-composition-native/results.json
 MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS = $(filter-out $(wildcard test/midnight_product/runtime/sdk-*.test.mjs),$(wildcard test/midnight_product/runtime/*.test.mjs))
+MIDNIGHT_PRODUCT_MAP_UNIT_TESTS = $(wildcard scripts/test/runtime/c*-map-*.test.mjs)
 
 # Expand user paths from the environment in the shell, never as command text.
+export MIDNIGHT_C1_PROFILE MIDNIGHT_C1_PRIVATE_DIR MIDNIGHT_C1_REPORT
+export MIDNIGHT_FAMILY_PROFILE MIDNIGHT_FAMILY_PRIVATE_DIR MIDNIGHT_RUNTIME_ROOT
+export MIDNIGHT_MAP_FAMILY_CASES MIDNIGHT_MAP_FAMILY_REPORT MIDNIGHT_COMPILER_OUTPUT
+export MIDNIGHT_COMPOSITION_PROFILE MIDNIGHT_COMPOSITION_PRIVATE_DIR MIDNIGHT_COMPOSITION_CASES MIDNIGHT_COMPOSITION_REPORT MIDNIGHT_COMPOSITION_BUILD_INFO MIDNIGHT_NATIVE_VERIFIER
 export MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS
 export MIDNIGHT_ACCEPTANCE_NETWORK MIDNIGHT_ACCEPTANCE_INSTALLED_CLI
 export MIDNIGHT_ACCEPTANCE_BOARD_SOURCE MIDNIGHT_ACCEPTANCE_SCALAR_SOURCE
@@ -33,9 +46,10 @@ export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE 
 export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG
 export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS
 export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS
+export MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS
 export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE MIDNIGHT_WALLET_PIPELINE_METRICS_FILE MIDNIGHT_WALLET_APPLY_METRICS_FILE MIDNIGHT_WALLET_REPLAY_METRICS_FILE
 
-.PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
+.PHONY: build-midnight-product build-midnight-runtime build-midnight-tools test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
 .PHONY: test-midnight-product-ocaml-environment
 .PHONY: test-midnight-product-phase-timings
@@ -59,8 +73,38 @@ define run_midnight_acceptance
 endef
 
 ##@ Midnight product
+.PHONY: midnight-preprod-prepare midnight-preprod-up midnight-preprod-status midnight-preprod-stop
+
+midnight-preprod-prepare: ## Prepare private persistent self-hosted Preprod configuration
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	python3 scripts/midnight/preprod_stack.py prepare --base "$$base"
+
+midnight-preprod-up: ## Start the prepared Preprod stack; set MIDNIGHT_PREPROD_PULL=1 to pull pinned images
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	set --; \
+	if [ -n "$${MIDNIGHT_PREPROD_WS_NODE:-}" ]; then set -- "$$@" --ws-node "$$MIDNIGHT_PREPROD_WS_NODE"; fi; \
+	case "$${MIDNIGHT_PREPROD_PULL:-0}" in \
+	  1|true|yes) set -- "$$@" --pull ;; \
+	  0|false|no|'') ;; \
+	  *) echo "MIDNIGHT_PREPROD_PULL must be 0 or 1." >&2; exit 2 ;; \
+	esac; \
+	python3 scripts/midnight/preprod_stack.py up --base "$$base" "$$@"
+
+midnight-preprod-status: ## Query live Preprod chain/indexer parity and optional GraphQL WebSocket status
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	set --; \
+	if [ -n "$${MIDNIGHT_PREPROD_WS_NODE:-}" ]; then set -- --ws-node "$$MIDNIGHT_PREPROD_WS_NODE"; fi; \
+	python3 scripts/midnight/preprod_stack.py status --base "$$base" "$$@"
+
+midnight-preprod-stop: ## Stop only the owned Preprod stack; keep its persistent data
+	@base="$${MIDNIGHT_PREPROD_BASE:-$$HOME/.local/share/cabol-midnight-preprod}"; \
+	python3 scripts/midnight/preprod_stack.py stop --base "$$base"
+
 build-midnight-runtime: ## Build the pinned SDK and native runtime closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#midnight-runtime --out-link "$(MIDNIGHT_RUNTIME_OUTPUT)"
+
+build-midnight-tools: ## Build the pinned ZKIR key-generation tool closure (upstream Compact archive)
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#midnight-tools --out-link "$(MIDNIGHT_TOOLS_OUTPUT)"
 
 midnight-wallet-sync-metrics: ## Observe fresh wallet sync read-only; metrics stay off unless a private sink is supplied
 	@test -n "$$MIDNIGHT_WALLET_SYNC_PROFILE" || { echo "Set MIDNIGHT_WALLET_SYNC_PROFILE to an absolute profile path." >&2; exit 2; }
@@ -96,7 +140,13 @@ test-midnight-product-ocaml-environment: ## Check public OCaml environment isola
 test-midnight-product-node: ## Run runtime unit checks with the pinned installed Node and native lock
 	@test -x "$$MIDNIGHT_RUNTIME_OUTPUT/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
 	@runtime_output="$$(cd "$$MIDNIGHT_RUNTIME_OUTPUT" && pwd -P)" && \
-	env -i PATH="$$PATH" CABOL_MIDNIGHT_SDK_ROOT="$$runtime_output/share/cabol/midnight" CABOL_TEST_SDK_ROOT="$$runtime_output/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$$runtime_output/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$$runtime_output/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs $(MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS) test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
+	env -i PATH="$$PATH" CABOL_MIDNIGHT_SDK_ROOT="$$runtime_output/share/cabol/midnight" CABOL_TEST_SDK_ROOT="$$runtime_output/share/cabol/midnight/node_modules" CABOL_TEST_LOCK_MODULE="$$runtime_output/share/cabol/midnight/node_modules/fs-ext/fs-ext.js" timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) "$$runtime_output/share/cabol/midnight/node" --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/abi/*.test.mjs $(MIDNIGHT_PRODUCT_RUNTIME_UNIT_TESTS) $(MIDNIGHT_PRODUCT_MAP_UNIT_TESTS) test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs test/midnight_product/contract-ops/package-boundary.test.mjs
+
+.PHONY: test-midnight-kalxas-probe
+test-midnight-kalxas-probe: ## Check local Kalxas probe admission, wallet bootstrap and owned-process cleanup offline
+	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 2; }
+	@timeout --kill-after=10s 60 "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" --test --test-concurrency=1 test/midnight_product/runtime/kalxas-dust-bootstrap.test.mjs
+	@timeout --kill-after=10s 60 python3 -B scripts/test/midnight_kalxas_product_lifecycle_test.py
 
 test-midnight-product-schema: ## Validate frozen positive/negative schemas through production seams offline
 	@test -x "$(MIDNIGHT_RUNTIME_OUTPUT)/share/cabol/midnight/node" || { echo "Run make build-midnight-runtime first." >&2; exit 1; }
@@ -498,15 +548,120 @@ endif
 	@dune build src/midnight_audit/
 	@dune exec src/midnight_audit/midnight_official_audit.exe -- test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol "$(MIDNIGHT_AUDIT_OUT)" "$(CABOL_MIDNIGHT_OFFICIAL_ZKIR)" || echo "audit exit=$$? (1 = fail-closed, expected while the proof-runner gate is unavailable)"
 
+.PHONY: test-midnight-proof-adapter
+test-midnight-proof-adapter: ## Build and run the locked Rust proof-adapter unit tests in its dedicated Nix shell
+	@timeout --kill-after=30s $(MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS) nix develop .\#midnight-proof-adapter -c bash scripts/midnight/test-proof-adapter.sh
+
+.PHONY: build-midnight-proof-server
+build-midnight-proof-server: ## Build the pinned upstream Midnight proof-server binary with locked Cargo dependencies
+	@nix develop .\#midnight-proof-adapter -c bash scripts/midnight/build-proof-server.sh
+
+.PHONY: build-midnight-native-verifier
+build-midnight-native-verifier: ## Build official native ledger contract-proof verification
+	@nix develop .\#midnight-proof-adapter -c python3 scripts/midnight/build-native-verifier.py
+
+.PHONY: test-midnight-map-transcripts
+test-midnight-map-transcripts: ## Run focused Midnight map binding and builder-control tests sequentially
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/midnight_map_transcript/test_binding.exe test/midnight_map_transcript/test_builder_controls.exe
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) _build/default/test/midnight_map_transcript/test_binding.exe -runner sequential
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) _build/default/test/midnight_map_transcript/test_builder_controls.exe -runner sequential
+
+.PHONY: test-midnight-family-ocaml
+test-midnight-family-ocaml: ## Check typed Midnight family admission and public source commands offline
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/cardalog/test_midnight_syntax.exe
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j 1 test/midnight_family
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 60 _build/default/test/cardalog/test_midnight_syntax.exe -runner sequential
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 300 python3 scripts/test/midnight_family_cli.py
+
+.PHONY: test-midnight-family-native
+test-midnight-family-native: ## Compile and prove the five Boolean references with configured real tools
+	@test -n "$(MIDNIGHT_FAMILY_PROFILE)" -a -n "$(MIDNIGHT_RUNTIME_ROOT)" || { echo "Set MIDNIGHT_FAMILY_PROFILE and MIDNIGHT_RUNTIME_ROOT; a running proof server is required." >&2; exit 2; }
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe
+	@timeout --kill-after=30s 900 python3 scripts/test/midnight_family_native.py --profile "$(MIDNIGHT_FAMILY_PROFILE)" --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --report build/midnight-family-native/results.json
+
+.PHONY: test-midnight-privacy-family-native
+test-midnight-privacy-family-native: ## Compile, execute and locally prove the five privacy references
+	@test -n "$(MIDNIGHT_FAMILY_PROFILE)" -a -n "$(MIDNIGHT_RUNTIME_ROOT)" -a -n "$(MIDNIGHT_FAMILY_PRIVATE_DIR)" || { echo "Set MIDNIGHT_FAMILY_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_FAMILY_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j 1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe
+	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_privacy_family_native.py --profile "$(MIDNIGHT_FAMILY_PROFILE)" --runtime-root "$(MIDNIGHT_RUNTIME_ROOT)" --private-dir "$(MIDNIGHT_FAMILY_PRIVATE_DIR)" --report build/midnight-privacy-family-native/results.json --command-timeout 240 --total-timeout 1400
+
+# The frozen C1 artifact/audit driver remains available as
+# scripts/test/midnight_c1_public_qualification.py with its matching compiler.
+# Current public routes qualify their own production ABI, including provenance.
+.PHONY: test-midnight-c1-public
+test-midnight-c1-public: ## Compile and locally prove the current opt-in CABOL C1 map package
+	@test -n "$$MIDNIGHT_C1_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_C1_PRIVATE_DIR" || { echo "Set MIDNIGHT_C1_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_C1_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
+	@timeout --kill-after=30s 1500 python3 scripts/test/midnight_map_family_native.py --cases "$$MIDNIGHT_MAP_FAMILY_CASES" --language cabol --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_C1_PROFILE" --private-dir "$$MIDNIGHT_C1_PRIVATE_DIR" --report "$$MIDNIGHT_C1_REPORT" --total-timeout 1400
+
+.PHONY: test-midnight-map-family-native
+test-midnight-map-family-native: ## Compile and locally prove the five approved public map source forms
+	@test -n "$$MIDNIGHT_FAMILY_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_FAMILY_PRIVATE_DIR" || { echo "Set MIDNIGHT_FAMILY_PROFILE, MIDNIGHT_RUNTIME_ROOT and a fresh MIDNIGHT_FAMILY_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/midnight_product/map_promotion/descriptor.exe
+	@timeout --kill-after=30s 1800 python3 scripts/test/midnight_map_family_native.py --cases "$$MIDNIGHT_MAP_FAMILY_CASES" --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_FAMILY_PROFILE" --private-dir "$$MIDNIGHT_FAMILY_PRIVATE_DIR" --report "$$MIDNIGHT_MAP_FAMILY_REPORT" --total-timeout 1700
+
+.PHONY: test-midnight-composition-native
+test-midnight-composition-native: ## Compile and locally prove checked Uint64 map credit and debit
+	@test -n "$$MIDNIGHT_COMPOSITION_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_COMPOSITION_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_COMPOSITION_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/midnight_product/map_promotion/descriptor.exe
+	@set --; if [ -n "$$MIDNIGHT_COMPOSITION_BUILD_INFO" ]; then set -- --build-info "$$MIDNIGHT_COMPOSITION_BUILD_INFO"; fi; \
+	timeout --kill-after=30s 1800 python3 scripts/test/midnight_composition_native.py --cases "$$MIDNIGHT_COMPOSITION_CASES" --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_COMPOSITION_PROFILE" --private-dir "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR" --report "$$MIDNIGHT_COMPOSITION_REPORT" --total-timeout 1700 "$$@"
+
+.PHONY: test-midnight-transfer-native
+test-midnight-transfer-native: ## Compile and locally prove checked atomic map transfers
+	@test -n "$$MIDNIGHT_TRANSFER_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_TRANSFER_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_TRANSFER_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_TRANSFER_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
+	timeout --kill-after=15s 600 python3 scripts/test/midnight_transfer_native.py --case "$${MIDNIGHT_TRANSFER_CASE:-c4}" --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_TRANSFER_PROFILE" --private-dir "$$MIDNIGHT_TRANSFER_PRIVATE_DIR"
+
+.PHONY: test-midnight-composition-family-native
+test-midnight-composition-family-native: ## Replay privacy/map and both transfer scenarios across all five languages
+	@test -n "$$MIDNIGHT_COMPOSITION_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_COMPOSITION_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_COMPOSITION_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe src/adabasic/adabasic_main.exe src/pascard/pascard_main.exe src/karda/karda_main.exe src/cardalog/cardalog_main.exe test/midnight_product/map_promotion/descriptor.exe
+	timeout --kill-after=15s 1900 python3 -u scripts/test/midnight_composition_family_native.py --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_COMPOSITION_PROFILE" --private-dir "$$MIDNIGHT_COMPOSITION_PRIVATE_DIR"
+
+.PHONY: test-midnight-vector-native
+test-midnight-vector-native: ## Compile and locally prove fixed Uint64 pair inputs
+	@test -n "$$MIDNIGHT_VECTOR_PROFILE" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_VECTOR_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set MIDNIGHT_VECTOR_PROFILE, MIDNIGHT_RUNTIME_ROOT, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_VECTOR_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe test/midnight_product/map_promotion/descriptor.exe
+	timeout --kill-after=15s 600 python3 scripts/test/midnight_vector_native.py --source test/midnight_family/vector_boundary/bounded_vector_working_return.cabol --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_VECTOR_PROFILE" --private-dir "$$MIDNIGHT_VECTOR_PRIVATE_DIR"
+
+.PHONY: test-midnight-map-drivers
+test-midnight-map-drivers: ## Check actual driver validation and owned-process cleanup offline
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/map_driver/test_map_driver.py
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_family/installed_driver/test_installed_driver.py
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 180 python3 test/midnight_product/acceptance/test_map_chain_cycle.py
+	@timeout --kill-after=10s 60 python3 -B scripts/test/midnight_product_installed_test.py
+
+.PHONY: test-midnight-family-installed
+test-midnight-family-installed: ## Check all five installed CLI identities and read-only Boolean source routes
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" || { echo "Set MIDNIGHT_COMPILER_OUTPUT and MIDNIGHT_RUNTIME_ROOT (package output root)." >&2; exit 2; }
+	@timeout --kill-after=10s 900 python3 scripts/test/midnight_family_installed.py --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --report build/midnight-family-installed/results.json
+
+.PHONY: test-midnight-product-installed-sources
+test-midnight-product-installed-sources: ## Check all 35 installed source routes without profiles, compilation or proofs
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" || { echo "Set compiler/runtime outputs and a fresh MIDNIGHT_INSTALLED_PRIVATE_DIR outside Git for source-check logs." >&2; exit 2; }
+	@timeout --kill-after=10s 180 python3 -u scripts/test/midnight_product_installed.py --source-checks-only --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --private-dir "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" --report "$${MIDNIGHT_INSTALLED_REPORT:-build/midnight-product-installed-sources/results.json}" --command-timeout 10 --total-timeout 170
+
+.PHONY: test-midnight-product-installed-proofs
+test-midnight-product-installed-proofs: ## Prove native product slices through immutable installed family CLIs and check ledger readbacks
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_INSTALLED_PROFILE" -a -n "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" || { echo "Set MIDNIGHT_COMPILER_OUTPUT, MIDNIGHT_RUNTIME_ROOT (share/cabol/midnight), MIDNIGHT_INSTALLED_PROFILE and a fresh MIDNIGHT_INSTALLED_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@timeout --kill-after=15s 3700 python3 -u scripts/test/midnight_product_installed.py --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_INSTALLED_PROFILE" --private-dir "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" --report "$${MIDNIGHT_INSTALLED_REPORT:-build/midnight-product-installed/results.json}"
+
+.PHONY: test-midnight-product-guarded-proofs
+test-midnight-product-guarded-proofs: ## Replay installed C7/C8 native proofs and rejection controls across all five languages
+	@test -n "$$MIDNIGHT_COMPILER_OUTPUT" -a -n "$$MIDNIGHT_RUNTIME_ROOT" -a -n "$$MIDNIGHT_INSTALLED_PROFILE" -a -n "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" -a -n "$$MIDNIGHT_NATIVE_VERIFIER" || { echo "Set compiler/runtime outputs, MIDNIGHT_INSTALLED_PROFILE, MIDNIGHT_NATIVE_VERIFIER and a fresh MIDNIGHT_INSTALLED_PRIVATE_DIR outside Git." >&2; exit 2; }
+	@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/midnight_product/map_promotion/descriptor.exe
+	@timeout --kill-after=15s 3700 python3 -u scripts/test/midnight_composition_family_native.py --case c7 --case c8 --install-root "$$MIDNIGHT_COMPILER_OUTPUT" --native-verifier "$$MIDNIGHT_NATIVE_VERIFIER" --runtime-root "$$MIDNIGHT_RUNTIME_ROOT" --profile "$$MIDNIGHT_INSTALLED_PROFILE" --private-dir "$$MIDNIGHT_INSTALLED_PRIVATE_DIR" --total-timeout 3600
+
 .PHONY: test-midnight-unlowered-guard
 test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback token appears in official Midnight emission (MZK-O)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
 	@bash scripts/test/midnight_unlowered_guard.sh
 
 .PHONY: test-midnight-cli-tokens
-test-midnight-cli-tokens: ## Assert midnight CLI failure pre-checks exit 1 with stable machine tokens (MZK-N G1)
+test-midnight-cli-tokens: build-midnight-tools ## Assert midnight CLI failure pre-checks exit 1 with stable machine tokens (MZK-N G1)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
-	@bash scripts/test/midnight_cli_machine_tokens.sh
+	@CABOL_MIDNIGHT_DEFAULT_PROFILE="$(abspath $(MIDNIGHT_TOOLS_OUTPUT))/share/cabol/midnight/profiles/preprod.json" CABOL_MIDNIGHT_INSTALLED_TOOLS="$(abspath $(MIDNIGHT_TOOLS_OUTPUT))/share/cabol/midnight/tools.json" bash scripts/test/midnight_cli_machine_tokens.sh
 
 test-property-midnight: ## Run Midnight artifact/privacy property checks and retain replay files
 	@echo "Running Midnight property profile..."

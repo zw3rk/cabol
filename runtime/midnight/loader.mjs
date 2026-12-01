@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { registerHooks } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import { loadAbi } from './abi.mjs';
-import { fail } from './config.mjs';
+import { fail, RuntimeError } from './config.mjs';
+import { assertManifestCapability, deriveMapCapability, isMapStorageRow, mapReadsOptIn } from './map-capability.mjs';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const sources = new Map();
@@ -85,8 +86,11 @@ function freeze(value) {
 }
 
 /** Only rebind the authoritative OCaml descriptor to exact bytes. The OCaml
- * checker owns semantic acceptance and executor reproduction before this call. */
-export async function loadCheckedContract({ validatedBundle }) {
+ * checker owns semantic acceptance and executor reproduction before this call.
+ * Map bundles additionally require the current CABOL_MIDNIGHT_MAP_READS=1
+ * opt-in plus exact manifest/capability/ABI/exec agreement before any
+ * provider or module import; scalar manifests omit the field. */
+export async function loadCheckedContract({ validatedBundle, env = process.env }) {
   try {
     const b = structuredClone(validatedBundle);
     if (b?.format !== 'cabol-midnight-validated-bundle' || b.version !== 1 ||
@@ -108,7 +112,38 @@ export async function loadCheckedContract({ validatedBundle }) {
       bytes.set(row.path, content);
     }
     if (!bytes.has('contract/index.js') || !bytes.has('contract.midnight-abi.json')) fail('PACKAGE');
-    const abi = await loadAbi({ abi: JSON.parse(bytes.get('contract.midnight-abi.json')) });
+    const abiJson = JSON.parse(bytes.get('contract.midnight-abi.json'));
+    const hasMapAbi = (abiJson?.declarationAbi?.storage ?? []).some((row) => isMapStorageRow(row));
+    const claimed = b.manifest?.mapCapability;
+    const execBytes = bytes.get('contract.midnight-exec.json');
+    let mapCapability = null;
+    if (hasMapAbi || claimed !== undefined || execBytes !== undefined) {
+      let execJson = null;
+      if (execBytes !== undefined) {
+        try {
+          execJson = JSON.parse(execBytes);
+        } catch {
+          if (hasMapAbi || claimed !== undefined) fail('PACKAGE');
+          execJson = null;
+        }
+        const hasMapExec = (execJson?.descriptors ?? []).some((d) =>
+          d?.kind === 'map' || (typeof d?.compactType === 'string' && d.compactType.startsWith('Map<')));
+        if (!hasMapAbi && claimed === undefined && !hasMapExec) {
+          execJson = null;
+        }
+      }
+      if (hasMapAbi || claimed !== undefined || execJson !== null) {
+        if (!mapReadsOptIn({ env })) throw new RuntimeError('INPUT');
+        if (execJson === null) fail('PACKAGE');
+        try {
+          mapCapability = deriveMapCapability({ abi: abiJson, exec: execJson });
+        } catch { fail('PACKAGE'); }
+        try {
+          assertManifestCapability({ manifest: b.manifest, capability: mapCapability });
+        } catch { fail('PACKAGE'); }
+      }
+    }
+    const abi = await loadAbi({ abi: abiJson, env, mapCapability });
     const circuits = freeze(b.circuits), zkConfigProvider = boundZkProvider(bytes, circuits);
     installRuntimeResolver();
     const url = pathToFileURL(join(root, 'contract/index.js'));
@@ -118,6 +153,10 @@ export async function loadCheckedContract({ validatedBundle }) {
     sources.set(url.href, bytes.get('contract/index.js'));
     let module;
     try { module = await import(url.href); } finally { sources.delete(url.href); }
-    return Object.freeze({ module, abi, root, packageDigest: b.packageDigest, circuits, zkConfigProvider });
-  } catch { fail('PACKAGE'); }
+    return Object.freeze({ module, abi, root, packageDigest: b.packageDigest, circuits,
+      zkConfigProvider, manifest: freeze(b.manifest), mapCapability: freeze(mapCapability) });
+  } catch (error) {
+    if (error instanceof RuntimeError) throw error;
+    fail('PACKAGE');
+  }
 }

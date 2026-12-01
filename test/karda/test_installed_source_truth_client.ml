@@ -132,6 +132,12 @@ let expect_retired_canonical label f =
      else print_endline ("installed " ^ label ^ " retired canonical ok"))
 
 let () =
+  (* The public wrapper aliases the approved Midnight source API directly.
+     Keep these references in the external installed client so removing any
+     wrapped alias or source interface fails at the package boundary. *)
+  ignore Cabol_karda.Midnight_syntax.parse;
+  ignore Cabol_karda.Midnight_check.check;
+  ignore Cabol_karda.Midnight_frontend.check_source;
   print_endline "installed retirement=true";
   let spec_a =
     { Fc01_live.beneficiary = pkh "installed-a";
@@ -368,6 +374,28 @@ let test_installed_source_truth_client _ =
   let () = ignore Ox_install_ready.ready in
   assert_bool "package cabol install produced lib/cabol/karda"
     (Sys.file_exists (Filename.concat install_karda_lib "cabol_karda.cmi"));
+  let installed_midnight_files =
+    Sys.readdir install_karda_lib |> Array.to_list
+    |> List.filter (fun name -> includes (String.lowercase_ascii name) "midnight")
+    |> List.sort String.compare
+  in
+  let installed_midnight_cmis =
+    List.filter (fun name -> Filename.check_suffix name ".cmi")
+      installed_midnight_files
+  and installed_midnight_mlis =
+    List.filter (fun name -> Filename.check_suffix name ".mli")
+      installed_midnight_files
+  in
+  assert_equal
+    ~msg:"exact approved Karda Midnight CMI additions"
+    [ "cabol_karda__Midnight_check.cmi";
+      "cabol_karda__Midnight_frontend.cmi";
+      "cabol_karda__Midnight_syntax.cmi" ]
+    installed_midnight_cmis;
+  assert_equal
+    ~msg:"exact approved Karda Midnight MLI additions"
+    [ "midnight_check.mli"; "midnight_frontend.mli"; "midnight_syntax.mli" ]
+    installed_midnight_mlis;
   let client_source =
     Filename.temp_file "karda_installed_source_truth_client_" ".ml"
   in

@@ -1,0 +1,223 @@
+{
+  "format": "cabol-midnight-installed-native-map-devnet",
+  "version": 1,
+  "compilerSourceSnapshot": "afd6a0a1a",
+  "compilerNixOutput": "/nix/store/a91wa7hmxa631gl340ffz9wm0n9yipra-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "runtimeNixOutput": "/nix/store/7qpicky4q5zw3a2zy1wpv08jxgrzky1k-cabol-midnight-runtime-1.0.0",
+  "chainCycle": {
+    "bundleManifestSha256": "f32a1cb026616efef528626700a08c4f63f7a5603157137f2893e499b88c9613",
+    "classification": "PASS",
+    "contractAddress": "effd3e7d8b8aeebc68a4ee7c9a0bb22dc1f680c5e8152f8c958d7dc389a1d26e",
+    "finishedEpochSeconds": 1791973251,
+    "format": "cabol-midnight-map-chain-cycle",
+    "installedCliSha256": "36dff918a2656cffaea6c6b7fd30b6192a71be0f4b5a6c405de3fc148ed5ab5e",
+    "mapping": {
+      "cell": "BALANCES",
+      "insertEntry": "INSERT-AND-READ",
+      "readEntry": "READ-BALANCE"
+    },
+    "networkId": "devnet",
+    "observations": [
+      {
+        "operationId": "ad22ad99-c616-4023-87a4-a7ffbca9bfb2",
+        "resumePhase": "reconciled",
+        "sameReceipt": true,
+        "statusPhase": "reconciled"
+      },
+      {
+        "operationId": "ad412e5e-4ddf-4949-820a-aaa042edc710",
+        "resumePhase": "reconciled",
+        "sameReceipt": true,
+        "statusPhase": "reconciled"
+      },
+      {
+        "operationId": "44e86d8d-b6fd-4db0-88c7-31b8d5c37a0b",
+        "resumePhase": "reconciled",
+        "sameReceipt": true,
+        "statusPhase": "reconciled"
+      }
+    ],
+    "outcomes": [
+      {
+        "classification": "CONFIRMED_EMPTY",
+        "step": "read-empty"
+      },
+      {
+        "classification": "REJECT",
+        "exitCode": 5,
+        "step": "absent-read-empty"
+      },
+      {
+        "classification": "UNCHANGED",
+        "step": "empty-reject-state"
+      },
+      {
+        "classification": "INPUT",
+        "exitCode": 2,
+        "step": "narrow-key-input",
+        "transactionSubmitted": false
+      },
+      {
+        "classification": "INPUT",
+        "exitCode": 2,
+        "step": "overflow-value-input",
+        "transactionSubmitted": false
+      },
+      {
+        "classification": "CONFIRMED_PRESENT",
+        "step": "read-after-insert"
+      },
+      {
+        "classification": "REJECT",
+        "exitCode": 5,
+        "step": "absent-read-nonempty"
+      },
+      {
+        "classification": "UNCHANGED",
+        "step": "nonempty-reject-state"
+      },
+      {
+        "classification": "VERIFIED",
+        "entryCount": 1,
+        "step": "final-public-ledger-read",
+        "valueMatches": true
+      }
+    ],
+    "packageDigest": "f32a1cb026616efef528626700a08c4f63f7a5603157137f2893e499b88c9613",
+    "profilePinsSha256": "33e055072840cbd6b870bc2eed5090e06dc2bb23a8d33f3d31256c3753d86462",
+    "runId": "523e38ec-772a-44a9-ad48-85ba3600a00e",
+    "runtimeRunnerSha256": "92dd9c1673a96bc4d3484009629a78f88cda1c5f1ddefb11e395a1b8f850a6dc",
+    "sourceCheckPassed": true,
+    "sourceSha256": "7f42f474d5d53e793920b858209e6eb09fee1c4d80bf43be065aaeebafd4fe65",
+    "status": "pass",
+    "transactions": [
+      {
+        "blockHash": "07b16b074531e8df231a68a310ac2cf90f2e23e77ed2a7d435263a2c22c72e6e",
+        "blockHeight": 61,
+        "contractAddress": "effd3e7d8b8aeebc68a4ee7c9a0bb22dc1f680c5e8152f8c958d7dc389a1d26e",
+        "operationId": "ad22ad99-c616-4023-87a4-a7ffbca9bfb2",
+        "status": "success",
+        "step": "deploy",
+        "txHash": "7ce6fda711257d9a060ccd14af11393e4bad320eed62a978122a9e8163f21c1b",
+        "txId": "00f1138ba4fbef3179648a6f68d98e6e287513c5a507e52822c7fb5aedae91092c"
+      },
+      {
+        "blockHash": "a6dc2787e05117435f01087172eec5bc4148cce4872ffa46b56cd4268b46e1fc",
+        "blockHeight": 67,
+        "contractAddress": "effd3e7d8b8aeebc68a4ee7c9a0bb22dc1f680c5e8152f8c958d7dc389a1d26e",
+        "operationId": "ad412e5e-4ddf-4949-820a-aaa042edc710",
+        "status": "success",
+        "step": "insert",
+        "txHash": "b3d281e05420006709ffc6897407d5d3b7ac2a11cdb32e35afc36670e8ae8607",
+        "txId": "00345ad64675ed3b283fe6fec702772e394499dc8d49a301e930a8d047ff71e291"
+      },
+      {
+        "blockHash": "559489dccc938e55b08d43042b2569d09af325e535efe8f1bfae27866b2ea95d",
+        "blockHeight": 72,
+        "contractAddress": "effd3e7d8b8aeebc68a4ee7c9a0bb22dc1f680c5e8152f8c958d7dc389a1d26e",
+        "operationId": "44e86d8d-b6fd-4db0-88c7-31b8d5c37a0b",
+        "status": "success",
+        "step": "read-present-call",
+        "txHash": "47b7b4b8b81928b401c2877bb33136e1e107a7263e1537ad5be56aa07060498c",
+        "txId": "0013fe8cb7eaab552149b00731678f991eaa1e6e279a436a18e347235aafa05b81"
+      }
+    ],
+    "version": 1
+  },
+  "finalIndexerRead": {
+    "networkId": "devnet",
+    "contractAddress": "effd3e7d8b8aeebc68a4ee7c9a0bb22dc1f680c5e8152f8c958d7dc389a1d26e",
+    "packageDigest": "f32a1cb026616efef528626700a08c4f63f7a5603157137f2893e499b88c9613",
+    "ledger": [
+      {
+        "sourceName": "BALANCES",
+        "compactName": "balances",
+        "value": {
+          "kind": "map",
+          "entries": [
+            {
+              "key": {
+                "kind": "bytes",
+                "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+              },
+              "value": {
+                "kind": "uint",
+                "decimal": "171205"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "finalReadResponseSha256": "da411152a90fed6078fd94e22fd75ce4aab1b024ee9930484106bdd6c2ce40ba",
+  "genesisWalletReadiness": {
+    "format": "cabol-devnet-wallet-readiness",
+    "version": 1,
+    "ok": true,
+    "code": "READY",
+    "networkId": "devnet",
+    "coinPublicKeyHex": "1bd4f827be97ff013c4a702e4b08f30ec378728a54670cf7cc92cb9b1a14eff6",
+    "nightAddressBech32": "mn_addr_undeployed1h3ssm5ru2t6eqy4g3she78zlxn96e36ms6pq996aduvmateh9p9sk96u7s",
+    "nightUnshielded": "250000000000000",
+    "nightShielded": "250000000000000",
+    "dustBalance": "1250000000000000000000000",
+    "dustCoins": 5,
+    "synced": true,
+    "registered": 0,
+    "registerTxId": null,
+    "needsRegistration": false
+  },
+  "ownedStack": [
+    {
+      "containerName": "cabol-remaining-20261014-node",
+      "containerId": "e2e54d1c65a12699da1d760e096fc18a6e0096450a20748cdf2618cbd50d6edc",
+      "image": "midnightntwrk/midnight-node@sha256:7489838b12e341c78bcbf0e102bb519a4999c7f9d7fbc632493351af3feeb35c",
+      "imageId": "sha256:7489838b12e341c78bcbf0e102bb519a4999c7f9d7fbc632493351af3feeb35c",
+      "startedAt": "2026-10-14T10:13:21.445909595Z",
+      "runningWhenObserved": true,
+      "ownerLabel": "cabol.remaining=20261014"
+    },
+    {
+      "containerName": "cabol-remaining-20261014-indexer",
+      "containerId": "df60aa46d70df22cf4aa748e085a682e5c81e9635e94ef9bf29f52e76ebfc6c9",
+      "image": "midnightntwrk/indexer-standalone@sha256:fe64c7c518aa7cf33de73890ee352bc19116f506c6d605be49122e29610456f0",
+      "imageId": "sha256:fe64c7c518aa7cf33de73890ee352bc19116f506c6d605be49122e29610456f0",
+      "startedAt": "2026-10-14T10:13:32.14568721Z",
+      "runningWhenObserved": true,
+      "ownerLabel": "cabol.remaining=20261014"
+    }
+  ],
+  "ownedProofService": {
+    "format": "cabol-midnight-owned-service",
+    "version": 1,
+    "image": "midnightntwrk/proof-server@sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
+    "containerId": "8b051a8d2062d20e37df924e4ae146aa02a4e0fee6b2d4970eb4beced26e92e0",
+    "containerName": "cabol-remaining-proof-803-20261014",
+    "binaryPath": "/nix/store/5wc0kc1qa3pbxzcsh6llsxjlzvlgnk5i-ledger-8.0.3/bin/midnight-proof-server",
+    "binarySha256": "e518b6119bb47053a9a9d398cfe5689766316d22238371220bb8d47f96ececd9",
+    "observedVersion": "8.0.3",
+    "endpoint": "http://127.0.0.1:16300",
+    "arguments": [
+      "--port",
+      "6300",
+      "--num-workers",
+      "1",
+      "--job-capacity",
+      "1",
+      "--job-timeout",
+      "300",
+      "--no-fetch-params"
+    ],
+    "lifetimeSeconds": 1800,
+    "nativeProofQualified": false,
+    "imageAndLaunchObserved": true
+  },
+  "limits": {
+    "network": "Local devnet SDK undeployed. This does not query or qualify public Preprod.",
+    "scope": "One native CABOL C1 map end-to-end chain cycle; other four frontends are qualified through installed native SDK proofs, not separately deployed here.",
+    "privateMaterial": "Profile, seed/password files, encrypted state, raw SDK captures and witness material remain outside Git.",
+    "transactions": 3,
+    "refusals": "Empty/nonempty absent lookup rejects before submission; narrow key and Uint64 overflow fail INPUT without an operationId."
+  }
+}

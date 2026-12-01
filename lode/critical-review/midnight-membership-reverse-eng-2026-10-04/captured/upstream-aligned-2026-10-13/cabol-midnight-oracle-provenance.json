@@ -1,0 +1,55 @@
+{
+  "reviewer": "gpt-6-astra",
+  "upstreamCommit": "b3551952593f44e82308ca4802bfb849453ea199",
+  "upstreamTrackedChanges": "",
+  "sourceSha256": "f7f506b011aaa31d0c88a424dcab4f829c0da9afd11ec3557b0f857cf844dd79",
+  "outputSha256": "a7647111d0a9c2e06841f80e8265e9e5579eb794194004c91ad7116bb955c489",
+  "compileArgv": [
+    "/nix/store/k95s41kxxmcxfbnbc4aiqmhz55v6wd0v-rust-default-1.95.0/bin/rustc",
+    "--edition=2024",
+    "--crate-name",
+    "cabol_midnight_oracle_aligned",
+    "/tmp/cabol-midnight-oracle-aligned.rs",
+    "-L",
+    "dependency=/Users/angerman/Projects/zw3rk/cabol-midnight-toolchain-20261013/build/midnight-proof-adapter/target/debug/deps",
+    "-o",
+    "/tmp/cabol-midnight-oracle-aligned",
+    "--extern",
+    "base_crypto=/Users/angerman/Projects/zw3rk/cabol-midnight-toolchain-20261013/build/midnight-proof-adapter/target/debug/deps/libmidnight_base_crypto-d9dfb75b36b4bdae.rlib",
+    "--extern",
+    "transient_crypto=/Users/angerman/Projects/zw3rk/cabol-midnight-toolchain-20261013/build/midnight-proof-adapter/target/debug/deps/libmidnight_transient_crypto-fe33c679139092bb.rlib",
+    "--extern",
+    "serde_json=/Users/angerman/Projects/zw3rk/cabol-midnight-toolchain-20261013/build/midnight-proof-adapter/target/debug/deps/libserde_json-532fac42d55aa055.rlib"
+  ],
+  "compileExit": 0,
+  "runArgv": [
+    "/tmp/cabol-midnight-oracle-aligned"
+  ],
+  "runExit": 0,
+  "upstreamSources": {
+    "base-crypto/src/fab/conversions.rs": "d39f0e799901fc66947054c638761815d9924e1c5f311a9a912e384184dc6190",
+    "base-crypto/src/fab/encoding.rs": "0174b498f4e02efb54fddfe861ece097622cef94179dd4de8e4d6b2e46198a0f",
+    "transient-crypto/src/fab.rs": "b8c612650ac08e53a293621a94e1ebcf24be0f9f3d72186aae5dfe8bbdd4cc83",
+    "transient-crypto/src/repr.rs": "47eacbe041a100e29e301b7cef978a7b9e284e264aa8712b2c98f9e623d57c81",
+    "onchain-vm/src/ops.rs": "7fce55df3020784abc37e1db5ab9c29a486d196bf608aad5e8c40fe901eaa9c1",
+    "onchain-state/src/state.rs": "bf7fd79099e6e47d70b62a0f58953a33f408923577460c8379de6998b16ebbac"
+  },
+  "linkedLibraries": {
+    "base_crypto": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-toolchain-20261013/build/midnight-proof-adapter/target/debug/deps/libmidnight_base_crypto-d9dfb75b36b4bdae.rlib",
+      "sha256": "e2de260f2d3eadbc57fdcf80a8cc7f4b495b554545a66db478cca2e3486f1976"
+    },
+    "transient_crypto": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-toolchain-20261013/build/midnight-proof-adapter/target/debug/deps/libmidnight_transient_crypto-fe33c679139092bb.rlib",
+      "sha256": "7b84aa707b79a695a973f8b43e2d88c5e2c8d8345a001e1e210758988146b2a4"
+    },
+    "serde_json": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-toolchain-20261013/build/midnight-proof-adapter/target/debug/deps/libserde_json-532fac42d55aa055.rlib",
+      "sha256": "73948790529e11b97d0482bc79520d04724ea45ab4addafb2a2347e7a9c5a8cb"
+    }
+  },
+  "cargoLockSha256": "b6220c7891dd7c80652147216a86e3b6f32efb357464fb27b85cdd1bedb62f03",
+  "unexecutedFullOpSource": "/tmp/cabol-midnight-oracle-ops.rs",
+  "unexecutedFullOpSourceSha256": "553ce902317116fa17b55ea0063e713fedb3ce1720b5449563551868cd4c1daa",
+  "limit": "VM/state/storage rlibs are absent; full Op source has not been compiled or executed. No operation field arrays are claimed from the aligned-only executable."
+}

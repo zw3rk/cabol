@@ -96,20 +96,33 @@ let runner ?(getenv=Sys.getenv_opt) () = guard (fun () ->
       not (String.contains selected '\000') -> selected
   | _ -> fail "ENVIRONMENT")
 
-let toolchain ?(getenv=Sys.getenv_opt) ?serializer_revision selected = guard (fun () ->
-  let first canonical legacy = match getenv canonical with Some value -> Some value | None -> getenv legacy in
-  let ir_minor = match getenv "CABOL_MIDNIGHT_IR_MINOR" with
-    | None -> None | Some value ->
-        (match int_of_string_opt value with Some value -> Some value | None -> fail "INPUT") in
-  let environment : Cabol_midnight.Direct_toolchain.overrides = {
-    tool_path=first "CABOL_MIDNIGHT_ZKIR" "CABOL_MIDNIGHT_OFFICIAL_ZKIR";
-    tool_sha256=first "CABOL_MIDNIGHT_ZKIR_SHA256" "CABOL_MIDNIGHT_OFFICIAL_ZKIR_SHA256";
-    serializer_revision=getenv "CABOL_MIDNIGHT_SERIALIZER_REVISION";ir_minor} in
+let toolchain ?(getenv=Sys.getenv_opt) ?serializer_revision ?zkir_version ?ledger_version ?ir_major selected = guard (fun () ->
+  (* WP2: explicit --zkir-version/--ledger-version allowlist gating.
+     CLI args win over env; env wins over profile defaults. Unknown versions
+     and cross-era mixes fail closed inside Direct_toolchain.resolve. The
+     environment half comes from Direct_toolchain.environment_overrides, so
+     it has a live production caller; the CLI half carries only the explicit
+     flags (canonicalized). IR_MAJOR=3 alone never synthesizes a 3.0.0 pin:
+     it matches a 3.1.0 v9 profile cleanly through the profile default. *)
+  let environment =
+    match Cabol_midnight.Direct_toolchain.environment_overrides ~getenv () with
+    | Ok environment -> environment
+    | Error _ -> fail "ENVIRONMENT" in
+  let canonical_zkir =
+    Option.map Cabol_midnight.Official_external_contract.canonical_zkir_version in
+  let canonical_ledger =
+    Option.map
+      Cabol_midnight.Official_external_contract.canonical_ledger_version in
   let installed = match getenv "CABOL_MIDNIGHT_INSTALLED_TOOLS" with
     | None -> None
     | Some path ->
         (match Cabol_midnight.Direct_toolchain.installed_tools_of_json (read_json "ENVIRONMENT" path) with
          | Ok installed -> Some installed | Error _ -> fail "ENVIRONMENT") in
-  let cli = {Cabol_midnight.Direct_toolchain.empty_overrides with serializer_revision} in
+  let cli : Cabol_midnight.Direct_toolchain.overrides =
+    {Cabol_midnight.Direct_toolchain.empty_overrides with
+     serializer_revision;
+     zkir_version=canonical_zkir zkir_version;
+     ledger_version=canonical_ledger ledger_version;
+     ir_major} in
   match Cabol_midnight.Direct_toolchain.resolve ~cli ~environment ?installed selected.tool_profile with
   | Ok resolved -> resolved | Error _ -> fail "ENVIRONMENT")

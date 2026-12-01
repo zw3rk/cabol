@@ -89,11 +89,63 @@ let wire spec ~text value =
   `Assoc [("kind", `String (kind spec)); (key, value)]
 
 let matches name row = Cabol_midnight.Input_adapter.adapter_circuit_matches_name name row
+let has_field_map abi =
+  try
+    let storage = rows (get "storage" (get "declarationAbi" abi)) in
+    let ledger_rows =
+      List.filter (fun row -> get "storage" row = `String "ledger") storage
+    in
+    match ledger_rows with
+    | [ row ] ->
+        get "compactType" row = `String "Map<Bytes<32>, Field>"
+        && get "storage" row = `String "ledger"
+        && get "boundaryKind" row = `String "map"
+        && get "occursCount" row = `Null
+        && (let map_of = get "mapOf" row in
+            get "key_type" map_of = `String "BYTESTRING"
+            && get "value_type" map_of = `String "DATA")
+        && (let boundary = get "mapBoundary" row in
+            let key = get "key" boundary in
+            get "mapType" key = `String "BYTESTRING"
+            && get "compactType" key = `String "Bytes<32>"
+            && get "exactByteLength" key = `Int 32
+            && get "boundaryKind" key = `String "bytes"
+            && get "byteLengthPolicy" key = `String "exact"
+            && (let value = get "value" boundary in
+                get "mapType" value = `String "DATA"
+                && get "compactType" value = `String "Field"
+                && get "boundaryKind" value = `String "field"
+                && get "exactByteLength" value = `Null
+                && get "byteLengthPolicy" value = `Null
+                && get "minimumInteger" value = `Null
+                && get "fieldPayloadKind" value = `String "raw-data"
+                && get "fieldPayloadShape" value = `String "non-empty-data-payload"
+                && get "fieldRangePolicy" value = `Null
+                && get "fieldMinimumInteger" value = `Null
+                && get "fieldMaximumInteger" value = `Null
+                && get "fieldModulus" value = `Null))
+    | _ -> false
+  with Invalid -> false
+let is_raw_field_linkage row =
+  get "compactType" row = `String "Field"
+  && get "boundaryKind" row = `String "field"
+  && get "storage" row = `String "linkage"
+  && get "fieldPayloadKind" row = `String "raw-data"
+  && get "fieldPayloadShape" row = `String "non-empty-data-payload"
+  && get "fieldRangePolicy" row = `Null
+  && get "fieldMinimumInteger" row = `Null
+  && get "fieldMaximumInteger" row = `Null
+  && get "fieldModulus" row = `Null
+  && get "occursCount" row = `Null
+  && get "mapOf" row = `Null
+let scalar_with_map ~allow_raw_field row =
+  if allow_raw_field && is_raw_field_linkage row then Field else scalar row
 let encode_arguments ~abi ~entrypoint supplied =
   try
     let entries = rows (get "entries" (get "declarationAbi" abi)) in
     let entry = match List.filter (matches entrypoint) entries with [entry] -> entry | _ -> fail () in
     let declarations = rows (get "publicArgs" entry) in
+    let allow_raw_field = has_field_map abi in
     let values, text = match supplied with
       | Text xs -> List.map (fun s -> `String s) xs, true
       | Json (`List xs) -> xs, false
@@ -108,7 +160,9 @@ let encode_arguments ~abi ~entrypoint supplied =
       | Json _ -> fail ()
     in
     if List.length declarations <> List.length values then fail ();
-    let values = List.map2 (fun row value -> wire (scalar row) ~text value) declarations values in
+    let values =
+      List.map2 (fun row value -> wire (scalar_with_map ~allow_raw_field row) ~text value) declarations values
+    in
     Ok (string (get "compactName" entry), values)
   with Invalid | Invalid_argument _ ->
     Error {code = "MIDNIGHT-PRODUCT-INPUT"; message = "Invalid contract arguments"; exit_code = 2}

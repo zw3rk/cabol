@@ -1,0 +1,33 @@
+{
+  "num_inputs": 2,
+  "dests": [[2], [], [], [3], [], [], [4], [], [], [], [], [5], [6, 7], []],
+  "v2": [
+    {"op": "load_imm", "imm": "01"},
+    {"op": "declare_pub_input", "var": 0},
+    {"op": "pi_skip", "guard": 2, "count": 1},
+    {"op": "copy", "var": 1},
+    {"op": "declare_pub_input", "var": 3},
+    {"op": "pi_skip", "guard": 2, "count": 2},
+    {"op": "add", "a": 0, "b": 3},
+    {"op": "declare_pub_input", "var": 4},
+    {"op": "pi_skip", "guard": 3, "count": 1},
+    {"op": "output", "var": 4},
+    {"op": "constrain_bits", "var": 0, "bits": 8},
+    {"op": "public_input", "guard": null},
+    {"op": "div_mod_power_of_two", "var": 1, "bits": 3},
+    {"op": "constrain_eq", "a": 5, "b": 6}
+  ],
+  "v3": [
+    {"op": "copy", "val": "0x01", "output": "%v0"},
+    {"op": "impact", "guard": "%v0", "inputs": ["%in0"]},
+    {"op": "copy", "val": "%in1", "output": "%v1"},
+    {"op": "impact", "guard": "%v0", "inputs": ["%v1"]},
+    {"op": "add", "a": "%in0", "b": "%v1", "output": "%v2"},
+    {"op": "impact", "guard": "%v1", "inputs": ["%v2"]},
+    {"op": "output", "vals": ["%v2"]},
+    {"op": "constrain_bits", "val": "%in0", "bits": 8},
+    {"op": "public_input", "guard": null, "type": "Scalar<BLS12-381>", "output": "%v3"},
+    {"op": "div_mod_power_of_two", "val": "%in1", "bits": 3, "outputs": ["%v4", "%v5"]},
+    {"op": "constrain_eq", "a": "%v3", "b": "%v4"}
+  ]
+}

@@ -16,6 +16,17 @@ boundaries. Its four steps are:
 3. Deploy and save the confirmed contract address.
 4. POST, read public state, CLEAR with the same private state, and read again.
 
+The current native source surface also includes opt-in C1–C5 and C7–C8 map
+forms and bounded C6 vectors in all five CABOL-family frontends. The exact
+boundaries and links to each frontend's canonical C7/C8 fixtures are in the
+[USAGE capability and source index](../USAGE.md#native-midnight-source-frontends).
+For those source checks, use one installed frontend for `check SOURCE`,
+`compile SOURCE`, and `check BUNDLE --prove`; the same link gives the complete
+command sequence, private scenario and witness-config requirements, and
+evidence profile setup. This local proof qualification is separate from the
+board deployment flow below and needs a local proof service, not a wallet seed
+or chain/indexer.
+
 Install with `make build-midnight-product` and add
 `build/midnight-product-cabol/bin` to `PATH`, or build `nix build .#cabol`.
 Prepare a devnet profile, a matching local proof server, an indexer, and a
@@ -70,7 +81,7 @@ combined-source build. Fresh preprod wallet synchronization ran out of memory;
 full synchronization and funding remain unverified. The historical preprod
 report is earlier evidence. There is no mainnet compatibility claim.
 
-Current qualification (2026-10-04) binds source
+Captured qualification (2026-10-04) binds source
 `0658ea07d09765223710ef8566ba1141732f1408` and installed compiler
 `1bgvirg8x4k4hzcndj6j7rb54k9lq8bk`. Fresh checks passed 11 installed runtime
 tests, 12 offline steps, six SDK composition checks and 18 replay steps with
@@ -78,7 +89,7 @@ three verified local proofs. The local devnet cycle passed 42 steps with five
 confirmed transactions, nine public reads and three later status/resume checks.
 The exact [offline/proof qualification](../lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json)
 and [devnet qualification](../lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json)
-bind the current board and scalar packages. Preprod and mainnet remain
+bind the captured board and scalar packages. Preprod and mainnet remain
 unqualified for this installed product.
 
 Legacy audit/replay flags select a separate frozen route with its own proof

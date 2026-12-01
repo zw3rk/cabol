@@ -90,7 +90,7 @@
           "descriptor": "d1"
         },
         {
-          "id": "wire-0004#1",
+          "id": "wire-0004_dup_1",
           "type": "Bytes<32>",
           "role": null,
           "storage": null,
@@ -159,11 +159,11 @@
               "step": "query-read",
               "cell": 1,
               "descriptor": "d1",
-              "into": "wire-0004#1"
+              "into": "wire-0004_dup_1"
             },
             {
               "step": "return",
-              "wire": "wire-0004#1",
+              "wire": "wire-0004_dup_1",
               "returnType": "Bytes<32>",
               "returnDescriptor": "d1"
             }

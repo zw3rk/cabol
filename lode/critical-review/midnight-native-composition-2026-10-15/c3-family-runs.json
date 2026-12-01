@@ -1,0 +1,51 @@
+{
+  "format": "cabol-midnight-c3-family-run-index",
+  "version": 1,
+  "runs": [
+    {
+      "frontend": "cabol",
+      "source": "test/midnight_family/fixtures/map_private_accounting.cabol",
+      "sourceSha256": "3db9b9fc3edf445a15992d55041adc8b8169177a1dbc8aa71747255665bf8eb9",
+      "packageDigest": "a5f5cc5a59d0c953821493a3629c2df62fdd40b06bd88665a753cf4a1e55bb05",
+      "report": "c3-cabol.json",
+      "capture": "verbatim completed public driver stdout, invoked by family replay wrapper",
+      "privateRun": "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/family-driver-c3-cabol-run1/c3-cabol"
+    },
+    {
+      "frontend": "adabasic",
+      "source": "test/midnight_family/fixtures/map_private_accounting.abas",
+      "sourceSha256": "ac0ca1ea63be91241a7f866c2c3c980e3ffea4b5a1e77ce7c2ca8b3968295c46",
+      "packageDigest": "9d4abbb97a22f94b23c24b3062d2344509b008f2df0eb05f520247ed624dd838",
+      "report": "c3-adabasic.json",
+      "capture": "verbatim SDK runtime.stdout.log; public CLI check/compile/production descriptor and driver completed successfully",
+      "privateRun": "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c3-adabasic-run1"
+    },
+    {
+      "frontend": "pascard",
+      "source": "test/midnight_family/fixtures/map_private_accounting.pas",
+      "sourceSha256": "6c54052ad3e8f6001e00bc5baeb22792edd7de8abdd635876a52c0931b089625",
+      "packageDigest": "9c07ce3aee45e8177b631ebfbbd73ddd0d860cf09f7ba4644ff9dfda7eaeaddb",
+      "report": "c3-pascard.json",
+      "capture": "verbatim SDK runtime.stdout.log; public CLI check/compile/production descriptor and driver completed successfully",
+      "privateRun": "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c3-pascard-run1"
+    },
+    {
+      "frontend": "karda",
+      "source": "test/midnight_family/fixtures/map_private_accounting.karda",
+      "sourceSha256": "3dd6e26e37d7c03b615ead03cc17d4da45a0f4de1ce91ff3b6e84debff6aa173",
+      "packageDigest": "5046b215b326ef8829b2aa6ebcd2daefeb0bfa6f8107e3bb310ea00dcaaa6f09",
+      "report": "c3-karda.json",
+      "capture": "verbatim SDK runtime.stdout.log; public CLI check/compile/production descriptor and driver completed successfully",
+      "privateRun": "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c3-karda-run1"
+    },
+    {
+      "frontend": "cardalog",
+      "source": "test/midnight_family/fixtures/map_private_accounting.clog",
+      "sourceSha256": "37450a224d804edc9c2672e464f4bbda89da3157521afacb40c6bef464dc91e5",
+      "packageDigest": "72beeedd32891b97044946b850e917485b5a6019a13f713b29af09783184ec82",
+      "report": "c3-cardalog.json",
+      "capture": "verbatim completed public driver stdout",
+      "privateRun": "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c3-cardalog-run1"
+    }
+  ]
+}

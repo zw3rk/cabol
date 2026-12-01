@@ -11,7 +11,7 @@
 (library
  (name cabol_pascard)
  (public_name cabol.pascard)
- (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc zarith unix yojson)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc cabol.midnight zarith unix yojson)
  (modules
   pascard
   surface_ast
@@ -39,7 +39,14 @@
   measurement_tools
   flagship_envelope
   flagship_process
-  route_capability)
+  route_capability
+  midnight_syntax
+  midnight_check
+  midnight_privacy_syntax
+  midnight_privacy_check
+  midnight_map_syntax
+  midnight_map_check
+  midnight_bounded_vector)
  (private_modules
   flagship_process
   measurement_tools
@@ -100,12 +107,19 @@
 (executable
  (public_name pascard)
  (name pascard_main)
- (libraries cabol.pascard pascard_cli_support cabol.backend cabol.common cabol.kernel unix)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.common cabol.kernel cabol.midnight.frontend unix)
  ; The shipped CLI binds the private Product_compile route seam
  ; (parse_source / parsed_current) through this local include path. The
  ; CMI stays private to the library's objs dir, so installed consumers
  ; cannot resolve it — only this in-tree executable stanza opts in.
+ ; The CLI uses private compilation units. Model their compile dependency,
+ ; rather than relying on CMIs left by an earlier library build. Dune 3.18
+ ; needs an explicit preprocessing dependency for this private include seam.
+ ; The preprocessing action preserves the source; no private CMI is installed.
  (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (preprocessor_deps
+  .cabol_pascard.objs/byte/cabol_pascard__Product_compile.cmi
+  .cabol_pascard.objs/byte/cabol_pascard__Ep_syntax.cmi)
  ; Recompile when a private interface changes (see private_cmi.stamp).
  (preprocess
   (action

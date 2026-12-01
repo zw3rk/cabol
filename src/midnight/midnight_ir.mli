@@ -247,6 +247,27 @@ val compact_type_of_description :
 val compact_type_of_storage_description :
   storage_class -> Cabol_common.Ast.data_description -> value_type
 val has_elementary_shape : Cabol_common.Ast.data_description -> bool
+type zkir_v3_type =
+  | V3Native
+  | V3Bool
+  | V3Byte
+  | V3Bytes of int
+  | V3JubjubPoint
+  | V3JubjubScalar
+  | V3K256Point
+  | V3K256Base
+  | V3K256Scalar
+  | V3R1Point
+  | V3R1Base
+  | V3R1Scalar
+  | V3Curve25519Point
+  | V3Curve25519Base
+  | V3Curve25519Scalar
+val zkir_v3_type_to_string : zkir_v3_type -> string
+val zkir_v3_encoded_len : zkir_v3_type -> int
+val zkir_v3_type_of_compact_type : string -> zkir_v3_type option
+val zkir_v3_serde_json : zkir_v3_type -> Yojson.Safe.t
+val validate_map_key_for_ledger_v9 : string -> (unit, string) result
 val collect_declarations :
   storage_class ->
   Cabol_common.Ast.data_entry Cabol_common.Ast.node list ->

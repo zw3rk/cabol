@@ -1,0 +1,195 @@
+{
+  "format": "cabol-midnight-c8-guarded-cross-cell-transfer-driver",
+  "version": 1,
+  "source": "test/midnight_family/fixtures/map_private_cross_cell_transfer.cabol",
+  "frontend": "cabol",
+  "sourceSha256": "7e1b08f48cb6c4a58adde2f91daf4e09d5202ebe8a2b726323e1007bb8a5a766",
+  "cliSha256": "6bada41145de874849b652ec3d401555de11dfed1304ebe5056b652838a7c85c",
+  "sdkDriverSha256": "c108ccaa5445b0ab7128a1bd42ca5368934dc4a947b2783e4aa84e0b3398a3b1",
+  "driverSha256": "2e5f7de6b4c60d62644a3e6365f7f7c89548a85b37297144e2876b2578172297",
+  "runtimeRoot": "/Users/angerman/.local/share/cabol-midnight-native-product-20261016/guarded-runtime-source-02",
+  "proofServerVersion": "8.0.3",
+  "nativeVerifier": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+    "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+    "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+    "ledgerVersion": "8.0.3"
+  },
+  "preflight": null,
+  "scenario": {
+    "format": "cabol-midnight-c8-guarded-cross-cell-transfer-runtime",
+    "version": 1,
+    "packageDigest": "ca4422eff29732f163d4fae7bead077fcc180a92bb58947b500af513a3eddeac",
+    "derivedCapability": {
+      "id": "c8-map-guarded-cross-cell-transfer-bytes32-uint64-v1",
+      "cells": [
+        0,
+        1
+      ],
+      "keyWidth": 32,
+      "valueWidth": 8,
+      "circuits": [
+        {
+          "compactName": "seed_balance",
+          "queryShape": "cell0-insert-present-read"
+        },
+        {
+          "compactName": "seed_reserve",
+          "queryShape": "cell1-insert-present-read"
+        },
+        {
+          "compactName": "read_balance",
+          "queryShape": "cell0-present-read"
+        },
+        {
+          "compactName": "read_reserve",
+          "queryShape": "cell1-present-read"
+        },
+        {
+          "compactName": "move_to_reserve",
+          "queryShape": "guarded-cross-cell-transfer-present-read"
+        }
+      ]
+    },
+    "selectedEntries": {
+      "initializeSource": {
+        "sourceName": "SEED-BALANCE",
+        "compactName": "seed_balance",
+        "queryShape": "cell0-insert-present-read"
+      },
+      "initializeTarget": {
+        "sourceName": "SEED-RESERVE",
+        "compactName": "seed_reserve",
+        "queryShape": "cell1-insert-present-read"
+      },
+      "transfer": {
+        "sourceName": "MOVE-TO-RESERVE",
+        "compactName": "move_to_reserve",
+        "queryShape": "guarded-cross-cell-transfer-present-read"
+      },
+      "readSource": {
+        "sourceName": "READ-BALANCE",
+        "compactName": "read_balance",
+        "queryShape": "cell0-present-read"
+      },
+      "readTarget": {
+        "sourceName": "READ-RESERVE",
+        "compactName": "read_reserve",
+        "queryShape": "cell1-present-read"
+      }
+    },
+    "accepted": [
+      {
+        "role": "initializeTarget",
+        "sourceName": "SEED-RESERVE",
+        "result": "4"
+      },
+      {
+        "role": "initializeSource",
+        "sourceName": "SEED-BALANCE",
+        "result": "10"
+      },
+      {
+        "role": "initializeSource",
+        "sourceName": "SEED-BALANCE",
+        "result": "10"
+      },
+      {
+        "role": "initializeTarget",
+        "sourceName": "SEED-RESERVE",
+        "result": "2"
+      },
+      {
+        "role": "transfer",
+        "sourceName": "MOVE-TO-RESERVE",
+        "result": "7"
+      },
+      {
+        "role": "readSource",
+        "sourceName": "READ-BALANCE",
+        "result": "7"
+      },
+      {
+        "role": "readTarget",
+        "sourceName": "READ-RESERVE",
+        "result": "7"
+      },
+      {
+        "role": "initializeSource",
+        "sourceName": "SEED-BALANCE",
+        "result": "10"
+      },
+      {
+        "role": "initializeTarget",
+        "sourceName": "SEED-RESERVE",
+        "result": "18446744073709551615"
+      },
+      {
+        "role": "initializeSource",
+        "sourceName": "SEED-BALANCE",
+        "result": "18446744073709551615"
+      },
+      {
+        "role": "initializeTarget",
+        "sourceName": "SEED-RESERVE",
+        "result": "0"
+      },
+      {
+        "role": "transfer",
+        "sourceName": "MOVE-TO-RESERVE",
+        "result": "18446744073709551615"
+      },
+      {
+        "role": "readSource",
+        "sourceName": "READ-BALANCE",
+        "result": "0"
+      },
+      {
+        "role": "readTarget",
+        "sourceName": "READ-RESERVE",
+        "result": "18446744073709551615"
+      },
+      {
+        "role": "transfer",
+        "sourceName": "MOVE-TO-RESERVE",
+        "result": "7"
+      }
+    ],
+    "acceptedProofCount": 15,
+    "totalProofCount": 16,
+    "nativeVerifiedTransactions": 16,
+    "proofProviderCalls": 15,
+    "swappedAmountProofRejected": true,
+    "swappedAmountProofNativeRejected": true,
+    "staleStateApplyRejected": true,
+    "staleNativeProofStatus": "verified",
+    "directQueryContextOverflowRefusedUnchanged": true,
+    "overflowPreflightReadQueries": 2,
+    "overflowPreflightInsertQueries": 0,
+    "preflightNoWritesBeforeRefusal": true,
+    "refusals": {
+      "missing-both": true,
+      "missing-source": true,
+      "wrong-witness-zero": true,
+      "missing-target": true,
+      "underflow": true,
+      "overflow": true
+    },
+    "allRefusalsBeforeProofAndStateUnchanged": true,
+    "readbackEntries": {
+      "BALANCES": {
+        "44e598e7b37a4e783c571c7579ecf01ff53b55cabd183c7b3b485e0b39b583eb": "7",
+        "4ed53509c4004a412448a9eda6b03ec528c1074a5b36d739d936a1d90d0442c3": "10",
+        "6da4a07dddfd18df0e9d779facc02ef71337d5be5c3966b52b40f6f69c4bfcbe": "10",
+        "6dc69b1c370eea15c335843a1019208ccf6a89d7f991de711d96a5b2c87849ed": "0"
+      },
+      "RESERVES": {
+        "44e598e7b37a4e783c571c7579ecf01ff53b55cabd183c7b3b485e0b39b583eb": "7",
+        "4ed53509c4004a412448a9eda6b03ec528c1074a5b36d739d936a1d90d0442c3": "18446744073709551615",
+        "6da4a07dddfd18df0e9d779facc02ef71337d5be5c3966b52b40f6f69c4bfcbe": "2",
+        "6dc69b1c370eea15c335843a1019208ccf6a89d7f991de711d96a5b2c87849ed": "18446744073709551615"
+      }
+    },
+    "chainSubmitted": false
+  }
+}

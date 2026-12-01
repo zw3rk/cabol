@@ -25,8 +25,8 @@ let executor_version = "0.1.0"
 (* Byte-exact Lane E sources. Pinned digests (sha256), updated for Lane
    M2b (ledger() map accessors: member/size/isEmpty/[Symbol.iterator];
    2026-10-05):
-   - descriptors.mjs: 5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9
-   - runner.mjs:      af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4
+   - descriptors.mjs: 827152d87f5f334c7eec915b185865fcde3057686204001b7ae796ff146783ad
+   - runner.mjs:      f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6
    - contract.mjs:    e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de
 *)
 let executor_descriptors_source = {|// cabol-compact-executor: descriptor construction (SCHEMA §1).
@@ -45,6 +45,16 @@ export function buildDescriptor(def) {
       return RT.CompactTypeBoolean;
     case 'field':
       return RT.CompactTypeField;
+    case 'vector':
+      // C6 admits only the fixed two-element public Uint64 boundary.
+      // The descriptor table below also checks the referenced element ID.
+      if (def.compactType !== 'Vector<Uint<64>>' || def.length !== 2 ||
+          def.element?.compactType !== 'Uint<64>' ||
+          typeof def.element.descriptor !== 'string') {
+        throw new RT.CompactError(`cabol-compact-executor: unsupported vector descriptor '${def.id}'`);
+      }
+      return new RT.CompactTypeVector(2,
+        new RT.CompactTypeUnsignedInteger(18446744073709551615n, 8));
     case 'map': {
       // SCHEMA §1 (Lane M1/E1): a map descriptor is a schema-level
       // composite (kind 'map' + key/value sub-descriptor refs), never a
@@ -73,6 +83,14 @@ export function buildDescriptorMap(descriptors) {
       throw new RT.CompactError(`cabol-compact-executor: duplicate descriptor id '${def.id}'`);
     }
     map.set(def.id, { def, rt: buildDescriptor(def) });
+  }
+  for (const { def } of map.values()) {
+    if (def.kind !== 'vector') continue;
+    const element = map.get(def.element.descriptor)?.def;
+    if (element?.kind !== 'uint' || element.compactType !== 'Uint<64>' ||
+        element.bits !== 64 || element.max !== '18446744073709551615') {
+      throw new RT.CompactError(`cabol-compact-executor: vector '${def.id}' element descriptor mismatch`);
+    }
   }
   return map;
 }
@@ -118,6 +136,15 @@ export function constantValue(c, where) {
 const isByteView = (v) =>
   v != null && v.buffer instanceof ArrayBuffer && v.BYTES_PER_ELEMENT === 1;
 
+function isUint64Pair(value) {
+  if (!Array.isArray(value) || value.length !== 2) return false;
+  for (let i = 0; i < 2; i++) {
+    if (!Object.hasOwn(value, i) || typeof value[i] !== 'bigint' ||
+        value[i] < 0n || value[i] > 18446744073709551615n) return false;
+  }
+  return true;
+}
+
 // Argument/witness-result validation, mirroring compactc's emitted checks
 // (same RT.typeError entry point; location names the exec-IR circuit since
 // CABOL sources have no contract.compact line numbers).
@@ -132,6 +159,9 @@ export function checkValue(entry, value, who, what, where) {
     ok = typeof value === 'boolean';
   } else if (def.kind === 'field') {
     ok = typeof value === 'bigint';
+  } else if (def.kind === 'vector' && def.compactType === 'Vector<Uint<64>>' &&
+             def.length === 2) {
+    ok = isUint64Pair(value);
   }
   if (!ok) RT.typeError(who, what, where, def.compactType ?? def.kind, value);
   return value;
@@ -188,6 +218,21 @@ export function evalExpr(expr, env, dx, where) {
       return w(expr, 'reference');
     case 'uint-literal':
       return BigInt(expr.value);
+    case 'index-access': {
+      if (expr.length !== 2) {
+        throw new RT.CompactError(`cabol-compact-executor: ${where}: unsupported vector index width`);
+      }
+      const receiver = w(expr.receiver, 'vector receiver');
+      const index = w(expr.index, 'vector index');
+      if (!Array.isArray(receiver) || receiver.length !== 2 ||
+          receiver.some((element) => typeof element !== 'bigint' ||
+            element < 0n || element > 18446744073709551615n) ||
+          typeof index !== 'bigint') {
+        throw new RT.CompactError(`cabol-compact-executor: ${where}: malformed fixed Uint64 vector index`);
+      }
+      RT.assert(index >= 0n && index < 2n, 'VECTOR_INDEX_RANGE');
+      return receiver[Number(index)];
+    }
     case 'boolean-literal':
       return !!expr.value;
     case 'bytes-literal':
@@ -236,12 +281,18 @@ export function evalExpr(expr, env, dx, where) {
         case 'greater-than':
         case '>':
           return l > r;
+        case 'less-than':
+        case '<':
+          return l < r;
         case 'and':
         case '&&':
           return l && r;
         case 'add':
         case '+':
           return l + r;
+        case 'subtract':
+        case '-':
+          return l - r;
         default:
           throw new RT.CompactError(`cabol-compact-executor: ${where}: unknown binary operator '${expr.operator}' (${expr.operatorKind})`);
       }
@@ -496,6 +547,22 @@ export function runSteps(steps, cx) {
     switch (s.step) {
       case 'eval':
         cx.env[s.into] = evalExpr(s.expr, cx.env, cx, where);
+        // C4/C5 stage both checked arithmetic values before their first map
+        // insert. Check at the eval, not at the later insert: otherwise a
+        // target overflow can fail after the source map was already updated
+        // inside the SDK query context. Ordinary scalar and C1–C3 circuits
+        // retain their existing evaluation path.
+        if (cx.preflightMapTransfer && s.expr?.kind === 'binary-op' &&
+            ['add', '+', 'subtract', '-'].includes(s.expr.operatorKind ?? s.expr.operator)) {
+          const value = cx.env[s.into];
+          const output = lookupDescriptor(descs, cx.wireDescs.get(s.into), `${where}: transfer arithmetic`);
+          if (output.def.kind !== 'uint' || output.def.compactType !== 'Uint<64>') {
+            throw new RT.CompactError(`cabol-compact-executor: ${where}: transfer arithmetic must produce Uint<64>`);
+          }
+          if (typeof value === 'bigint') {
+            RT.assert(value >= 0n && value <= BigInt(output.def.max), 'RMW_UINT64_RANGE');
+          }
+        }
         break;
       case 'query-read': {
         const desc = lookupDescriptor(descs, s.descriptor, where);
@@ -536,7 +603,15 @@ export function runSteps(steps, cx) {
         const dkey = lookupDescriptor(descs, desc.def.key.descriptor, `${where}: query-map-insert key descriptor`);
         const dvalue = lookupDescriptor(descs, desc.def.value.descriptor, `${where}: query-map-insert value descriptor`);
         const key = checkValue(dkey, envGet(cx.env, s.keyWire, `${where}: query-map-insert key`), circuitName, 'map key', where);
-        const value = checkValue(dvalue, envGet(cx.env, s.valueWire, `${where}: query-map-insert value`), circuitName, 'map value', where);
+        const rawValue = envGet(cx.env, s.valueWire, `${where}: query-map-insert value`);
+        // The qualified C2 arithmetic result must reject before the map
+        // mutation. A malformed non-BigInt wire still follows the ordinary
+        // type-error path, so setup defects are not mislabeled as rejection.
+        if (s.mapWrite?.readModifyWrite === true && typeof rawValue === 'bigint') {
+          RT.assert(rawValue >= 0n && rawValue <= BigInt(dvalue.def.max),
+            'RMW_UINT64_RANGE');
+        }
+        const value = checkValue(dvalue, rawValue, circuitName, 'map value', where);
         RT.queryLedgerState(cx.context, cx.partialProofData, mapInsertProgram(s.cell, key, value, dkey, dvalue, dcell));
         break;
       }
@@ -625,7 +700,11 @@ export function runCircuitBody(circuit, args, cx) {
       .filter((w) => w.role === 'ledger' && cx.descs.get(w.descriptor)?.def?.kind === 'map')
       .map((w) => w.id)
   );
-  const stepCx = { ...cx, env, circuitName: circuit.compactName, ledgerMapWires };
+  const mapWrites = (circuit.body ?? []).filter((step) => step.step === 'query-map-insert');
+  const preflightMapTransfer = mapWrites.length === 2 &&
+    mapWrites.every((step) => step.mapWrite?.readModifyWrite === true);
+  const stepCx = { ...cx, env, circuitName: circuit.compactName, ledgerMapWires,
+    preflightMapTransfer };
   const end = runSteps(circuit.body, stepCx);
   if (!end.returned) {
     throw new RT.CompactError(`cabol-compact-executor: circuit ${circuit.compactName}: body fell off the end without a return step`);
@@ -966,9 +1045,9 @@ export function loadExecIr(ir) {
 let executor_source_digests =
   [
     ( "descriptors.mjs",
-      "5720b3c61c83142c93937a7401f011f646afb68a6a3a1009d00a2c5cc59d8ed9" );
+      "9fc7b8f02fcd5849ffe011968f1a6f2a73183e9107269567ca35456b2a84a4ed" );
     ( "runner.mjs",
-      "af4e9e7849bf2322a4f30516f410b78be0dd01f0ec8d8bf653bf0409dcf45ed4" );
+      "f809c700356256fcd5ffa7063c575a7572d65162e7b69b29e6d7a877024e4cf6" );
     ( "contract.mjs",
       "e8e56e390aa050dbd6c27e3b1c2de21994f8574968094e118a506acd406f23de" );
   ]
@@ -1180,7 +1259,7 @@ let file_json ~path ~available ~digest =
         | None -> `Null );
     ]
 
-let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
+let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor ~ir_major
     ~exec_ir_text ~circuits =
   let timings = Phase_timings.from_env () in
   let time phase body = Phase_timings.with_phase timings phase body in
@@ -1295,13 +1374,15 @@ let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
         ("contractName", `String contract_name);
         ( "compiler",
           `Assoc
-            [
+            ([
               ("name", `String Cabol_common.Cip171.default_compiler);
               ( "version",
                 `String Cabol_common.Cip171.default_compiler_version );
               ("midnightBackendMode", `String backend_mode);
               ("irMinorVersion", `Int ir_minor);
-            ] );
+            ]
+            @ (if ir_major = 3 then [ ("irMajorVersion", `Int ir_major) ] else []))
+            );
         ("entrypoint", `String index_rel);
         ("entrypointDigestSha256", `String index_digest);
         ("execIrDigestSha256", `String exec_ir_digest);

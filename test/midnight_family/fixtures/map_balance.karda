@@ -1,0 +1,17 @@
+imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+
+storeAndRead:{[k;v]
+  ins:MidnightV1.disclosedInsert[`balances;k;v];
+  MidnightV1.insertThenRead[ins;`balances;k]
+};
+
+readBalance:{[k]
+  MidnightV1.mapRead[`balances;k]
+};
+
+storeEntry:MidnightV1.mapEntry[`store;storeAndRead;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+readEntry:MidnightV1.mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]];
+MidnightV1.export[`store;storeEntry];
+MidnightV1.export[`read;readEntry];

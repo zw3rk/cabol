@@ -39,6 +39,8 @@ let usage () =
     \  cardalog map FILE\n\
     \  cardalog compile FILE [-o OUT.uplc] [--source-map] [--blueprint BLUEPRINT.json] [--params SIDECAR.json] [-O LEVEL | --no-optimize]\n\
     \  cardalog compile --family-diagnostic --source FILE.clog --out PRETTY --compact-out COMPACT --map MAP --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
+    \  cardalog midnight check FILE [--target MIDNIGHT-ZKIR-V1] [--json]\n\
+    \  cardalog midnight compile FILE -o BUNDLE --profile PATH [--target MIDNIGHT-ZKIR-V1]\n\
     \  cardalog version\n\
     \  cardalog help\n\
     \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0.\n\
@@ -55,6 +57,11 @@ let usage () =
     \  check classes (ledger-context, fault-guards, purpose, payload-shape,\n\
     \  purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk,\n\
     \  field-kinds); --checked wins"
+
+let midnight_usage =
+  "Usage:\n\
+  cardalog midnight check FILE [--target MIDNIGHT-ZKIR-V1] [--json]\n\
+  cardalog midnight compile FILE -o BUNDLE --profile PATH [--target MIDNIGHT-ZKIR-V1]\n"
 
 let default_uplc_path (src : string) : string =
   let base =
@@ -1020,6 +1027,23 @@ let main () =
   | [] | [ _ ] ->
       usage ();
       1
+  | _ :: "midnight" :: ("help" | "-h" | "--help") :: _ ->
+      print_string midnight_usage;
+      0
+  | _ :: "midnight" :: [] ->
+      print_string midnight_usage;
+      0
+  | _ :: "midnight" :: rest ->
+      Cabol_midnight_frontend.Frontend_cli.run
+        ~bounded_source:{ claims_source = Cabol_cardalog.Midnight_vector_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_vector_check.check_source }
+        ~composition_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_composition_source;
+                              check_source = Cabol_cardalog.Midnight_map_check.check_composition_source }
+        ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
+                      check_source = Cabol_cardalog.Midnight_map_check.check_source }
+        ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
+        ~check_source:Cabol_cardalog.Midnight_check.check_source rest
   | _ :: "help" :: _ | _ :: "-h" :: _ | _ :: "--help" :: _ ->
       usage ();
       0
@@ -1027,6 +1051,25 @@ let main () =
       cmd_version ()
   | _ :: "explain" :: rest ->
       cmd_bounded_auth "explain" ~allow_signers:false ~family_diagnostic:false rest
+  | _ :: "check" :: rest
+    when Cabol_midnight_frontend.Frontend_cli.selected
+           ~claims_source:(fun ~filename ~source ->
+             Cabol_cardalog.Midnight_map_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_vector_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
+           ("check" :: rest) ->
+      Cabol_midnight_frontend.Frontend_cli.run
+        ~bounded_source:{ claims_source = Cabol_cardalog.Midnight_vector_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_vector_check.check_source }
+        ~composition_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_composition_source;
+                              check_source = Cabol_cardalog.Midnight_map_check.check_composition_source }
+        ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
+                      check_source = Cabol_cardalog.Midnight_map_check.check_source }
+        ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
+        ~check_source:Cabol_cardalog.Midnight_check.check_source
+        ("check" :: rest)
   (* L49 (defect campaign 2026-09-13): `check --family-diagnostic FILE` was
      special-cased to an exact argument order — `check FILE
      --family-diagnostic` died with "unknown option". The flag is now
@@ -1043,6 +1086,25 @@ let main () =
       cmd_bounded_auth "cost" ~allow_signers:true ~family_diagnostic:false rest
   | _ :: "map" :: rest ->
       cmd_bounded_auth "map" ~allow_signers:false ~family_diagnostic:false rest
+  | _ :: "compile" :: rest
+    when Cabol_midnight_frontend.Frontend_cli.selected
+           ~claims_source:(fun ~filename ~source ->
+             Cabol_cardalog.Midnight_map_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_vector_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_privacy_check.claims_source ~filename ~source
+             || Cabol_cardalog.Midnight_syntax.claims_source ~filename ~source)
+           ("compile" :: rest) ->
+      Cabol_midnight_frontend.Frontend_cli.run
+        ~bounded_source:{ claims_source = Cabol_cardalog.Midnight_vector_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_vector_check.check_source }
+        ~composition_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_composition_source;
+                              check_source = Cabol_cardalog.Midnight_map_check.check_composition_source }
+        ~map_source:{ claims_source = Cabol_cardalog.Midnight_map_check.claims_source;
+                      check_source = Cabol_cardalog.Midnight_map_check.check_source }
+        ~privacy_source:{ claims_source = Cabol_cardalog.Midnight_privacy_check.claims_source;
+                          check_source = Cabol_cardalog.Midnight_privacy_check.check_source }
+        ~check_source:Cabol_cardalog.Midnight_check.check_source
+        ("compile" :: rest)
   | _ :: "compile" :: rest -> (
       match
         Cabol_common.Check_policy.consume_compile ~tool:"cardalog compile"

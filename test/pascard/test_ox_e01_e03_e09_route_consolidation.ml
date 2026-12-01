@@ -1039,11 +1039,15 @@ let test_product_examples_compile_file _ =
    library (Menhir chain, Ast/Lower, Pretty, host eval/codec, Bound_coll,
    Assign, Script_record, Datum_bound, Family_fc_residual), so the
    re-approved base drops those ten CMIs as well; the retired units live
-   on only in the test-only pascard_legacy_regression library. *)
+   on only in the test-only pascard_legacy_regression library.
+   The two additive Midnight parser and checker CMIs are an approved
+   public source API, not a Cardano parse route. *)
 let approved_public_cmi_basenames =
   [
     "cabol_pascard.cmi";
     "cabol_pascard__flagship_envelope.cmi";
+    "cabol_pascard__midnight_check.cmi";
+    "cabol_pascard__midnight_syntax.cmi";
     "cabol_pascard__pascard.cmi";
     "cabol_pascard__pascore.cmi";
     "cabol_pascard__residual_sc.cmi";
@@ -1088,7 +1092,12 @@ let test_installed_cmi_inventory_against_approved_base _ =
   assert_bool "installed recovery_vault.mli absent"
     (not (Sys.file_exists (install_pascard_lib // "recovery_vault.mli")));
   assert_bool "installed v2_teaching.mli absent"
-    (not (Sys.file_exists (install_pascard_lib // "v2_teaching.mli")))
+    (not (Sys.file_exists (install_pascard_lib // "v2_teaching.mli")));
+  List.iter
+    (fun name ->
+      assert_bool ("installed Midnight interface is present: " ^ name)
+        (Sys.file_exists (install_pascard_lib // name)))
+    [ "midnight_syntax.mli"; "midnight_check.mli" ]
 
 let test_public_compile_source_and_file_agree_on_fc00 _ =
   let path = abs "examples/family/contracts/FC00-always-accept/pascard/port.pascard" in

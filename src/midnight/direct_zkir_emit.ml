@@ -499,13 +499,494 @@ let official_serializer_pin_path_from_env () =
 
 let ir_minor_version_env_var = "CABOL_MIDNIGHT_IR_MINOR"
 
+let ir_major_version_env_var = "CABOL_MIDNIGHT_IR_MAJOR"
+
+let ir_major_zkir_version_env_var = "CABOL_MIDNIGHT_ZKIR_VERSION"
+
+(* ZKIR v3 (ir_major = 3) emitter path. The default stays 2 with zero
+   changes to v2 output. Resolution goes through the single
+   Official_external_contract authority (CLI/env/defaults), so any
+   ZKIR/IR_MAJOR conflict, cross-era mix, or unknown version fails closed
+   here exactly as on the product route. *)
+let ir_major_version_from_env () =
+  (Official_external_contract.version_selection_of_env_exn ())
+    .Official_external_contract.sel_ir_major
+
 (* Lane K (G0): IR minor flip for the deployed proof-server line (8.0.3
    accepts IR 2.0 only). Default 1 preserves audit-line behavior until
-   the comparison story exists. *)
-let ir_minor_version_from_env () =
+   the comparison story exists. On the v3 line upstream only defines
+   IrMinorVersion::V0 = 0 (zkir-v3/src/ir.rs accepts minor 0..=0), so
+   ir_major = 3 always defaults to 0 regardless of the resolved ZKIR 3.x
+   release; ir_major = 2 keeps the historical default 1. An explicitly
+   set CABOL_MIDNIGHT_IR_MINOR honours "0" (and "1" on the v2 line) and
+   fails closed on anything else. *)
+let ir_minor_default ~ir_major () = if ir_major = 3 then 0 else 1
+
+let ir_minor_version_from_env ?ir_major () =
+  let ir_major =
+    match ir_major with
+    | Some major -> major
+    | None -> ir_major_version_from_env ()
+  in
   match Sys.getenv_opt ir_minor_version_env_var with
+  | Some value when String.trim value = "" -> ir_minor_default ~ir_major ()
+  | None -> ir_minor_default ~ir_major ()
   | Some value when String.trim value = "0" -> 0
-  | _ -> 1
+  | Some value when ir_major = 3 ->
+      invalid_arg ("ZKIR v3 IR minor is not supported: " ^ value ^ " (want 0)")
+  | Some value when String.trim value = "1" -> 1
+  | Some value ->
+      invalid_arg
+        ("ZKIR IR minor is not supported: " ^ value ^ " (want 0 or 1)")
+
+let ir_source_version_string major minor =
+  if major = 3 then (if minor = 0 then "3.0" else "3.1") else "2.1"
+
+(* WP4: v3 operand formatting. Variable references are %-prefixed named SSA
+   identifiers ("%v0", "%v1", ...); immediates are canonical little-endian
+   0x hex strings with trailing zero bytes stripped (the v3 Operand rule:
+   Immediate Fr is 0x LE hex, optional "-" prefix, trailing zeros stripped). *)
+
+let v3_canonical_imm hex =
+  let neg, digits =
+    if String.length hex > 0 && hex.[0] = '-' then
+      (true, String.sub hex 1 (String.length hex - 1))
+    else (false, hex)
+  in
+  let digits = String.lowercase_ascii (String.trim digits) in
+  let bare =
+    if String.length digits >= 2 && String.sub digits 0 2 = "0x" then
+      String.sub digits 2 (String.length digits - 2)
+    else digits
+  in
+  let bare = if String.length bare mod 2 = 1 then "0" ^ bare else bare in
+  let rec strip bytes =
+    if String.length bytes > 2 && String.sub bytes (String.length bytes - 2) 2 = "00" then
+      strip (String.sub bytes 0 (String.length bytes - 2))
+    else bytes
+  in
+  let bare = if bare = "" then "00" else strip bare in
+  (if neg then "-0x" else "0x") ^ bare
+
+(* v2 numeric memory-index fields that become %-prefixed SSA references on
+   the v3 path. "bits"/"count" stay integers (they are widths, not refs);
+   "imm" is rewritten by v3_canonical_imm; "inputs"/"outputs" lists and the
+   output "vals" list map elementwise. "val" is the upstream v3 operand key
+   (copy/constrain/divmod read "val", never "var"); "input"/"bytes"/"native"/
+   "point" cover the single-operand value ops with no v2 emitter yet. *)
+let v3_var_ref_fields =
+  [ "var"; "val"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y";
+    "scalar"; "divisor"; "modulus"; "guard"; "input"; "bytes"; "native";
+    "point" ]
+
+(* v3 SSA naming. Memory indices [0, num_inputs) are the circuit's declared
+   inputs and name as %in0..%in(k-1) (matching the "inputs" envelope);
+   allocated temporaries name as %v0.. (slot = index - num_inputs). *)
+let v3_var ~num_inputs index =
+  if index < 0 then invalid_arg "ZKIR v3 SSA index is negative"
+  else if index < num_inputs then Printf.sprintf "%%in%d" index
+  else Printf.sprintf "%%v%d" (index - num_inputs)
+
+(* Upstream v3 instruction shape (zkir-v3/src/ir.rs, serde snake_case with
+   an "op" tag): every value-producing instruction names its destination
+   slot(s) as "output"/"outputs", constrain/copy read "val" (never "var"),
+   impact is {"op", "guard", "inputs"}, and the terminator is
+   {"op", "output", "vals"}. [dest] is the instruction's recorded
+   destination slot list (empty for annotation/use-only ops). *)
+let v3_single_output_ops =
+  [
+    "cond_select"; "test_eq"; "not"; "add"; "mul"; "neg"; "inv";
+    "less_than"; "transient_hash"; "hash_to_curve"; "ec_mul";
+    "ec_mul_generator"; "reconstitute_field"; "jubjub_scalar_from_native";
+    "into_bytes32"; "from_bytes32"; "bytes32_from_low_high";
+    "from_coordinates";
+  ]
+
+let v3_multi_output_ops =
+  [
+    "persistent_hash"; "keccak256"; "div_mod_power_of_two"; "encode";
+    "into_coordinates"; "bytes32_into_low_high";
+  ]
+
+let v3_rewrite_operand ~num_inputs value =
+  match value with
+  | `Int n -> `String (v3_var ~num_inputs n)
+  | other -> other
+
+let v3_rewrite_operand_list ~num_inputs value =
+  match value with
+  | `List items -> `List (List.map (v3_rewrite_operand ~num_inputs) items)
+  | other -> other
+
+let v3_rewrite_instruction ~num_inputs ~dest json =
+  match json with
+  | `Assoc fields -> (
+      let op =
+        match List.assoc_opt "op" fields with
+        | Some (`String op) -> op
+        | _ -> ""
+      in
+      let output_name index = `String (v3_var ~num_inputs index) in
+      let single_output () =
+        match dest with
+        | [ index ] -> [ ("output", output_name index) ]
+        | _ ->
+            invalid_arg
+              ("ZKIR v3 rewrite: op " ^ op
+             ^ " defines exactly one slot, destination log disagrees")
+      in
+      let multi_outputs () =
+        [ ("outputs", `List (List.map output_name dest)) ]
+      in
+      let drop keys fields =
+        List.filter (fun (key, _) -> not (List.mem key keys)) fields
+      in
+      let rewrite_field (key, value) =
+        if key = "op" then (key, value)
+        else if key = "imm" then
+          match value with
+          | `String hex -> (key, `String (v3_canonical_imm hex))
+          | _ -> (key, value)
+        else if key = "inputs" || key = "outputs" || key = "vals" then
+          (key, v3_rewrite_operand_list ~num_inputs value)
+        else if List.mem key v3_var_ref_fields then
+          (key, v3_rewrite_operand ~num_inputs value)
+        else (key, value)
+      in
+      let fields = List.map rewrite_field fields in
+      let fields =
+        match op with
+        | "load_imm" -> (
+            let imm =
+              match List.assoc_opt "imm" fields with
+              | Some (`String hex) -> hex
+              | _ ->
+                  invalid_arg
+                    "ZKIR v3 rewrite: load_imm carries an immediate"
+            in
+            [ ("op", `String "copy"); ("val", `String imm) ]
+            @ single_output ())
+        | "copy" ->
+            ("op", `String "copy")
+            :: ("val", v3_rewrite_operand ~num_inputs
+                  (match List.assoc_opt "var" fields with
+                  | Some value -> value
+                  | None ->
+                      invalid_arg "ZKIR v3 rewrite: copy carries a var"))
+            :: (drop [ "op"; "var" ] fields @ single_output ())
+        | "constrain_bits" | "constrain_to_boolean" -> (
+            match List.assoc_opt "var" fields with
+            | Some value ->
+                ("op", `String op)
+                :: ("val", v3_rewrite_operand ~num_inputs value)
+                :: drop [ "op"; "var" ] fields
+            | None ->
+                invalid_arg
+                  ("ZKIR v3 rewrite: op " ^ op ^ " carries a var"))
+        | "public_input" | "private_input" ->
+            ("op", `String op)
+            :: ("guard", v3_rewrite_operand ~num_inputs
+                  (match List.assoc_opt "guard" fields with
+                  | Some value -> value
+                  | None -> `Null))
+            :: ("type", `String "Scalar<BLS12-381>")
+            :: (drop [ "op"; "guard"; "type" ] fields @ single_output ())
+        | "div_mod_power_of_two" -> (
+            match List.assoc_opt "var" fields with
+            | Some value ->
+                ("op", `String op)
+                :: ("val", v3_rewrite_operand ~num_inputs value)
+                :: (drop [ "op"; "var" ] fields @ multi_outputs ())
+            | None ->
+                ("op", `String op)
+                :: (drop [ "op" ] fields @ multi_outputs ()))
+        | "output" -> (
+            match List.assoc_opt "var" fields with
+            | Some value ->
+                [
+                  ("op", `String "output");
+                  ("vals", `List [ v3_rewrite_operand ~num_inputs value ]);
+                ]
+            | None ->
+                invalid_arg "ZKIR v3 rewrite: output carries a var")
+        | _ when List.mem op v3_single_output_ops ->
+            fields @ single_output ()
+        | _ when List.mem op v3_multi_output_ops ->
+            fields @ multi_outputs ()
+        | _ -> fields
+      in
+      `Assoc fields)
+  | other -> other
+
+(* In-place impact fusion (zkir-v3/src/ir.rs Impact { guard, inputs }:
+   the skip count is inputs.len(), so there are no "type"/"vals"/"skipped"
+   keys). A declare_pub_input only binds to its own pi_skip: pending
+   declares accumulate until the next skip assigns them a guard; a skip
+   either opens a run (no open run), extends it (same guard), or closes it
+   and opens a new one (guard change). Any other instruction (or the end of
+   stream) flushes the open run at its position, then emits orphan declares
+   (no skip seen) under a constant-true guard. declare_pub_input/pi_skip
+   never appear in v3 output. *)
+let v3_emit_impact guard inputs =
+  `Assoc
+    [
+      ("op", `String "impact");
+      ("guard", guard);
+      ("inputs", `List (List.map (fun name -> `String name) inputs));
+    ]
+
+(* Fuse (json, dest-slot) pairs in place: impact groups define no slots,
+   every other instruction keeps its recorded destination slots. *)
+let v3_fuse_pairs paired =
+  let flush_closed acc = function
+    | None -> acc
+    | Some (guard, inputs) -> (v3_emit_impact guard inputs, []) :: acc
+  in
+  let flush_pending acc = function
+    | [] -> acc
+    | pending -> (v3_emit_impact (`String "0x01") pending, []) :: acc
+  in
+  let rec loop acc closed pending = function
+    | [] -> List.rev (flush_pending (flush_closed acc closed) pending)
+    | (json, dest) :: rest -> (
+        match json with
+        | `Assoc fields -> (
+            match List.assoc_opt "op" fields with
+            | Some (`String "declare_pub_input") -> (
+                let pending =
+                  match List.assoc_opt "var" fields with
+                  | Some (`String name) -> pending @ [ name ]
+                  | _ -> pending
+                in
+                loop acc closed pending rest)
+            | Some (`String "pi_skip") -> (
+                let guard =
+                  match List.assoc_opt "guard" fields with
+                  | Some ((`String _ | `Int _) as g) -> g
+                  | _ -> `Null
+                in
+                let acc, closed =
+                  match closed with
+                  | None -> (acc, Some (guard, pending))
+                  | Some (prev_guard, prev_inputs) ->
+                      if prev_guard = guard then
+                        (acc, Some (guard, prev_inputs @ pending))
+                      else
+                        ( flush_closed acc (Some (prev_guard, prev_inputs)),
+                          Some (guard, pending) )
+                in
+                loop acc closed [] rest)
+            | _ ->
+                loop
+                  ((json, dest)
+                  :: flush_pending (flush_closed acc closed) pending)
+                  None [] rest)
+        | _ ->
+            loop
+              ((json, dest)
+              :: flush_pending (flush_closed acc closed) pending)
+              None [] rest)
+  in
+  loop [] None [] paired
+
+let v3_fuse_impact instructions =
+  List.map fst
+    (v3_fuse_pairs (List.map (fun json -> (json, [])) instructions))
+
+let v3_name_is_var = function
+  | `String s -> String.length s > 1 && s.[0] = '%'
+  | _ -> false
+
+(* Every %-variable read by a v3 instruction: the scalar ref fields plus
+   the elementwise "inputs" and output "vals" lists. *)
+let v3_uses_of_instruction json =
+  match json with
+  | `Assoc fields ->
+      let scalar =
+        List.filter_map
+          (fun (key, value) ->
+            if List.mem key v3_var_ref_fields && v3_name_is_var value then
+              Some value
+            else None)
+          fields
+      in
+      let listed key =
+        match List.assoc_opt key fields with
+        | Some (`List items) ->
+            List.filter_map
+              (fun item -> if v3_name_is_var item then Some item else None)
+              items
+        | _ -> []
+      in
+      scalar @ listed "inputs" @ listed "vals"
+  | _ -> []
+
+(* v3 SSA well-formedness: every %-variable read as an operand is already
+   bound (declared in "inputs" or defined by an earlier instruction's
+   destination slots), and no %-variable is defined twice. [dests] aligns
+   with [instructions]: the raw memory indices each v3 instruction defines
+   (empty for annotation/use-only ops), named with the same v3_var rule as
+   the rewrite. The JSON "output"/"outputs" field (when present) must name
+   exactly the mapped destination slots. Fails closed with
+   Invalid_argument. *)
+let v3_json_string_list field fields =
+  match List.assoc_opt field fields with
+  | None -> None
+  | Some (`List items) ->
+      Some
+        (List.map
+           (function
+             | `String name -> name
+             | _ ->
+                 invalid_arg
+                   ("ZKIR v3 SSA validation: " ^ field
+                  ^ " carries variable names"))
+           items)
+  | Some _ ->
+      invalid_arg ("ZKIR v3 SSA validation: " ^ field ^ " is not a list")
+
+let validate_v3_ssa_ir ~num_inputs ~dests instructions =
+  if List.length dests <> List.length instructions then
+    invalid_arg
+      "ZKIR v3 SSA validation: destination log length does not match the \
+       instruction stream";
+  let bound = Hashtbl.create (num_inputs + (8 * List.length instructions)) in
+  for index = 0 to num_inputs - 1 do
+    Hashtbl.replace bound (Printf.sprintf "%%in%d" index) ()
+  done;
+  let defined = Hashtbl.create (8 * List.length instructions) in
+  List.iter2
+    (fun json dest ->
+      let op, fields =
+        match json with
+        | `Assoc fields -> (
+            match List.assoc_opt "op" fields with
+            | Some (`String op) -> (op, fields)
+            | _ -> ("<unknown>", fields))
+        | _ -> ("<unknown>", [])
+      in
+      List.iter
+        (fun operand ->
+          match operand with
+          | `String name ->
+              if not (Hashtbl.mem bound name) then
+                invalid_arg
+                  (Printf.sprintf
+                     "ZKIR v3 SSA violation in op %s: operand %s is not bound \
+                      by inputs or an earlier instruction"
+                     op name)
+              else ()
+          | _ -> ())
+        (v3_uses_of_instruction json);
+      let expected = List.map (v3_var ~num_inputs) dest in
+      (match List.assoc_opt "output" fields with
+      | None -> ()
+      | Some (`String name) ->
+          if [ name ] <> expected then
+            invalid_arg
+              (Printf.sprintf
+                 "ZKIR v3 SSA violation in op %s: output %s does not match \
+                  the destination log"
+                 op name)
+      | Some _ ->
+          invalid_arg
+            ("ZKIR v3 SSA violation in op " ^ op
+           ^ ": output is not a variable name"));
+      (match v3_json_string_list "outputs" fields with
+      | None -> ()
+      | Some names ->
+          if names <> expected then
+            invalid_arg
+              (Printf.sprintf
+                 "ZKIR v3 SSA violation in op %s: outputs disagree with the \
+                  destination log"
+                 op));
+      List.iter
+        (fun index ->
+          let name = v3_var ~num_inputs index in
+          if Hashtbl.mem defined name then
+            invalid_arg
+              (Printf.sprintf
+                 "ZKIR v3 SSA violation in op %s: %s is defined more than \
+                  once"
+                 op name)
+          else (
+            Hashtbl.replace defined name ();
+            Hashtbl.replace bound name ()))
+        dest)
+    instructions dests
+
+(* Per-slot v3 input declarations (zkir-v3/src/ir.rs TypedIdentifier is
+   exactly {"name", "type"}). CABOL lowers multi-field ABI arguments (such
+   as Bytes<64>) into one native-scalar slot per field element, so every
+   decomposed slot in IrSource.inputs is {"name": "%inK", "type":
+   "Scalar<BLS12-381>"}; only a wire that occupies a single slot and maps
+   to a single-slot v3 type keeps its own type name. [slot_multi] marks the
+   slots whose wire spans more than one slot. The ABI-to-v3 wire framing
+   (compact type, encoded length, slot span) is preserved in the candidate
+   map's "inputWireTypes" sidecar instead. *)
+let v3_typed_inputs ~num_inputs ~slot_types ~slot_multi =
+  if List.length slot_types <> num_inputs then
+    invalid_arg
+      "ZKIR v3 typed inputs: slot type list length does not match num_inputs";
+  if List.length slot_multi <> num_inputs then
+    invalid_arg
+      "ZKIR v3 typed inputs: slot span list length does not match num_inputs";
+  List.mapi
+    (fun index (compact_type, multi) ->
+      let type_name =
+        match compact_type with
+        | Some typ when not multi -> (
+            match Midnight_ir.zkir_v3_type_of_compact_type typ with
+            | Some v3type
+              when Midnight_ir.zkir_v3_encoded_len v3type = 1 ->
+                Midnight_ir.zkir_v3_type_to_string v3type
+            | _ -> "Scalar<BLS12-381>")
+        | _ -> "Scalar<BLS12-381>"
+      in
+      `Assoc
+        [
+          ("name", `String (Printf.sprintf "%%in%d" index));
+          ("type", `String type_name);
+        ])
+    (List.combine slot_types slot_multi)
+
+(* v3 outputs mirror the emitted output instructions exactly: one entry per
+   output instruction, typed by its operand's wire type (falling back to
+   the circuit return type, then to the native scalar). A circuit with zero
+   output instructions emits an empty list. *)
+let v3_typed_outputs ~return_type ~output_operands =
+  List.map
+    (fun (_var, wire_type) ->
+      let compact =
+        match wire_type with
+        | Some typ -> typ
+        | None -> ( match return_type with Some typ -> typ | None -> "Field")
+      in
+      let v3type =
+        match Midnight_ir.zkir_v3_type_of_compact_type compact with
+        | Some v3type -> v3type
+        | None -> Midnight_ir.V3Native
+      in
+      Midnight_ir.zkir_v3_serde_json v3type)
+    output_operands
+
+let v3_instructions_of_v2 ~num_inputs ~dests instructions =
+  if List.length dests <> List.length instructions then
+    invalid_arg
+      "ZKIR v3 transform: destination log length does not match the v2 \
+       instruction stream";
+  let rewritten =
+    List.map2
+      (fun dest json -> v3_rewrite_instruction ~num_inputs ~dest json)
+      dests instructions
+  in
+  let paired = List.combine rewritten dests in
+  let fused = v3_fuse_pairs paired in
+  validate_v3_ssa_ir ~num_inputs
+    ~dests:(List.map snd fused)
+    (List.map fst fused);
+  List.map fst fused
 
 let official_serializer_pin_failures pin =
   let failures = ref [] in
@@ -2398,11 +2879,20 @@ let official_text_candidate_map_json ~source_official_emitter ast ast_digest =
       ("lineMappings", `List (official_text_candidate_line_mappings ast));
     ]
 
-let official_ir_source_candidate_path compact_name =
-  Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" compact_name
+let official_ir_source_candidate_path ?ir_major compact_name =
+  let ir_major =
+    match ir_major with
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+    | None -> ir_major_version_from_env ()
+  in
+  if ir_major = 3 then
+    Printf.sprintf "direct-zkir/official-text/%s.ir-source-v3.zkir" compact_name
+  else
+    Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" compact_name
 
-let official_ir_source_candidate_map_path compact_name =
-  official_ir_source_candidate_path compact_name ^ ".map.json"
+let official_ir_source_candidate_map_path ?ir_major compact_name =
+  official_ir_source_candidate_path ?ir_major compact_name ^ ".map.json"
 
 let string_has_suffix ~suffix value =
   let suffix_len = String.length suffix in
@@ -2513,8 +3003,10 @@ let field_byte_widths_for_type typ =
           | Some "Boolean" -> Ok [ 1 ]
           | _ -> Error "official-irsource-type-unsupported"))
 
-(* Field identity is intentionally scoped to the native checked-copy
-   candidate path; it is not general Field/Data scalarization. *)
+(* Field identity covers the native checked-copy path for both
+   COMPUTATIONAL-X and general scalar USAGE DATA (Field) wires.
+   Constructor extraction, arithmetic/ordering on DATA, and cross-type
+   boundaries stay fail-closed via the native-receiver gates below. *)
 let native_field_identity_byte_widths = [ 32 ]
 
 let data_identity_semantics_blocker =
@@ -2812,6 +3304,16 @@ let branch_return_source_wire = function
   | { opcode = Wire_return; encoder_payload = Some payload; _ } ->
       json_string_value "returnExpressionInputWireId" payload
   | _ -> None
+
+(* General scalar DATA (Field) lowering: a direct return only counts as a
+   native Field receiver when the declared return type is itself Field.
+   Cross-type returns (Field wire returned as Uint/Bool) stay fail-closed:
+   the wire is not native, so proof-input allocation blocks and the
+   DATA boundary blocker is preserved. *)
+let wire_return_declared_field_type instruction =
+  match instruction.encoder_payload with
+  | Some payload -> json_string_value "returnType" payload = Some "Field"
+  | None -> false
 
 let identity_type_argument name =
   let prefix = "identity<" in
@@ -3178,6 +3680,13 @@ let raw_data_wire_id circuit wire_id =
   | Some wire -> raw_data_wire wire
   | None -> false
 
+let field_scalar_identity_source_wire circuit wire_id =
+  match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
+  | Some wire ->
+      wire.typ = Some "Field"
+      && (wire.usage = Some "COMPUTATIONAL-X" || wire.usage = Some "DATA")
+  | None -> false
+
 let native_field_identity_source_wire circuit wire_id =
   match Hashtbl.find_opt (dependency_tables circuit).wires_by_id wire_id with
   | Some wire ->
@@ -3307,7 +3816,7 @@ let field_branch_return_receiver circuit instruction wire_id =
   | Some return_wire_id
     when String.equal return_wire_id wire_id
          && field_typed_wire circuit wire_id
-         && not (raw_data_wire_id circuit wire_id) ->
+         && wire_return_declared_field_type instruction ->
       circuit.instructions
       |> List.exists (fun (branch_instruction : instruction) ->
              match
@@ -3332,8 +3841,6 @@ let field_branch_return_receiver circuit instruction wire_id =
                      | Some then_wire_id, Some else_wire_id ->
                          field_typed_wire circuit then_wire_id
                          && field_typed_wire circuit else_wire_id
-                         && not (raw_data_wire_id circuit then_wire_id)
-                         && not (raw_data_wire_id circuit else_wire_id)
                      | _ -> false)
                  | _ -> false)
              | _ -> false)
@@ -3344,7 +3851,7 @@ let field_branch_return_reject_receiver circuit instruction wire_id =
   | Some return_wire_id
     when String.equal return_wire_id wire_id
          && field_typed_wire circuit wire_id
-         && not (raw_data_wire_id circuit wire_id) ->
+         && wire_return_declared_field_type instruction ->
       circuit.instructions
       |> List.exists (fun (branch_instruction : instruction) ->
              match
@@ -3400,7 +3907,7 @@ let field_return_receiver circuit instruction wire_id =
   | Some return_wire_id
     when String.equal return_wire_id wire_id
          && field_typed_wire circuit wire_id
-         && not (raw_data_wire_id circuit wire_id)
+         && wire_return_declared_field_type instruction
          && not (instruction_is_branch_arm circuit instruction) ->
       true
   | _ -> false
@@ -3411,8 +3918,6 @@ let field_ledger_write_receiver circuit instruction wire_id =
     when String.equal source_wire_id wire_id
          && field_typed_wire circuit source_wire_id
          && field_typed_wire circuit output_wire_id
-         && not (raw_data_wire_id circuit source_wire_id)
-         && not (raw_data_wire_id circuit output_wire_id)
          && List.mem output_wire_id circuit.ledger_write_wire_ids
          && Option.value
               (Option.bind instruction.encoder_payload
@@ -3424,7 +3929,9 @@ let field_ledger_write_receiver circuit instruction wire_id =
 
 let native_scalar_field_wire_id circuit wire_id =
   match wire_by_id_tables (dependency_tables circuit) wire_id with
-  | Some wire -> wire.typ = Some "Field" && wire.usage = Some "COMPUTATIONAL-X"
+  | Some wire ->
+      wire.typ = Some "Field"
+      && (wire.usage = Some "COMPUTATIONAL-X" || wire.usage = Some "DATA")
   | None -> false
 
 let selected_branch_ledger_write_target_supported circuit output_wire_id =
@@ -3508,7 +4015,6 @@ let field_selected_branch_ledger_write_receiver circuit instruction wire_id =
   | Some (source_wire_id, output_wire_id)
     when String.equal source_wire_id wire_id
          && field_typed_wire circuit source_wire_id
-         && not (raw_data_wire_id circuit source_wire_id)
          && native_scalar_field_wire_id circuit output_wire_id
          && selected_branch_ledger_write_target_supported circuit output_wire_id
          && Option.value
@@ -3543,8 +4049,6 @@ let field_scalar_equality_receiver circuit instruction wire_id =
           && instruction.output_wire_ids = [ output_wire_id ]
           && field_typed_wire circuit left_wire_id
           && field_typed_wire circuit right_wire_id
-          && not (raw_data_wire_id circuit left_wire_id)
-          && not (raw_data_wire_id circuit right_wire_id)
           && boolean_typed_wire circuit output_wire_id
       | _ -> false)
   | _ -> false
@@ -3603,6 +4107,124 @@ let field_vector_includes_needle_receiver circuit instruction wire_id =
       | _ -> false)
   | _ -> false
 
+(* Lane M2b DATA-value insert (map_data_insert): a disclosed Field-valued
+   map insert whose value boundary is a USAGE DATA public input. The
+   encoder payload for Wire_map_insert carries mapName/mapValueType (not
+   the lookup-style mapType/mapInputWireId), so resolve the declared
+   (key, value) types from the payload's mapType when present and
+   otherwise from the ledger-backed map wire's Map<k, v> type. Accept
+   both "disclosure" (emitted) and "disclosed" spellings for the
+   disclosure flag, and both "valueType" and "mapValueType" for the value
+   type. Defined here (before field_wire_native_receiver_with_seen) so
+   the native receiver can use it as a leaf; only earlier helpers are
+   used (no payload_type_or_wire_type / map_insert_* which are defined
+   later). *)
+let map_insert_supported_field_value_receiver circuit
+    (instruction : instruction) wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_map_insert, Some payload ->
+      let disclosure_ok =
+        json_bool_value "disclosure" payload = Some true
+        || json_bool_value "disclosed" payload = Some true
+      in
+      if not disclosure_ok then false
+      else
+        (match json_string_value "valueExpressionInputWireId" payload with
+        | Some value_wire_id when String.equal value_wire_id wire_id -> (
+            match json_string_value "keyExpressionInputWireId" payload with
+            | Some key_wire_id when not (String.equal key_wire_id wire_id) -> (
+                let map_wire_id_opt =
+                  match json_string_value "mapInputWireId" payload with
+                  | Some _ as id -> id
+                  | None -> (
+                      match json_string_value "mapName" payload with
+                      | Some map_name ->
+                          let output_candidates =
+                            instruction.output_wire_ids
+                            |> List.filter_map
+                                 (wire_by_id_tables
+                                    (dependency_tables circuit))
+                          in
+                          (match
+                             List.find_opt
+                               (fun (w : wire) -> map_shaped_type w.typ)
+                               output_candidates
+                           with
+                          | Some (w : wire) -> Some w.wire_id
+                          | None ->
+                              circuit.wires
+                              |> List.find_opt (fun (w : wire) ->
+                                     map_shaped_type w.typ
+                                     &&
+                                     (w.value_name = Some map_name
+                                     || w.source_name = Some map_name))
+                              |> Option.map (fun (w : wire) -> w.wire_id))
+                      | None -> None)
+                in
+                (match map_wire_id_opt with
+                | Some map_wire_id
+                  when not (String.equal map_wire_id wire_id) -> (
+                    match
+                      wire_by_id_tables (dependency_tables circuit)
+                        map_wire_id
+                    with
+                    | Some map_wire
+                      when (map_wire.role = Some Ledger
+                           || map_wire.role = Some Ledger_write
+                           || List.mem map_wire_id
+                                circuit.ledger_write_wire_ids)
+                           && map_shaped_type map_wire.typ -> (
+                        let declared_opt =
+                          match json_string_value "mapType" payload with
+                          | Some _ as mt -> map_type_parts mt
+                          | None -> map_type_parts map_wire.typ
+                        in
+                        (match declared_opt with
+                        | Some (declared_key_type, "Field") -> (
+                            match
+                              field_byte_widths_for_identity_type
+                                (Some declared_key_type)
+                            with
+                            | Ok _ ->
+                                let wire_typ target_wire_id =
+                                  match
+                                    wire_by_id_tables
+                                      (dependency_tables circuit)
+                                      target_wire_id
+                                  with
+                                  | Some (w : wire) -> w.typ
+                                  | None -> None
+                                in
+                                let key_typ =
+                                  match
+                                    json_string_value "keyType" payload
+                                  with
+                                  | Some _ as typ -> typ
+                                  | None -> wire_typ key_wire_id
+                                in
+                                let value_typ =
+                                  match
+                                    json_string_value "valueType" payload
+                                  with
+                                  | Some _ as typ -> typ
+                                  | None -> (
+                                      match
+                                        json_string_value "mapValueType"
+                                          payload
+                                      with
+                                      | Some _ as typ -> typ
+                                      | None -> wire_typ wire_id)
+                                in
+                                key_typ = Some declared_key_type
+                                && value_typ = Some "Field"
+                            | Error _ -> false)
+                        | _ -> false))
+                    | _ -> false)
+                | _ -> false))
+            | _ -> false)
+        | _ -> false)
+  | _ -> false
+
 let rec field_wire_native_receiver_with_seen circuit seen wire_id =
   if List.mem wire_id seen || not (field_typed_wire circuit wire_id) then false
   else
@@ -3622,6 +4244,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                  wire_id
             || field_scalar_equality_receiver circuit instruction wire_id
             || field_vector_includes_needle_receiver circuit instruction wire_id
+            || map_insert_supported_field_value_receiver circuit instruction
+                 wire_id
             || field_reference_native_only_with_seen circuit seen instruction
                  wire_id
             || field_assignment_native_only_with_seen circuit seen instruction
@@ -3640,6 +4264,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                     instruction wire_id
                || field_scalar_equality_receiver circuit instruction wire_id
                || field_vector_includes_needle_receiver circuit instruction
+                    wire_id
+               || map_insert_supported_field_value_receiver circuit instruction
                     wire_id
                || field_reference_native_only_with_seen circuit seen instruction
                     wire_id
@@ -3667,8 +4293,68 @@ and field_assignment_native_only_with_seen circuit seen instruction wire_id =
   | _ -> false
 
 let field_public_input_native_only circuit wire_id =
-  native_field_identity_source_wire circuit wire_id
+  (native_field_identity_source_wire circuit wire_id
+  || field_scalar_identity_source_wire circuit wire_id)
   && field_wire_native_receiver_with_seen circuit [] wire_id
+
+(* Lane M2b DATA-value insert: value-dependency bookkeeping on a map
+   insert. The insert's inputWireIds concatenate expression wires and
+   value-dependency wires, so a USAGE DATA public input appears both as
+   the reference source (expression leg) and as a value-dependency input
+   on the insert itself. The latter is benign bookkeeping, not a second
+   value use: the value boundary is the reference output named by
+   valueExpressionInputWireId. *)
+let map_insert_value_dependency_instruction (instruction : instruction)
+    wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_map_insert, Some payload ->
+      List.mem wire_id instruction.input_wire_ids
+      && json_string_value "valueExpressionInputWireId" payload
+         <> Some wire_id
+      && json_string_value "keyExpressionInputWireId" payload
+         <> Some wire_id
+  | _ -> false
+
+let rec raw_data_wire_map_insert_value_receiver_with_seen seen circuit
+    wire_id =
+  if List.mem wire_id seen || not (field_typed_wire circuit wire_id) then
+    false
+  else
+    let seen = wire_id :: seen in
+    match wire_consumers circuit wire_id with
+    | [] -> false
+    | consumers ->
+        List.exists
+          (fun instruction ->
+            map_insert_supported_field_value_receiver circuit instruction
+              wire_id
+            || (match reference_source_and_output instruction with
+               | Some (Some source_wire_id, Some output_wire_id) ->
+                   String.equal source_wire_id wire_id
+                   && raw_data_wire_map_insert_value_receiver_with_seen seen
+                        circuit output_wire_id
+               | _ -> false))
+          consumers
+        && List.for_all
+             (fun instruction ->
+               map_insert_supported_field_value_receiver circuit instruction
+                 wire_id
+               || (match reference_source_and_output instruction with
+                  | Some (Some source_wire_id, Some output_wire_id) ->
+                      String.equal source_wire_id wire_id
+                      && raw_data_wire_map_insert_value_receiver_with_seen
+                           seen circuit output_wire_id
+                  | _ -> false)
+               || map_insert_value_dependency_instruction instruction wire_id)
+             consumers
+
+let raw_data_public_input_map_insert_value_only circuit wire_id =
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
+  | Some wire ->
+      wire.source_kind = Value && wire.role = Some Public_input
+      && raw_data_wire wire
+      && raw_data_wire_map_insert_value_receiver_with_seen [] circuit wire_id
+  | None -> false
 
 let rec fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
     wire_id =
@@ -3831,11 +4517,65 @@ let vector_public_input_supported_collection_only circuit wire_id =
 
 let trim_ascii text = String.trim text
 
+(* Decode one Compact string-literal body produced by
+   [Midnight_ir.compact_string_escaped] (midnight_ir.ml:907): the only escapes
+   the escaper emits are [\\], an escaped double quote, and [\xHH] (case-insensitive hex) for
+   control / non-ASCII bytes. Anything else after a backslash, a trailing
+   backslash, or [\x] not followed by two hex digits is malformed and fails
+   closed — never silently kept or dropped. This mirrors the
+   [Exec_ir_emit] decoder for the same escaper; the two copies are kept in
+   sync by hand because a shared module would need a controller-owned Dune
+   registration. Error codes follow this file's [official-irsource-*]
+   vocabulary. *)
+let decode_compact_literal_body body =
+  let len = String.length body in
+  let buf = Buffer.create len in
+  let hex_value ch =
+    match ch with
+    | '0' .. '9' -> Some (Char.code ch - Char.code '0')
+    | 'a' .. 'f' -> Some (Char.code ch - Char.code 'a' + 10)
+    | 'A' .. 'F' -> Some (Char.code ch - Char.code 'A' + 10)
+    | _ -> None
+  in
+  let rec loop index =
+    if index >= len then Ok (Buffer.contents buf)
+    else
+      match body.[index] with
+      | '\\' -> (
+          if index + 1 >= len then
+            Error "official-irsource-constant-escape-truncated"
+          else
+            match body.[index + 1] with
+            | '\\' ->
+                Buffer.add_char buf '\\';
+                loop (index + 2)
+            | '"' ->
+                Buffer.add_char buf '"';
+                loop (index + 2)
+            | 'x' -> (
+                if index + 3 >= len then
+                  Error "official-irsource-constant-escape-truncated"
+                else
+                  match
+                    ( hex_value body.[index + 2],
+                      hex_value body.[index + 3] )
+                  with
+                  | Some high, Some low ->
+                      Buffer.add_char buf (Char.chr ((high lsl 4) lor low));
+                      loop (index + 4)
+                  | _ -> Error "official-irsource-constant-escape-nonhex")
+            | _ -> Error "official-irsource-constant-escape-malformed")
+      | ch ->
+          Buffer.add_char buf ch;
+          loop (index + 1)
+  in
+  loop 0
+
 let parse_simple_quoted_literal text =
   let text = trim_ascii text in
   let len = String.length text in
   if len >= 2 && text.[0] = '"' && text.[len - 1] = '"' then
-    Ok (String.sub text 1 (len - 2))
+    decode_compact_literal_body (String.sub text 1 (len - 2))
   else Error "official-irsource-constant-literal-unsupported"
 
 let parse_pad_literal ~expected_width text =
@@ -4124,6 +4864,13 @@ type ir_source_emit_context = {
   mutable next_index : int;
   mutable instructions_rev : Yojson.Safe.t list;
   mutable instruction_mappings_rev : Yojson.Safe.t list;
+  (* v3 destination log: per emitted instruction (same order as
+     instructions_rev, newest first), the raw memory indices that
+     instruction defines. Recorded at reserve/add time, read only on the
+     explicit ir_major = 3 path for SSA naming and validation. The v2
+     instruction and map JSON are untouched by this log. *)
+  mutable pending_reserve_rev : int list list;
+  mutable ir_source_dest_log_rev : int list list;
   mutable memory_layout_rev : Yojson.Safe.t list;
   mutable sequence : int;
   mutable skipped_operation_ids : string list;
@@ -4131,7 +4878,6 @@ type ir_source_emit_context = {
   wire_widths : (string, int list) Hashtbl.t;
   wire_uint_ranges : (string, uint_range) Hashtbl.t;
   wire_byte_constants : (string, string) Hashtbl.t;
-  map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
   (* Lane S: transcript-binding model. When true, ledger reads bind via
      PublicInput ops, witness returns via PrivateInput ops, query programs
      are declared per transcript op, and num_inputs covers the input leg
@@ -4143,9 +4889,10 @@ type ir_source_emit_context = {
      at assign-lowering time so write-program declares pin each write's own
      values regardless of lowering order. *)
   write_value_indices : (string, int list) Hashtbl.t;
-  map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
-  map_lookup_selected_value_membership_binding_indices :
-    (string, int list) Hashtbl.t;
+  (* Deferred scalar read id -> its transcript-provided result values. These
+     bind the reference output directly after the preceding same-cell write,
+     even when the ledger's write output has its own SSA wire. *)
+  deferred_ledger_read_indices : (string, int list) Hashtbl.t;
   search_index_compacts : string list;
   mutable working_branch_selection_lowered : bool;
   mutable working_branch_search_selection_lowered : bool;
@@ -4176,6 +4923,8 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     next_index = num_inputs;
     instructions_rev = [];
     instruction_mappings_rev = [];
+    pending_reserve_rev = [];
+    ir_source_dest_log_rev = [];
     memory_layout_rev = [];
     sequence = 0;
     skipped_operation_ids = [];
@@ -4183,11 +4932,9 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     wire_widths = Hashtbl.create 32;
     wire_uint_ranges = Hashtbl.create 32;
     wire_byte_constants = Hashtbl.create 32;
-    map_lookup_selected_entry_commitment_indices = Hashtbl.create 8;
-    map_lookup_membership_proof_indices = Hashtbl.create 8;
-    map_lookup_selected_value_membership_binding_indices = Hashtbl.create 8;
     transcript_binding_model = false;
     write_value_indices = Hashtbl.create 8;
+    deferred_ledger_read_indices = Hashtbl.create 8;
     search_index_compacts;
     working_branch_selection_lowered = false;
     working_branch_search_selection_lowered = false;
@@ -4233,7 +4980,11 @@ let instruction_skipped ctx (instruction : instruction) =
 let reserve_memory_indices ctx count =
   let start = ctx.next_index in
   ctx.next_index <- ctx.next_index + count;
-  List.init count (fun offset -> start + offset)
+  let indices = List.init count (fun offset -> start + offset) in
+  (* Stage the reservation for the destination log; the next emitted
+     instruction drains it (see add_ir_source_instruction). *)
+  ctx.pending_reserve_rev <- indices :: ctx.pending_reserve_rev;
+  indices
 
 let wire_layout_json ~binding_kind (wire : wire) widths indices =
   `Assoc
@@ -4331,6 +5082,14 @@ let add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
     ?(mapping_fields = []) ctx instruction =
   ctx.sequence <- ctx.sequence + 1;
   ctx.instructions_rev <- instruction :: ctx.instructions_rev;
+  (* Drain staged reservations into this instruction's destination slots,
+     oldest first. Value ops reserve exactly once before emitting;
+     annotation ops (constrain/assert/declare/skip/output) drain nothing. *)
+  let dest =
+    List.concat (List.rev ctx.pending_reserve_rev)
+  in
+  ctx.pending_reserve_rev <- [];
+  ctx.ir_source_dest_log_rev <- dest :: ctx.ir_source_dest_log_rev;
   let source_instruction_id, wire_opcode, source_ref =
     match source_instruction with
     | None -> (`Null, `Null, `Null)
@@ -4435,6 +5194,12 @@ let emit_add ?source_instruction ctx ~a ~b =
   let index = reserve_memory_indices ctx 1 |> List.hd in
   add_ir_source_instruction ?source_instruction ctx
     (`Assoc [ ("op", `String "add"); ("a", `Int a); ("b", `Int b) ]);
+  index
+
+let emit_neg ?source_instruction ctx ~a =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "neg"); ("a", `Int a) ]);
   index
 
 let emit_mul ?source_instruction ctx ~a ~b =
@@ -4989,7 +5754,11 @@ let wire_proof_input_plan ~public circuit (wire : wire) : wire_proof_input_plan 
        transcript op programs (Lane M2b/E3), which address the map by
        ledger cell index. *)
     Wire_no_slots
-  else if public && field_public_input_native_only circuit wire.wire_id then
+  else if
+    public
+    && (field_public_input_native_only circuit wire.wire_id
+       || raw_data_public_input_map_insert_value_only circuit wire.wire_id)
+  then
     Wire_widths (native_field_identity_byte_widths, None)
   else if raw_data_wire wire then
     if raw_data_wire_is_data_constr_extraction_input circuit wire.wire_id then
@@ -5197,6 +5966,9 @@ let initialize_constants ctx circuit =
 let lower_reference_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some _ when vector_reference_static_length_only circuit instruction -> ()
+  | Some _
+    when Hashtbl.mem ctx.deferred_ledger_read_indices
+           instruction.instruction_id -> ()
   | Some payload -> (
       let source_wire_id =
         match json_string_value "sourceValueWireId" payload with
@@ -7704,6 +8476,12 @@ let uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
         payload_type_or_wire_type payload "expressionType" circuit output_wire_id
       in
       if
+        canonical = "subtract"
+        && left_type = Some uint64_type
+        && right_type = Some uint64_type
+        && output_type = Some uint64_type
+      then None
+      else if
         Option.is_some (uint_bits_of_type left_type)
         && Option.is_some (uint_bits_of_type right_type)
         && Option.is_some (uint_bits_of_type output_type)
@@ -8035,6 +8813,48 @@ let lower_exact_uint_arithmetic_instruction ctx circuit instruction payload
             ("official-irsource-binary-op-unsupported:" ^ op);
           None)
 
+let lower_checked_uint64_subtract_instruction ctx circuit instruction payload
+    ~op ~left_wire_id ~right_wire_id ~output_wire_id ~left_index ~right_index
+    ~output_widths =
+  match uint_arithmetic_operator_canonical op with
+  | Some "subtract" -> (
+      match
+        ( binary_left_type payload circuit left_wire_id,
+          binary_right_type payload circuit right_wire_id,
+          binary_result_type payload circuit output_wire_id )
+      with
+      | Error reason, _, _ | _, Error reason, _ | _, _, Error reason ->
+          add_ir_source_blocker ctx reason;
+          None
+      | Ok left_type, Ok right_type, Ok output_type ->
+          if
+            uint_bits_of_type left_type <> Some 64
+            || uint_bits_of_type right_type <> Some 64
+            || uint_bits_of_type output_type <> Some 64
+          then None
+          else if output_widths <> [ 8 ] then (
+            add_ir_source_blocker ctx uint_arithmetic_width_mismatch_blocker;
+            None)
+          else
+            let underflow =
+              emit_less_than ~source_instruction:instruction ctx
+                ~a:left_index ~b:right_index ~bits:64
+            in
+            let valid =
+              emit_not ~source_instruction:instruction ctx ~a:underflow
+            in
+            emit_assert ~source_instruction:instruction ctx valid;
+            let neg_right =
+              emit_neg ~source_instruction:instruction ctx ~a:right_index
+            in
+            let result =
+              emit_add ~source_instruction:instruction ctx ~a:left_index
+                ~b:neg_right
+            in
+            emit_constrain_bits ctx result 64;
+            Some result)
+  | _ -> None
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -8198,6 +9018,25 @@ let lower_binary_op_instruction ctx circuit instruction =
                             instruction payload ~op ~left_wire_id
                             ~right_wire_id ~output_wire_id ~left_index
                             ~right_index ~output_widths
+                      | "subtract" | "-" ->
+                          (match
+                             lower_checked_uint64_subtract_instruction ctx
+                               circuit instruction payload ~op ~left_wire_id
+                               ~right_wire_id ~output_wire_id ~left_index
+                               ~right_index ~output_widths
+                           with
+                          | Some result -> Some result
+                          | None ->
+                              (match
+                                 uint_arithmetic_policy_blocker payload circuit
+                                   ~op ~left_wire_id ~right_wire_id
+                                   ~output_wire_id
+                               with
+                              | Some blocker -> add_ir_source_blocker ctx blocker
+                              | None ->
+                                  add_ir_source_blocker ctx
+                                    ("official-irsource-binary-op-unsupported:" ^ op));
+                              None)
                       | unsupported ->
                           (match
                              uint_arithmetic_policy_blocker payload circuit
@@ -8474,136 +9313,6 @@ let map_lookup_selected_value_membership_binding_input_bound circuit
       && String.equal candidate_output_wire_id output_wire_id)
     (map_lookup_selected_value_membership_binding_inputs circuit)
 
-(* RETIRED by Lane M2b/E3: the phantom commitment/membership assertions
-   below are no longer called from any emission path — map reads bind
-   through the transcript op program (emit_transcript_map_read_block).
-   The bodies remain ONLY because the hand-written .mli still exports
-   them; the follow-up cell should drop both the .mli declarations and
-   these bodies. They read ctx hashtables nothing fills anymore. *)
-let emit_map_lookup_selected_entry_commitment_assertion ctx
-    (instruction : instruction) ~key_wire_id ~output_wire_id ~key_type
-    ~value_type =
-  match
-    ( wire_memory ctx key_wire_id,
-      wire_memory ctx output_wire_id,
-      Hashtbl.find_opt ctx.map_lookup_selected_entry_commitment_indices
-        instruction.instruction_id,
-      hash_alignment_json_for_type key_type,
-      hash_alignment_json_for_type value_type )
-  with
-  | ( Ok key_indices,
-      Ok value_indices,
-      Some commitment_indices,
-      Ok key_alignment,
-      Ok value_alignment ) ->
-      if commitment_indices = [] then
-        add_ir_source_blocker ctx
-          "official-irsource-map-lookup-selected-entry-commitment-proof-input-empty"
-      else
-        let hash_indices =
-          emit_persistent_hash ~source_instruction:instruction ctx
-            ~alignment:[ key_alignment; value_alignment ]
-            ~inputs:(key_indices @ value_indices)
-            ~output_count:(List.length commitment_indices)
-        in
-        let equality_indices =
-          List.map2
-            (fun a b -> emit_test_eq ~source_instruction:instruction ctx ~a ~b)
-            hash_indices commitment_indices
-        in
-        let assertion_result =
-          emit_boolean_and ~source_instruction:instruction ctx equality_indices
-        in
-        (match assertion_result with
-        | Error reason -> add_ir_source_blocker ctx reason
-        | Ok assertion_index ->
-            emit_assert ~source_instruction:instruction ctx assertion_index)
-  | Error "official-irsource-wire-memory-unbound", _, _, _, _
-  | _, Error "official-irsource-wire-memory-unbound", _, _, _ ->
-      raise Ir_source_deferred
-  | Error reason, _, _, _, _ | _, Error reason, _, _, _ ->
-      add_ir_source_blocker ctx reason
-  | _, _, None, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound"
-  | _, _, _, Error _, _ | _, _, _, _, Error _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-entry-commitment-hash-alignment-unsupported"
-
-let emit_map_lookup_selected_value_membership_binding_assertion ctx
-    (instruction : instruction) ~output_wire_id ~value_type =
-  match
-    ( wire_memory ctx output_wire_id,
-      Hashtbl.find_opt ctx.map_lookup_selected_entry_commitment_indices
-        instruction.instruction_id,
-      Hashtbl.find_opt ctx.map_lookup_membership_proof_indices
-        instruction.instruction_id,
-      Hashtbl.find_opt
-        ctx.map_lookup_selected_value_membership_binding_indices
-        instruction.instruction_id,
-      hash_alignment_json_for_type value_type,
-      hash_alignment_json_for_type (Some map_selected_entry_commitment_type),
-      hash_alignment_json_for_type (Some map_membership_proof_type) )
-  with
-  | ( Ok value_indices,
-      Some selected_entry_indices,
-      Some membership_proof_indices,
-      Some binding_indices,
-      Ok value_alignment,
-      Ok selected_entry_alignment,
-      Ok membership_proof_alignment ) ->
-      if binding_indices = [] then (
-        add_ir_source_blocker ctx
-          "official-irsource-map-lookup-selected-value-membership-binding-proof-input-empty";
-        false)
-      else
-        let hash_indices =
-          emit_persistent_hash ~source_instruction:instruction ctx
-            ~alignment:
-              [ value_alignment; selected_entry_alignment; membership_proof_alignment ]
-            ~inputs:
-              (value_indices @ selected_entry_indices @ membership_proof_indices)
-            ~output_count:(List.length binding_indices)
-        in
-        let equality_indices =
-          List.map2
-            (fun a b -> emit_test_eq ~source_instruction:instruction ctx ~a ~b)
-            hash_indices binding_indices
-        in
-        let assertion_result =
-          emit_boolean_and ~source_instruction:instruction ctx equality_indices
-        in
-        (match assertion_result with
-        | Error reason ->
-            add_ir_source_blocker ctx reason;
-            false
-        | Ok assertion_index ->
-            emit_assert ~source_instruction:instruction ctx assertion_index;
-            true)
-  | Error "official-irsource-wire-memory-unbound", _, _, _, _, _, _ ->
-      raise Ir_source_deferred
-  | Error reason, _, _, _, _, _, _ ->
-      add_ir_source_blocker ctx reason;
-      false
-  | _, None, _, _, _, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
-      false
-  | _, _, None, _, _, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-membership-proof-input-unbound";
-      false
-  | _, _, _, None, _, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-value-membership-binding-proof-input-unbound";
-      false
-  | _, _, _, _, Error _, _, _
-  | _, _, _, _, _, Error _, _
-  | _, _, _, _, _, _, Error _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-value-membership-binding-hash-alignment-unsupported";
-      false
-
 (* Lane M2b/E3: the map lookup lowers as a transcript-bound read. The
    skeleton prologue binds the claimed result as a public input and
    declares the dup/idx/idx/popeq op program (C1 read capture:
@@ -8770,10 +9479,13 @@ let map_insert_supported_shape_blockers circuit instruction payload =
         Option.value (json_bool_value "disclosure" payload) ~default:false
       in
       let operation = json_string_value "mapWriteOperation" payload in
-      let semantics = json_string_value "mapWriteSemantics" payload in
       let read_modify =
         Option.value (json_bool_value "mapReadModifyWrite" payload)
           ~default:true
+      in
+      let semantics = json_string_value "mapWriteSemantics" payload in
+      let read_modify_operator =
+        json_string_value "mapReadModifyOperator" payload
       in
       let map_wire_id =
         map_insert_map_wire_id circuit instruction map_name
@@ -8789,8 +9501,13 @@ let map_insert_supported_shape_blockers circuit instruction payload =
           else [ "official-irsource-map-insert-disclosure-required" ])
         @
         (if
-           operation = Some "insert" && semantics = Some "insert"
-           && not read_modify
+           (operation = Some "insert" && semantics = Some "insert"
+           && not read_modify && Option.is_none read_modify_operator)
+           || (operation = Some "add" && semantics = Some "read-modify-write"
+              && read_modify && read_modify_operator = Some "+")
+           || (operation = Some "subtract"
+              && semantics = Some "read-modify-write" && read_modify
+              && read_modify_operator = Some "-")
          then []
          else [ "official-irsource-map-insert-read-modify-semantics-not-lowered" ])
         @
@@ -9172,6 +9889,21 @@ let lower_assign_instruction ctx circuit instruction =
           json_string_value "targetValueOutputWireId" payload )
       with
       | Some source_wire_id, Some output_wire_id -> (
+          let source_typ = wire_type circuit source_wire_id in
+          let target_typ = wire_type circuit output_wire_id in
+          (match (source_typ, target_typ) with
+          | Some source_typ, Some target_typ
+            when not (String.equal source_typ target_typ) ->
+              if
+                raw_data_wire_id circuit source_wire_id
+                || raw_data_wire_id circuit output_wire_id
+                || wire_depends_on_raw_data_wire circuit [] source_wire_id
+                || wire_depends_on_raw_data_wire circuit [] output_wire_id
+              then add_ir_source_blocker ctx data_boundary_semantics_blocker
+              else
+                add_ir_source_blocker ctx
+                  "official-irsource-assign-type-mismatch"
+          | _ -> ());
           match
             ( wire_memory ctx source_wire_id,
               wire_widths ctx circuit source_wire_id )
@@ -9216,6 +9948,19 @@ let lower_return_instruction ctx circuit instruction =
       match json_string_value "returnExpressionInputWireId" payload with
       | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
       | Some source_wire_id -> (
+          let source_typ = wire_type circuit source_wire_id in
+          let return_typ = json_string_value "returnType" payload in
+          (match (source_typ, return_typ) with
+          | Some source_typ, Some return_typ
+            when not (String.equal source_typ return_typ) ->
+              if
+                raw_data_wire_id circuit source_wire_id
+                || wire_depends_on_raw_data_wire circuit [] source_wire_id
+              then add_ir_source_blocker ctx data_boundary_semantics_blocker
+              else
+                add_ir_source_blocker ctx
+                  "official-irsource-return-type-mismatch"
+          | _ -> ());
           match wire_memory ctx source_wire_id with
           | Error reason ->
               (match vector_public_input_return_blocker circuit source_wire_id with
@@ -10188,11 +10933,14 @@ and branch_working_eval_branch ctx circuit env instruction =
                         select env [] target_ids))))
 
 let restore_ir_source_instruction_state ctx ~next_index ~sequence
-    ~instructions_rev ~instruction_mappings_rev =
+    ~instructions_rev ~instruction_mappings_rev ~pending_reserve_rev
+    ~ir_source_dest_log_rev =
   ctx.next_index <- next_index;
   ctx.sequence <- sequence;
   ctx.instructions_rev <- instructions_rev;
-  ctx.instruction_mappings_rev <- instruction_mappings_rev
+  ctx.instruction_mappings_rev <- instruction_mappings_rev;
+  ctx.pending_reserve_rev <- pending_reserve_rev;
+  ctx.ir_source_dest_log_rev <- ir_source_dest_log_rev
 
 let lower_branch_working_tree_merge_instruction ctx circuit instruction =
   match instruction.encoder_payload with
@@ -10206,9 +10954,12 @@ let lower_branch_working_tree_merge_instruction ctx circuit instruction =
       let sequence = ctx.sequence in
       let instructions_rev = ctx.instructions_rev in
       let instruction_mappings_rev = ctx.instruction_mappings_rev in
+      let pending_reserve_rev = ctx.pending_reserve_rev in
+      let ir_source_dest_log_rev = ctx.ir_source_dest_log_rev in
       let restore () =
         restore_ir_source_instruction_state ctx ~next_index ~sequence
-          ~instructions_rev ~instruction_mappings_rev
+          ~instructions_rev ~instruction_mappings_rev ~pending_reserve_rev
+          ~ir_source_dest_log_rev
       in
       match branch_working_eval_branch ctx circuit [] instruction with
       | Error "official-irsource-branch-arm-shape-unsupported" ->
@@ -11304,8 +12055,14 @@ let map_lookup_static_blockers circuit instruction =
            @ (if transcript_eligible then []
               else [ map_lookup_transcript_unbound_blocker ])))
 
+(* Lane M2b/E3 amendment (2026-11-15, Worker 1C): evidence widths use the
+   identity width path so Map<Bytes<32>, Field> lookups report
+   valueFieldByteWidths [32] instead of null. field_byte_widths_for_identity_type
+   is an exact superset of field_byte_widths_for_type (the only delta is
+   Some "Field" -> Ok [32]), so key/value/returning width checks for all
+   existing callers are preserved while Field evidence becomes exact. *)
 let field_widths_json typ =
-  match field_byte_widths_for_type typ with
+  match field_byte_widths_for_identity_type typ with
   | Ok widths -> json_int_list widths
   | Error _ -> `Null
 
@@ -11763,6 +12520,8 @@ type transcript_query =
       value_wire_id : string;
       key_type : string option;
       value_type : string option;
+      read_modify : bool;
+      read_modify_operator : string option;
       cell : int;
     }
   | Q_witness of {
@@ -12079,6 +12838,12 @@ let collect_transcript_queries circuit ledger_cells =
                            value_wire_id;
                            key_type;
                            value_type;
+                          read_modify =
+                            Option.value
+                              (json_bool_value "mapReadModifyWrite" payload)
+                              ~default:false;
+                          read_modify_operator =
+                            json_string_value "mapReadModifyOperator" payload;
                            cell;
                          }))
             | _ -> None)
@@ -12088,6 +12853,17 @@ let collect_transcript_queries circuit ledger_cells =
   let order_ok = ref true in
   let shared_ok = ref true in
   let seen_write = ref false in
+  (* M4 C1 precise (astra FINAL): most-recent write wins. A cumulative
+     inserted set also admits insertA;insertB;readA and
+     insertA;scalarwrite;readA, whose gather op order the epilogue cannot
+     reproduce (it emits deferred reads in query order, after their write).
+     A scalar ledger read may follow only a scalar write to that same cell;
+     a map read may follow only an insert to that same cell. Every other
+     read-after-write, including a cross-cell or interleaved read, still
+     refuses with query-order-interleaved. *)
+  let last_write :
+      [ `None | `Scalar of int * bool | `Map of int ] ref = ref `None
+    in
   let branch_blockers = ref [] in
   let synth_targets = Hashtbl.create 8 in
   let plain_targets = Hashtbl.create 8 in
@@ -12099,7 +12875,26 @@ let collect_transcript_queries circuit ledger_cells =
         let pull_reference ref_instruction =
           match reference_pull ref_instruction with
           | Some query ->
-              if !seen_write then order_ok := false;
+              let read_after_write_ok =
+                match query, !last_write with
+                | Q_read { cell; output_wire_id; typ; _ },
+                  `Scalar (written_cell, eligible_write) ->
+                    let direct_u64_return =
+                      match instruction.opcode, instruction.encoder_payload with
+                      | Wire_return, Some payload ->
+                          let return_type = json_string_value "returnType" payload in
+                          let return_wire = json_string_value "returnExpressionInputWireId" payload in
+                          return_type = Some "Uint<64>"
+                          && return_wire = Some output_wire_id
+                          && circuit.return_wire_ids = [ output_wire_id ]
+                      | _ -> false
+                    in
+                    cell = written_cell && eligible_write
+                    && typ = Some "Uint<64>" && direct_u64_return
+                | _ -> false
+              in
+              if !seen_write && not read_after_write_ok then
+                order_ok := false;
               if Hashtbl.mem pulled_in_closure ref_instruction.instruction_id
               then shared_ok := false
               else (
@@ -12111,11 +12906,22 @@ let collect_transcript_queries circuit ledger_cells =
                  scalar reads. Read programs emit in the prologue and
                  write programs in the epilogue, so map reads obey the
                  same reads-before-writes discipline (a read pulled after
-                 any write would emit misordered vs gather op order). *)
+                 any write would emit misordered vs gather op order).
+                 Same-cell map read-your-write remains limited to a
+                 disclosed insert of that same map cell. Scalar
+                 read-your-write is handled above and is cell-specific. *)
               match map_lookup_pull ref_instruction with
               | None -> ()
               | Some query ->
-                  if !seen_write then order_ok := false;
+                  let read_after_unwritten_cell =
+                    match query with
+                    | Q_map_read { cell; _ } -> (
+                        match !last_write with
+                        | `Map written_cell when written_cell = cell -> false
+                        | _ -> !seen_write)
+                    | _ -> !seen_write
+                  in
+                  if read_after_unwritten_cell then order_ok := false;
                   if
                     Hashtbl.mem pulled_in_closure ref_instruction.instruction_id
                   then shared_ok := false
@@ -12129,7 +12935,10 @@ let collect_transcript_queries circuit ledger_cells =
         | Wire_assign -> (
             match assign_pull instruction with
             | None -> ()
-            | Some (Q_write { ledger_wire_id = target; _ } as query) ->
+            | Some
+                (Q_write
+                  { ledger_wire_id = target; cell; typ; selected_branch; _ }
+                as query) ->
                 (* Lane S: a plain write sharing a target with a
                    branch-selected write reads stale-or-final memory in
                    one of the two declares — fail closed. *)
@@ -12141,6 +12950,10 @@ let collect_transcript_queries circuit ledger_cells =
                 else (
                   Hashtbl.replace plain_targets target ();
                   seen_write := true;
+                  last_write :=
+                    `Scalar
+                      ( cell,
+                        selected_branch = None && typ = Some "Uint<64>" );
                   pull query)
             | Some query -> pull query)
         | Wire_host_call -> (
@@ -12174,6 +12987,7 @@ let collect_transcript_queries circuit ledger_cells =
                       | Some cell ->
                           Hashtbl.replace synth_targets target ();
                           seen_write := true;
+                          last_write := `Scalar (cell, false);
                           pull
                             (Q_write
                                {
@@ -12188,10 +13002,16 @@ let collect_transcript_queries circuit ledger_cells =
         | Wire_map_insert -> (
             (* Lane M2b/E3: map inserts are transcript writes — the
                push/push/ins/ins program emits in the epilogue, so they
-               set the same seen_write order flag as scalar writes. *)
+               set the same seen_write order flag as scalar writes.
+               M4 C1 precise: record this insert as the most-recent
+               write, so only a present-read of this same cell with no
+               later write between classifies as read-your-write. *)
             match map_insert_pull instruction with
             | None -> ()
             | Some query ->
+                (match query with
+                | Q_map_insert { cell; _ } -> last_write := `Map cell
+                | _ -> ());
                 seen_write := true;
                 pull query)
         | _ -> ())))
@@ -12201,6 +13021,172 @@ let collect_transcript_queries circuit ledger_cells =
     !shared_ok,
     !unresolved_cells,
     List.rev !branch_blockers )
+
+(* Bind a read-modify-write result to the selected old map value and key. *)
+let map_read_modify_binding_blockers circuit queries =
+  let assigned_source wire_id =
+    match first_producer_for_wire circuit wire_id with
+    | Some { opcode = Wire_assign; encoder_payload = Some payload; _ } ->
+        json_string_value "sourceExpressionInputWireId" payload
+    | Some ({ opcode = Expr_reference; _ } as instruction) ->
+        Option.bind (reference_source_and_output instruction) fst
+    | _ -> None
+  in
+  let rec same_expression_wire seen left right =
+    if left = right then true
+    else if List.mem left seen then false
+    else
+      match assigned_source left with
+      | Some source -> same_expression_wire (left :: seen) source right
+      | None ->
+          (match assigned_source right with
+          | Some source -> same_expression_wire (right :: seen) left source
+          | None -> false)
+  in
+  let rec expression_producer seen wire_id =
+    if List.mem wire_id seen then None
+    else
+      match first_producer_for_wire circuit wire_id with
+      | Some ({ opcode = Wire_assign; encoder_payload = Some payload; _ }) ->
+          Option.bind (json_string_value "sourceExpressionInputWireId" payload)
+            (expression_producer (wire_id :: seen))
+      | Some ({ opcode = Expr_reference; _ } as instruction) ->
+          Option.bind (reference_source_and_output instruction)
+            (fun (source, _output) ->
+              Option.bind source (expression_producer (wire_id :: seen)))
+      | producer -> producer
+  in
+  let same_wire left right =
+    left = right
+    || List.mem right (equivalent_reference_wire_ids circuit left)
+    || List.mem left (equivalent_reference_wire_ids circuit right)
+    || same_expression_wire [] left right
+  in
+  let map_queries = List.filter (function Q_witness _ -> false | _ -> true) queries in
+  let read_at index =
+    match List.nth_opt map_queries index with
+    | Some (Q_map_read read) ->
+        Some (read.cell, read.key_wire_id, read.output_wire_id, read.value_type)
+    | _ -> None
+  in
+  let transfer_sequence_is_bound () =
+    match map_queries with
+    | [ Q_map_read source_old; Q_map_read target_old;
+        Q_map_insert source_write; Q_map_insert target_write;
+        Q_map_read target_fresh ] ->
+        let read_matches read write =
+          match read, write with
+          | Q_map_read read, Q_map_insert write ->
+              read.cell = write.cell
+              && same_wire read.key_wire_id write.key_wire_id
+              && read.key_type = Some "Bytes<32>"
+              && read.value_type = Some "Uint<64>"
+              && write.key_type = Some "Bytes<32>"
+              && write.value_type = Some "Uint<64>"
+          | _ -> false
+        in
+        let arithmetic_rhs write old_output_wire expected =
+          match write with
+          | Q_map_insert write -> (match expression_producer [] write.value_wire_id with
+          | Some ({ opcode = Expr_binary_op; encoder_payload = Some payload; _ } as producer) ->
+              let op =
+                Option.value (json_string_value "operatorKind" payload)
+                  ~default:(Option.value (json_string_value "operator" payload) ~default:"")
+                |> uint_arithmetic_operator_canonical
+                |> Option.value ~default:""
+              in
+              let left = json_string_value "leftInputWireId" payload in
+              let right = json_string_value "rightInputWireId" payload in
+              let arithmetic_before_writes =
+                let position id =
+                  let rec loop i = function
+                    | [] -> max_int
+                    | (instruction : instruction) :: rest ->
+                        if instruction.instruction_id = id then i else loop (i + 1) rest
+                  in loop 0 circuit.instructions
+                in
+                position producer.instruction_id < position source_write.insert_instruction.instruction_id
+                && position producer.instruction_id < position target_write.insert_instruction.instruction_id
+              in
+              if op = expected
+                 && Option.fold ~none:false ~some:(same_wire old_output_wire) left
+                 && arithmetic_before_writes
+              then right else None
+          | Some _ -> None
+          | _ -> None)
+          | _ -> None
+        in
+        let key_cell_shape =
+          (source_old.cell = target_old.cell
+           && not (same_wire source_old.key_wire_id target_old.key_wire_id))
+          || (source_old.cell = 0 && target_old.cell = 1
+              && same_wire source_old.key_wire_id target_old.key_wire_id)
+        in
+        let checks = [
+          key_cell_shape;
+          source_old.key_type = Some "Bytes<32>" && target_old.key_type = Some "Bytes<32>";
+          source_old.value_type = Some "Uint<64>" && target_old.value_type = Some "Uint<64>";
+          read_matches (Q_map_read source_old) (Q_map_insert source_write);
+          read_matches (Q_map_read target_old) (Q_map_insert target_write);
+          target_fresh.cell = target_write.cell && same_wire target_fresh.key_wire_id target_write.key_wire_id;
+          target_fresh.key_type = Some "Bytes<32>" && target_fresh.value_type = Some "Uint<64>";
+          source_write.read_modify && source_write.read_modify_operator = Some "-";
+          target_write.read_modify && target_write.read_modify_operator = Some "+";
+          (match arithmetic_rhs (Q_map_insert source_write) source_old.output_wire_id "subtract",
+                 arithmetic_rhs (Q_map_insert target_write) target_old.output_wire_id "add" with
+           | Some source_delta, Some target_delta -> same_wire source_delta target_delta
+           | _ -> false)
+        ] in
+        List.for_all Fun.id checks
+    | _ -> false
+  in
+  let transfer_bound = transfer_sequence_is_bound () in
+  map_queries
+  |> List.mapi (fun index query -> (index, query))
+  |> List.filter_map (fun (index, query) ->
+         match query with
+         | Q_map_insert
+             ({ read_modify = true; read_modify_operator = Some operator; _ } as write)
+           ->
+             let expected_op = if operator = "+" then "add" else "subtract" in
+             let arithmetic_binds_old =
+               match first_producer_for_wire circuit write.value_wire_id with
+               | Some { opcode = Expr_binary_op; encoder_payload = Some payload; _ } ->
+                   let source_op =
+                     Option.value (json_string_value "operatorKind" payload)
+                       ~default:(Option.value
+                         (json_string_value "operator" payload) ~default:"")
+                     |> uint_arithmetic_operator_canonical
+                     |> Option.value ~default:""
+                   in
+                   let left = json_string_value "leftInputWireId" payload in
+                   let read_is_left_operand
+                       (_cell, _key, output_wire, _value_type) =
+                     Option.fold ~none:false ~some:(same_wire output_wire) left
+                   in
+                   source_op = expected_op
+                   && Option.fold ~none:false ~some:read_is_left_operand
+                        (read_at (index - 1))
+               | _ -> false
+             in
+             let ordered_binding =
+               match (read_at (index - 1), read_at (index + 1)) with
+               | Some (old_cell, old_key, _old_value, old_type),
+                 Some (result_cell, result_key, _result_value, _result_type) ->
+                   old_cell = write.cell
+                   && result_cell = write.cell
+                   && same_wire old_key write.key_wire_id
+                   && same_wire result_key write.key_wire_id
+                   && old_type = Some "Uint<64>"
+                   && write.value_type = Some "Uint<64>"
+                   && write.key_type = Some "Bytes<32>"
+                   && arithmetic_binds_old
+               | _ -> false
+             in
+             if ordered_binding || transfer_bound then None
+             else Some "official-irsource-map-read-modify-old-value-binding-unproven"
+         | _ -> None)
+  |> unique_strings
 
 (* Lane S: proof-input widths are byte widths per field chunk
    (e.g. Bytes<64> -> [2; 31; 31]); the field count is the list length
@@ -12359,12 +13345,99 @@ let transcript_bound_memory ctx circuit wire_id =
       | Some indices -> Ok indices
       | None -> Error "official-irsource-map-transcript-value-unbound")
 
+(* Read-your-write transcript reads, keyed by their reference instruction
+   id. A scalar or map read whose cell was written by the MOST RECENT
+   write in query order — a write of that same cell
+   with no later Q_write or other-cell Q_map_insert between — must emit
+   its read program AFTER the insert program to match gather op order:
+   the prologue binds it (public-input result vars, constraints, wire
+   memory; lowering requires the output bound) but defers block emission
+   to the epilogue, which walks queries in order. Non-deferred reads
+   emit in the prologue exactly as before. This is the same
+   most-recent-write classification as the walk's last_write rule; both
+   derive from query order over write kind/cell, so they always agree.
+   A cumulative inserted set would wrongly defer insertA;insertB;readA
+   and insertA;scalarwrite;readA — both stay refused, never deferred. *)
+let deferred_transcript_read_ids queries =
+  let last_write : [ `None | `Scalar of int | `Map of int ] ref = ref `None in
+  let deferred = Hashtbl.create 8 in
+  List.iter
+    (function
+      | Q_map_insert { cell; _ } -> last_write := `Map cell
+      | Q_write { cell; _ } -> last_write := `Scalar cell
+      | Q_read { ref_instruction; cell; _ } -> (
+          match !last_write with
+          | `Scalar written_cell when written_cell = cell ->
+              Hashtbl.replace deferred ref_instruction.instruction_id ()
+          | _ -> ())
+      | Q_map_read { ref_instruction; cell; _ } -> (
+          match !last_write with
+          | `Map written_cell when written_cell = cell ->
+              Hashtbl.replace deferred ref_instruction.instruction_id ()
+          | _ -> ())
+      | _ -> ())
+    queries;
+  deferred
+
+(* Per-occurrence deferred-read binding is not implemented. The plan can
+   intern identical reads to one instruction/output wire, so a repeated
+   read after the write would make both queries consume the final binding.
+   Refuse repeated deferred instruction/output-wire occurrences until
+   per-occurrence binding is implemented. *)
+let repeated_deferred_read_blockers queries =
+  let deferred = deferred_transcript_read_ids queries in
+  if Hashtbl.length deferred = 0 then []
+  else
+    let has_deferred_map_read =
+      List.exists (function
+        | Q_map_read { ref_instruction; _ } ->
+            Hashtbl.mem deferred ref_instruction.instruction_id
+        | _ -> false) queries
+    in
+    let instruction_counts = Hashtbl.create 8 in
+    let output_counts = Hashtbl.create 8 in
+    List.iter
+      (function
+        | Q_read { ref_instruction; output_wire_id; _ } ->
+            let instruction_id = ref_instruction.instruction_id in
+            Hashtbl.replace instruction_counts instruction_id
+              (1
+              + (Hashtbl.find_opt instruction_counts instruction_id
+                |> Option.value ~default:0));
+            Hashtbl.replace output_counts output_wire_id
+              (1
+              + (Hashtbl.find_opt output_counts output_wire_id
+                |> Option.value ~default:0))
+        | Q_map_read { ref_instruction; output_wire_id; _ } ->
+            let instruction_id = ref_instruction.instruction_id in
+            Hashtbl.replace instruction_counts instruction_id
+              (1
+              + (Hashtbl.find_opt instruction_counts instruction_id
+                |> Option.value ~default:0));
+            Hashtbl.replace output_counts output_wire_id
+              (1
+              + (Hashtbl.find_opt output_counts output_wire_id
+                |> Option.value ~default:0))
+        | _ -> ())
+      queries;
+    let repeated =
+      Hashtbl.fold (fun _ count acc -> acc || count > 1) instruction_counts false
+      || Hashtbl.fold (fun _ count acc -> acc || count > 1) output_counts false
+    in
+    if repeated then
+      [if has_deferred_map_read then
+         "official-irsource-repeated-map-read-unlowered"
+       else "official-irsource-repeated-ledger-read-unlowered"]
+    else []
+
 (* Lane S: skeleton prologue — bind ledger reads via PublicInput ops and
    witness returns via PrivateInput ops (in query order), constrain them,
    and declare every read program. Write programs wait for the epilogue
    (their value vars bind during lowering). Returns the guard var. *)
 let emit_transcript_skeleton_prologue ctx circuit queries =
   let guard = emit_load_imm ctx "01" in
+  (* Read-your-write reads bind here but emit in the epilogue. *)
+  let deferred_reads = deferred_transcript_read_ids queries in
   let widths_or_blocker wire_id typ =
     match transcript_query_widths_for_wire circuit wire_id typ with
     | Error reason ->
@@ -12378,7 +13451,7 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
   in
   List.iter
     (function
-      | Q_read { ledger_wire_id; cell; typ; _ } -> (
+      | Q_read { ref_instruction; ledger_wire_id; output_wire_id; cell; typ; _ } -> (
           match widths_or_blocker ledger_wire_id typ with
           | None -> ()
           | Some widths ->
@@ -12388,13 +13461,34 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
                   widths
               in
               constrain_all result_vars widths;
-              set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
-                circuit ledger_wire_id widths result_vars;
-              emit_transcript_read_block ctx ~guard ~cell
-                ~byte_length:(transcript_alignment_length widths)
-                result_vars)
+              let deferred = Hashtbl.mem deferred_reads ref_instruction.instruction_id in
+              if deferred then (
+                set_wire_memory ctx ~binding_kind:"ledger-read-after-write-public-input"
+                  circuit output_wire_id widths result_vars;
+                Hashtbl.replace ctx.deferred_ledger_read_indices
+                  ref_instruction.instruction_id result_vars)
+              else (
+                set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
+                  circuit ledger_wire_id widths result_vars;
+                emit_transcript_read_block ctx ~guard ~cell
+                  ~byte_length:(transcript_alignment_length widths)
+                  result_vars))
       | Q_map_read
-          { key_wire_id; key_type; output_wire_id; value_type; cell; _ } -> (
+          {
+            ref_instruction;
+            key_wire_id;
+            key_type;
+            output_wire_id;
+            value_type;
+            cell;
+            _;
+          } -> (
+          (* M4 C1: a deferred read-your-write binds exactly as a normal
+             read (result vars, constraints, wire memory) but its program
+             block emits in the epilogue, after the insert program. *)
+          let deferred =
+            Hashtbl.mem deferred_reads ref_instruction.instruction_id
+          in
           match
             (widths_or_blocker key_wire_id key_type,
              widths_or_blocker output_wire_id value_type)
@@ -12416,11 +13510,12 @@ let emit_transcript_skeleton_prologue ctx circuit queries =
                   constrain_all result_vars value_widths;
                   set_wire_memory ctx ~binding_kind:"ledger-read-public-input"
                     circuit output_wire_id value_widths result_vars;
-                  emit_transcript_map_read_block ctx ~guard ~cell
-                    ~key_byte_length:(transcript_alignment_length key_widths)
-                    ~value_byte_length:
-                      (transcript_alignment_length value_widths)
-                    key_vars result_vars)
+                  if not deferred then
+                    emit_transcript_map_read_block ctx ~guard ~cell
+                      ~key_byte_length:(transcript_alignment_length key_widths)
+                      ~value_byte_length:
+                        (transcript_alignment_length value_widths)
+                      key_vars result_vars)
           | _ -> ())
       | Q_witness { wire_id; typ; _ } -> (
           match widths_or_blocker wire_id typ with
@@ -12451,6 +13546,9 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
         None
     | Ok widths -> Some widths
   in
+  (* Read-your-write reads deferred by the prologue emit here,
+     in query order — after the insert program they follow. *)
+  let deferred_reads = deferred_transcript_read_ids queries in
   List.iter
     (function
       | Q_write
@@ -12539,7 +13637,74 @@ let emit_transcript_skeleton_epilogue ctx circuit guard queries =
                         (transcript_alignment_length value_widths)
                       key_vars value_vars)
           | _ -> ())
-      | _ -> ())
+      | Q_read { ref_instruction; ledger_wire_id; cell; typ; _ } ->
+          if Hashtbl.mem deferred_reads ref_instruction.instruction_id then
+            (match Hashtbl.find_opt ctx.deferred_ledger_read_indices
+                     ref_instruction.instruction_id,
+                   transcript_query_widths_for_wire circuit ledger_wire_id typ with
+             | Some result_vars, Ok widths
+               when List.length result_vars = transcript_field_count widths ->
+                 emit_transcript_read_block ctx ~guard ~cell
+                   ~byte_length:(transcript_alignment_length widths) result_vars
+             | None, _ -> add_ir_source_blocker ctx
+                 "official-irsource-ledger-read-value-unbound"
+             | _, Error reason -> add_ir_source_blocker ctx reason
+             | _ -> add_ir_source_blocker ctx
+                 "official-irsource-ledger-read-value-width-mismatch")
+      | Q_map_read
+          {
+            ref_instruction;
+            key_wire_id;
+            key_type;
+            output_wire_id;
+            value_type;
+            cell;
+            _;
+          } -> (
+          (* M4 C1: only deferred read-your-writes emit here; ordinary
+             reads already emitted in the prologue. The output wire was
+             bound (with constraints) in the prologue, so re-derive the
+             same widths/vars and emit the read program in query order,
+             after the insert program. *)
+          if Hashtbl.mem deferred_reads ref_instruction.instruction_id then
+            match
+              ( widths_or_insert_blocker key_wire_id key_type,
+                widths_or_insert_blocker output_wire_id value_type )
+            with
+            | Some key_widths, Some value_widths -> (
+                match
+                  ( transcript_bound_memory ctx circuit key_wire_id,
+                    wire_memory ctx output_wire_id )
+                with
+                | Error reason, _ | _, Error reason ->
+                    add_ir_source_blocker ctx reason
+                | Ok key_vars, Ok result_vars ->
+                    if
+                      List.length key_vars
+                      <> transcript_field_count key_widths
+                    then
+                      add_ir_source_blocker ctx
+                        "official-irsource-map-read-key-width-mismatch";
+                    if
+                      List.length result_vars
+                      <> transcript_field_count value_widths
+                    then
+                      add_ir_source_blocker ctx
+                        "official-irsource-map-read-value-width-mismatch";
+                    if
+                      List.length key_vars
+                      = transcript_field_count key_widths
+                      && List.length result_vars
+                         = transcript_field_count value_widths
+                    then
+                      emit_transcript_map_read_block ctx ~guard ~cell
+                        ~key_byte_length:
+                          (transcript_alignment_length key_widths)
+                        ~value_byte_length:
+                          (transcript_alignment_length value_widths)
+                        key_vars result_vars)
+            | _ -> ())
+      | Q_witness _ -> ())
     queries
 
 (* Lane S: index-access over a transcript-bound value (ledger read or
@@ -12570,13 +13735,155 @@ let index_access_over_transcript_bound_value circuit =
 let platform_unprovable_pure_circuit_blocker =
   "official-irsource-pure-circuit-platform-unprovable"
 
-let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compacts = [])
+(* Raw memory index -> (compact type, wire slot count) reverse map from
+   the wire memory bindings recorded during lowering. Feeds v3 per-slot
+   input typing (a slot whose wire spans more than one slot is a
+   decomposed native-scalar slot) and per-output-instruction typing. *)
+let v3_index_type_map ctx circuit =
+  let map = Hashtbl.create 64 in
+  Hashtbl.iter
+    (fun wire_id indices ->
+      match wire_by_id_tables (dependency_tables circuit) wire_id with
+      | Some wire -> (
+          match wire.typ with
+          | Some typ ->
+              let slots = List.length indices in
+              List.iter
+                (fun index -> Hashtbl.replace map index (typ, slots))
+                indices
+          | None -> ())
+      | None -> ())
+    ctx.wire_indices;
+  map
+
+let v3_input_slot_types ~num_inputs ctx circuit =
+  let index_types = v3_index_type_map ctx circuit in
+  List.init num_inputs (fun index ->
+      match Hashtbl.find_opt index_types index with
+      | None -> None
+      | Some (typ, _) -> Some typ)
+
+(* Per-slot decomposed-span flags parallel to v3_input_slot_types: true
+   when the slot's wire spans more than one slot. *)
+let v3_input_slot_multi ~num_inputs ctx circuit =
+  let index_types = v3_index_type_map ctx circuit in
+  List.init num_inputs (fun index ->
+      match Hashtbl.find_opt index_types index with
+      | None -> false
+      | Some (_, slots) -> slots > 1)
+
+(* ABI-to-v3 wire framing sidecar for the candidate map: one row per input
+   wire (ordered by first slot), recording the compact type, the mapped v3
+   type name, its encoded length, and the allocated slot span. Only wires
+   bound in the input leg (every slot below num_inputs) are listed;
+   temporary bindings at and above num_inputs stay out. *)
+let v3_input_wire_types ~num_inputs ctx circuit =
+  let seen = Hashtbl.create 16 in
+  let rows = ref [] in
+  Hashtbl.iter
+    (fun wire_id indices ->
+      let slots = List.sort compare indices in
+      match slots with
+      | [] -> ()
+      | first :: _ when not (Hashtbl.mem seen wire_id) -> (
+          if not (List.for_all (fun slot -> slot < num_inputs) slots) then ()
+          else (
+            Hashtbl.replace seen wire_id ();
+          match wire_by_id_tables (dependency_tables circuit) wire_id with
+          | None -> ()
+          | Some wire -> (
+              let compact_type = wire.typ in
+              let v3type =
+                match compact_type with
+                | Some typ -> Midnight_ir.zkir_v3_type_of_compact_type typ
+                | None -> None
+              in
+              let type_name, encoded_len =
+                match v3type with
+                | Some v3type ->
+                    ( Midnight_ir.zkir_v3_type_to_string v3type,
+                      Midnight_ir.zkir_v3_encoded_len v3type )
+                | None -> ("Scalar<BLS12-381>", 1)
+              in
+              rows :=
+                `Assoc
+                  [
+                    ("wire", `String wire_id);
+                    ( "compactType",
+                      match compact_type with
+                      | Some typ -> `String typ
+                      | None -> `Null );
+                    ("v3type", `String type_name);
+                    ("encodedLen", `Int encoded_len);
+                    ("slots", `Int (List.length slots));
+                    ("slotStart", `Int first);
+                  ]
+                :: !rows)))
+      | _ -> ())
+    ctx.wire_indices;
+  List.sort
+    (fun left right ->
+      let slot_start json =
+        match json with
+        | `Assoc fields -> (
+            match List.assoc_opt "slotStart" fields with
+            | Some (`Int n) -> n
+            | _ -> max_int)
+        | _ -> max_int
+      in
+      compare (slot_start left) (slot_start right))
+    !rows
+
+let v3_output_operands ctx circuit instructions =
+  let index_types = v3_index_type_map ctx circuit in
+  List.filter_map
+    (function
+      | `Assoc fields -> (
+          match List.assoc_opt "op" fields with
+          | Some (`String "output") -> (
+              match List.assoc_opt "var" fields with
+              | Some (`Int var) -> (
+                  match Hashtbl.find_opt index_types var with
+                  | None -> Some (var, None)
+                  | Some (typ, _) -> Some (var, Some typ))
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+    instructions
+
+(* ledger-v9 map-key gate for the v3 path: every Map<K, V> wire key must
+   satisfy EncodingShape via MapKey (nested Vector/Map keys are rejected).
+   Returns blocker strings so the v3 candidate fails closed while v2
+   behavior is untouched. *)
+let v3_map_key_blockers circuit =
+  List.filter_map
+    (fun (wire : wire) ->
+      match wire.typ with
+      | None -> None
+      | Some typ -> (
+          match map_type_parts (Some typ) with
+          | None -> None
+          | Some (key_type, _) -> (
+              match Midnight_ir.validate_map_key_for_ledger_v9 key_type with
+              | Ok () -> None
+              | Error _ ->
+                  Some
+                    ("official-irsource-v9-map-key-unsupported:" ^ key_type))))
+    circuit.wires
+
+let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_index_compacts = [])
     ?(source_shape_blockers = []) ?(ledger_cells = []) circuit =
+  let ir_major = match ir_major with
+    | None -> ir_major_version_from_env ()
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+  in
   let ir_minor = match ir_minor with
-    | None -> ir_minor_version_from_env ()
+    | None -> ir_minor_version_from_env ~ir_major ()
     | Some (0 | 1 as minor) -> minor
     | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
   in
+  let ir_version = ir_source_version_string ir_major ir_minor in
   let name = circuit_name circuit in
   (* Lane S: transcript-binding model trigger. Ledger/witness circuits
      bind per proof-server 8.0.3 rules; pure circuits and exotic-input
@@ -12613,29 +13920,35 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
       @ (if queries_unresolved = 0 then []
          else [ "official-irsource-ledger-cell-unresolved" ])
       @ queries_branch_blockers
-      @
-      if
-        List.exists
-          (fun query ->
-            let instruction =
-              match query with
-              | Q_read { ref_instruction; _ } -> ref_instruction
-              | Q_map_read { ref_instruction; _ } -> ref_instruction
-              | Q_write { assign_instruction; _ } -> assign_instruction
-              | Q_map_insert { insert_instruction; _ } -> insert_instruction
-              | Q_witness { host_instruction; _ } -> host_instruction
-            in
-            instruction_is_branch_arm circuit instruction)
-          transcript_queries
-      then [ "official-irsource-conditional-query-unlowered" ]
-      else []
+      @ (if
+           List.exists
+             (fun query ->
+               let instruction =
+                 match query with
+                 | Q_read { ref_instruction; _ } -> ref_instruction
+                 | Q_map_read { ref_instruction; _ } -> ref_instruction
+                 | Q_write { assign_instruction; _ } -> assign_instruction
+                 | Q_map_insert { insert_instruction; _ } -> insert_instruction
+                 | Q_witness { host_instruction; _ } -> host_instruction
+               in
+               instruction_is_branch_arm circuit instruction)
+             transcript_queries
+         then [ "official-irsource-conditional-query-unlowered" ]
+         else [])
+      @ map_read_modify_binding_blockers circuit transcript_queries
+      @ repeated_deferred_read_blockers transcript_queries
+  in
+  (* The ledger-v9 map-key gate applies only on the explicit v3 path;
+     the default v2 route never sees these blockers. *)
+  let v9_blockers =
+    if ir_major <> 3 then [] else v3_map_key_blockers circuit
   in
   let initial_blockers =
     circuit.structural_blockers
     @
     (circuit_validation_issues circuit
     |> List.map (fun issue -> issue.reason))
-    @ transcript_blockers
+    @ transcript_blockers @ v9_blockers
   in
   if initial_blockers <> [] then
     {
@@ -12750,37 +14063,79 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
     else
       let instructions = List.rev ctx.instructions_rev in
       let ir_json =
-        `Assoc
-          [
-            ( "version",
-              `Assoc [ ("major", `Int 2); ("minor", `Int ir_minor) ] );
-            ("do_communications_commitment", `Bool true);
-            ("num_inputs", `Int num_inputs);
-            ("instructions", `List instructions);
-          ]
+        if ir_major = 3 then
+          (* ZKIR v3 IrSource envelope: per-slot typed inputs (each
+             decomposed slot is a native scalar; only single-slot wires
+             keep their own v3 type name, matching TypedIdentifier
+             { name, type } in zkir-v3/src/ir.rs); outputs mirroring the
+             emitted output instructions exactly; instructions with
+             %-prefixed SSA names (%in for inputs), canonical 0x
+             immediates, copy for immediates, in-place fused impact groups,
+             and emission-time destination slots validated by
+             validate_v3_ssa_ir. Communication commitment covers
+             raw P.inputs ++ encode(omega) (recorded in the candidate map). *)
+          let dests = List.rev ctx.ir_source_dest_log_rev in
+          `Assoc
+            [
+              ( "version",
+                `Assoc [ ("major", `Int 3); ("minor", `Int ir_minor) ] );
+              ("do_communications_commitment", `Bool true);
+              ( "inputs",
+                `List
+                  (v3_typed_inputs ~num_inputs
+                     ~slot_types:
+                       (v3_input_slot_types ~num_inputs ctx circuit)
+                     ~slot_multi:
+                       (v3_input_slot_multi ~num_inputs ctx circuit)) );
+              ( "outputs",
+                `List
+                  (v3_typed_outputs ~return_type:circuit.return_type
+                     ~output_operands:
+                       (v3_output_operands ctx circuit instructions)) );
+              ( "instructions",
+                `List (v3_instructions_of_v2 ~num_inputs ~dests instructions)
+              );
+            ]
+        else
+          `Assoc
+            [
+              ("version",
+                `Assoc [ ("major", `Int 2); ("minor", `Int ir_minor) ] );
+              ("do_communications_commitment", `Bool true);
+              ("num_inputs", `Int num_inputs);
+              ("instructions", `List instructions);
+            ]
       in
       let ir_text = Midnight_ir.pp_json ir_json in
       let ir_digest, ir_digest_algorithm = digest_json (`String ir_text) in
-      let path = official_ir_source_candidate_path name in
-      let map_path = official_ir_source_candidate_map_path name in
+      let path = official_ir_source_candidate_path ~ir_major name in
+      let map_path = official_ir_source_candidate_map_path ~ir_major name in
+      let ir_source_tag =
+        if ir_major = 3 then "ir-source[v3-generic]" else "ir-source[v2-generic]"
+      in
+      let instruction_tag =
+        if ir_major = 3 then "ir-instruction[v3]" else "ir-instruction[v2]"
+      in
+      let map_format =
+        if ir_major = 3 then "cabol-official-irsource-json-v3-candidate-map"
+        else "cabol-official-irsource-json-v2-candidate-map"
+      in
       let ir_map =
         `Assoc
-          [
-            ( "format",
-              `String "cabol-official-irsource-json-v2-candidate-map" );
+          ([
+            ("format", `String map_format);
             ("version", `Int 1);
             ("target", `String "MIDNIGHT-ZKIR-V1");
-            ( "artifactKind",
-              `String "cabol-official-irsource-json-v2-candidate-map" );
+            ("artifactKind", `String map_format);
             ("officialZkir", `Bool false);
             ("rawZkirEmitted", `Bool false);
             ("candidateIsOfficialZkir", `Bool false);
             ("contract", `String contract);
             ("circuit", `String name);
             ("sourceOfficialTextAstFormat", `String "cabol-official-direct-zkir-text-ast");
-            ("irSourceVersion", `String "2.1");
-            ("irSourceTag", `String "ir-source[v2-generic]");
-            ("instructionTag", `String "ir-instruction[v2]");
+            ("irSourceVersion", `String ir_version);
+            ("irSourceTag", `String ir_source_tag);
+            ("instructionTag", `String instruction_tag);
             ("irSourceCandidatePath", `String path);
             ("irSourceCandidateMapPath", `String map_path);
             ("irSourceCandidateDigest", ir_digest);
@@ -12792,6 +14147,27 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
             ( "instructionMappings",
               `List (List.rev ctx.instruction_mappings_rev) );
           ]
+          @ (if ir_major = 3 then
+               [
+                 ("communicationCommitment", `String "raw P.inputs ++ encode(omega)");
+                 ( "communicationCommitmentInputOrder",
+                   `List [ `String "P.inputs"; `String "encode(omega)" ] );
+                 ( "serdeFormat",
+                   `String "serde-json-ir-source-v3-generic" );
+                 ( "irSourceVersionTag",
+                   `String ("ir-source-v" ^ ir_version) );
+                 ( "eraDescriptor",
+                   Official_external_contract.era_descriptor_json
+                     Official_external_contract.V3_ledger9 );
+                 (* ABI-to-v3 wire framing: per input wire (slot order) the
+                    compact type, mapped v3 type, encoded length, and slot
+                    span, so decomposed multi-field arguments stay
+                    recoverable from the map sidecar. *)
+                 ( "inputWireTypes",
+                   `List (v3_input_wire_types ~num_inputs ctx circuit) );
+               ]
+             else [])
+          )
       in
       (* Lane A (pure-circuit fail-closed): a circuit with no ledger
          wires emits no public-transcript ops (ledger/src/construct.rs
@@ -12818,16 +14194,36 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
       }
       end
 
-let official_ir_source_candidate_validation_json ~circuit result =
+let official_ir_source_candidate_validation_json ?ir_minor ?ir_major ~circuit result =
+  let ir_major = match ir_major with
+    | None -> ir_major_version_from_env ()
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+  in
+  let ir_minor = match ir_minor with
+    | None -> ir_minor_version_from_env ~ir_major ()
+    | Some (0 | 1 as minor) -> minor
+    | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
+  in
+  let ir_version, ir_tag, in_tag, format =
+    if ir_major = 3 then
+      ( ir_source_version_string 3 ir_minor,
+        "ir-source[v3-generic]",
+        "ir-instruction[v3]",
+        "cabol-official-irsource-json-v3-candidate-validation" )
+    else
+      ("2.1", "ir-source[v2-generic]", "ir-instruction[v2]",
+       "cabol-official-irsource-json-v2-candidate-validation")
+  in
   `Assoc
     [
-      ("format", `String "cabol-official-irsource-json-v2-candidate-validation");
+      ("format", `String format);
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("validatorGated", `Bool true);
-      ("irSourceJsonVersion", `String "2.1");
-      ("irSourceTag", `String "ir-source[v2-generic]");
-      ("instructionTag", `String "ir-instruction[v2]");
+      ("irSourceJsonVersion", `String ir_version);
+      ("irSourceTag", `String ir_tag);
+      ("instructionTag", `String in_tag);
       ("internalShapeReady", `Bool result.ir_source_ready);
       ("externalValidationImplemented", `Bool false);
       ("readyForExternalValidation", `Bool result.ir_source_ready);
@@ -12843,7 +14239,7 @@ let official_ir_source_candidate_validation_json ~circuit result =
         `List (map_lookup_lowering_evidence_json circuit) );
     ]
 
-let circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_emitter
+let circuit_official_text_candidate_json ?ir_minor ?ir_major ~contract ~source_official_emitter
     ?(search_index_compacts = []) ?(source_shape_blockers = [])
     ?(ledger_cells = []) circuit =
   let ast =
@@ -12866,8 +14262,23 @@ let circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_em
   let digest, digest_algorithm =
     if ready then digest_json (`String text) else (`Null, `Null)
   in
+  let ir_major_resolved = match ir_major with
+    | None -> ir_major_version_from_env ()
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+  in
+  let ir_minor_resolved = match ir_minor with
+    | None -> ir_minor_version_from_env ~ir_major:ir_major_resolved ()
+    | Some (0 | 1 as minor) -> minor
+    | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
+  in
+  let ir_version = ir_source_version_string ir_major_resolved ir_minor_resolved in
+  let ir_format =
+    if ir_major_resolved = 3 then "midnight-zkir-ir-source-json-v3"
+    else "midnight-zkir-ir-source-json-v2"
+  in
   let ir_source_candidate =
-    official_ir_source_candidate_json ?ir_minor ~contract ~search_index_compacts
+    official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ~search_index_compacts
       ~source_shape_blockers ~ledger_cells circuit
   in
   let ir_source_digest, ir_source_digest_algorithm =
@@ -12906,15 +14317,15 @@ let circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_em
       ("officialTextCandidateText", if ready then `String text else `Null);
       ( "officialIrSourceJsonCandidateReady",
         `Bool ir_source_candidate.ir_source_ready );
-      ("officialIrSourceJsonVersion", `String "2.1");
-      ("officialIrSourceJsonFormat", `String "midnight-zkir-ir-source-json-v2");
+      ("officialIrSourceJsonVersion", `String ir_version);
+      ("officialIrSourceJsonFormat", `String ir_format);
       ( "officialIrSourceJsonCandidatePath",
         opt_string_json ir_source_candidate.ir_source_path );
       ( "officialIrSourceJsonCandidateMapPath",
         opt_string_json ir_source_candidate.ir_source_map_path );
       ( "officialIrSourceJsonCandidateValidation",
-        official_ir_source_candidate_validation_json ~circuit
-          ir_source_candidate );
+        official_ir_source_candidate_validation_json ?ir_minor ?ir_major
+          ~circuit ir_source_candidate );
       ( "officialIrSourceJsonCandidateBlockers",
         string_list_json ir_source_candidate.ir_source_blockers );
       ( "officialIrSourceJsonCandidateInstructionCount",
@@ -13601,6 +15012,7 @@ let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
 
 let official_text_json
     ?ir_minor
+    ?ir_major
     ?official_serializer_pin
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_official_emitter = "contract.direct-zkir-official-emitter.json")
@@ -13640,7 +15052,7 @@ let official_text_json
   let rows =
     List.map
       (fun circuit ->
-        circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_emitter
+        circuit_official_text_candidate_json ?ir_minor ?ir_major ~contract ~source_official_emitter
           ~search_index_compacts
           ~source_shape_blockers:(source_shape_blockers_for_circuit circuit)
           ~ledger_cells circuit)
@@ -13964,16 +15376,16 @@ let official_text_candidate_map_files ir =
   official_text_json ir |> assoc_list "circuits"
   |> official_text_candidate_map_file_rows
 
-let official_ir_source_candidate_files ?ir_minor ir =
-  official_text_json ?ir_minor ir |> assoc_list "circuits"
+let official_ir_source_candidate_files ?ir_minor ?ir_major ir =
+  official_text_json ?ir_minor ?ir_major ir |> assoc_list "circuits"
   |> official_ir_source_candidate_file_rows
 
-let official_ir_source_candidate_map_files ?ir_minor ir =
-  official_text_json ?ir_minor ir |> assoc_list "circuits"
+let official_ir_source_candidate_map_files ?ir_minor ?ir_major ir =
+  official_text_json ?ir_minor ?ir_major ir |> assoc_list "circuits"
   |> official_ir_source_candidate_map_file_rows
 
-let render_official_text ?ir_minor ?official_serializer_pin ?source_encoder_input
+let render_official_text ?ir_minor ?ir_major ?official_serializer_pin ?source_encoder_input
     ?source_official_emitter ?source_official_emitter_map ir =
-  official_text_json ?ir_minor ?official_serializer_pin ?source_encoder_input
+  official_text_json ?ir_minor ?ir_major ?official_serializer_pin ?source_encoder_input
     ?source_official_emitter ?source_official_emitter_map ir
   |> Midnight_ir.pp_json

@@ -578,6 +578,11 @@ let approved_syntax_qr_point_span_addition =
    \   locked-surface reader's located refusals. *)\n\
    val point_span : string -> int -> int -> span\n"
 
+(* CardaLog's Midnight subset reuses the existing identifier grammar. Strip
+   this additive predicate from the legacy syntax interface digest. *)
+let approved_syntax_lower_identifier_addition =
+  "val is_lower_identifier : string -> bool\n"
+
 let baseline_public_cmis =
   [ "cabol_cardalog.cmi";
     "cabol_cardalog__Bounded_auth_cps.cmi";
@@ -623,6 +628,16 @@ let baseline_public_cmis =
        landing): the locked-surface reader ships as a public module. *)
     "cabol_cardalog__Locked_surface.cmi";
     "cabol_cardalog__Locked_typed.cmi";
+    "cabol_cardalog__Midnight_check.cmi";
+    (* Rebased-UPLC rebase (2026-11-11, midnight/rebased-uplc-20261110):
+       approved Midnight family additions — the map frontends (5064c16e5a),
+       the privacy routes, and the bounded-vector checker (fe815549d1). *)
+    "cabol_cardalog__Midnight_map_check.cmi";
+    "cabol_cardalog__Midnight_map_syntax.cmi";
+    "cabol_cardalog__Midnight_privacy_check.cmi";
+    "cabol_cardalog__Midnight_privacy_syntax.cmi";
+    "cabol_cardalog__Midnight_syntax.cmi";
+    "cabol_cardalog__Midnight_vector_check.cmi";
     "cabol_cardalog__Nongoal.cmi";
     "cabol_cardalog__Planner.cmi";
     "cabol_cardalog__Planner_aggregate.cmi";
@@ -724,6 +739,22 @@ let approved_facade_epf1_aliases =
    pre-lane-48 baseline digest; do not replace the whole digest. *)
 let approved_facade_lane48_purpose_shape_gate_alias =
   "module Purpose_shape_gate = Cabol_cardalog__Purpose_shape_gate\n"
+(* F2/F3 approved native-family additions contribute these exact generated
+   public facade aliases. *)
+let approved_facade_midnight_aliases =
+  [ "module Midnight_check = Cabol_cardalog__Midnight_check\n";
+    "module Midnight_syntax = Cabol_cardalog__Midnight_syntax\n" ]
+(* Rebased-UPLC rebase (2026-11-11, midnight/rebased-uplc-20261110):
+   approved Midnight family additions — the map frontends (5064c16e5a),
+   the privacy routes, and the bounded-vector checker (fe815549d1) — add
+   exactly one facade alias line each. Strip them before comparing the
+   pre-existing baseline digest; do not replace the whole digest. *)
+let approved_facade_midnight_rebased_aliases =
+  [ "module Midnight_map_check = Cabol_cardalog__Midnight_map_check\n";
+    "module Midnight_map_syntax = Cabol_cardalog__Midnight_map_syntax\n";
+    "module Midnight_privacy_check = Cabol_cardalog__Midnight_privacy_check\n";
+    "module Midnight_privacy_syntax = Cabol_cardalog__Midnight_privacy_syntax\n";
+    "module Midnight_vector_check = Cabol_cardalog__Midnight_vector_check\n" ]
 
 (* Lane 94 r23 (ADDENDUM 13(6) R1 always-accept warning, 2026-11-24): the
    new public [r1_warning] module adds exactly one alias line to the
@@ -763,6 +794,24 @@ let remove_private_wrapper_alias text =
           ~needle text)
       stripped_qr approved_facade_epf1_aliases
   in
+  let stripped =
+    List.fold_left
+      (fun text needle ->
+        remove_once
+          ~lost_message:
+            "generated facade lost an approved Midnight frontend alias"
+          ~needle text)
+      stripped approved_facade_midnight_aliases
+  in
+  let stripped =
+    List.fold_left
+      (fun text needle ->
+        remove_once
+          ~lost_message:
+            "generated facade lost an approved rebased Midnight frontend alias"
+          ~needle text)
+      stripped approved_facade_midnight_rebased_aliases
+  in
   assert_bool
     "facade gained Constr_redeemer_head lines beyond the approved R-L alias"
     (not (contains_text ~needle:"Constr_redeemer_head" stripped));
@@ -787,6 +836,15 @@ let remove_private_wrapper_alias text =
   assert_bool
     "facade gained Purpose_shape_gate lines beyond the approved lane-48 alias"
     (not (contains_text ~needle:"Purpose_shape_gate" stripped));
+  List.iter
+    (fun name ->
+      assert_bool
+        (Printf.sprintf "facade gained %s lines beyond the approved Midnight alias"
+           name)
+        (not (contains_text ~needle:name stripped)))
+    [ "Midnight_check"; "Midnight_syntax"; "Midnight_map_check";
+      "Midnight_map_syntax"; "Midnight_privacy_check";
+      "Midnight_privacy_syntax"; "Midnight_vector_check" ];
   let stripped =
     remove_once
       ~lost_message:"generated facade lost the approved r23 R1_warning alias"
@@ -896,7 +954,11 @@ let test_exact_public_api_delta _ =
     |> List.filter (fun filename -> Filename.check_suffix filename ".mli")
     |> List.sort String.compare
   and expected_interfaces =
-    "family_ports.mli" :: List.map fst baseline_interfaces
+    "family_ports.mli" :: "midnight_check.mli" :: "midnight_map_check.mli"
+    :: "midnight_map_syntax.mli" :: "midnight_privacy_check.mli"
+    :: "midnight_privacy_syntax.mli" :: "midnight_syntax.mli"
+    :: "midnight_vector_check.mli"
+    :: List.map fst baseline_interfaces
     |> List.sort String.compare
   in
   assert_equal ~msg:"complete installed CardaLog interface inventory"
@@ -946,6 +1008,11 @@ let test_exact_public_api_delta _ =
                  "installed syntax interface lost the approved Q-R point_span \
                   addition"
                ~needle:approved_syntax_qr_point_span_addition
+          |> remove_once
+               ~lost_message:
+                 "installed syntax interface lost the approved CardaLog identifier \
+                  predicate"
+               ~needle:approved_syntax_lower_identifier_addition
         else if String.equal filename "cardalog.mli" then
           remove_once
             ~lost_message:

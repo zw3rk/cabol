@@ -1,0 +1,91 @@
+{
+  "format": "cabol-midnight-public-preprod-provider-readiness",
+  "version": 1,
+  "observedAtUTC": "2026-10-14T10:32:44.750066+00:00",
+  "provider": "NightForge Preprod",
+  "queries": [
+    {
+      "url": "https://preprod.nightforge.jp/api/network",
+      "status": 200,
+      "responseHeaders": {
+        "Date": "Wed, 14 Oct 2026 10:32:45 GMT",
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "name": "Midnight Preprod",
+        "rpcEndpoint": "wss://rpc.preprod.midnight.network",
+        "genesisHash": "0xdf831b09a8baa92badf47762ce5ac439b7e47e3ed3d39600cfdd44fad552361b",
+        "chainType": "Live",
+        "node": {
+          "name": "Midnight Node",
+          "version": "0.22.5-31b06338",
+          "ledgerVersion": "ledger-7.0.0-rc.2",
+          "specVersion": 22000,
+          "transactionVersion": 2
+        }
+      }
+    },
+    {
+      "url": "https://preprod.nightforge.jp/api/stats",
+      "status": 200,
+      "responseHeaders": {
+        "Date": "Wed, 14 Oct 2026 10:32:45 GMT",
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "blocks": 951464,
+        "extrinsics": 4404913,
+        "events": 5193768,
+        "latestBlock": 951464,
+        "latestTimestamp": 1779818400,
+        "oldestBlock": 1,
+        "network": "Midnight Preprod",
+        "transactions": {
+          "total": 246752,
+          "bridge": 171101,
+          "committee": 3217
+        },
+        "totalBlocks": 951464,
+        "totalExtrinsics": 4404913,
+        "totalEvents": 5193768,
+        "epoch": {
+          "epoch": 988787,
+          "sidechain_slot": 296636396,
+          "mainchain_epoch": 291,
+          "mainchain_slot": 124135147,
+          "next_epoch_timestamp": 1779818400000,
+          "committee": null,
+          "recorded_at": 1779818380
+        }
+      }
+    },
+    {
+      "url": "https://preprod.nightforge.jp/api/blocks?limit=1",
+      "status": 200,
+      "responseHeaders": {
+        "Date": "Wed, 14 Oct 2026 10:32:45 GMT",
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": [
+        {
+          "height": 951464,
+          "hash": "0xaf301abb5ed27257aea725e5d269f05b1ad51ef7d4b323e83caadae4791e1efb",
+          "parent_hash": "0x0356116c2dc7cb9e14c934cf595491adb9d322f7078d569afa2a5d19417bc47b",
+          "state_root": "0xc233fcc42a0091b2da9b9930e4aec768a9d9e5fd8615608e33084f98fc930155",
+          "extrinsics_root": "0xb1f9f6cf181d6f599727b041321daa29d0bd6113fec1e1fa4706465d7a95e104",
+          "timestamp": 1779818400,
+          "extrinsics_count": 4,
+          "created_at": 1779818400
+        }
+      ]
+    }
+  ],
+  "latestReportedBlockTimeUTC": "2026-05-26T18:00:00+00:00",
+  "publishedDocs": "https://preprod.nightforge.jp/api/docs",
+  "officialEndpointNotice": "https://docs.midnight.network/relnotes/network",
+  "sdkProviderQualified": false,
+  "walletSyncAttempted": false,
+  "transactionsSubmitted": false,
+  "finding": "Published API exposes REST explorer data. Responses observed here report May26 data and old hosted RPC. No current NightForge GraphQL indexer/RPC pair was established.",
+  "limits": "These live HTTP response observations do not prove all NightForge services are unavailable. Any separate supported SDK endpoints need their own availability/network/version checks; no wallet credentials or viewing keys were sent."
+}

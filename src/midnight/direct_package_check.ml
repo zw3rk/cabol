@@ -51,32 +51,53 @@ let file_record root path=
 let compiler=`Assoc["name",`String Cabol_common.Cip171.default_compiler;"version",`String Cabol_common.Cip171.default_compiler_version]
 let public_profile (t:Direct_toolchain.resolved)=
  let p=t.profile and r=t.profile.runtime in
- `Assoc["format",`String "cabol-midnight-profile";"version",`Int 1;"name",`String p.name;"networkId",`String p.network_id;
+ let ser_format = if p.ir_major = 3 then "ir-source-v3" else "ir-source-v2" in
+ let base=["format",`String "cabol-midnight-profile";"version",`Int 1;"name",`String p.name;"networkId",`String p.network_id;
  "irMinor",`Int p.ir_minor;
  "zkir",`Assoc["path",`Null;"version",`String p.zkir_version;"sha256",`String t.sha256];
- "serializer",`Assoc["kind",`String "cabol-ocaml";"format",`String "ir-source-v2";"major",`Int 2;"minor",`Int p.ir_minor;"revision",`String p.serializer_revision];
+ "serializer",`Assoc["kind",`String "cabol-ocaml";"format",`String ser_format;"major",`Int p.ir_major;"minor",`Int p.ir_minor;"revision",`String p.serializer_revision];
  "runtime",`Assoc["nodeMajor",`Int r.node_major;"compactRuntime",`String r.compact_runtime;"compactJs",`String r.compact_js;"midnightJs",`String r.midnight_js;"walletFacade",`String r.wallet_facade;"proofServer",`String r.proof_server];
- "timeouts",`Assoc["toolSeconds",`Int p.tool_seconds]]
+ "timeouts",`Assoc["toolSeconds",`Int p.tool_seconds]] in
+ (* WP2: ledgerVersion/zkirVersion + era tags ride the manifest only on the
+    explicit v3/v9 path; the default v8 profile shape stays byte-identical. *)
+ if p.ir_major = 3 then
+   `Assoc (base @ ["irMajor",`Int p.ir_major;"ledgerVersion",`String p.ledger_version;
+     "era",`String "V3_ledger9";
+     "zkirVersion",`String p.zkir_version;
+     "eraTags",`List (List.map (fun tag -> `String tag) Official_external_contract.v9_tags)])
+ else `Assoc base
 let validate_profile j=
- let allowed=["format";"version";"name";"networkId";"irMinor";"zkir";"serializer";"runtime";"timeouts"] in
- same(List.sort String.compare(List.map fst(obj j)))(List.sort String.compare allowed);
+ let names = List.map fst(obj j) in
+ let allowed_v8=["format";"version";"name";"networkId";"irMinor";"zkir";"serializer";"runtime";"timeouts"] in
+ let allowed_v9=allowed_v8 @ ["irMajor";"ledgerVersion";"era";"zkirVersion";"eraTags"] in
+ let sorted = List.sort String.compare names in
+ if sorted <> List.sort String.compare allowed_v8 && sorted <> List.sort String.compare allowed_v9 then
+   fail "Unexpected profile fields";
  same(get "path" (get "zkir" j)) `Null;digest(ss "sha256"(get "zkir" j));
  same(List.sort String.compare(List.map fst(obj(get "zkir" j)))) ["path";"sha256";"version"];
  same(List.sort String.compare(List.map fst(obj(get "runtime" j)))) ["compactJs";"compactRuntime";"midnightJs";"nodeMajor";"proofServer";"walletFacade"];
  same(List.sort String.compare(List.map fst(obj(get "serializer" j)))) ["format";"kind";"major";"minor";"revision"];
  same(List.map fst(obj(get "timeouts" j))) ["toolSeconds"];
  match Direct_toolchain.profile_of_json j with Ok p->p|Error _->fail "Unsupported public tool profile"
-let manifest ~contract ~source_digest ~profile ~circuits ~files=
- `Assoc["format",`String "cabol-midnight-product-manifest";"version",`Int 1;
+let manifest ~contract ~source_digest ~profile ~circuits ~files ~map_capability=
+ let base=["format",`String "cabol-midnight-product-manifest";"version",`Int 1;
  "target",`String "MIDNIGHT-ZKIR-V1";"contract",`String contract;"backendMode",`String "direct-zkir";
  "compiler",compiler;"executor",Direct_executor_template.identity;"profile",profile;
- "sourceDigestSha256",`String source_digest;"circuits",`List(List.map Direct_executor_template.circuit_json circuits);"files",`List files]
+ "sourceDigestSha256",`String source_digest;"circuits",`List(List.map Direct_executor_template.circuit_json circuits)] in
+ let base=match map_capability with None->base | Some cap->base@["mapCapability",cap] in
+ `Assoc(base@["files",`List files])
 let write_manifest ~root ~source_digest ~toolchain ~circuits=guard(fun()->
  digest source_digest;
+ let abi=Yojson.Safe.from_string(read root "contract.midnight-abi.json") in
  let exec=Yojson.Safe.from_string(read root "contract.midnight-exec.json") in
- let paths=List.sort String.compare(core@List.concat_map Direct_executor_template.required_assets circuits) in
+ let derived_circuits, derived_capability=
+   match Midnight_map_policy.validate_for_product ~abi ~exec with
+   | Ok value -> value
+   | Error e -> fail e.detail in
+ if derived_circuits <> circuits then fail "Conflicting circuit set";
+ let paths=List.sort String.compare(core@List.concat_map Direct_executor_template.required_assets derived_circuits) in
  let files=List.map(file_record root)paths in
- let j=manifest ~contract:(ss "contract" exec) ~source_digest ~profile:(public_profile toolchain) ~circuits ~files in
+ let j=manifest ~contract:(ss "contract" exec) ~source_digest ~profile:(public_profile toolchain) ~circuits:derived_circuits ~files ~map_capability:derived_capability in
  let c=open_out_bin(Filename.concat root "manifest.json") in
  Fun.protect ~finally:(fun()->close_out_noerr c)(fun()->output_string c(canonical j);flush c;Unix.fsync(Unix.descr_of_out_channel c)))
 let check ~root=guard(fun()->
@@ -93,7 +114,10 @@ let check ~root=guard(fun()->
    same row(file_record root p))files;
  let abi_text=read root "contract.midnight-abi.json" and exec_text=read root "contract.midnight-exec.json" in
  let abi=Yojson.Safe.from_string abi_text and exec=Yojson.Safe.from_string exec_text in
- let circuits=match Direct_executor_template.validate ~abi ~exec with Ok cs->cs|Error e->fail e.detail in
+ let circuits, derived_capability=
+   match Midnight_map_policy.validate_for_product ~abi ~exec with
+   | Ok value -> value
+   | Error e -> fail e.detail in
  let expected_paths=List.sort String.compare(core@List.concat_map Direct_executor_template.required_assets circuits) in same paths expected_paths;
  (* Required directories contain exactly their generated files; unrelated root
     documents do not create fictitious circuits. No internal symlink is followed. *)
@@ -102,7 +126,7 @@ let check ~root=guard(fun()->
      if (Unix.lstat full).Unix.st_kind<>Unix.S_DIR then fail "Generated directory is not physical";
      let present=Array.to_list(Sys.readdir full)|>List.map(fun n->dir^"/"^n)|>List.sort String.compare in
      let expected=List.filter(fun p->Filename.dirname p=dir)expected_paths in same present expected)) ["zkir";"keys";"contract";"compiler"];
- let expected_manifest=manifest ~contract:(ss "contract" exec) ~source_digest:(ss "sourceDigestSha256" m) ~profile:(get "profile" m) ~circuits ~files in
+ let expected_manifest=manifest ~contract:(ss "contract" exec) ~source_digest:(ss "sourceDigestSha256" m) ~profile:(get "profile" m) ~circuits ~files ~map_capability:derived_capability in
  same manifest_text(canonical expected_manifest);
  let js=Direct_executor_template.render ~contract_name:(ss "contract" exec) ~exec_ir_text:exec_text ~circuits in
  same(read root "contract/index.js")js;
@@ -117,6 +141,10 @@ let check ~root=guard(fun()->
  same(get "executor" info)Direct_executor_template.identity;
  let ci=get "compiler" info in same(ss "name" ci)(ss "name" compiler);same(ss "version" ci)(ss "version" compiler);
  same(ss "midnightBackendMode" ci)"direct-zkir";same(nn "irMinorVersion" ci)profile.ir_minor;
+ (match List.assoc_opt "irMajorVersion" (obj ci) with
+  | None -> same profile.ir_major 2
+  | Some (`Int n) -> same n profile.ir_major
+  | Some _ -> fail "Expected integer");
  let info_circuits=ls "circuits" info in same(List.map(ss "compactName")info_circuits)(List.map(fun(c:Direct_executor_template.circuit)->c.compact_name)circuits);
  List.iter2(fun (c:Direct_executor_template.circuit) row->
    same(get "trustedForCurrentCompile" row)(`Bool(c.classification="provable"));
@@ -130,11 +158,12 @@ let check ~root=guard(fun()->
    ["zkir","zkir/"^c.compact_name^".bzkir";"proverKey","keys/"^c.compact_name^".prover";"verifierKey","keys/"^c.compact_name^".verifier"];
    if c.classification="provable" then (
      let bytes=read_prefix root ("zkir/"^c.compact_name^".bzkir") 64 in
-     let prefix=if profile.ir_minor=0 then "midnight:ir-source[v2]:" else "midnight:ir-source[v2-generic]:\001" in
+     let prefix=if profile.ir_major=3 then "midnight:ir-source[v3-generic]:" else if profile.ir_minor=0 then "midnight:ir-source[v2]:" else "midnight:ir-source[v2-generic]:\001" in
      if not(String.starts_with ~prefix bytes) then fail "Wrong binary ZKIR version";
-     let prover_prefix=if profile.ir_minor=0 then "midnight:prover-key[v7](ir-source[v2]):" else "midnight:prover-key[v7](ir-source[v2-generic]):" in
+     let prover_prefix=if profile.ir_major=3 then "midnight:prover-key[v7](ir-source[v3-generic]):" else if profile.ir_minor=0 then "midnight:prover-key[v7](ir-source[v2]):" else "midnight:prover-key[v7](ir-source[v2-generic]):" in
      if not(String.starts_with ~prefix:prover_prefix (read_prefix root ("keys/"^c.compact_name^".prover") 80)) then fail "Wrong prover key version";
-     if not(String.starts_with ~prefix:"midnight:verifier-key[v6]:" (read_prefix root ("keys/"^c.compact_name^".verifier") 80)) then fail "Wrong verifier key version")) circuits info_circuits;
+     let verifier_prefix=if profile.ir_major=3 then "midnight:verifier-key[v4]:" else "midnight:verifier-key[v6]:" in
+     if not(String.starts_with ~prefix:verifier_prefix (read_prefix root ("keys/"^c.compact_name^".verifier") 80)) then fail "Wrong verifier key version")) circuits info_circuits;
  (* Recheck each identity after structural validation, including the manifest.
     Runtime consumers repeat this at import/use. *)
  List.iter(fun r->same r(file_record root(ss "path" r)))files;same(read root "manifest.json")manifest_text;

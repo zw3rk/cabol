@@ -1,0 +1,19 @@
+[package]
+name = "cabol-midnight-native-verifier"
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+base_crypto = { package = "midnight-base-crypto", path = "@UPSTREAM_ROOT@/base-crypto" }
+ledger = { package = "midnight-ledger", path = "@UPSTREAM_ROOT@/ledger", default-features = false, features = ["proof-verifying"] }
+serialize = { package = "midnight-serialize", path = "@UPSTREAM_ROOT@/serialize" }
+storage = { package = "midnight-storage", path = "@UPSTREAM_ROOT@/storage" }
+transient_crypto = { package = "midnight-transient-crypto", path = "@UPSTREAM_ROOT@/transient-crypto" }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.midnight-ledger]
+opt-level = 2

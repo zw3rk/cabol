@@ -1,0 +1,5 @@
+(test
+ (name test_map_input)
+ (libraries cabol.midnight cabol.parser yojson unix)
+ (deps ../../golden/midnight/map_read_js/map_read_js.cabol ../../golden/midnight/map_read_js/contract.midnight-exec.json.golden ../fixtures/map_accounting.cabol)
+ (action (chdir %{workspace_root} (run %{test}))))

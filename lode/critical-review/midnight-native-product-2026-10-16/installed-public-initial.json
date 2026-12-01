@@ -1,0 +1,1075 @@
+{
+  "format": "cabol-midnight-product-installed",
+  "version": 1,
+  "compilerOutput": "/nix/store/zsqzmn8n410hv6x1b2x7if1vq236qi33-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "runtimeRoot": "/nix/store/fvb2w1ihl57jvb7x5n4qx2x1xfsw4mh5-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+  "nativeVerifier": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+    "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+    "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4"
+  },
+  "publicRouteUnmodified": true,
+  "proofServerVersion": "8.0.3",
+  "selection": [
+    {
+      "case": "c2",
+      "frontend": "cabol"
+    },
+    {
+      "case": "c2",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c2",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c2",
+      "frontend": "karda"
+    },
+    {
+      "case": "c2",
+      "frontend": "cardalog"
+    },
+    {
+      "case": "c3",
+      "frontend": "cabol"
+    },
+    {
+      "case": "c3",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c3",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c3",
+      "frontend": "karda"
+    },
+    {
+      "case": "c3",
+      "frontend": "cardalog"
+    },
+    {
+      "case": "c4",
+      "frontend": "cabol"
+    },
+    {
+      "case": "c4",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c4",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c4",
+      "frontend": "karda"
+    },
+    {
+      "case": "c4",
+      "frontend": "cardalog"
+    },
+    {
+      "case": "c5",
+      "frontend": "cabol"
+    },
+    {
+      "case": "c5",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c5",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c5",
+      "frontend": "karda"
+    },
+    {
+      "case": "c5",
+      "frontend": "cardalog"
+    },
+    {
+      "case": "c6",
+      "frontend": "cabol"
+    },
+    {
+      "case": "c6",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c6",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c6",
+      "frontend": "karda"
+    },
+    {
+      "case": "c6",
+      "frontend": "cardalog"
+    },
+    {
+      "case": "c7",
+      "frontend": "cabol"
+    },
+    {
+      "case": "c7",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c7",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c7",
+      "frontend": "karda"
+    },
+    {
+      "case": "c7",
+      "frontend": "cardalog"
+    },
+    {
+      "case": "c8",
+      "frontend": "cabol"
+    },
+    {
+      "case": "c8",
+      "frontend": "adabasic"
+    },
+    {
+      "case": "c8",
+      "frontend": "pascard"
+    },
+    {
+      "case": "c8",
+      "frontend": "karda"
+    },
+    {
+      "case": "c8",
+      "frontend": "cardalog"
+    }
+  ],
+  "rows": [
+    {
+      "case": "c2",
+      "frontend": "cabol",
+      "source": "test/midnight_family/fixtures/map_accounting.cabol",
+      "sourceSha256": "714e3b4b7634513d4ecbc3d2ed1022aa1af15139472df76ceeaa9960495ac1fb",
+      "cliSha256": "4f6903859a5b979e228c5a63bfe139571af2d351f680787a96c91a9858400a7d",
+      "capability": "c2-map-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "54eadd14a3c563b113576865ee18bc33567d847327e067bc8e5ca43318228022",
+        "networkId": "devnet",
+        "evidenceRef": "581e4b7a-25b5-4f41-8049-bd4752ba2174",
+        "circuits": [
+          "initialize",
+          "credit",
+          "read_balance",
+          "debit"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "54eadd14a3c563b113576865ee18bc33567d847327e067bc8e5ca43318228022",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c2",
+      "frontend": "adabasic",
+      "source": "test/midnight_family/fixtures/map_accounting.abas",
+      "sourceSha256": "cb4f6d390b93b4149a9fc3eab846ebf75d5ceb050ab5fca7b750da43b7a370f6",
+      "cliSha256": "30948010fb540c6e7de57422e8f1f3d5412519f6a90a9653b6c0743885199a1a",
+      "capability": "c2-map-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "ca9fec44550542e41a25c2a15e5a619b0260364236627b0b8ddf738aff33a589",
+        "networkId": "devnet",
+        "evidenceRef": "5e970461-8aa0-4bec-9ff5-691d74a2b46f",
+        "circuits": [
+          "initialize",
+          "credit",
+          "readbalance",
+          "debit"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "ca9fec44550542e41a25c2a15e5a619b0260364236627b0b8ddf738aff33a589",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c2",
+      "frontend": "pascard",
+      "source": "test/midnight_family/fixtures/map_accounting.pas",
+      "sourceSha256": "72a1b4c100a55e3002831c2143af75109885183bc17e93c2f13bfb01dac086ef",
+      "cliSha256": "85d58fbd8db3d45b048c825876fa4343e87d2e20f775fbd7301fd1cd9c17dbe1",
+      "capability": "c2-map-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "44fd458d894334d23be16819908320c3dddd394547130981c07cc265bfd5e46c",
+        "networkId": "devnet",
+        "evidenceRef": "25ddc15d-ce41-4f96-add8-93b9c259dd0c",
+        "circuits": [
+          "initialize",
+          "credit",
+          "readbalance",
+          "debit"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "44fd458d894334d23be16819908320c3dddd394547130981c07cc265bfd5e46c",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c2",
+      "frontend": "karda",
+      "source": "test/midnight_family/fixtures/map_accounting.karda",
+      "sourceSha256": "eb115631f00da9dc34d163a87544e07f1dcfdf24e8e273b133c7b72f69e49bd0",
+      "cliSha256": "66114190bb51302bcb24224377e9a932683094824236707621213c4ba788822b",
+      "capability": "c2-map-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "ff07a1e387cedfce347e6a3b1c7e342679158bb1261fc88007d5d17df2d20864",
+        "networkId": "devnet",
+        "evidenceRef": "50e3816c-cc2b-4212-999a-e559203a9865",
+        "circuits": [
+          "initialize",
+          "credit",
+          "read",
+          "debit"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "ff07a1e387cedfce347e6a3b1c7e342679158bb1261fc88007d5d17df2d20864",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c2",
+      "frontend": "cardalog",
+      "source": "test/midnight_family/fixtures/map_accounting.clog",
+      "sourceSha256": "7c0d5777e5392bde709c7e5505e7fda62b2c4037f0444ce8be5b7e29f78499bb",
+      "cliSha256": "577e68c41e5ec23a2b28ab576e91de75a075bedaa049971308cf58186eca004a",
+      "capability": "c2-map-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "b273f5a46ef9391aacd01ab737385f294d610bd0a2952e69024c20de4e898ec1",
+        "networkId": "devnet",
+        "evidenceRef": "5b00016f-5f47-4a77-85eb-cc185316112e",
+        "circuits": [
+          "initialize",
+          "credit",
+          "read_balance",
+          "debit"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "b273f5a46ef9391aacd01ab737385f294d610bd0a2952e69024c20de4e898ec1",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c3",
+      "frontend": "cabol",
+      "source": "test/midnight_family/fixtures/map_private_accounting.cabol",
+      "sourceSha256": "3db9b9fc3edf445a15992d55041adc8b8169177a1dbc8aa71747255665bf8eb9",
+      "cliSha256": "4f6903859a5b979e228c5a63bfe139571af2d351f680787a96c91a9858400a7d",
+      "capability": "c3-map-guarded-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "420cf880f0862c7714a0e0b239edfc5e563d0cc399e9293fecb9efea9ebd47b1",
+        "networkId": "devnet",
+        "evidenceRef": "3828d9a5-0287-44ed-92d4-fea9950077ac",
+        "circuits": [
+          "initialize",
+          "debit",
+          "read_balance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 3,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 3
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "420cf880f0862c7714a0e0b239edfc5e563d0cc399e9293fecb9efea9ebd47b1",
+        "nativeVerifiedCalls": 3,
+        "checkedResults": 3,
+        "ledgerReadbackCalls": 1,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c3",
+      "frontend": "adabasic",
+      "source": "test/midnight_family/fixtures/map_private_accounting.abas",
+      "sourceSha256": "ac0ca1ea63be91241a7f866c2c3c980e3ffea4b5a1e77ce7c2ca8b3968295c46",
+      "cliSha256": "30948010fb540c6e7de57422e8f1f3d5412519f6a90a9653b6c0743885199a1a",
+      "capability": "c3-map-guarded-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "a7d70f8e3028c44d51253db89ebfb3cbf6d32664bbb5fd2e42f5e91f35417eff",
+        "networkId": "devnet",
+        "evidenceRef": "17d7a174-0ed1-4fdb-aba6-f2cd4a543e92",
+        "circuits": [
+          "initialize",
+          "debit",
+          "readbalance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 3,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 3
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "a7d70f8e3028c44d51253db89ebfb3cbf6d32664bbb5fd2e42f5e91f35417eff",
+        "nativeVerifiedCalls": 3,
+        "checkedResults": 3,
+        "ledgerReadbackCalls": 1,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c3",
+      "frontend": "pascard",
+      "source": "test/midnight_family/fixtures/map_private_accounting.pas",
+      "sourceSha256": "6c54052ad3e8f6001e00bc5baeb22792edd7de8abdd635876a52c0931b089625",
+      "cliSha256": "85d58fbd8db3d45b048c825876fa4343e87d2e20f775fbd7301fd1cd9c17dbe1",
+      "capability": "c3-map-guarded-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "6baf920d60d572e0d686465e66afc80c176c9e4163febbac1a678dcb96a07439",
+        "networkId": "devnet",
+        "evidenceRef": "e02b1efd-7c92-4a74-ae6d-a57e95c7582b",
+        "circuits": [
+          "initialize",
+          "debit",
+          "readbalance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 3,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 3
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "6baf920d60d572e0d686465e66afc80c176c9e4163febbac1a678dcb96a07439",
+        "nativeVerifiedCalls": 3,
+        "checkedResults": 3,
+        "ledgerReadbackCalls": 1,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c3",
+      "frontend": "karda",
+      "source": "test/midnight_family/fixtures/map_private_accounting.karda",
+      "sourceSha256": "3dd6e26e37d7c03b615ead03cc17d4da45a0f4de1ce91ff3b6e84debff6aa173",
+      "cliSha256": "66114190bb51302bcb24224377e9a932683094824236707621213c4ba788822b",
+      "capability": "c3-map-guarded-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "46315ebf72f6017cc26fe5348995766d59a4dd70ac05024fdc586db8758da282",
+        "networkId": "devnet",
+        "evidenceRef": "28cd3f0c-3217-4ba5-9ca0-cabf541c3402",
+        "circuits": [
+          "initialize",
+          "debit",
+          "read"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 3,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 3
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "46315ebf72f6017cc26fe5348995766d59a4dd70ac05024fdc586db8758da282",
+        "nativeVerifiedCalls": 3,
+        "checkedResults": 3,
+        "ledgerReadbackCalls": 1,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c3",
+      "frontend": "cardalog",
+      "source": "test/midnight_family/fixtures/map_private_accounting.clog",
+      "sourceSha256": "37450a224d804edc9c2672e464f4bbda89da3157521afacb40c6bef464dc91e5",
+      "cliSha256": "577e68c41e5ec23a2b28ab576e91de75a075bedaa049971308cf58186eca004a",
+      "capability": "c3-map-guarded-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "ebe6f7f21f85efd03c3982318fe6f1dfba8bddca7c3abf36688a25a419b976c4",
+        "networkId": "devnet",
+        "evidenceRef": "a2c625c2-1f53-4384-96d6-c24eba565369",
+        "circuits": [
+          "initialize",
+          "debit",
+          "read_balance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 3,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 3
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "ebe6f7f21f85efd03c3982318fe6f1dfba8bddca7c3abf36688a25a419b976c4",
+        "nativeVerifiedCalls": 3,
+        "checkedResults": 3,
+        "ledgerReadbackCalls": 1,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c4",
+      "frontend": "cabol",
+      "source": "test/midnight_family/fixtures/map_transfer.cabol",
+      "sourceSha256": "91e1f4384e650573fc10a889198b049c716cb2607889af37a0d200e12acc728f",
+      "cliSha256": "4f6903859a5b979e228c5a63bfe139571af2d351f680787a96c91a9858400a7d",
+      "capability": "c4-map-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "07a9ca71f6d0429adb8602cbbeb60067b3cc4524154562a801da56533d6b3503",
+        "networkId": "devnet",
+        "evidenceRef": "8ef9d96c-eda9-4ff1-972d-a3763979a834",
+        "circuits": [
+          "seed_account",
+          "transfer",
+          "read_balance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "07a9ca71f6d0429adb8602cbbeb60067b3cc4524154562a801da56533d6b3503",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c4",
+      "frontend": "adabasic",
+      "source": "test/midnight_family/fixtures/map_transfer.abas",
+      "sourceSha256": "5913312a6f3f1d2feb882def45dae052499e462e195a1fae1475cccae82318dd",
+      "cliSha256": "30948010fb540c6e7de57422e8f1f3d5412519f6a90a9653b6c0743885199a1a",
+      "capability": "c4-map-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "0f7cde5c2fb76c2f5352209f91b4946c9f69b0428efe87fa1764dd5e591d781d",
+        "networkId": "devnet",
+        "evidenceRef": "966b7d28-fd39-44d2-a02f-42496536a516",
+        "circuits": [
+          "seedaccount",
+          "transfer",
+          "readbalance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "0f7cde5c2fb76c2f5352209f91b4946c9f69b0428efe87fa1764dd5e591d781d",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c4",
+      "frontend": "pascard",
+      "source": "test/midnight_family/fixtures/map_transfer.pas",
+      "sourceSha256": "980e459df37f637b06fdef24a075d6c6581fe3f15ab3fbb92ab75d89680c0be8",
+      "cliSha256": "85d58fbd8db3d45b048c825876fa4343e87d2e20f775fbd7301fd1cd9c17dbe1",
+      "capability": "c4-map-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "bd27328ab3bebad982a0888c459c2917e78edcef1054627c37fdcc72356e72a9",
+        "networkId": "devnet",
+        "evidenceRef": "597be54b-8153-434b-84ea-eefebc6c9b09",
+        "circuits": [
+          "seedaccount",
+          "transfer",
+          "readbalance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "bd27328ab3bebad982a0888c459c2917e78edcef1054627c37fdcc72356e72a9",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c4",
+      "frontend": "karda",
+      "source": "test/midnight_family/fixtures/map_transfer.karda",
+      "sourceSha256": "8a6b85dcfc6db6849aaf41f0d1ba3644d48625be7ee0d6fba4563a11d92ce6a4",
+      "cliSha256": "66114190bb51302bcb24224377e9a932683094824236707621213c4ba788822b",
+      "capability": "c4-map-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "29e94de8eed8290959c64fbd0ee050fc53e1f0c2ffe2a1d7e68eaef9e7542328",
+        "networkId": "devnet",
+        "evidenceRef": "1a246cfd-905b-40b9-939d-1edcf6657475",
+        "circuits": [
+          "seed",
+          "transfer",
+          "read"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "29e94de8eed8290959c64fbd0ee050fc53e1f0c2ffe2a1d7e68eaef9e7542328",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c4",
+      "frontend": "cardalog",
+      "source": "test/midnight_family/fixtures/map_transfer.clog",
+      "sourceSha256": "cef3f83d26efd48f623df5d918e18e4f9bd39960faa0823f57e6b75f57d3c41b",
+      "cliSha256": "577e68c41e5ec23a2b28ab576e91de75a075bedaa049971308cf58186eca004a",
+      "capability": "c4-map-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "655ac9bcaf358d92be47480d9a41dc28d22619a895635d62581b6d86025f933d",
+        "networkId": "devnet",
+        "evidenceRef": "2ded651b-ed0f-49e4-9c13-6c7ac418b08f",
+        "circuits": [
+          "initialize",
+          "transfer",
+          "read_balance"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "655ac9bcaf358d92be47480d9a41dc28d22619a895635d62581b6d86025f933d",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c5",
+      "frontend": "cabol",
+      "source": "test/midnight_family/fixtures/map_cross_cell_transfer.cabol",
+      "sourceSha256": "20bceb99e1b7b776108504fafd20e3b4d9d580033c54c7ad70002d015ab32c1c",
+      "cliSha256": "4f6903859a5b979e228c5a63bfe139571af2d351f680787a96c91a9858400a7d",
+      "capability": "c5-map-cross-cell-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "0815207cbf681521e872fde2b3a5d9d25ed12639205a644f4f992440a7f5249b",
+        "networkId": "devnet",
+        "evidenceRef": "596d2e41-c81c-4ba0-a978-3ff4ad8b26ec",
+        "circuits": [
+          "seed_balance",
+          "seed_reserve",
+          "move_to_reserve",
+          "read_balance",
+          "read_reserve"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "0815207cbf681521e872fde2b3a5d9d25ed12639205a644f4f992440a7f5249b",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c5",
+      "frontend": "adabasic",
+      "source": "test/midnight_family/fixtures/map_cross_cell_transfer.abas",
+      "sourceSha256": "6f031ad29d82d3e4b4d8da46d070fba995042a8b1fc609f495246a6554400110",
+      "cliSha256": "30948010fb540c6e7de57422e8f1f3d5412519f6a90a9653b6c0743885199a1a",
+      "capability": "c5-map-cross-cell-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "dd14c5fc0dd042affaf6cd3dc286328326050de347ce69045ba1c918b87a4608",
+        "networkId": "devnet",
+        "evidenceRef": "cf6175c0-e4ba-4e31-9d6b-53cf00602346",
+        "circuits": [
+          "seedbalance",
+          "seedreserve",
+          "movetoreserve",
+          "readbalance",
+          "readreserve"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "dd14c5fc0dd042affaf6cd3dc286328326050de347ce69045ba1c918b87a4608",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c5",
+      "frontend": "pascard",
+      "source": "test/midnight_family/fixtures/map_cross_cell_transfer.pas",
+      "sourceSha256": "51bea5fcb09796a07257c8e7eeaf11abd38aeda7c7eea12adf4aa4d3e937593b",
+      "cliSha256": "85d58fbd8db3d45b048c825876fa4343e87d2e20f775fbd7301fd1cd9c17dbe1",
+      "capability": "c5-map-cross-cell-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "edcc2be65885cba3c74ec2c6b20a4accb4673c7cf1226a48f1ae79f6fc336a1f",
+        "networkId": "devnet",
+        "evidenceRef": "23d67506-d382-4d8f-b6e0-a7d6f6de645a",
+        "circuits": [
+          "seedbalance",
+          "seedreserve",
+          "movetoreserve",
+          "readbalance",
+          "readreserve"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "edcc2be65885cba3c74ec2c6b20a4accb4673c7cf1226a48f1ae79f6fc336a1f",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c5",
+      "frontend": "karda",
+      "source": "test/midnight_family/fixtures/map_cross_cell_transfer.karda",
+      "sourceSha256": "d71105a96523cb5c1dc7ca1e73579ac045251e74942598c6229c3b9df626cfd9",
+      "cliSha256": "66114190bb51302bcb24224377e9a932683094824236707621213c4ba788822b",
+      "capability": "c5-map-cross-cell-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "47e053cb4fa98f9d771c6e1df4700a457ed91672f6e6c2834fd0927c023fbd72",
+        "networkId": "devnet",
+        "evidenceRef": "b6c6c57e-15bc-47a3-83df-896acc8db071",
+        "circuits": [
+          "seedsource",
+          "seedtarget",
+          "move",
+          "readsource",
+          "readtarget"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "47e053cb4fa98f9d771c6e1df4700a457ed91672f6e6c2834fd0927c023fbd72",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c5",
+      "frontend": "cardalog",
+      "source": "test/midnight_family/fixtures/map_cross_cell_transfer.clog",
+      "sourceSha256": "54c1b075f2d33318aa63a614603c6d653f5bbc6f55853d6b7a5817eec14c2e18",
+      "cliSha256": "577e68c41e5ec23a2b28ab576e91de75a075bedaa049971308cf58186eca004a",
+      "capability": "c5-map-cross-cell-transfer-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "7a2b4c6813335d65fda05da83685b5067a59f10b7eacf83d90b93239fd4fab16",
+        "networkId": "devnet",
+        "evidenceRef": "7fbaf3f9-d3a6-4d66-be33-b1b933494580",
+        "circuits": [
+          "seed_balance",
+          "seed_reserve",
+          "move_to_reserve",
+          "read_balance",
+          "read_reserve"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "7a2b4c6813335d65fda05da83685b5067a59f10b7eacf83d90b93239fd4fab16",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    },
+    {
+      "case": "c6",
+      "frontend": "cabol",
+      "source": "test/midnight_family/vector_boundary/bounded_vector_working_return.cabol",
+      "sourceSha256": "85df6ed27c479cf7b46d92a98f4dd591991dcfbf4b29f1e916a6f406a7275173",
+      "cliSha256": "4f6903859a5b979e228c5a63bfe139571af2d351f680787a96c91a9858400a7d",
+      "capability": null,
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "4be1ed9918c0a4f06786e71e2c69f91e45f37bb7a3433497809ad1ca100d4c5c",
+        "networkId": "devnet",
+        "evidenceRef": "c48480bc-c982-4673-9db1-17e489c349b6",
+        "circuits": [
+          "read_counter",
+          "set_first",
+          "set_second",
+          "set_first_direct_return",
+          "set_first_return_ledger"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 13,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 13
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "4be1ed9918c0a4f06786e71e2c69f91e45f37bb7a3433497809ad1ca100d4c5c",
+        "nativeVerifiedCalls": 13,
+        "checkedResults": 13,
+        "ledgerReadbackCalls": 7,
+        "encryptedEvidence": true
+      },
+      "directSdkArgumentGate": {
+        "format": "cabol-midnight-vector-direct-sparse-probe",
+        "refusedAtTypeGate": [
+          "first-hole",
+          "second-hole",
+          "explicit-undefined"
+        ],
+        "boundaryRefusals": [
+          "length-zero",
+          "length-one",
+          "length-three",
+          "negative",
+          "overflow",
+          "number",
+          "wrong-element"
+        ],
+        "validPairResult": "7"
+      }
+    }
+  ],
+  "complete": false
+}

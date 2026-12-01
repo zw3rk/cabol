@@ -23,3 +23,8 @@ val boundary_metadata_fields :
   ?usage:Cabol_common.Ast.usage ->
   String.t ->
   (string * [> `Null | `String of string ]) list
+
+val bytes_per_field_element : int
+val field_elements_for_bytes : int -> int
+val is_canonical_scalar_z : Z.t -> bool
+val decimal_string_is_canonical_scalar : string -> bool

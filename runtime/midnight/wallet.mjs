@@ -9,6 +9,7 @@ import {
   fail,
   RuntimeError,
 } from "./config.mjs";
+import { loadGenesisParameters } from "./genesis-parameters.mjs";
 
 /** The pinned wallet prover rewrites the URL to /prove and cannot carry
  * credential headers. Reject unsupported transports before reading any secret;
@@ -37,6 +38,7 @@ async function buildSdkWallet({
   transactionDeadlineEpochMs,
   signal,
   importModule = (specifier) => import(specifier),
+  genesisParameters,
 }) {
   const [ledger, facade, shielded, unshielded, dust, hd, rx, ws] =
     await Promise.all(
@@ -88,6 +90,8 @@ async function buildSdkWallet({
     txHistoryStorage: new unshielded.InMemoryTransactionHistoryStorage(),
     costParameters: { additionalFeeOverhead: 1000n, feeBlocksMargin: 5 },
   };
+  const ledgerParameters = genesisParameters?.ledgerParameters ?? ledger.LedgerParameters.initialParameters();
+  const dustParameters = genesisParameters?.dustParameters ?? ledgerParameters.dust;
   const keystore = unshielded.createKeystore(unshieldedSeed, config.networkId);
   const wallet = await facade.WalletFacade.init({
     configuration: config,
@@ -102,13 +106,10 @@ async function buildSdkWallet({
           ...config,
           costParameters: {
             ...config.costParameters,
-            ledgerParams: ledger.LedgerParameters.initialParameters(),
+            ledgerParams: ledgerParameters,
           },
         })
-        .startWithSeed(
-          dustSeed,
-          ledger.LedgerParameters.initialParameters().dust,
-        ),
+        .startWithSeed(dustSeed, dustParameters),
   });
   const keys = {
     shieldedSecretKeys: ledger.ZswapSecretKeys.fromSeed(shieldedSeed),
@@ -200,6 +201,23 @@ export async function createWalletContext({
   }
   let ctx;
   try {
+    let genesisParameters;
+    if (profile.wallet.genesisState !== undefined) {
+      try {
+        genesisParameters = await withDeadline({
+          deadlineEpochMs: Math.min(deadlineEpochMs, Date.now() + 5000),
+          action: (signal) => loadGenesisParameters({
+            profile,
+            signal,
+            importModule: dependencies.importModule,
+            connectGenesisHash: dependencies.connectGenesisHash,
+          }),
+        });
+      } catch (error) {
+        if (error?.code === "MIDNIGHT-PRODUCT-PENDING") fail("ENVIRONMENT");
+        throw error;
+      }
+    }
     const seed = await (dependencies.readSecret ?? readSecret)({
       path: profile.wallet.seedFile,
     });
@@ -218,6 +236,7 @@ export async function createWalletContext({
           transactionDeadlineEpochMs: deadlineEpochMs,
           signal,
           importModule: dependencies.importModule,
+          genesisParameters,
         }),
     });
     await withDeadline({

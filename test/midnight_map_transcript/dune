@@ -1,0 +1,11 @@
+(tests
+ (names test_binding test_builder_controls test_replay_metadata test_map_insert_read)
+ (libraries cabol.parser cabol.common cabol.midnight ounit2 yojson zarith str unix)
+ (deps
+  ../golden/midnight/map_read_js/map_read_js.cabol
+  ../golden/midnight/map_read_js/replay.valid.json
+  (source_tree ../../lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured))
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

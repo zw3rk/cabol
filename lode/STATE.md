@@ -84,8 +84,119 @@
   readiness inventory is a historical snapshot; current deployment, product
   qualification and map-emission continuation are recorded below and in
   `lode/MIDNIGHT_NEXT.md`.
+- **Midnight docs-state refresh (2026-11-14, verified at HEAD):** ZKIR v3
+  is opt-in behind `--ir-major 3` / `--zkir-version 3.0.0|3.1.0` /
+  `--ledger-version 9.1.0.x` (`CABOL_MIDNIGHT_IR_MAJOR`,
+  `CABOL_MIDNIGHT_ZKIR_VERSION`, `CABOL_MIDNIGHT_LEDGER_VERSION`,
+  `CABOL_MIDNIGHT_IR_MINOR`); default stays v2 (`2.1.0` / `8.0.3`).
+  v3 JSON (`{"version":{"major":3,"minor":0}}`, typed `%in`/`%v` inputs,
+  `copy` immediates) is rendered by
+  `Direct_zkir_emit.official_text_json ~ir_major:3` and serialized by
+  `Zkir_binary_emit.serialize_json_text` (`midnight:ir-source[v3-generic]:`);
+  v9 line pins `@midnightntwrk/ledger-v9` `9.1.0.1` with fixture
+  `test/midnight_product/fixtures/profile-v9-zkir-v3.json` and coverage
+  in `test/test_midnight_zkir_v3_ledger_v9.ml`. Bounded
+  `PERFORM VARYING` / `UNTIL` loops with disclosed ledger effects are
+  covered by [r7_ledger_loop.cabol](examples/midnight/r7_ledger_loop.cabol)
+  and `test/test_midnight_ledger_loop.ml` (no `src/midnight/loop_unroll.ml`
+  exists; lowering lives in `src/midnight/direct_zkir_emit.ml` plus the
+  exec-IR path). Map coverage: `MAP-READ-JS` (`insert_and_read`,
+  `read_balance`), `MAP-INSERT-ABI` (`update_balance`),
+  `MAP-DATA-INSERT` (`update_registry`, `USAGE DATA` `Field` value
+  transcript-bound via `src/midnight/direct_zkir_emit.ml` with goldens
+  under `test/golden/midnight/map_*`), and `MAP-DATA-READ`
+  (`insert_and_read_registry`, `read_registry`); the M4 replay bundle is
+  `test_midnight_map_insert_positive_bundle`. The Rust proof adapter
+  (`src/midnight_audit/proof_adapter/src/map_registry.rs`
+  `enrolled_map_boundaries`, `lookup_enrollment`, `map_request.rs`,
+  `map_adapter.rs`) enrolls six boundaries: `MAP-READ-JS`
+  (`insert_and_read`, `read_balance` under `c1-bytes32-uint64-v1`),
+  `MAP-INSERT-ABI` (`update_balance`, `insert5`, `[]` under
+  `c1-bytes32-uint64-v1`), `MAP-DATA-INSERT` (`update_registry`,
+  `insert5`, `[]` under `c1-bytes32-field-v1`), and `MAP-DATA-READ`
+  (`insert_and_read_registry`, `insert5-read4`, `Field`; `read_registry`,
+  `read4`, `Field`; both under `c1-bytes32-field-v1`), with
+  `test/golden/midnight/map_insert_abi/zkir.update_balance.zkir.golden`,
+  `test/golden/midnight/map_data_insert/zkir.update_registry.zkir.golden`,
+  and `test/golden/midnight/map_data_insert/zkir.update_registry.bzkir.golden`
+  committed as repository goldens whose SHA-256 digests are pinned in
+  `UPDATE_BALANCE_ENROLLMENT` and `UPDATE_REGISTRY_ENROLLMENT` in
+  `src/midnight_audit/proof_adapter/src/map_registry.rs`, leaving only the
+  `prover-key` and `verifier-key` slots on deterministic
+  pending-certificate placeholders
+  (`cabol-midnight-map-adapter:v1:pending-controller-certificate-digest:<contract>:<circuit>:<slot>`
+  with `<slot>` in `{prover-key, verifier-key}`, plus `bzkir`/`zkir-text`
+  documented for the helper) for the two standalone insert rows so
+  uncertified runtime bundles fail closed (other triples fail
+  `map-enrollment-missing`). Both native `Field` (`ZK-FIELD-ELEMENT`) and
+  scalar `USAGE DATA` (`Field`: public input, `identity<Field>`,
+  `GOBACK RETURNING` for `Field` exports, `=` / `<>`, conditional
+  selection, `MOVE`, disclosed scalar ledger writes, disclosed map value
+  inserts, `includes` needles on `Vector<Field>`, branch-selected disclosed
+  `Field` ledger writes, and branch-return-reject on `Field`) lower on the
+  direct-ZKIR path, with `official-irsource-assign-type-mismatch` and
+  `official-irsource-return-type-mismatch` guarding all wires at the IR
+  emitter boundary; `Expr_data_constr_call` / `WHEN CONSTR` /
+  `data_constr_*` extraction stays fail-closed with
+  `official-irsource-data-constr-semantics-not-lowered`. Rejection layers: a
+  CABOL source author hitting arithmetic/ordering on `USAGE DATA` fails at
+  the lowering/plan stage with `unsupported-binary-numeric-operand-type`;
+  cross-type assignments and `IDENTITY` operations between `USAGE DATA`
+  (`Field`) and numeric `PIC 9(...)` items (`Uint<64>`) fail at the
+  frontend with `MIDNIGHT-TYPE-001` / `MIDNIGHT-TYPE-002`, while
+  cross-type `GOBACK RETURNING` (returning a `USAGE DATA` item from a
+  `Uint<64>` entry or vice versa) fails at the frontend with
+  `MIDNIGHT-GOBACK-001` (`Midnight_ir.return_type_for_body` via
+  `goback_return_type_diagnostic` validates `GOBACK RETURNING` against the
+  entry's inferred return type and emits `MIDNIGHT-GOBACK-001`); the
+  emitter codes `official-irsource-data-boundary-semantics-not-lowered`
+  and `official-irsource-{assign,return}-type-mismatch` defend direct IR-level
+  inputs. `Map<Bytes<32>, Field>` (capability `c1-map-bytes32-field-v1`, `MAP-DATA-INSERT`,
+  audited via `Direct_executor_template.validate_field_map_audit` and
+  `Midnight_map_policy`) now has full C1 query-shape parity (`insert-unit`,
+  `present-read` returning `Field`, `insert-present-read` returning `Field`,
+  including multi-entry contracts combining all three shapes on one cell)
+  supported end-to-end across all five languages
+  (`CABOL`, `AdaBasic`, `PasCard`, `Karda`, `CardaLog`) for source checking,
+  `prepare_map` / bundle compilation, ZKIR v2 (`--ir-major 2`) and ZKIR v3
+  (`--ir-major 3`) `.zkir` / `.bzkir` artifact emission, Rust audit
+  proof-adapter enrollment for standalone `insert-unit` (`c1-bytes32-field-v1`;
+  `Field` reads prove via Direct ZKIR transcript + JS/product runtime), product
+  CLI runtime argument encoding
+  (`Midnight_product_values.encode_arguments`), and the JS runtime
+  (`runtime/midnight/values.mjs` public-argument codec,
+  `map-capability.mjs` derivation, `abi.mjs` loading, `call` checkedCall,
+  `read` map readback, `describe`). Witness-guarded private ownership
+  (`c3-map-guarded-bytes32-field-v1`: `GET-LOCAL-WITNESS` + `bboard:pk:`
+  `persistent_hash` + key equality guard) covers `Map<Bytes<32>, Field>`
+  (`guarded-insert-unit`, `guarded-present-read`,
+  `guarded-insert-present-read`, plus unguarded cell-0 helpers) across all five
+  frontends, the JS runtime (`abi.mjs`, `map-capability.mjs`), and ZKIR v2 and
+  v3, pinned end to end by `Frontend_cli` composition bundles. The scalar value
+  codec stays closed on
+  `raw-data` (only public `Field` arguments for the enrolled field map decode
+  via the sanitized scalar; `valueFieldByteWidths: [32]` pinned by
+  `test_midnight_field_map_three_entry_end_to_end` with `ir_source_ready` and
+  `[]` blockers on v2 minor 0/1 and v3). Arithmetic credit/debit RMW
+  (`c2`/`c3` `Uint<64>`) and multi-key/cross-cell value transfers
+  (`c4`/`c5`/`c7`/`c8` `Uint<64>`) remain `Uint<64>`-specific (`Field` has no
+  ordered non-negative balance subtraction); arbitrary `member()` / nested maps
+  stay out of scope. Both `c1-map-bytes32-field-v1` and
+  `c1-map-bytes32-uint64-v1` admit `insert-unit`/`present-read`/`insert-present-read`,
+  including multi-entry contracts combining all three shapes on one cell,
+  supported standalone and
+  multi-entry across all five frontends for ZKIR v2 and ZKIR v3; the product
+  CLI hardens the `Map<Bytes<32>, Field>` storage-row invariant
+  (`Midnight_product_values.encode_arguments`) and the JS runtime checks the
+  enrolled capability on load (`abi.mjs`), with `Frontend_cli` bundle
+  compilation covering both capabilities end to end. `Mzkr_readiness_inventory`
+  is synced with October MRE map capabilities, scalar `USAGE DATA` (`Field`), and
+  opt-in ZKIR v3 / `ledger-v9`. The 4 sibling frontends
+  (`AdaBasic`, `PasCard`, `Karda`, `CardaLog`) and `Frontend_cli` now have
+  ZKIR v3 (`--ir-major 3` / `~ir_major:3`) test coverage under
+  `test/midnight_family/`.
 
-## Midnight product integration and qualification record (2026-10-04)
+## Midnight product integration and qualification record
 
 The core product workflow is implemented and integrated into
 `integration/corpus-idiomatic-translation-20260917`.
@@ -162,15 +273,79 @@ gate remains incomplete. These scopes are distinct. G4/G5 evidence and the
 exact deployed G5 source are preserved in their dossiers.
 
 Map status reflects the October MRE: the claimed upstream named membership
-binding fields were not present; reads use public transcript operations and
-on-chain replay. M1/M2a/M2b and the testable M3 scope landed. Duplicate output
-wires and DATA field widening are resolved; DATA identity/transcript work, the
-Rust adapter extension, cell-binding investigation, asymmetric-key capture,
-wide-value builder check, M4 and M5 remain. Public scratch captures now have a
-tracked copy at
-`lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/`;
-`SCRATCH/` is still disposable working data and is not the sole evidence source.
-See `lode/MIDNIGHT_NEXT.md` for the ordered continuation.
+binding fields were absent; reads use public transcript operations and
+verify-mode replay. The October 14 native batch binds the complete ledger cell
+and byte encoding, executes the pinned independent VM, and verifies both exact
+C1 map circuits against captured SDK final statements. The public ordinary
+runtime path now accepts the exact opt-in C1 subset. All five installed
+language routes pass native SDK qualification against the observed official
+proof-server 8.0.3 (20 proofs), with a renamed PasCard source adding two proofs.
+The installed CABOL C1 map completes a fresh local-devnet cycle with three
+confirmed transactions and actual indexer readback. Current installed
+Boolean checks and board/scalar offline/SDK/replay compatibility gates pass.
+Generic DATA, member source syntax and unrestricted multiple-cell promotion remain future
+slices. The separate persistent self-hosted public-Preprod stack on
+`midnight/preprod-selfhost-20261014` passed startup/authenticated SQL and
+node/indexer genesis plus HTTP/WebSocket checks. On October 15 the user stopped
+all eight services and Docker Desktop to reclaim memory; persistent data remains.
+Before shutdown Cardano reported 82.55% sync, db-sync block 3751009 dated
+August 4, 2025, and Midnight best 0. The latest public-Preprod map run still needs
+current provider/SDK qualification, recovered-wallet readiness and a chain cycle.
+The Kalxas–Midnight adapter spec received independent and Astra acceptance;
+implementation work continues separately in Kalxas. On return, check its current
+implementation/evidence before choosing the provider or restarting Docker.
+For resumed work, start at the
+[current pickup](MIDNIGHT_NEXT.md#current-pickup-2026-10-28).
+The October 28 check retains the qualified compiler/runtime identities and
+passes all 35 installed source checks again; the current Kalxas funded wallet
+and reference-readiness failures still prevent the required live CABOL cycle.
+On October 15, C2 full-Uint64 accounting passed 65 real native contract proof
+verifications across all five frontends, including swapped-proof refusal.
+The SDK WASM strictness flag alone does not verify contract proofs in the
+pinned build; these new results use the separately built official native
+ledger verifier with `proof-verifying` enabled. Independent historical Rust
+`vk.verify` results retain their original scope. The public `--prove` route
+also passes a four-call C2 cycle on the unmodified installed runtime, with
+encrypted evidence and actual native verification. C3 privacy/map passes
+fifteen native verifications across all five languages. C4 atomic transfer passes
+fifty-five, including actual SDK preflight overflow probes with zero writes.
+C5 transfer between two ledger maps passes seventy-five and the same zero-write
+overflow controls. The first bounded-vector CABOL slice passes nine native proofs, with
+fixed two-element Uint64 public inputs, static indexes and scalar state/results;
+malformed and sparse inputs refuse before proving. Astra's final bounded review
+accepts the integrated batch with F1–F5 closed. Family and affected runtime/backend
+checks pass. The two loop-wire assertions recorded at that handoff were resolved
+on October 16 with corrected unique-wire predictions and actual executor value
+checks; see GAPS.md. That checkpoint stopped its owned proof server.
+
+On October 16, the new immutable installed compiler/runtime packages qualify
+all 35 C2–C8/language combinations through public source check, compile and
+`check BUNDLE --prove`: 205 actual native call verifications and 90 local ledger
+readbacks. C7/C8 are separately derived privately guarded transfer capabilities;
+the existing C1–C5 meanings and map opt-in remain. All five languages support
+the bounded pair input, direct element returns and direct Uint64 scalar ledger
+read-after-write returns. Post-write guards, captures, computed returns and
+Boolean returns retain the native ordering refusal. General collections and
+vector storage/witness/results remain outside this slice. The canonical reports
+preserve the two incomplete driver runs and the focused runs that complete
+their missing cells; no incomplete report was relabeled complete.
+The installed source-only smoke target now checks all 35 C2–C8 routes without
+a profile or prover. Current usage docs link each frontend's C6–C8 examples
+and preserve its indexing convention. Offline Kalxas admission controls now
+reject an unready indexer and mismatched owner receipts before contract work;
+these controls remain separate from live integration qualification.
+The final handoff, remaining Kalxas lifecycle gate, limits, replay commands and
+owned-service state live at the top of MIDNIGHT_NEXT.md. Docker stays off.
+The local qualification indexer remains a distinct local-devnet service.
+All five Boolean and approved privacy references pass public native
+compilation, SDK state cycles and two local proofs per reference. Current scope,
+commands, public evidence and remaining gates live in `lode/MIDNIGHT_NEXT.md`.
+The section retains historical 2026-10-04 installed-product results alongside
+the current 2026-10-14 map qualification; those records use distinct sources
+and tool qualifications.
+Historical deployment and readiness records above remain tied to their original
+sources and tool pins. `SCRATCH/` is disposable; durable captures are tracked in
+`lode/critical-review/`.
 
 ## Blaster dual-path vocabulary and registry
 
@@ -841,8 +1016,12 @@ partition; dossier `midnight-pure-circuit-fail-closed-2026-10-02/`).
 - **Supported source shapes** (golden families):
   `disclosed_scalar_ledger_write`, `field_public_return`,
   `ledger_group_leaf_read`, `ledger_read_abi`, `map_insert_abi`,
+  `map_insert_twice`, `map_data_insert`, `map_read_js`,
   `privacy_bulletin_board`, `pure_hash_commitment`, `scalar_public_return`,
-  `vector_boundary`. R7 loop-temp families (2026-09-29):
+  `vector_boundary`, `zkir_v3`, `zkir_serializer_vectors`.
+  Stateful loop example (2026-11-14):
+  `examples/midnight/r7_ledger_loop.cabol` (with
+  `test/test_midnight_ledger_loop.ml`). R7 loop-temp families (2026-09-29):
   `r7_dyn_if_defer` (named deferral witness), `r7_dyn_until`,
   `r7_dyn_varying`, `r7_inspect_replacing`, `r7_inspect_tally`.
   Map transcript implementation remains incomplete; the named upstream

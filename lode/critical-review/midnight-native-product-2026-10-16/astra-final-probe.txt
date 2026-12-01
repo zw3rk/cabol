@@ -1,0 +1,8 @@
+**Accept local probe/bootstrap construction at `b2025316b`.** Reviewer: **gpt-6-astra**.
+
+- **K1–K3 closed:** canonical installed pins, supervisor signal cleanup, official fresh public DUST identity, and client-side registration are implemented.
+- **B1–B3 closed:** registration identifiers resolve to actual transaction hashes; inclusion binds the exact funded inputs and replacement outputs; cancellation cleans subscriptions and late initialization. A durable identifier is written before submission, and recovery does not blindly resubmit.
+
+Independently ran the bootstrap suite: **10 passed, 0 skipped**. A separate probe confirmed pre-aborted, never-settling initialization rejects immediately. Reviewed helper/test bytes match integration exactly. Root’s final combined gate reports **10 Node and 2 Python tests passing**, including process-group termination.
+
+This accepts construction only. Fresh owner funding, an active qualified Kalxas hold, actual registration/inclusion/DUST readiness, and the public CLI lifecycle remain unexecuted. **Overall goal remains incomplete.**

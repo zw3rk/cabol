@@ -1060,11 +1060,10 @@ let midnight_preview_projects_map_lookup_evidence _ =
     assert_json_int
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
       "rowCount" 1 map_summary;
-    (* M2b (55e653e33a, review ACCEPT) transcript-binds plain map reads at
-       IR level, so the single row is no longer blocked and the phantom
-       membership-proof blockers are retired. The summary stays fail-closed
-       via promotionPolicy + officialZkirPromoted=false. Mirrors the CLI
-       summary pins in test/test_midnight.ml. *)
+    (* M2b bound C1 map reads/inserts in the transcript at IR level and the
+       M4/C1 follow-ups kept the official candidate transcript-bound, so the
+       lookup row is present with zero blocked rows and zero blockers (was:
+       one blocked row with two membership blockers). *)
     assert_json_int
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
       "blockedRowCount" 0 map_summary;
@@ -1081,17 +1080,14 @@ let midnight_preview_projects_map_lookup_evidence _ =
     let blockers =
       json_list_member "map lookup summary" "candidateBlockers" map_summary
     in
-    assert_equal
-      ~printer:(fun values -> Yojson.Safe.to_string (`List values))
-      ~msg:"map lookup summary has no candidate blockers" [] blockers;
+    assert_equal ~printer:string_of_int 0 (List.length blockers);
     assert_bool "map lookup summary no longer names membership proof blocker"
       (not
          (List.exists
             (( = )
                (`String "official-irsource-map-lookup-membership-proof-missing"))
             blockers));
-    assert_bool
-      "map lookup summary no longer names membership proof constraints blocker"
+    assert_bool "map lookup summary names no membership proof constraints blocker"
       (not
          (List.exists
             (( = )
@@ -1105,8 +1101,7 @@ let midnight_preview_projects_map_lookup_evidence _ =
                (`String
                  "official-irsource-map-lookup-map-wire-role-unsupported"))
             blockers));
-    assert_bool
-      "map lookup summary no longer names selected-value membership blocker"
+    assert_bool "map lookup summary names no selected-value membership blocker"
       (not
          (List.exists
             (( = )
@@ -1121,10 +1116,12 @@ let midnight_preview_projects_map_lookup_evidence _ =
           (Printf.sprintf "expected one map lookup summary row, got %d"
              (List.length rows))
     in
-    (* M2b: the row carries transcript-binding evidence (the read op
-       program, public input order, disclosure and ledger backing, and the
-       adapter duplicate-key rejection) instead of the retired
-       blocked-map-proof projection. *)
+    assert_json_string "map lookup summary row" "circuit" "lookup_balance"
+      row;
+    assert_json_string "map lookup summary row" "wireOpcode"
+      "wire.expr.map-lookup" row;
+    assert_json_string "map lookup summary row" "loweringKind"
+      "map-lookup-evidence" row;
     assert_json_string "map lookup summary row" "loweringStatus"
       "transcript-bound-map-read" row;
     assert_json_bool "map lookup summary row" "transcriptBound" true row;
@@ -1136,28 +1133,42 @@ let midnight_preview_projects_map_lookup_evidence _ =
       "key-fields-then-claimed-result-fields" row;
     assert_json_bool "map lookup summary row" "mapReadKeyDisclosed" true row;
     assert_json_bool "map lookup summary row" "mapWireLedgerBacked" true row;
-    assert_json_string "map lookup summary row" "proofInputPolicy"
-      "transcript-op-public-inputs" row;
     assert_json_string "map lookup summary row" "mapType"
       "Map<Bytes<32>, Uint<64>>" row;
+    assert_json_string "map lookup summary row" "declaredKeyType" "Bytes<32>"
+      row;
+    assert_json_string "map lookup summary row" "declaredValueType" "Uint<64>"
+      row;
     assert_json_string "map lookup summary row" "keyType" "Bytes<32>" row;
     assert_json_string "map lookup summary row" "valueType" "Uint<64>" row;
+    assert_json_string "map lookup summary row" "proofInputPolicy"
+      "transcript-op-public-inputs" row;
     assert_json_string "map lookup summary row" "duplicateKeyPolicyStatus"
       "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner" row;
-    let adapter_bound =
+    let adapter_evidence =
       json_list_member "map lookup summary row" "adapterBoundEvidence" row
     in
-    assert_bool "map lookup summary row carries duplicate-key rejection"
-      (List.exists (( = ) (`String "duplicate-key-rejection")) adapter_bound);
-    let required =
+    assert_equal
+      ~printer:(fun evidence ->
+        Yojson.Safe.to_string (`List evidence))
+      [ `String "duplicate-key-rejection" ]
+      adapter_evidence;
+    let required_evidence =
       json_list_member "map lookup summary row" "requiredEvidence" row
     in
-    assert_bool "map lookup summary row requires disclosed key"
-      (List.exists (( = ) (`String "disclosed-key")) required);
-    assert_bool "map lookup summary row requires claimed-value input"
-      (List.exists (( = ) (`String "claimed-value-public-input")) required);
-    assert_bool "map lookup summary row requires duplicate-key rejection"
-      (List.exists (( = ) (`String "duplicate-key-rejection")) required)
+    assert_equal
+      ~printer:(fun evidence ->
+        Yojson.Safe.to_string (`List evidence))
+      [
+        `String "disclosed-key";
+        `String "claimed-value-public-input";
+        `String "duplicate-key-rejection";
+      ]
+      required_evidence;
+    let row_blockers =
+      json_list_member "map lookup summary row" "candidateBlockers" row
+    in
+    assert_equal ~printer:string_of_int 0 (List.length row_blockers);
   | Error _ -> assert_failure "expected Midnight map lookup preview Ok"
 
 let pure_hash_midnight_source =

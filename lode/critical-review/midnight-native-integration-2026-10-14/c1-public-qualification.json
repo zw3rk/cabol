@@ -1,0 +1,207 @@
+{
+  "format": "cabol-midnight-c1-public-qualification",
+  "version": 1,
+  "source": "map_read_js.cabol",
+  "sourceSha256": "7f42f474d5d53e793920b858209e6eb09fee1c4d80bf43be065aaeebafd4fe65",
+  "cliSha256": "fc8cfa6039209459dc26659b6749e58297f49e39003e87f555591d604e184958",
+  "runtimeNodeSha256": "8139c522dcdb26122fc6753507f9196fc2000429ae3e51cfb9914324d47121d3",
+  "descriptorCheckerSha256": "c381ea6368d32499ade8efa2a75534a4d139d1f038bf0e8a96a3d8d0b47c1027",
+  "packageDigest": "617407749b86965e8c247e611161b0f24d48609dc9f2977544450a8fd91c7401",
+  "mapCapability": {
+    "id": "c1-map-bytes32-uint64-v1",
+    "cell": 0,
+    "keyWidth": 32,
+    "valueWidth": 8,
+    "circuits": [
+      {
+        "compactName": "insert_and_read",
+        "queryShape": "insert-present-read"
+      },
+      {
+        "compactName": "read_balance",
+        "queryShape": "present-read"
+      }
+    ]
+  },
+  "acceptedCircuits": [
+    "insert_and_read",
+    "read_balance"
+  ],
+  "proofCount": 2,
+  "localLedgerVerified": true,
+  "emptyStateRead": true,
+  "publicReadback": true,
+  "readbackProvenance": "strict-local-sdk-ledger-state",
+  "chainSubmitted": false,
+  "sourceCandidate": "f43f9458ef15997d5bbffe120560addbc71bb842",
+  "qualificationScope": "ordinary CABOL opt-in C1 package, pinned SDK and strict local ledger; no chain submission",
+  "driverSha256": "901f19a1247ad13b522c25c7ba3d6866065634d0c3493d207aca301892d92b53",
+  "runtimeHelperSha256": "fe842afae4898612770ec647a07cecfb3d2ba4511c69f1f6790ac113acd859a1",
+  "artifactSha256": {
+    "compiler/contract-info.json": "4ddba29d9cead06c08fcd472d9bea1af10bb85b883eb8f77bbd9785292a33b76",
+    "contract.midnight-abi.json": "804d82ddc1768fe5dbd1c42751ecb085f904352f2cc54282c6b022be2d9db80c",
+    "contract.midnight-exec.json": "130c547497e4e93327e4ec785b12e969e3fb79a9bdb1d9ab80f77f6e901a387c",
+    "contract/index.js": "668f083d58d4ed122c680f2ee8ed536cafa6be92c4624e59b0f49b7e47901839",
+    "keys/insert_and_read.prover": "6f1855b10f120389fbe538e4278780c54cd92c5f75c0e127effb0eef1e4866ba",
+    "keys/insert_and_read.verifier": "4d83962f1e9e54bb1f9b7527f662a4858953bad0d446162bc24a434448242973",
+    "keys/read_balance.prover": "e3abf00ee0655dcd4099193f861e6ca9789fc899178fea3642a6c2a8f4738676",
+    "keys/read_balance.verifier": "c9fb6e02f590106b527efc1f7e4720d8bc03243d1c4668fed50c817285e3fac0",
+    "zkir/insert_and_read.bzkir": "bdd7a7bdf8c3d236199f2880ceb1f54dea469ecb3fd0a4cc043929f79910dc03",
+    "zkir/read_balance.bzkir": "a38ddb3857dbed7c52e44f27a630bace2caa044f1708799954bd4f5350da239d"
+  },
+  "compilerReported": {
+    "compileSucceeded": true,
+    "artifactReady": true,
+    "deploymentReady": true,
+    "proofVerified": "not-requested",
+    "chainOutcome": "not-requested"
+  },
+  "refusalControls": [
+    {
+      "case": "audit-bundle-refusal",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-PACKAGE",
+      "exitCode": 3,
+      "responseSha256": "bb2e8b299f5f17e46247438f3ca7f16de3fe50e1e07e3ecddb158fdd85be6154"
+    },
+    {
+      "case": "flag-off-source-refusal",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-INPUT",
+      "exitCode": 2,
+      "responseSha256": "4ebe2419fa5293367672a2cca776aad1c6e795df2d279f448ec916a0d15eac03"
+    },
+    {
+      "case": "malformed-flag-source-refusal",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-INPUT",
+      "exitCode": 2,
+      "responseSha256": "4ebe2419fa5293367672a2cca776aad1c6e795df2d279f448ec916a0d15eac03"
+    },
+    {
+      "case": "malformed-capability-refusal",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-PACKAGE",
+      "exitCode": 3,
+      "responseSha256": "bb2e8b299f5f17e46247438f3ca7f16de3fe50e1e07e3ecddb158fdd85be6154"
+    },
+    {
+      "case": "runtime-flag-off-refusal",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-INPUT",
+      "sdkImportStarted": false,
+      "sdkProviderInitialized": false,
+      "responseSha256": "de6ef76bb46472caf7e9026dea85e637cd6cdcccf7785f0eab4ce3241b3252b0"
+    },
+    {
+      "case": "absent-key-read",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-REJECT",
+      "stateUnchanged": true,
+      "proofProviderNotYetInitialized": true,
+      "evidence": "assertions in the successful ordinary-sdk-cycle invocation; bound runtime helper digest above"
+    },
+    {
+      "case": "wrong-key-width",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-INPUT",
+      "evidence": "checkedCall assertions in the same successful ordinary-sdk-cycle invocation; bound runtime helper digest above"
+    },
+    {
+      "case": "uint64-overflow",
+      "passed": true,
+      "errorCode": "MIDNIGHT-PRODUCT-INPUT",
+      "evidence": "checkedCall assertions in the same successful ordinary-sdk-cycle invocation; bound runtime helper digest above"
+    }
+  ],
+  "publicReadbackValue": "171205",
+  "publicCellCount": 1,
+  "publicMapEntryCount": 1,
+  "pins": {
+    "zkir": "2.1.0",
+    "ir": "2.0",
+    "serializerRevision": "b3551952593f44e82308ca4802bfb849453ea199",
+    "compactRuntime": "0.16.0",
+    "compactJs": "2.5.0",
+    "midnightJs": "4.0.4",
+    "ledgerV8": "8.1.2"
+  },
+  "provingService": {
+    "observedVersion": "8.1.0",
+    "profileVersion": "8.0.3",
+    "exactProfileQualified": false,
+    "status": "mismatch-unqualified",
+    "scope": "localhost upstream source server compatibility"
+  },
+  "command": "python3 scripts/midnight/workflow.py heavy --control-dir build/midnight-workflow-20261014 --seconds 1500 -- python3 scripts/test/midnight_c1_public_qualification.py --source test/golden/midnight/map_read_js/map_read_js.cabol --cli _build/default/src/cabol.exe --descriptor-checker _build/default/test/midnight_product/map_promotion/descriptor.exe --runtime-root <pinned-installed-runtime-share> --profile <private-profile> --audit-root build/midnight-map-audit --private-dir <fresh-private-directory-outside-Git> --report <new-public-report>",
+  "review": {
+    "reviewer": "GPT-6 Astra",
+    "task": "/root/midnight_n4_final_astra",
+    "verdict": "ACCEPT",
+    "commits": [
+      "b416e8167",
+      "f43f9458e"
+    ],
+    "scope": "final present-read-only SDK preparation refusal classification; earlier N4 compiler/runtime/driver reviews remain separate",
+    "proofsRerunByReviewer": false
+  },
+  "runtimeModuleSha256": {
+    "abi.mjs": "acdbfd60c983aefb179f6f414f5c8b6e76a317b1389a565c47b1964211492e25",
+    "call.mjs": "a3e4064f05b802d0b664a392e46a74e43bce278da33fac799ea85f3b48ff0b05",
+    "config.mjs": "ed4da2b89cac1bbb3118d9cce271dcd6bb8d293b1db8c76dac512255f0e4bd0f",
+    "deploy.mjs": "1ffa29b43c96ac97e99f8d88ba92059b15869eebc82e94f65f8a0dc52ce320a6",
+    "describe.mjs": "3f1017a5db8151b8452c59a5fcc68decb16274ae59de159e5829bc7c399a7870",
+    "journal.mjs": "ccbd6253a7ee1eb5136075aab670d6bfc421e5576db0c7d4b77023fa30bf418a",
+    "loader.mjs": "82f51c069eca9200cbe8e42d45d08068d97b02515b89e2b3b8856bf79dee5c66",
+    "map-capability.mjs": "10d208c6360e6a6559e56ebe233b869cb4251ed56115f9881cebe8afb2f9f772",
+    "private-state.mjs": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9",
+    "prove.mjs": "59746ba674b82c7acdca3095f113029af933ccd522487740619bc74624b3daa9",
+    "read.mjs": "39d93f27d528eee234e06c9bab74350dac206aa4d8b8fb1bbc839719245a7041",
+    "reconcile.mjs": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5",
+    "registry.mjs": "9bef4c93844c9bcaabddbbcf016f2a436177c387ee2ce181d406b58832c4c554",
+    "runner.mjs": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4",
+    "transactions.mjs": "0e4a7dcdd72356c064499cc2e9a426441f702bb367346612aabf93ca11b9ba40",
+    "values.mjs": "4c4c5d49d01971e05caeef2364dad856fb3e0343fc676e32aa4519a820463768",
+    "wallet.mjs": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15",
+    "witnesses.mjs": "ce4b21952ecbfbe72af6549e0e2e3fe9b159c02aaeac30bb0ea29235fa5e7119"
+  },
+  "installedRuntimeSourceBytesMatched": true,
+  "localLedgerStrictness": {
+    "verifyContractProofs": true,
+    "verifyNativeProofs": true,
+    "enforceLimits": true,
+    "enforceBalancing": false,
+    "verifySignatures": false,
+    "scope": "isolated local proof/contract-state verification; no wallet balancing, signing or submission claim"
+  },
+  "integratedChecks": [
+    {
+      "command": "nix develop -c make test-midnight-product-ocaml test-midnight-family-ocaml",
+      "exitCode": 0,
+      "reuse": "unchanged compiler/runtime behavior; inventory-only metadata update tested separately"
+    },
+    {
+      "command": "node --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/runtime/sdk-local-outcome.test.mjs",
+      "exitCode": 0,
+      "passed": 1,
+      "skipped": 0,
+      "environment": "clean environment, pinned installed SDK, native lock and authentic CABOL board bundle"
+    },
+    {
+      "command": "nix develop -c make test-midnight-product-node test-midnight-product-schema test-midnight-wallet-apply-metrics test-midnight-product-acceptance-driver test-midnight-product-walkthrough MIDNIGHT_RUNTIME_OUTPUT=build/midnight-workflow-20261014/n4-runtime-output",
+      "exitCode": 0,
+      "scope": "integrated offline gates, serialized under shared heavy lock; acceptance driver uses mocks"
+    },
+    {
+      "command": "nix develop -c /bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=15s 850 dune build -j1 test/test_midnight.exe",
+      "exitCode": 0
+    },
+    {
+      "command": "_build/default/test/test_midnight.exe -runner sequential -no-output-file -no-cache-filename -only-test \"Midnight backend:7:machine failure surface inventory (MZK-N):0:MZK-N failure surface inventory is closed\"",
+      "exitCode": 0,
+      "passed": 1,
+      "deselected": 772,
+      "environment": "clean environment; shared heavy lock; 180-second bound"
+    }
+  ]
+}

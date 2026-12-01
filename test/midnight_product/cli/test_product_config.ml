@@ -1,7 +1,8 @@
 open OUnit2
 open Midnight_product_config
 let common : Midnight_product_cli.common = {profile_path=None;network=None;
-  state_directory=None;witness_config_path=None;timeout_seconds=None;json=false}
+  state_directory=None;witness_config_path=None;timeout_seconds=None;json=false;
+  zkir_version=None;ledger_version=None;ir_major=None}
 let env entries key = List.assoc_opt key entries
 let fixture () = match Midnight_product_json.read_file (Sys.getenv "CABOL_PROTOCOL_FIXTURE") with
   | Ok (`Assoc xs) -> List.assoc "profile" xs

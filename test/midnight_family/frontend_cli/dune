@@ -1,0 +1,8 @@
+(copy_files ../../../src/midnight_product_values.ml)
+(copy_files ../../../src/midnight_product_values.mli)
+
+(test
+ (name test_frontend_cli)
+ (deps ../../midnight_product/fixtures/profile-v9-zkir-v3.json)
+ (modules test_frontend_cli midnight_product_values)
+ (libraries cabol.midnight cabol.midnight.frontend unix yojson str digestif zarith))

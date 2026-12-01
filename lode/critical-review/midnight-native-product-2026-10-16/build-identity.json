@@ -1,0 +1,50 @@
+{
+  "format": "cabol-midnight-native-product-build-identity",
+  "version": 1,
+  "compilerOutput": "/nix/store/zsqzmn8n410hv6x1b2x7if1vq236qi33-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "compilerDerivation": "/nix/store/bw144nf8jraxajsvnlbfcp710ln4xsh9-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+  "sourceCommitAtBuild": "63be8636479578808f999c79dcbe4eb0bc0e5975",
+  "runtimeRoot": "/nix/store/fvb2w1ihl57jvb7x5n4qx2x1xfsw4mh5-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+  "nodeVersion": "v24.1.0",
+  "sdkPackages": {
+    "compact-runtime": "0.16.0",
+    "compact-js": "2.5.0",
+    "midnight-js-contracts": "4.0.4",
+    "wallet-sdk-facade": "3.0.0",
+    "ledger-v8": "8.1.2"
+  },
+  "cliFiles": {
+    "cabol": {
+      "wrapperSha256": "4f6903859a5b979e228c5a63bfe139571af2d351f680787a96c91a9858400a7d",
+      "executableSha256": "c36d73ffe51ac37f1c6a1c5b4c255db30d7a90640e9737dc735362dc877f5662"
+    },
+    "adabasic": {
+      "wrapperSha256": "30948010fb540c6e7de57422e8f1f3d5412519f6a90a9653b6c0743885199a1a",
+      "executableSha256": "9137ad3837e9ccf53a6e0d3087e5b33d77bf998f2820d25928f096fd20bf5df0"
+    },
+    "pascard": {
+      "wrapperSha256": "85d58fbd8db3d45b048c825876fa4343e87d2e20f775fbd7301fd1cd9c17dbe1",
+      "executableSha256": "816314cf0a14b9b65757fe88841c19398ebae8228e800dc79e5bbe0856657b34"
+    },
+    "karda": {
+      "wrapperSha256": "66114190bb51302bcb24224377e9a932683094824236707621213c4ba788822b",
+      "executableSha256": "3f072ef447672c4be5a5635ded257cfa64371556034a0a022b1790b7161a019f"
+    },
+    "cardalog": {
+      "wrapperSha256": "577e68c41e5ec23a2b28ab576e91de75a075bedaa049971308cf58186eca004a",
+      "executableSha256": "5264ee6f1b5ec9795fa496b43d28c494011756babe44878301057764d47bcaed"
+    }
+  },
+  "nativeVerifier": {
+    "format": "cabol-midnight-native-verification",
+    "version": 1,
+    "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+    "status": "identity",
+    "ledgerVersion": "8.0.3",
+    "proofVerifying": true
+  },
+  "nativeVerifierSha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+  "proofServerSha256": "7cac137c8c8688b73e3d8b2166a56956693363b520563ed89c56f800830adf74",
+  "proofServerVersion": "8.0.3",
+  "compilerUsesCompactc": false
+}

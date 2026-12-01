@@ -81,7 +81,18 @@ let slices =
       evidence =
         "Decision ABSENT filed 753a8e21e (no official map membership \
          schema upstream); blocked state pinned 34f71c784; upstream-watch \
-         in lode/MIDNIGHT_NEXT.md S5 §3. Outcome recorded as known gap, \
+         in lode/MIDNIGHT_NEXT.md S5 §3. Enrolled transcript-bound reads ARE lowered \
+         (Oct 2026 MRE: C1-C5/C7/C8 Map<Bytes<32>, Uint<64>> plus C1 \
+         Map<Bytes<32>, Field> insert-unit/present-read/insert-present-read \
+         (c1-map-bytes32-field-v1: MAP-DATA-INSERT update_registry plus MAP-DATA-READ \
+         insert_and_read_registry [insert5-read4, Field] and read_registry [read4, Field] \
+         enrolled in proof_adapter) and witness-guarded c3-map-guarded-bytes32-field-v1 \
+         (GET-LOCAL-WITNESS + bboard:pk: persistent_hash + key guard, \
+         guarded-insert-unit, guarded-present-read, guarded-insert-present-read \
+         plus unguarded helpers) across ZKIR v2 and v3; \
+         arithmetic RMW credit/debit/transfer stay Uint<64>-specific; \
+         dynamic arbitrary key-absence/member() predicate branching and \
+         nested/arbitrary maps stay out of scope. Outcome recorded as known gap, \
          not a blocker.";
     };
     {
@@ -122,8 +133,11 @@ let slices =
       title = "S6 target evolution buffer (MZK-Q)";
       status = Green;
       evidence =
-        "Explicitly out of scope (needs v3/ledger-8) per \
-         lode/MIDNIGHT_NEXT.md S6; recorded as known gap.";
+        "Target evolution buffer: ledger-v8/ZKIR v2 remains the default; \
+         ledger-v9/ZKIR v3 (--ir-major 3, v3 JSON + .bzkir, profile \
+         test/midnight_product/fixtures/profile-v9-zkir-v3.json) is implemented \
+         opt-in per lode/CURRENT-LIMITATIONS.md §3; evolution beyond v9/v3 stays \
+         out of scope, recorded as known gap.";
     };
   ]
 
@@ -208,6 +222,7 @@ let state_data =
           "golden:ledger_group_leaf_read";
           "golden:ledger_read_abi";
           "golden:map_data_insert";
+          "golden:map_data_read";
           "golden:map_insert_abi";
           "golden:map_insert_twice";
           "golden:map_read_js";
@@ -220,9 +235,15 @@ let state_data =
           "golden:r7_inspect_tally";
           "golden:scalar_public_return";
           "golden:vector_boundary";
-          "blocked:map-lookup-selected-value-membership (MZK-K ABSENT)";
+          "blocked:map-lookup-selected-value-membership (MZK-K ABSENT; \
+           enrolled transcript-bound reads for C1-C5/C7/C8 Uint64 + C1 Field \
+           insert-unit/present-read/insert-present-read (c1-map-bytes32-field-v1 incl. \
+           MAP-DATA-READ proof_adapter rows) and witness-guarded \
+           c3-map-guarded-bytes32-field-v1 ARE lowered Oct 2026 MRE across ZKIR v2 and v3)";
           "blocked:map read-modify output promotion \
-           (blocked-map-output-semantics-not-lowered)";
+           (blocked-map-output-semantics-not-lowered; arithmetic RMW credit/debit/transfer \
+           and multi-key/cross-cell value transfers stay Uint<64>-specific; Field has no \
+           ordered non-negative balance subtraction)";
           "deferred:S5-undeclared-length-of (DEFER-NAMED)";
         ];
     };
@@ -275,6 +296,9 @@ let state_data =
           "proof-runner-binary:midnight-proof-runner";
           "ir-source-format:serde-json-ir-source-v2-generic";
           "instruction-set:ir-source-v2.1";
+          "opt-in:ledger-v9@9.1.0.1 + zkir-3.0.0/3.1.0 (--ir-major 3, v3 JSON + .bzkir)";
+          "opt-in:ir-source-format-v3:serde-json-ir-source-v3-generic";
+          "opt-in:instruction-set-v3:ir-source-v3";
         ];
     };
     {
@@ -297,9 +321,22 @@ let state_data =
       values =
         [
           "MZK-K ABSENT: no official map membership schema upstream \
-           (blocked-state pinned, upstream-watch filed)";
-          "S6 target evolution buffer deferred: needs v3/ledger-8 (MZK-Q \
-           CLI/LSP closed R8 + aa838abc9)";
+           (blocked-state pinned, upstream-watch filed); enrolled transcript-bound \
+           reads ARE lowered (Oct 2026 MRE: C1-C5/C7/C8 Uint64 + C1 Field \
+           insert-unit/present-read/insert-present-read (c1-map-bytes32-field-v1 incl. \
+           MAP-DATA-READ insert_and_read_registry [insert5-read4, Field] and read_registry \
+           [read4, Field] enrolled in proof_adapter) and witness-guarded \
+           c3-map-guarded-bytes32-field-v1 across ZKIR v2 and v3); arithmetic RMW \
+           credit/debit/transfer and multi-key/cross-cell transfers stay Uint<64>-specific \
+           (Field has no ordered non-negative balance subtraction); member()/arbitrary \
+           key-absence/nested maps stay out of scope";
+          "S6 target evolution buffer: ledger-v8/ZKIR v2 default; ledger-v9/ZKIR v3 \
+           (--ir-major 3, v3 JSON + .bzkir + ledger-v9 profile) implemented opt-in \
+           (MZK-Q CLI/LSP closed R8 + aa838abc9); evolution beyond v9/v3 deferred";
+          "Scalar USAGE DATA lowers to Field (public input, identity<Field>, \
+           GOBACK RETURNING, disclosed scalar writes incl. C1 Field map values); \
+           raw-data ledger scalar/witness boundaries outside enrolled shapes stay \
+           fail-closed at the product JS codec unless canonical Field is used";
           "official proof-runner gate: audited-executed 2026-09-29 \
            via Route A in-process adapter 0.7.0 (audit exit 0, \
            officialZkir:true); serializer/proof-tool audited-executed \

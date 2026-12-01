@@ -122,6 +122,19 @@ let compile_midnight_file (opts : compile_options) output_file program =
   if opts.source_map then
     Printf.eprintf
       "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
+  (* Per-setting merge: each CLI flag overrides only its own
+     CABOL_MIDNIGHT_* counterpart, so a CLI --ir-major cannot drop an
+     unrelated env ledger pin past conflict detection. *)
+  let sel =
+    match
+      Cabol_midnight.Official_external_contract.version_selection_of_env
+        ?zkir_version:opts.midnight_zkir_version
+        ?ledger_version:opts.midnight_ledger_version
+        ?ir_major:opts.midnight_ir_major ()
+    with
+    | Ok sel -> sel
+    | Error detail -> raise (Failure ("MIDNIGHT-VERSION-001: " ^ detail))
+  in
   let result =
     match
       Cli_support.load_midnight_official_serializer_pin
@@ -136,6 +149,9 @@ let compile_midnight_file (opts : compile_options) output_file program =
         Cabol_midnight.Backend.compile_to_directory
           ?official_serializer_pin ~backend_mode:opts.midnight_backend
           ?managed_reference_root:opts.midnight_managed_reference_root
+          ~ir_major:sel.Cabol_midnight.Official_external_contract.sel_ir_major
+          ~ledger_v9:
+            (sel.Cabol_midnight.Official_external_contract.sel_ir_major = 3)
           ~output_dir program
   in
   List.iter Cli_support.print_midnight_diagnostic result.diagnostics;
@@ -366,8 +382,12 @@ let run_batch opts =
     midnight_managed_reference_root = opts.midnight_managed_reference_root;
     midnight_official_serializer_pin = opts.midnight_official_serializer_pin;
     midnight_summary_json = opts.midnight_summary_json;
+    midnight_zkir_version = None;
+    midnight_ledger_version = None;
+    midnight_ir_major = None;
     midnight_product_common = { Midnight_product_cli.profile_path=None;network=None;
-      state_directory=None;witness_config_path=None;timeout_seconds=None;json=false };
+      state_directory=None;witness_config_path=None;timeout_seconds=None;json=false;
+      zkir_version=None;ledger_version=None;ir_major=None };
     blaster_dir = None;
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;

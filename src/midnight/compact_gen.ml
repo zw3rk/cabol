@@ -63,9 +63,14 @@ let rhs_for_target (ir : t) target source =
               Printf.sprintf "pad(%s, \"\")" width
           | _, compact -> (
               match quoted_string_payload compact with
-              | Some payload ->
-                  Printf.sprintf "pad(%s, \"%s\")" width
-                    (compact_string_escaped payload)
+              | Some _ ->
+                  (* The quoted literal is already escaped: every quoted
+                     Compact literal in the IR is produced through
+                     [Midnight_ir.literal_to_compact], which escapes via
+                     [Midnight_ir.compact_string_escaped]. Re-escaping
+                     would double-encode [\xHH]/[\\]/an escaped double quote, corrupting
+                     general binary literals. Splice it as-is. *)
+                  Printf.sprintf "pad(%s, %s)" width compact
               | None -> source.compact_checked)))
   | None -> source.compact_checked
 

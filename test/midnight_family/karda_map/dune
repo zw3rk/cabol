@@ -1,0 +1,5 @@
+(test
+ (name test_karda_map)
+ (libraries cabol.karda cabol.midnight cabol.midnight.frontend yojson)
+ (deps ../fixtures/map_balance.karda ../fixtures/map_accounting.karda ../karda/boolean_transition.karda ../fixtures/privacy_bulletin_board.karda ../fixtures/map_private_accounting.karda ../fixtures/map_transfer.karda ../fixtures/map_cross_cell_transfer.karda ../fixtures/map_private_transfer.karda ../fixtures/map_private_cross_cell_transfer.karda ../vector_boundary/bounded_vector_working_return.karda)
+ (action (chdir %{workspace_root} (run %{test}))))

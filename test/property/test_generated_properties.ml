@@ -15339,8 +15339,10 @@ let assert_generated_structured_blocked_map_lookup_fixture () =
     official_text;
   assert_string_list [ "officialTextCandidateCircuits" ]
     [ fixture.circuit_name ] official_text;
-  assert_string_list [ "officialIrSourceJsonCandidateCircuits" ] []
-    official_text;
+  (* C1 promotes the map lookup to a transcript-bound official IR-source
+     candidate (was: no candidate while membership semantics were blocked). *)
+  assert_string_list [ "officialIrSourceJsonCandidateCircuits" ]
+    [ fixture.circuit_name ] official_text;
   let official_circuit =
     find_single_json_row label [ "circuits" ]
       (fun row ->
@@ -15373,8 +15375,16 @@ let assert_generated_structured_blocked_map_lookup_fixture () =
   assert_string [ "wireOpcode" ] "wire.expr.map-lookup" evidence_row;
   assert_string [ "loweringStatus" ] fixture.expected_lowering_status
     evidence_row;
-  assert_bool [ "scalarMapInput" ] false evidence_row;
-  assert_string [ "proofInputPolicy" ] "map-boundary-is-non-scalar-evidence"
+  assert_bool [ "transcriptBound" ] true evidence_row;
+  assert_string [ "transcriptBindingMechanism" ]
+    "ledger-transcript-op-program" evidence_row;
+  assert_string [ "mapReadOpProgram" ] "dup;idx(field);idx(key-as-value);popeq"
+    evidence_row;
+  assert_string [ "mapReadPublicInputOrder" ]
+    "key-fields-then-claimed-result-fields" evidence_row;
+  assert_bool [ "mapReadKeyDisclosed" ] true evidence_row;
+  assert_bool [ "mapWireLedgerBacked" ] true evidence_row;
+  assert_string [ "proofInputPolicy" ] "transcript-op-public-inputs"
     evidence_row;
   assert_string [ "mapType" ] fixture.map_type evidence_row;
   assert_string [ "declaredKeyType" ] fixture.key_type evidence_row;
@@ -15384,34 +15394,20 @@ let assert_generated_structured_blocked_map_lookup_fixture () =
   assert_non_null [ "mapInputWireId" ] evidence_row;
   assert_non_null [ "keyInputWireId" ] evidence_row;
   assert_non_null [ "outputExpressionWireId" ] evidence_row;
-  assert_bool [ "selectedValueProofInputBound" ] true evidence_row;
-  assert_bool [ "mapSnapshotCommitmentProofInputBound" ] true evidence_row;
-  assert_bool [ "selectedEntryCommitmentProofInputBound" ] true evidence_row;
-  assert_bool [ "selectedEntryCommitmentAssertionBound" ] true evidence_row;
+  (* M2b retired the phantom membership-proof witness fields from the
+     evidence row; the transcript-bound row pins the duplicate-key policy and
+     the evidence handoff instead. *)
   assert_bool [ "duplicateKeyPolicyBound" ] true evidence_row;
-  assert_bool [ "membershipProofInputBound" ] true evidence_row;
-  assert_bool [ "membershipProofWitnessInputMaterialized" ] true evidence_row;
-  assert_bool [ "membershipProofBound" ] false evidence_row;
-  assert_string [ "membershipProofStatus" ]
-    fixture.expected_membership_proof_status evidence_row;
-  assert_string [ "membershipProofSemanticBindingStatus" ]
-    fixture.expected_membership_proof_semantic_binding_status evidence_row;
-  assert_bool [ "selectedValueMembershipBindingInputBound" ] true
+  assert_string [ "duplicateKeyPolicyStatus" ]
+    "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"
     evidence_row;
-  assert_bool [ "selectedValueMembershipBindingWitnessInputMaterialized" ] true
+  assert_string_list [ "adapterBoundEvidence" ] [ "duplicate-key-rejection" ]
     evidence_row;
-  assert_bool [ "selectedValueMembershipBindingBound" ] false evidence_row;
-  assert_bool [ "selectedValueMembershipBindingHashAssertionBound" ] true
+  assert_string_list [ "requiredEvidence" ]
+    [ "disclosed-key"; "claimed-value-public-input"; "duplicate-key-rejection" ]
     evidence_row;
-  assert_string [ "selectedValueMembershipBindingStatus" ]
-    fixture.expected_selected_value_membership_binding_status evidence_row;
-  assert_string [ "selectedValueMembershipBindingSemanticBindingStatus" ]
-    fixture.expected_selected_value_membership_binding_semantic_binding_status
-    evidence_row;
-  fixture.expected_ir_source_blockers
-  |> List.iter (fun blocker ->
-         assert_string_list_contains [ "candidateBlockers" ] blocker
-           evidence_row);
+  assert_string_list [ "candidateBlockers" ]
+    fixture.expected_ir_source_blockers evidence_row;
   let rendered_artifacts =
     [
       Yojson.Safe.to_string direct_plan;
@@ -21613,64 +21609,48 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     validation_json;
   let official_text = ledger_map_lookup_official_text label in
+  (* M2b bound the map read in the transcript at IR level, so the official
+     text carries one transcript-bound evidence row with no membership
+     blockers (was: blocked row with phantom membership witness fields). *)
   assert_contains_text label {|"mapLookupEvidenceLowering": [|} official_text;
-  assert_contains_text label {|"scalarMapInput": false|} official_text;
+  assert_contains_text label
+    {|"loweringStatus": "transcript-bound-map-read"|} official_text;
+  assert_contains_text label {|"transcriptBound": true|} official_text;
+  assert_contains_text label
+    {|"transcriptBindingMechanism": "ledger-transcript-op-program"|}
+    official_text;
+  assert_contains_text label
+    {|"mapReadOpProgram": "dup;idx(field);idx(key-as-value);popeq"|}
+    official_text;
+  assert_contains_text label
+    {|"mapReadPublicInputOrder": "key-fields-then-claimed-result-fields"|}
+    official_text;
+  assert_contains_text label {|"mapReadKeyDisclosed": true|} official_text;
+  assert_contains_text label {|"mapWireLedgerBacked": true|} official_text;
   assert_contains_text label {|"mapType": "Map<Bytes<32>, Uint<64>>"|}
     official_text;
-  assert_contains_text label {|"selectedValueProofInputBound": true|}
-    official_text;
-  assert_contains_text label {|"mapSnapshotCommitmentProofInputBound": true|}
-    official_text;
-  assert_contains_text label {|"selectedEntryCommitmentProofInputBound": true|}
-    official_text;
-  assert_contains_text label {|"selectedEntryCommitmentAssertionBound": true|}
+  assert_contains_text label {|"proofInputPolicy": "transcript-op-public-inputs"|}
     official_text;
   assert_contains_text label {|"duplicateKeyPolicyBound": true|} official_text;
-  assert_contains_text label {|"membershipProofInputBound": true|}
-    official_text;
-  assert_contains_text label {|"membershipProofWitnessInputMaterialized": true|}
-    official_text;
-  assert_contains_text label {|"membershipProofBound": false|} official_text;
   assert_contains_text label
-    {|"membershipProofStatus": "adapter-membership-proof-witness-input-materialized"|}
+    {|"duplicateKeyPolicyStatus": "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"|}
     official_text;
   assert_contains_text label
-    {|"membershipProofSemanticBindingStatus": "blocked-official-map-membership-proof-constraints-not-lowered"|}
-    official_text;
+    {|"adapterBoundEvidence": [ "duplicate-key-rejection" ]|} official_text;
+  assert_contains_text label {|"requiredEvidence": [|} official_text;
+  assert_contains_text label {|"disclosed-key"|} official_text;
+  assert_contains_text label {|"claimed-value-public-input"|} official_text;
+  assert_contains_text label {|"candidateBlockers": []|} official_text;
   assert_contains_text label
-    {|"selectedValueMembershipBindingStatus": "adapter-selected-value-membership-binding-witness-input-materialized"|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingInputBound": true|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingWitnessInputMaterialized": true|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingBound": false|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingHashAssertionBound": true|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingHashAssertionOpcode": "assert"|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingHashAlgorithm": "persistent-hash-selected-value-entry-membership-v1"|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingHashBindingStatus": "selected-value-entry-membership-hash-asserted-against-binding-witness"|}
-    official_text;
-  assert_contains_text label
-    {|"selectedValueMembershipBindingSemanticBindingStatus": "blocked-official-selected-value-membership-binding-constraints-not-lowered"|}
+    {|"officialIrSourceJsonCandidateCircuits": [ "lookup_balance" ]|}
     official_text;
   assert_not_contains_text label
     "official-irsource-map-lookup-membership-proof-missing"
     official_text;
-  assert_contains_text label
+  assert_not_contains_text label
     "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
     official_text;
-  assert_contains_text label
+  assert_not_contains_text label
     "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
     official_text;
   assert_not_contains_text label "official-irsource-map-lookup-output-unbound"

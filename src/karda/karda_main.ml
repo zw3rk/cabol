@@ -1400,6 +1400,18 @@ let parse_compile_args (args : string list) :
   else
     parse_legacy_compile_args args
 
+let run_midnight_cli args =
+  Cabol_midnight_frontend.Frontend_cli.run
+    ~bounded_source:{ claims_source = Midnight_vector_check.claims_source;
+                      check_source = Midnight_vector_check.check_source }
+    ~composition_source:{ claims_source = Midnight_map_check.claims_composition_source;
+                          check_source = Midnight_map_check.check_composition_source }
+    ~map_source:{ claims_source = Midnight_map_check.claims_source;
+                  check_source = Midnight_map_check.check_source }
+    ~privacy_source:{ claims_source = Midnight_privacy_check.claims_source;
+                      check_source = Midnight_privacy_check.check_source }
+    ~check_source:Midnight_frontend.check_source args
+
 let main () =
   match Array.to_list Sys.argv with
   | [] | [ _ ] ->
@@ -1410,6 +1422,14 @@ let main () =
       0
   | _ :: "version" :: _ | _ :: "--version" :: _ | _ :: "-v" :: _ ->
       cmd_version ()
+  | _ :: (("compile" | "check") as command) :: rest
+    when Cabol_midnight_frontend.Frontend_cli.selected
+           ~claims_source:(fun ~filename ~source ->
+             Midnight_map_check.claims_source ~filename ~source
+             || Midnight_vector_check.claims_source ~filename ~source
+             || Midnight_privacy_check.claims_source ~filename ~source
+             || Midnight_frontend.claims_source ~filename ~source) (command :: rest) ->
+      run_midnight_cli (command :: rest)
   | _ :: "compile" :: rest -> (
       match
         Cabol_common.Check_policy.consume_compile ~tool:"karda compile"

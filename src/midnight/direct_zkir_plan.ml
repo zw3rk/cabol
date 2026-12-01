@@ -1809,6 +1809,11 @@ type expression_context = {
   mutable next_op_id : int;
   mutable gen_clock : int;
   multi_names : (string, unit) Hashtbl.t;
+  (* A read of a map participating in checked RMW is occurrence-sensitive:
+     the old-value lookup and the read after insertion name the same source
+     expression, but observe different map versions. Keep the narrower set
+     separate from multi_names so existing map plans remain byte-identical. *)
+  rmw_map_names : (string, unit) Hashtbl.t;
   row_gen : (string, int) Hashtbl.t;
   mutable gen_override : int option;
 }
@@ -1831,7 +1836,14 @@ let generation_suffix ctx expr =
       (Hashtbl.mem ctx.multi_names)
       (expression_identifier_candidates expr)
   in
-  if mentions_multi then "\031g" ^ string_of_int (effective_gen ctx) else ""
+  let is_rmw_map_read =
+    match parse_map_lookup expr.compact with
+    | Some (receiver, _key) -> Hashtbl.mem ctx.rmw_map_names receiver
+    | None -> false
+  in
+  if mentions_multi || is_rmw_map_read then
+    "\031g" ^ string_of_int (effective_gen ctx)
+  else ""
 
 let expression_key ctx expr =
   expression_type_with_hints ctx expr ^ "\031" ^ expr.compact
@@ -2086,6 +2098,7 @@ let expression_context ir ~circuit_name ~circuit_source_name
     next_op_id = 1;
     gen_clock = 0;
     multi_names = Hashtbl.create 16;
+    rmw_map_names = Hashtbl.create 8;
     row_gen = Hashtbl.create 32;
     gen_override = None;
   }
@@ -3818,6 +3831,16 @@ let circuit_plan_json ir (circuit : circuit) =
   Hashtbl.iter
     (fun name () -> Hashtbl.add ctx.multi_names name ())
     (multi_assigned_names circuit.body);
+  let rec collect_rmw_maps = function
+    | MapInsert { map_name; operation; _ }
+      when map_write_operation_is_read_modify operation ->
+        Hashtbl.replace ctx.rmw_map_names map_name ()
+    | If { then_body; else_body; _ } ->
+        List.iter collect_rmw_maps then_body;
+        List.iter collect_rmw_maps else_body
+    | _ -> ()
+  in
+  List.iter collect_rmw_maps circuit.body;
   let operations = List.map (operation_json ctx) circuit.body in
   let operations =
     if Hashtbl.length ctx.multi_names > 0 then

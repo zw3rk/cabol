@@ -27,11 +27,70 @@ val selected_proof_contract_version : string
 val selected_serializer_binary_tool_name : string
 val selected_proof_tool_binary_tool_name : string
 val selected_proof_runner_binary_tool_name : string
+type era = V2_ledger8 | V3_ledger9
 val pre_release_channel : string
 val pre_release_ledger : string
 val pre_release_zkir_crate_version : string
 val pre_release_observed_in : string
 val pre_release_selection_status : string
+val v9_selected_zkir_crate_version : string
+val v9_selected_zkir_crate_versions : string list
+val v9_ledger_package : string
+val v9_ledger_package_version : string
+val v9_ledger_package_versions : string list
+val v9_runtime_family : string
+val v9_runtime_version : string
+val v9_ir_source_format : string
+val v9_ir_source_tag : string
+val v9_ir_instruction_tag : string
+val v9_compact_version : string
+val v9_era_descriptor_json : Yojson.Safe.t
+val pre_release_observation_json : Yojson.Safe.t
+val era_descriptor_json : era -> Yojson.Safe.t
+val supported_zkir_versions : string list
+val supported_ledger_versions : string list
+val default_zkir_version : string
+val default_ledger_version : string
+val string_of_era : era -> string
+val era_of_zkir_version : string -> era option
+val era_of_ledger_version : string -> era option
+val is_supported_zkir_version : string -> bool
+val is_supported_ledger_version : string -> bool
+val v8_tags : string list
+val v9_tags : string list
+val tags_for_era : era -> string list
+val ir_source_tag_for_era : era -> string
+val ir_instruction_tag_for_era : era -> string
+val eras_compatible : string -> string -> bool
+val check_compatible : zkir_version:string -> ledger_version:string -> (era, string) result
+type version_selection = {
+  sel_zkir_version : string;
+  sel_ledger_version : string;
+  sel_ir_major : int;
+}
+val default_version_selection : version_selection
+val canonical_zkir_version : string -> string
+val canonical_ledger_version : string -> string
+val resolve_version_selection :
+  ?zkir_version:string ->
+  ?ledger_version:string ->
+  ?ir_major:int ->
+  unit ->
+  (version_selection, string) result
+val version_selection_of_env :
+  ?getenv:(string -> string option) ->
+  ?zkir_version:string ->
+  ?ledger_version:string ->
+  ?ir_major:int ->
+  unit ->
+  (version_selection, string) result
+val version_selection_of_env_exn :
+  ?getenv:(string -> string option) ->
+  ?zkir_version:string ->
+  ?ledger_version:string ->
+  ?ir_major:int ->
+  unit ->
+  version_selection
 val retarget_policy : string
 val official_success_policy : string
 val string_list_json : 'a list -> [> `List of [> `String of 'a ] list ]

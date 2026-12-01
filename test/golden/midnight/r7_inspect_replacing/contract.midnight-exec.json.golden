@@ -288,7 +288,7 @@
           "descriptor": "d11"
         },
         {
-          "id": "wire-0028#1",
+          "id": "wire-0028_dup_1",
           "type": "Bytes<12>",
           "role": null,
           "storage": null,
@@ -1515,12 +1515,12 @@
         },
         {
           "step": "eval",
-          "into": "wire-0028#1",
+          "into": "wire-0028_dup_1",
           "expr": { "kind": "reference", "wire": "wire-0002" }
         },
         {
           "step": "return",
-          "wire": "wire-0028#1",
+          "wire": "wire-0028_dup_1",
           "returnType": "Bytes<12>",
           "returnDescriptor": "d11"
         }
