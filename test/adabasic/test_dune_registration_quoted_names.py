@@ -33,9 +33,18 @@ class RegistrationQuotedNamesTest(unittest.TestCase):
         # Lane 99 r32 B3: 68 (was 69; the test_m31_surface_split_census pin
         # went with r19 a49182fa2's authorized older-route deletion).
         self.assertEqual(len(PROTECTED), 68)
-        accepted = [(kind, name) for kind, field in FORMS for name in PROTECTED
-                    if not inventory.inventory_errors(append_registration(
-                        self.source, kind, field, f'"{name}"'))]
+        # Speedup: parse the shared baseline once; each candidate is the
+        # baseline stanza list plus one tiny addition stanza. List concat
+        # is exactly equal to stanzas(source + addition) (verified), so the
+        # same assertions run without re-tokenizing 42KB per candidate.
+        baseline = inventory.stanzas(self.source)
+        accepted = []
+        for kind, field in FORMS:
+            for name in PROTECTED:
+                extra = inventory.stanzas(
+                    f'({kind} ({field} "{name}") (libraries ounit2))')
+                if not inventory.inventory_errors_for_stanzas(baseline + extra):
+                    accepted.append((kind, name))
         self.assertEqual(accepted, [])
 
     def test_mixed_plural_names_still_detect_protected_collision(self):
@@ -52,13 +61,19 @@ class RegistrationQuotedNamesTest(unittest.TestCase):
                     lambda s: '"\\x74' + s[1:] + '"',
                     lambda s: '"' + s[:4] + "\\\n \t" + s[4:] + '"',
                     lambda s: '"' + s[:4] + "\\\r\n\t " + s[4:] + '"')
+        baseline = inventory.stanzas(self.source)
         for index, encode in enumerate(variants):
             with self.subTest(encoding=index):
-                self.assertEqual(inventory.inventory_errors(append_registration(
-                    self.source, "test", "name", encode("test_future_name"))), [])
-                accepted = [name for name in PROTECTED
-                            if not inventory.inventory_errors(append_registration(
-                                self.source, "test", "name", encode(name)))]
+                probe = inventory.stanzas(
+                    f'(test (name {encode("test_future_name")}) (libraries ounit2))')
+                self.assertEqual(
+                    inventory.inventory_errors_for_stanzas(baseline + probe), [])
+                accepted = []
+                for name in PROTECTED:
+                    extra = inventory.stanzas(
+                        f'(test (name {encode(name)}) (libraries ounit2))')
+                    if not inventory.inventory_errors_for_stanzas(baseline + extra):
+                        accepted.append(name)
                 self.assertEqual(accepted, [])
 
     def test_dune_escape_values_are_not_json_escape_values(self):
@@ -97,16 +112,21 @@ class RegistrationQuotedNamesTest(unittest.TestCase):
         # Lane 99 r32 B3: 75 (was 76; see the test_m31_surface_split_census
         # note above).
         self.assertEqual(len(stanzas), 75)
+        baseline = inventory.stanzas(self.source)
         for index, stanza in enumerate(stanzas):
             with self.subTest(stanza=index):
-                removed = "\n".join(" ".join(s) for i, s in enumerate(stanzas) if i != index)
-                self.assertTrue(inventory.inventory_errors(removed))
-                self.assertTrue(inventory.inventory_errors(self.source + "\n" + " ".join(stanza)))
+                kept = [s for i, s in enumerate(stanzas) if i != index]
+                self.assertTrue(inventory.inventory_errors_for_stanzas(kept))
+                self.assertTrue(
+                    inventory.inventory_errors_for_stanzas(baseline + [stanza]))
 
     def test_exhaustive_changed_bare_duplicates(self):
-        accepted = [name for name in PROTECTED
-                    if not inventory.inventory_errors(append_registration(
-                        self.source, "test", "name", name))]
+        baseline = inventory.stanzas(self.source)
+        accepted = []
+        for name in PROTECTED:
+            extra = inventory.stanzas(f'(test (name {name}) (libraries ounit2))')
+            if not inventory.inventory_errors_for_stanzas(baseline + extra):
+                accepted.append(name)
         self.assertEqual(accepted, [])
 
     def test_dependency_action_and_helper_mutations_remain_rejected(self):
@@ -123,11 +143,11 @@ class RegistrationQuotedNamesTest(unittest.TestCase):
                     at += 1
                 changed[at] += "_changed"
                 candidate = list(stanzas)
-                candidate[index] = changed
-                mutations.append((index, field, "\n".join(" ".join(s) for s in candidate)))
+                candidate[index] = tuple(changed)
+                mutations.append((index, field, candidate))
         self.assertGreater(len(mutations), 76)
-        accepted = [(i, field) for i, field, source in mutations
-                    if not inventory.inventory_errors(source)]
+        accepted = [(i, field) for i, field, candidate in mutations
+                    if not inventory.inventory_errors_for_stanzas(candidate)]
         self.assertEqual(accepted, [])
 
 

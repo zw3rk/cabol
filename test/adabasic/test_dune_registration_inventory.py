@@ -20,6 +20,7 @@ their route). The deletion census for that removal is test_r19_deletion_census.
 """
 
 from collections import Counter
+import functools
 import hashlib
 import json
 from pathlib import Path
@@ -32,10 +33,17 @@ import unittest
 TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|;[^\n]*|[()]|[^\s();"]+', re.DOTALL)
 
 
-def stanzas(source):
+@functools.lru_cache(maxsize=None)
+def _stanzas_cached(source):
+    # Inner tokenizer is unchanged; results are cached so the shared
+    # baseline file is tokenized once per process instead of once per
+    # candidate. Returns an immutable tuple; stanzas() copies to a list
+    # so callers can mutate their own list safely.
     result, current, depth, end = [], [], 0, 0
-    for match in TOKEN.finditer(source):
-        if source[end:match.start()].strip():
+    finditer = TOKEN.finditer
+    for match in finditer(source):
+        start = match.start()
+        if start != end and source[end:start].strip():
             raise ValueError("unsupported Dune token")
         end = match.end()
         token = match.group()
@@ -53,9 +61,14 @@ def stanzas(source):
             current = []
     if depth or source[end:].strip():
         raise ValueError("incomplete Dune stanza")
-    return result
+    return tuple(result)
 
 
+def stanzas(source):
+    return list(_stanzas_cached(source))
+
+
+@functools.lru_cache(maxsize=None)
 def digest(stanza):
     return hashlib.sha256(json.dumps(stanza, separators=(",", ":")).encode()).hexdigest()
 
@@ -140,6 +153,7 @@ EXPECTED = {
 }
 
 
+@functools.lru_cache(maxsize=None)
 def name_value(token):
     """Decode a static name, keeping the stanza's original token untouched.
 
@@ -195,19 +209,27 @@ def name_value(token):
     return "".join(decoded)
 
 
-def inventory_errors(source):
-    parsed = stanzas(source)
+# Protected names change only when EXPECTED changes; precompute once
+# instead of rebuilding the set on every candidate check.
+def _protected_names():
+    names = set()
+    for label in EXPECTED.values():
+        parts = label.split(" ", 2)
+        if parts[0] in ("test", "tests", "executable", "executables"):
+            names.update(parts[2].split())
+    return frozenset(names)
+
+
+_PROTECTED_NAMES = _protected_names()
+
+
+def _errors_for_parsed(parsed):
     actual = Counter(digest(stanza) for stanza in parsed)
     errors = [f"{label}: expected once, found {actual[key]}"
               for key, label in EXPECTED.items() if actual[key] != 1]
 
     # Extra stanzas are allowed. A changed duplicate of a protected test is
     # still a collision, even when its original whole stanza remains intact.
-    protected_names = set()
-    for label in EXPECTED.values():
-        parts = label.split(" ", 2)
-        if parts[0] in ("test", "tests", "executable", "executables"):
-            protected_names.update(parts[2].split())
     registered = Counter()
     for stanza in parsed:
         if stanza[1] not in ("test", "tests", "executable", "executables"):
@@ -227,8 +249,25 @@ def inventory_errors(source):
                     except ValueError as error:
                         errors.append(f"unsupported registration name {name!r}: {error}")
     errors.extend(f"{name}: protected registration appears {registered[name]} times"
-                  for name in sorted(protected_names) if registered[name] > 1)
+                  for name in sorted(_PROTECTED_NAMES) if registered[name] > 1)
     return errors
+
+
+def inventory_errors(source):
+    # Identical sources hit _stanzas_cached; callers with many small
+    # variants should use inventory_errors_for_stanzas() to avoid
+    # re-tokenizing the unchanged baseline entirely.
+    return _errors_for_parsed(stanzas(source))
+
+
+def inventory_errors_for_stanzas(parsed):
+    """Same as inventory_errors() but takes already-parsed stanzas.
+
+    The error computation is identical; skipping the string round-trip
+    avoids quadratic re-tokenization of unchanged lines in exhaustive
+    loops while running 100% of the same assertions.
+    """
+    return _errors_for_parsed(list(parsed))
 
 
 CAPTURED_BROKEN = '; Gap-closure 2026-10-03 lane V-A: typed multi-asset value predicates.\n; Gap-closure 2026-10-03 lane R-A: SELECT CASE redeemer payload binds.\n(test\n (name test_va_value_predicates)\n (modules test_va_value_predicates)\n (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 adabasic_test_support)\n (deps ../../src/adabasic/adabasic_main.exe))\n\n(test\n (name test_ra_select_case_binds)\n (modules test_ra_select_case_binds)\n (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc\n   digestif ounit2))\n'

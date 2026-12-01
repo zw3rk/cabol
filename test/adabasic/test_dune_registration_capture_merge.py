@@ -35,7 +35,8 @@ from pathlib import Path
 import unittest
 
 from test_dune_registration_inventory import (
-    EXPECTED, digest, inventory_errors, name_value, stanzas,
+    EXPECTED, digest, inventory_errors, inventory_errors_for_stanzas,
+    name_value, stanzas,
 )
 
 
@@ -143,9 +144,8 @@ LATER_REGISTRATIONS = {
 }
 
 
-def capture_merge_errors(source):
-    errors = inventory_errors(source)
-    parsed = stanzas(source)
+def _capture_merge_errors_for_parsed(parsed):
+    errors = inventory_errors_for_stanzas(parsed)
     for name, stanza in CAPTURED_STANZAS.items():
         count = Counter(parsed)[stanza]
         if count != 1:
@@ -174,6 +174,17 @@ def capture_merge_errors(source):
     return errors
 
 
+def capture_merge_errors(source):
+    # Identical sources hit the shared stanza cache; hot loops should use
+    # capture_merge_errors_for_stanzas() to avoid re-tokenizing entirely.
+    return _capture_merge_errors_for_parsed(stanzas(source))
+
+
+def capture_merge_errors_for_stanzas(parsed):
+    """Same as capture_merge_errors() for already-parsed stanzas."""
+    return _capture_merge_errors_for_parsed(list(parsed))
+
+
 def render(parsed):
     return "\n".join(" ".join(stanza) for stanza in parsed)
 
@@ -190,9 +201,9 @@ class CaptureMergeTest(unittest.TestCase):
         self.assertEqual(len(stanzas(self.source)), 107)
 
     def test_omitted_ia_is_rejected(self):
-        source = render(s for s in stanzas(self.source) if s != IA_STANZA)
-        self.assertEqual(inventory_errors(source), [])
-        self.assertTrue(any(IA_NAME in e for e in capture_merge_errors(source)))
+        kept = [s for s in stanzas(self.source) if s != IA_STANZA]
+        self.assertEqual(inventory_errors_for_stanzas(kept), [])
+        self.assertTrue(any(IA_NAME in e for e in capture_merge_errors_for_stanzas(kept)))
 
     def test_each_lost_protected_stanza_is_rejected(self):
         parsed = stanzas(self.source)
@@ -200,19 +211,21 @@ class CaptureMergeTest(unittest.TestCase):
         self.assertEqual(len(protected), 75)
         for lost in protected:
             with self.subTest(registration=EXPECTED[digest(lost)]):
-                errors = capture_merge_errors(render(s for s in parsed if s != lost))
+                errors = capture_merge_errors_for_stanzas(
+                    [s for s in parsed if s != lost])
                 self.assertTrue(any(EXPECTED[digest(lost)] in e for e in errors))
                 self.assertFalse(any(IA_NAME in e for e in errors))
                 self.assertFalse(any(DA_NAME in e for e in errors))
 
     def assert_fields_rejected(self, name, stanza):
+        baseline = stanzas(self.source)
         for field in ("modules", "libraries", "deps"):
             with self.subTest(field=field):
                 changed = list(stanza)
                 changed[changed.index(field) + 1] += "_changed"
-                candidate = render(changed if s == stanza else s
-                                   for s in stanzas(self.source))
-                self.assertTrue(any(name in e for e in capture_merge_errors(candidate)))
+                candidate = [tuple(changed) if s == stanza else s for s in baseline]
+                self.assertTrue(any(
+                    name in e for e in capture_merge_errors_for_stanzas(candidate)))
 
     def test_changed_ia_fields_are_rejected(self):
         self.assert_fields_rejected(IA_NAME, IA_STANZA)
@@ -224,19 +237,21 @@ class CaptureMergeTest(unittest.TestCase):
             for name in (registration_name, f'"{registration_name}"',
                          '"' + r"\116" + registration_name[1:] + '"'):
                 additions.append(f"({kind} ({field} {name}) (libraries ounit2))")
+        baseline = stanzas(self.source)
         for addition in additions:
             with self.subTest(addition=addition):
+                extra = stanzas(addition)
                 self.assertTrue(any(registration_name in e for e in
-                                    capture_merge_errors(self.source + "\n" + addition)))
+                                    capture_merge_errors_for_stanzas(baseline + extra)))
 
     def test_exact_and_changed_ia_duplicates_are_rejected(self):
         self.assert_duplicates_rejected(IA_NAME, IA_SOURCE)
 
     def test_omitted_da_is_rejected(self):
-        source = render(s for s in stanzas(self.source) if s != DA_STANZA)
-        self.assertEqual(inventory_errors(source), [])
-        self.assertTrue(any(DA_NAME in e for e in capture_merge_errors(source)))
-        self.assertFalse(any(IA_NAME in e for e in capture_merge_errors(source)))
+        kept = [s for s in stanzas(self.source) if s != DA_STANZA]
+        self.assertEqual(inventory_errors_for_stanzas(kept), [])
+        self.assertTrue(any(DA_NAME in e for e in capture_merge_errors_for_stanzas(kept)))
+        self.assertFalse(any(IA_NAME in e for e in capture_merge_errors_for_stanzas(kept)))
 
     def test_changed_da_fields_are_rejected(self):
         self.assert_fields_rejected(DA_NAME, DA_STANZA)
