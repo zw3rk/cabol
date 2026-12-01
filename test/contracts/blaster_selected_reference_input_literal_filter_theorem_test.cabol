@@ -12,7 +12,7 @@ REFERENCE-SCRIPT-CONTROL.
 REFERENCE-INPUT-CONTROL.
     SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
         AT SCRIPT-HASH ORACLE-SCRIPT
-        CONTAINING ASSET "feedface" "price-feed"
+        CONTAINING ASSET x"feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface" "price-feed"
         WITH DATUM-FIELD 0 EQUAL TO "round-1"
         WITH DATUM-FIELD 1 IS NOT LESS THAN 100
         WITH DATUM-FIELD 2 CONSTR-TAG IS 0.
