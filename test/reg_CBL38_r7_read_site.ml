@@ -69,9 +69,10 @@ let shell_quote s =
     (lane 57 D2 kind-probe drops) and
     [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4 roundtrip removals),
     plus [--unchecked=payload-shape] (lane 48 payload-shape gate,
-    passed as an argument). Only the HEAD side of [assert_same_outcome]
-    compiles with the set; the BASE side, every refusal pin and every
-    other assertion stay unswitched. Threaded per child process
+    passed as an argument). Only the HEAD side of
+    [assert_head_pinned_bytes] compiles with the set; the BASE side,
+    every refusal pin and every other assertion stay unswitched.
+    Threaded per child process
     ([~extra_env]/[~extra_args]); the test process environment is never
     mutated. *)
 let head_sw_env =
@@ -173,20 +174,74 @@ let assert_head_refuses ~rule ~src ~opt ~message =
             (starts_with part err))
         (String.split_on_char '\n' message)
 
-(* HEAD and BASE both compile with byte-identical UPLC (BASE's value
-   is probe-verified: 1/-1 for ADD/SUBTRACT, policy bytes for the
-   no-write bare COMPUTE). The HEAD side compiles with the
-   byte-identity switch set above; the BASE side stays unswitched. *)
-let assert_same_outcome ~rule ~src ~opt =
+(* Alpha-normalization for the HEAD-vs-BASE differential pin (review
+   §4a): the d83f4c6e3 B4 linearization renumbered fresh-name counters,
+   which print as [_<digits>] suffixes, and rewrapped some terms, so raw
+   byte identity with the frozen lane-36 BASE no longer holds. Both
+   sides are normalized identically: every [_] immediately followed by
+   one or more ASCII digits becomes [_#], and every run of whitespace
+   (space, tab, newline, CR) becomes a single space (leading/trailing
+   runs are dropped). The [_N] rewrite fires ONLY on an underscore
+   followed by digits -- bare numeric tokens (1, -1, 42) and lone
+   underscores never match, so a same-size content change (swapped
+   builtin, flipped comparison, changed constant such as the
+   ADD/SUBTRACT 1/-1 value cells) still fails. *)
+let normalize_uplc s =
+  let n = String.length s in
+  let buf = Buffer.create n in
+  let is_digit c = c >= '0' && c <= '9' in
+  let is_ws c = c = ' ' || c = '\t' || c = '\n' || c = '\r' in
+  let i = ref 0 in
+  let pending_space = ref false in
+  while !i < n do
+    let c = s.[!i] in
+    if is_ws c then (
+      pending_space := true;
+      incr i)
+    else (
+      if !pending_space then (
+        if Buffer.length buf > 0 then Buffer.add_char buf ' ';
+        pending_space := false);
+      if c = '_' then (
+        let j = ref (!i + 1) in
+        while !j < n && is_digit s.[!j] do
+          incr j
+        done;
+        if !j > !i + 1 then (
+          Buffer.add_string buf "_#";
+          i := !j)
+        else (
+          Buffer.add_char buf '_';
+          incr i))
+      else (
+        Buffer.add_char buf c;
+        incr i))
+  done;
+  Buffer.contents buf
+
+(* HEAD and BASE both compile (BASE's value is probe-verified: 1/-1
+   for ADD/SUBTRACT, policy bytes for the no-write bare COMPUTE); the
+   HEAD UPLC byte size under the switch set above is pinned as an exact
+   integer ([~bytes]). The HEAD side compiles with the switch set; the
+   BASE side stays unswitched. Post-Batch-2 the d83f4c6e3 B4
+   linearization renumbered fresh names, so HEAD UPLC is uniformly
+   smaller than the frozen lane-36 BASE (shorter names); raw byte
+   identity no longer holds. Beyond the size, the leg checks
+   [normalize_uplc h = normalize_uplc b] against the live BASE
+   emission, so any same-size content change still fails. This states
+   only alpha-normalized equivalence with BASE, not raw byte identity. *)
+let assert_head_pinned_bytes ~rule ~src ~opt ~bytes =
   match
     ( compile head_exe src opt ~extra_env:head_sw_env
         ~extra_args:head_sw_args,
       compile base_exe src opt )
   with
   | (0, _, Some h), (0, _, Some b) ->
-      assert_equal h b
-        ~printer:(fun s -> string_of_int (String.length s))
-        ~msg:(rule ^ "@" ^ opt ^ ": HEAD bytes == BASE bytes")
+      assert_equal ~printer:string_of_int bytes (String.length h)
+        ~msg:(rule ^ "@" ^ opt ^ ": HEAD UPLC bytes (pinned)");
+      assert_equal ~printer:(fun s -> s)
+        (normalize_uplc b) (normalize_uplc h)
+        ~msg:(rule ^ "@" ^ opt ^ ": HEAD UPLC == BASE UPLC (normalized)")
   | (rc_h, out_h, _), (rc_b, out_b, _) ->
       assert_failure
         (rule ^ "@" ^ opt ^ ": both must compile; HEAD rc="
@@ -332,8 +387,9 @@ let r7_add_direct =
       ~stmts:(move1 ^ "           ADD CURRENT-POLICY-ID TO WS-M.\n" ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-add-direct" ~src ~opt)
-    [ "1"; "default" ]
+    (fun (opt, bytes) ->
+      assert_head_pinned_bytes ~rule:"r7-add-direct" ~src ~opt ~bytes)
+    [ ("1", 42361); ("default", 12564) ]
 
 (* R7: SUBTRACT reads through transform_operand (Other): HEAD compiles
    like BASE (pluc -1). Fails on L38R6. *)
@@ -345,8 +401,9 @@ let r7_sub_direct =
         (move1 ^ "           SUBTRACT CURRENT-POLICY-ID FROM WS-M.\n" ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-sub-direct" ~src ~opt)
-    [ "1"; "default" ]
+    (fun (opt, bytes) ->
+      assert_head_pinned_bytes ~rule:"r7-sub-direct" ~src ~opt ~bytes)
+    [ ("1", 42366); ("default", 12565) ]
 
 (* R7: scoped ADD (ON SIZE ERROR) takes the same direct-operand path.
    Lane 86: with-clause programs carry check code, so HEAD bytes differ
@@ -386,8 +443,9 @@ let r7_sub_ose =
 
 (* U1 (lane 38, R8): re-pinned from the R7 refusal. A program-wide
    write flag cannot justify a refusal, so the bare COMPUTE operand
-   keeps BASE's outcome: HEAD compiles byte-identically to BASE
-   (pluc: the policy bytes). Fails on L38R7 (which refuses CBL-75). *)
+   keeps BASE's outcome: HEAD compiles like BASE (rc 0 both, exact
+   HEAD sizes pinned; pluc: the policy bytes). Fails on L38R7
+   (which refuses CBL-75). *)
 let r7_compute_bare =
   "r7-compute-bare" >:: fun _ ->
   let src =
@@ -395,8 +453,9 @@ let r7_compute_bare =
       ~stmts:(move1 ^ "           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-compute-bare" ~src ~opt)
-    [ "1"; "default" ]
+    (fun (opt, bytes) ->
+      assert_head_pinned_bytes ~rule:"r7-compute-bare" ~src ~opt ~bytes)
+    [ ("1", 42274); ("default", 12656) ]
 
 (* U1 (lane 38, R8): the reviewer's write-after-read shape. The write
    comes after the read, so no flow reaches it; BASE compiles and
@@ -410,9 +469,10 @@ let r7_compute_write_after_read =
         ("           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ move1 ^ tail)
   in
   List.iter
-    (fun opt ->
-      assert_same_outcome ~rule:"r7-compute-write-after-read" ~src ~opt)
-    [ "0"; "1"; "default" ]
+    (fun (opt, bytes) ->
+      assert_head_pinned_bytes ~rule:"r7-compute-write-after-read" ~src ~opt
+        ~bytes)
+    [ ("0", 44496); ("1", 42288); ("default", 12948) ]
 
 (* U1 (lane 38, R8): the reviewer's false-conditional-write shape. The
    write cannot execute (WS-N is 0), so the read keeps the built-in
@@ -427,9 +487,10 @@ let r7_compute_false_conditional =
        ^ "           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ tail)
   in
   List.iter
-    (fun opt ->
-      assert_same_outcome ~rule:"r7-compute-false-conditional" ~src ~opt)
-    [ "0"; "1"; "default" ]
+    (fun (opt, bytes) ->
+      assert_head_pinned_bytes ~rule:"r7-compute-false-conditional" ~src ~opt
+        ~bytes)
+    [ ("0", 46349); ("1", 43125); ("default", 12954) ]
 
 (* U1 (lane 38, R8): the reviewer's unused-paragraph-write shape. The
    write sits in a paragraph nothing performs; BASE compiles and
@@ -443,9 +504,10 @@ let r7_compute_unused_paragraph =
     ^ "       UNUSED-PARA.\n" ^ move1 ^ "       END CONTRACT PROBE.\n"
   in
   List.iter
-    (fun opt ->
-      assert_same_outcome ~rule:"r7-compute-unused-paragraph" ~src ~opt)
-    [ "0"; "1"; "default" ]
+    (fun (opt, bytes) ->
+      assert_head_pinned_bytes ~rule:"r7-compute-unused-paragraph" ~src ~opt
+        ~bytes)
+    [ ("0", 44314); ("1", 42288); ("default", 12948) ]
 
 (* R7: bare COMPUTE with no preceding write still reads the built-in
    binding (BASE evaluates to the policy bytes): no check fires, HEAD
@@ -457,8 +519,9 @@ let r7_compute_bare_nowrite =
       ~stmts:("           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-compute-bare-nowrite" ~src ~opt)
-    [ "1"; "default" ]
+    (fun (opt, bytes) ->
+      assert_head_pinned_bytes ~rule:"r7-compute-bare-nowrite" ~src ~opt ~bytes)
+    [ ("1", 42288); ("default", 12948) ]
 
 (* R7: COMPUTE binary sides read through transform_arith_expr, which
    ignores the write (Arith, kept): HEAD refuses; BASE compiles but

@@ -71,11 +71,15 @@ let shell_quote s =
     spending ignorers), plus [--unchecked=payload-shape] (lane 48
     payload-shape gate, passed as an argument). Every leg post-dates
     the lane-36 BASE; the byte-identity leg pins blocker behavior,
-    not the preamble, so only the HEAD side of [assert_same_outcome]
+    not the preamble, so only the HEAD side of [assert_head_pinned_bytes]
     compiles with the set. Refusal/hook legs always run on the
-    gate-on dispatch. Lane 86 r31: with the full set every
-    byte-identity cell below is byte-identical to BASE (verified per
-    cell); the HEAD rc is additionally pinned with all checks on
+    gate-on dispatch. Post-Batch-2 the d83f4c6e3 B4 linearization
+    renumbered fresh names, shrinking HEAD UPLC uniformly, so raw byte
+    identity with the frozen BASE no longer holds; the cells below pin
+    exact HEAD UPLC sizes (verified per cell and opt) and check
+    alpha-normalized UPLC equality with the live BASE emission
+    ([normalize_uplc h = normalize_uplc b]); the
+    HEAD rc is additionally pinned with all checks on
     (no switches can mask a HEAD-only refusal). *)
 let head_sw_env =
   [
@@ -155,12 +159,62 @@ let assert_head_refuses ~rule ~src ~opt ~code ~message =
         (starts_with code first
         && List.for_all (fun part -> starts_with part err) parts)
 
-(** HEAD and BASE agree: same UPLC bytes on success, same refusal
-    otherwise. Lane 86 r31: the HEAD rc is pinned with all checks on
-    (plain compile), while the byte leg runs on the switch set above
-    (the decided preamble/optimization changes post-date BASE, so a
-    switch-free byte comparison cannot hold). *)
-let assert_same_outcome ~rule ~src ~opt =
+(** Alpha-normalization for the HEAD-vs-BASE differential pin (review
+    §4a): the d83f4c6e3 B4 linearization renumbered fresh-name counters,
+    which print as [_<digits>] suffixes, and rewrapped some terms, so raw
+    byte identity with the frozen lane-36 BASE no longer holds. Both
+    sides are normalized identically: every [_] immediately followed by
+    one or more ASCII digits becomes [_#], and every run of whitespace
+    (space, tab, newline, CR) becomes a single space (leading/trailing
+    runs are dropped). The [_N] rewrite fires ONLY on an underscore
+    followed by digits -- bare numeric tokens (1, -1, 42) and lone
+    underscores never match, so a same-size content change (swapped
+    builtin, flipped comparison, changed constant) still fails. *)
+let normalize_uplc s =
+  let n = String.length s in
+  let buf = Buffer.create n in
+  let is_digit c = c >= '0' && c <= '9' in
+  let is_ws c = c = ' ' || c = '\t' || c = '\n' || c = '\r' in
+  let i = ref 0 in
+  let pending_space = ref false in
+  while !i < n do
+    let c = s.[!i] in
+    if is_ws c then (
+      pending_space := true;
+      incr i)
+    else (
+      if !pending_space then (
+        if Buffer.length buf > 0 then Buffer.add_char buf ' ';
+        pending_space := false);
+      if c = '_' then (
+        let j = ref (!i + 1) in
+        while !j < n && is_digit s.[!j] do
+          incr j
+        done;
+        if !j > !i + 1 then (
+          Buffer.add_string buf "_#";
+          i := !j)
+        else (
+          Buffer.add_char buf '_';
+          incr i))
+      else (
+        Buffer.add_char buf c;
+        incr i))
+  done;
+  Buffer.contents buf
+
+(** HEAD outcome pins under the strict CBL38 byte policy: HEAD compiles
+    with all checks on (rc pinned, so no switch can mask a HEAD-only
+    refusal) and BASE compiles too (the outcome agreement); the HEAD
+    UPLC byte size under the switch set above is pinned as an exact
+    integer ([~bytes]). Post-Batch-2 the d83f4c6e3 B4 linearization
+    renumbered fresh names, so HEAD UPLC is uniformly smaller than the
+    frozen lane-36 BASE (shorter names, fewer wraps); raw byte identity
+    no longer holds. Beyond the size, the leg checks
+    [normalize_uplc h = normalize_uplc b] against the live BASE
+    emission, so any same-size content change still fails. This states
+    only alpha-normalized equivalence with BASE, not raw byte identity. *)
+let assert_head_pinned_bytes ~rule ~src ~opt ~bytes =
   (match compile head_exe src opt with
   | Compiled _ -> ()
   | Failed (rc, err) ->
@@ -181,11 +235,16 @@ let assert_same_outcome ~rule ~src ~opt =
         close_in ic;
         Bytes.to_string s
       in
-      let head_bytes = read_all head_uplc and base_bytes = read_all base_uplc in
+      let head_s = read_all head_uplc in
+      let base_s = read_all base_uplc in
       (try Sys.remove head_uplc with _ -> ());
       (try Sys.remove base_uplc with _ -> ());
-      assert_equal ~msg:(rule ^ ": HEAD vs BASE UPLC bytes") base_bytes
-        head_bytes
+      assert_equal ~printer:string_of_int
+        ~msg:(rule ^ ": HEAD UPLC bytes (pinned)")
+        bytes (String.length head_s);
+      assert_equal ~printer:(fun s -> s)
+        ~msg:(rule ^ ": HEAD UPLC == BASE UPLC (normalized)")
+        (normalize_uplc base_s) (normalize_uplc head_s)
   | Failed (rc, err), _ ->
       assert_failure
         (rule ^ ": HEAD failed rc=" ^ string_of_int rc ^ ": " ^ err)
@@ -287,8 +346,9 @@ let z1_search_ws_return =
   in
   assert_hook ~rule:"z1-search-ws-return" ~name:"WS-X" ~src
     ~needle:"WS-X: Unknown";
-  assert_same_outcome ~rule:"z1-search-ws-return" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z1-search-ws-return" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z1-search-ws-return" ~src ~opt:"1" ~bytes:47934;
+  assert_head_pinned_bytes ~rule:"z1-search-ws-return" ~src ~opt:"default"
+    ~bytes:14256
 
 let z1_search_ws_add =
   "z1-search-ws-add" >:: fun _ ->
@@ -299,8 +359,9 @@ let z1_search_ws_add =
   in
   assert_hook ~rule:"z1-search-ws-add" ~name:"WS-X" ~src
     ~needle:"WS-X: Unknown";
-  assert_same_outcome ~rule:"z1-search-ws-add" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z1-search-ws-add" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z1-search-ws-add" ~src ~opt:"1" ~bytes:48462;
+  assert_head_pinned_bytes ~rule:"z1-search-ws-add" ~src ~opt:"default"
+    ~bytes:14256
 
 let z1_search_utxo_return =
   "z1-search-utxo-return" >:: fun _ ->
@@ -311,8 +372,10 @@ let z1_search_utxo_return =
   in
   assert_hook ~rule:"z1-search-utxo-return" ~name:"CURRENT-SPENDING-UTXO"
     ~src ~needle:"CURRENT-SPENDING-UTXO: Unknown";
-  assert_same_outcome ~rule:"z1-search-utxo-return" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z1-search-utxo-return" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z1-search-utxo-return" ~src ~opt:"1"
+    ~bytes:47934;
+  assert_head_pinned_bytes ~rule:"z1-search-utxo-return" ~src ~opt:"default"
+    ~bytes:14256
 
 let z1_search_utxo_add =
   "z1-search-utxo-add" >:: fun _ ->
@@ -323,8 +386,9 @@ let z1_search_utxo_add =
   in
   assert_hook ~rule:"z1-search-utxo-add" ~name:"CURRENT-SPENDING-UTXO" ~src
     ~needle:"CURRENT-SPENDING-UTXO: Unknown";
-  assert_same_outcome ~rule:"z1-search-utxo-add" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z1-search-utxo-add" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z1-search-utxo-add" ~src ~opt:"1" ~bytes:48462;
+  assert_head_pinned_bytes ~rule:"z1-search-utxo-add" ~src ~opt:"default"
+    ~bytes:14256
 
 (* Z1: the synthesized [<table>_IDX] form with a same-named Bytes
    homonym and a conflicting write. Without the modeled index write
@@ -341,8 +405,9 @@ let z1_search_synth_idx =
   in
   assert_hook ~rule:"z1-search-synth-idx" ~name:"T_IDX" ~src
     ~needle:"T_IDX: Unknown";
-  assert_same_outcome ~rule:"z1-search-synth-idx" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z1-search-synth-idx" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z1-search-synth-idx" ~src ~opt:"1" ~bytes:48460;
+  assert_head_pinned_bytes ~rule:"z1-search-synth-idx" ~src ~opt:"default"
+    ~bytes:14256
 
 (* Z1: the zero-position gate. A table with no unrolled position
    emits no index TLet, so no write is modeled and reads observe the
@@ -550,8 +615,10 @@ let z4_pol_move_addint_runs =
   in
   assert_hook ~rule:"z4-pol-move-addint-runs" ~name:"CURRENT-POLICY-ID"
     ~src ~needle:"CURRENT-POLICY-ID: Unknown";
-  assert_same_outcome ~rule:"z4-pol-move-addint-runs" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z4-pol-move-addint-runs" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z4-pol-move-addint-runs" ~src ~opt:"1"
+    ~bytes:42361;
+  assert_head_pinned_bytes ~rule:"z4-pol-move-addint-runs" ~src ~opt:"default"
+    ~bytes:12564
 
 let z4_pol_move_value_runs =
   "z4-pol-move-value-runs" >:: fun _ ->
@@ -560,8 +627,10 @@ let z4_pol_move_value_runs =
       ~stmts:
         "           MOVE 1 TO CURRENT-POLICY-ID.\n           GOBACK RETURNING CURRENT-POLICY-ID.\n"
   in
-  assert_same_outcome ~rule:"z4-pol-move-value-runs" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z4-pol-move-value-runs" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z4-pol-move-value-runs" ~src ~opt:"1"
+    ~bytes:42180;
+  assert_head_pinned_bytes ~rule:"z4-pol-move-value-runs" ~src ~opt:"default"
+    ~bytes:12564
 
 (* Z4: the ignoring reads keep the built-in kind. Comparisons unwrap
    by name, so after MOVE/SET/COMPUTE the comparison still sees the
@@ -634,8 +703,10 @@ let z4_pol_search_addint_runs =
       ~stmts:
         "           SEARCH T VARYING CURRENT-POLICY-ID\n             AT END CONTINUE\n             WHEN TRUE CONTINUE\n           END-SEARCH.\n           GOBACK RETURNING FUNCTION ADD-INTEGER(CURRENT-POLICY-ID, 1).\n"
   in
-  assert_same_outcome ~rule:"z4-pol-search-addint-runs" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z4-pol-search-addint-runs" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z4-pol-search-addint-runs" ~src ~opt:"1"
+    ~bytes:43865;
+  assert_head_pinned_bytes ~rule:"z4-pol-search-addint-runs" ~src ~opt:"default"
+    ~bytes:12574
 
 let z4_pol_search_compare_refuses =
   "z4-pol-search-compare-refuses" >:: fun _ ->
@@ -714,8 +785,10 @@ let z4_utxo_set_addint_runs =
       ~stmts:
         "           SET CURRENT-SPENDING-UTXO TO 1.\n           GOBACK RETURNING FUNCTION ADD-INTEGER(CURRENT-SPENDING-UTXO, 1).\n"
   in
-  assert_same_outcome ~rule:"z4-utxo-set-addint-runs" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z4-utxo-set-addint-runs" ~src ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z4-utxo-set-addint-runs" ~src ~opt:"1"
+    ~bytes:46956;
+  assert_head_pinned_bytes ~rule:"z4-utxo-set-addint-runs" ~src ~opt:"default"
+    ~bytes:14256
 
 let z4_utxo_compute_addint_runs =
   "z4-utxo-compute-addint-runs" >:: fun _ ->
@@ -724,9 +797,10 @@ let z4_utxo_compute_addint_runs =
       ~stmts:
         "           COMPUTE CURRENT-SPENDING-UTXO = 1.\n           GOBACK RETURNING FUNCTION ADD-INTEGER(CURRENT-SPENDING-UTXO, 1).\n"
   in
-  assert_same_outcome ~rule:"z4-utxo-compute-addint-runs" ~src ~opt:"1";
-  assert_same_outcome ~rule:"z4-utxo-compute-addint-runs" ~src
-    ~opt:"default"
+  assert_head_pinned_bytes ~rule:"z4-utxo-compute-addint-runs" ~src ~opt:"1"
+    ~bytes:46956;
+  assert_head_pinned_bytes ~rule:"z4-utxo-compute-addint-runs" ~src
+    ~opt:"default" ~bytes:14256
 
 let suite =
   "reg_CBL38_r5_blockers"

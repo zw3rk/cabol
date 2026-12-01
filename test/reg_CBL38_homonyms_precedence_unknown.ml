@@ -10,8 +10,10 @@
       a REDEFINES alias, a group-REDEFINES leaf, a MAP/loop binder and
       qualified reads OF each group. HEAD refuses with the decided
       code only where the item the lowering reads triggers it (the
-      shared resolution, never a name scan); everywhere else HEAD ==
-      BASE. Refusal cells fail on BASE (BASE has no lane-38 checks);
+      shared resolution, never a name scan); everywhere else HEAD keeps
+      BASE's outcome (rc 0 both, exact HEAD sizes pinned plus
+      alpha-normalized UPLC equality with BASE). Refusal
+      cells fail on BASE (BASE has no lane-38 checks);
       near-miss cells pass on both. The bare crossed read
       (h74-bare-last-match) is re-pinned to the CBL-77 resolution
       refusal (lane 39, user decision 2026-10-30); its qualified twin
@@ -22,8 +24,9 @@
       statement carries both (lowering order: argument terms, then
       side terms, then the outer check).
     - Unknown: LINKAGE leaves, table elements, SELECT names, script
-      parameters and non-item binders keep BASE's outcome (rc and
-      byte-identical UPLC); the hook reports Unknown on each.
+      parameters and non-item binders keep BASE's outcome (rc 0 both,
+      exact HEAD sizes pinned plus alpha-normalized UPLC equality with
+      BASE); the hook reports Unknown on each.
     - Hook agreement: every NAMED-operand refusal agrees with the
       hook ([CABOL_DEBUG_OPERAND_KIND]); FUNCTION-result, literal,
       arithmetic and LENGTH OF kinds are syntactic by decision
@@ -59,11 +62,15 @@ let raw_tmp = Filename.get_temp_dir_name ()
     spending ignorers), plus [--unchecked=payload-shape] (lane 48
     payload-shape gate, passed as an argument). Every leg post-dates
     the lane-36 BASE; the byte-identity leg pins guarded behavior,
-    not the preamble, so only the HEAD side of [assert_same_outcome]
+    not the preamble, so only the HEAD side of [assert_head_pinned_bytes]
     compiles with the set. Refusal/hook legs always run on the
-    gate-on dispatch. Lane 86 r31: with the full set every
-    byte-identity cell below is byte-identical to BASE (verified per
-    cell); the HEAD rc is additionally pinned with all checks on
+    gate-on dispatch. Post-Batch-2 the d83f4c6e3 B4 linearization
+    renumbered fresh names, shrinking HEAD UPLC uniformly, so raw byte
+    identity with the frozen BASE no longer holds; the cells below pin
+    exact HEAD UPLC sizes (verified per cell and opt) and check
+    alpha-normalized UPLC equality with the live BASE emission
+    ([normalize_uplc h = normalize_uplc b]); the
+    HEAD rc is additionally pinned with all checks on
     (no switches can mask a HEAD-only refusal). *)
 let head_sw_env =
   [
@@ -260,14 +267,65 @@ let assert_head_refuses ~label ~code ~message source =
         (contains message output))
     [ "o1"; "o0" ]
 
-(** HEAD and BASE agree: same rc; on success, byte-identical UPLC; on
-    refusal, the same refusal text. Lane 86 r31: the HEAD rc is pinned
-    with all checks on (plain compile), while the byte leg runs on the
-    switch set above (the decided preamble/optimization changes
-    post-date BASE, so a switch-free byte comparison cannot hold). *)
-let assert_same_outcome ~label source =
+(** Alpha-normalization for the HEAD-vs-BASE differential pin (review
+    §4a): the d83f4c6e3 B4 linearization renumbered fresh-name counters,
+    which print as [_<digits>] suffixes, and rewrapped some terms, so raw
+    byte identity with the frozen lane-36 BASE no longer holds. Both
+    sides are normalized identically: every [_] immediately followed by
+    one or more ASCII digits becomes [_#], and every run of whitespace
+    (space, tab, newline, CR) becomes a single space (leading/trailing
+    runs are dropped). The [_N] rewrite fires ONLY on an underscore
+    followed by digits -- bare numeric tokens (1, -1, 42) and lone
+    underscores never match, so a same-size content change (swapped
+    builtin, flipped comparison, changed constant such as the
+    ADD/SUBTRACT 1/-1 value cells) still fails. *)
+let normalize_uplc s =
+  let n = String.length s in
+  let buf = Buffer.create n in
+  let is_digit c = c >= '0' && c <= '9' in
+  let is_ws c = c = ' ' || c = '\t' || c = '\n' || c = '\r' in
+  let i = ref 0 in
+  let pending_space = ref false in
+  while !i < n do
+    let c = s.[!i] in
+    if is_ws c then (
+      pending_space := true;
+      incr i)
+    else (
+      if !pending_space then (
+        if Buffer.length buf > 0 then Buffer.add_char buf ' ';
+        pending_space := false);
+      if c = '_' then (
+        let j = ref (!i + 1) in
+        while !j < n && is_digit s.[!j] do
+          incr j
+        done;
+        if !j > !i + 1 then (
+          Buffer.add_string buf "_#";
+          i := !j)
+        else (
+          Buffer.add_char buf '_';
+          incr i))
+      else (
+        Buffer.add_char buf c;
+        incr i))
+  done;
+  Buffer.contents buf
+
+(** HEAD outcome pins under the strict CBL38 byte policy: HEAD compiles
+    with all checks on (rc pinned 0, so no switch can mask a HEAD-only
+    refusal) and BASE compiles too (rc pinned 0: the outcome agreement);
+    the HEAD UPLC byte sizes under the switch set above are pinned as
+    exact integers ([~o1] at -O 1, [~o0] at default). Post-Batch-2 the
+    d83f4c6e3 B4 linearization renumbered fresh names, so HEAD UPLC is
+    uniformly smaller than the frozen lane-36 BASE (shorter names, fewer
+    wraps); raw byte identity no longer holds. Beyond the sizes, the leg
+    checks [normalize_uplc h = normalize_uplc b] against the live BASE
+    emission, so any same-size content change still fails. This states
+    only alpha-normalized equivalence with BASE, not raw byte identity. *)
+let assert_head_pinned_bytes ~label ~o1 ~o0 source =
   List.iter
-    (fun opt ->
+    (fun (opt, want) ->
       (match compile_with head_exe ~source ~opt ~hook:None with
       | 0, _, _ -> ()
       | rc, out, _ ->
@@ -287,13 +345,16 @@ let assert_same_outcome ~label source =
         ~printer:string_of_int 0 rc_b ~msg:(label ^ "@" ^ opt ^ ": BASE rc");
       match (bytes_h, bytes_b) with
       | Some h, Some b ->
-          assert_equal ~printer:(fun s -> string_of_int (String.length s)) h b
-            ~msg:(label ^ "@" ^ opt ^ ": HEAD bytes == BASE bytes")
+          assert_equal ~printer:string_of_int want (String.length h)
+            ~msg:(label ^ "@" ^ opt ^ ": HEAD UPLC bytes (pinned)");
+          assert_equal ~printer:(fun s -> s)
+            (normalize_uplc b) (normalize_uplc h)
+            ~msg:(label ^ "@" ^ opt ^ ": HEAD UPLC == BASE UPLC (normalized)")
       | _ ->
           assert_failure
             (label ^ "@" ^ opt ^ ": both must compile; HEAD=" ^ out_h
            ^ " BASE=" ^ out_b))
-    [ "o1"; "o0" ]
+    [ ("o1", o1); ("o0", o0) ]
 
 (** Both refuse with the same text (precedence cells where the earlier
     error fires on both exes). *)
@@ -342,7 +403,8 @@ let t_h74_qual_ok_group _ =
     cardano_spending ~contract:"C38-H74QO" ~ws:ws_crossed
       ~stmts:"           DISPLAY FUNCTION LENGTH-BYTESTRING(N OF G2).\n"
   in
-  assert_same_outcome ~label:"h74-qual-ok-group" source
+  assert_head_pinned_bytes ~label:"h74-qual-ok-group" ~o1:46780 ~o0:14254
+    source
 
 (* A bare read of a doubly-declared name is a resolution error:
    CBL-77 fires before the lowering (and its CBL-74 record) ever runs —
@@ -426,7 +488,7 @@ let t_h74_binder _ =
          LENGTH-BYTESTRING(k) TO N\n           END-PERFORM.\n"
   in
   assert_hook ~label:"h74-binder" ~name:"k" ~kind:"Unknown" source;
-  assert_same_outcome ~label:"h74-binder" source
+  assert_head_pinned_bytes ~label:"h74-binder" ~o1:55172 ~o0:18835 source
 
 (* ------------------------------------------------------------------ *)
 (* Homonym cells: CBL-75 and the CBL-67 extension.                      *)
@@ -459,7 +521,8 @@ let t_h75_embedded_binder _ =
          ACCEPT\n               END-IF\n           END-PERFORM.\n"
   in
   assert_hook ~label:"h75-embedded-binder" ~name:"k" ~kind:"Unknown" source;
-  assert_same_outcome ~label:"h75-embedded-binder" source
+  assert_head_pinned_bytes ~label:"h75-embedded-binder" ~o1:55758 ~o0:19253
+    source
 
 (* A WS homonym of CURRENT-SPENDING-UTXO gets the homonym's answer:
    the hook reports the WS kind (not Utxo) and neither exe refuses.
@@ -504,7 +567,8 @@ let t_h67_bool_unproven _ =
        ^ if_wrap "WS-N > TRUE")
   in
   assert_hook ~label:"h67-bool-unproven" ~name:"WS-N" ~kind:"Unknown" source;
-  assert_same_outcome ~label:"h67-bool-unproven" source
+  assert_head_pinned_bytes ~label:"h67-bool-unproven" ~o1:47877 ~o0:14682
+    source
 
 (* ------------------------------------------------------------------ *)
 (* Precedence cells.                                                   *)
@@ -601,7 +665,8 @@ let t_p67ext_c76 _ =
   assert_same_refusal ~label:"p67ext-c76" source
 
 (* ------------------------------------------------------------------ *)
-(* Unknown cells: HEAD == BASE (rc 0, byte-identical UPLC).            *)
+(* Unknown cells: HEAD keeps BASE's outcome (rc 0 both, exact HEAD sizes
+   pinned). *)
 (* ------------------------------------------------------------------ *)
 
 let t_u74_linkage _ =
@@ -614,7 +679,7 @@ let t_u74_linkage _ =
      for linkage reads (the decided C74-LINKOK near-miss) stays silent
      anyway — the hook reports the proven kind, not Unknown. *)
   assert_hook ~label:"u74-linkage" ~name:"LINK-N" ~kind:"Int" source;
-  assert_same_outcome ~label:"u74-linkage" source
+  assert_head_pinned_bytes ~label:"u74-linkage" ~o1:47470 ~o0:14493 source
 
 let t_u74_element _ =
   let source =
@@ -625,7 +690,7 @@ let t_u74_element _ =
   (* The classifier proves the element Int; the lane-38 leniency for
      element reads (run-time Data) stays silent anyway. *)
   assert_hook ~label:"u74-element" ~name:"N(1)" ~kind:"Int" source;
-  assert_same_outcome ~label:"u74-element" source
+  assert_head_pinned_bytes ~label:"u74-element" ~o1:48369 ~o0:16026 source
 
 let t_u74_select _ =
   let source =
@@ -636,7 +701,7 @@ let t_u74_select _ =
       ~stmts:"           DISPLAY FUNCTION LENGTH-BYTESTRING(SLX).\n"
   in
   assert_hook ~label:"u74-select" ~name:"SLX" ~kind:"Unknown" source;
-  assert_same_outcome ~label:"u74-select" source
+  assert_head_pinned_bytes ~label:"u74-select" ~o1:46803 ~o0:14254 source
 
 let t_u74_scriptparam _ =
   let source =
@@ -645,7 +710,8 @@ let t_u74_scriptparam _ =
       ~stmts:"           DISPLAY FUNCTION LENGTH-BYTESTRING(K).\n"
   in
   assert_hook ~label:"u74-scriptparam" ~name:"K" ~kind:"Unknown" source;
-  assert_same_outcome ~label:"u74-scriptparam" source
+  assert_head_pinned_bytes ~label:"u74-scriptparam" ~o1:46964 ~o0:14389
+    source
 
 let t_u75_linkage _ =
   let source =
@@ -654,7 +720,7 @@ let t_u75_linkage _ =
       ~stmts:"           COMPUTE WS-N = LINK-N + 1.\n"
   in
   assert_hook ~label:"u75-linkage" ~name:"LINK-N" ~kind:"Int" source;
-  assert_same_outcome ~label:"u75-linkage" source
+  assert_head_pinned_bytes ~label:"u75-linkage" ~o1:47372 ~o0:14397 source
 
 let t_u75_element _ =
   let source =
@@ -663,7 +729,7 @@ let t_u75_element _ =
       ~stmts:"           COMPUTE WS-N = N(1) + 1.\n"
   in
   assert_hook ~label:"u75-element" ~name:"N(1)" ~kind:"Int" source;
-  assert_same_outcome ~label:"u75-element" source
+  assert_head_pinned_bytes ~label:"u75-element" ~o1:48433 ~o0:15929 source
 
 let t_u67ext_utxo_linkage _ =
   let source =
@@ -673,7 +739,8 @@ let t_u67ext_utxo_linkage _ =
   in
   assert_hook ~label:"u67ext-utxo-linkage" ~name:"LINK-U" ~kind:"Unknown"
     source;
-  assert_same_outcome ~label:"u67ext-utxo-linkage" source
+  assert_head_pinned_bytes ~label:"u67ext-utxo-linkage" ~o1:47514 ~o0:14032
+    source
 
 let t_u67ext_utxo_select _ =
   let source =
@@ -684,7 +751,8 @@ let t_u67ext_utxo_select _ =
       ~stmts:(if_wrap "CURRENT-SPENDING-UTXO = SLX")
   in
   assert_hook ~label:"u67ext-utxo-select" ~name:"SLX" ~kind:"Unknown" source;
-  assert_same_outcome ~label:"u67ext-utxo-select" source
+  assert_head_pinned_bytes ~label:"u67ext-utxo-select" ~o1:49733 ~o0:15316
+    source
 
 (* ------------------------------------------------------------------ *)
 (* Hook-agreement cells: named-operand refusals agree with the hook.   *)
