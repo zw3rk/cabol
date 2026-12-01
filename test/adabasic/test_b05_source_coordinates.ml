@@ -262,8 +262,15 @@ let test_claim_uplc_identity _ =
      r2/claim-cost.py agree to the cent on the merged tree), compact
      58de481ecb18e10a77b318740c94740c -> a2a3f9c8a47d8a5e9764316538729698
      (merged-tree suite measurement, this run). *)
-  assert_uplc_identity "claim" artifacts "606763af85cbe1a4dd88fef59141be7b"
-    "a2a3f9c8a47d8a5e9764316538729698"
+  (* Post-Batch-2 (d83f4c6e3 B4 UPLC linearization renumbered fresh names;
+     values identical; fixtures unchanged): pretty
+     606763af85cbe1a4dd88fef59141be7b ->
+     8030cbd76eeac202e9b63f9363904da7, compact a2a3f9c8a47d8a5e9764316538729698
+     -> 94da8315818ec5cee8b193d882103978. Coordinates unchanged (this
+     test); semantics per skeleton (3 parameter binders + ctx, factor,
+     PV11 gate) and verdicts per the purpose-evidence block. *)
+  assert_uplc_identity "claim" artifacts "8030cbd76eeac202e9b63f9363904da7"
+    "94da8315818ec5cee8b193d882103978"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -385,8 +392,14 @@ let test_cancel_parameter_truth _ =
      malformed-TxOutRef mutants now reject by name at default and -O1
      (T/l98-adabasic/probe/n2-post.json); the ledger-context-off build
      is byte-identical. *)
-  assert_uplc_identity "cancel" artifacts "e36d35966b0872991201a250cd89b18e"
-    "6b38c2674f69728dc9dd5a5a17b1a5a2"
+  (* Post-Batch-2 (d83f4c6e3 B4 UPLC linearization renumbered fresh names;
+     values identical; fixtures unchanged): pretty
+     e36d35966b0872991201a250cd89b18e ->
+     65ab4628704587ccd941240b66014fe1, compact 6b38c2674f69728dc9dd5a5a17b1a5a2
+     -> 22387d1a97b31932413869512d364895. Coordinates unchanged (this
+     test); single parameter binder + ctx skeleton intact. *)
+  assert_uplc_identity "cancel" artifacts "65ab4628704587ccd941240b66014fe1"
+    "22387d1a97b31932413869512d364895"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -473,8 +486,14 @@ let test_refund_parameter_truth _ =
      malformed-TxOutRef mutants now reject by name at default and -O1
      (T/l98-adabasic/probe/n2-post.json); the ledger-context-off build
      is byte-identical. *)
-  assert_uplc_identity "refund" artifacts "589965a439f7275400f6082cf8cabefc"
-    "74f27f7ac184c82ab518215133d2eb0f"
+  (* Post-Batch-2 (d83f4c6e3 B4 UPLC linearization renumbered fresh names;
+     values identical; fixtures unchanged): pretty
+     589965a439f7275400f6082cf8cabefc ->
+     1c6ad51063a099bddfb61f161dd3475c, compact 74f27f7ac184c82ab518215133d2eb0f
+     -> 897d097e7f60d470ebc9eeeed010aaf9. Coordinates unchanged (this
+     test); two parameter binders + ctx skeleton intact. *)
+  assert_uplc_identity "refund" artifacts "1c6ad51063a099bddfb61f161dd3475c"
+    "897d097e7f60d470ebc9eeeed010aaf9"
 
 let suite =
   "b05-source-coordinates"
