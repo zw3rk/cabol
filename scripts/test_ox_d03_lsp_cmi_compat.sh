@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# RETIRED manual-only diagnostic (USER RULING D1 = Option A, 2026-12-02;
+# ADDENDUM 15, lode/SUBSTRATE_OVERVIEW.md:253-256: the OCaml libraries are
+# internal; the release surface is the CLI plus the UPLC artifacts it
+# writes). NOT part of any gate — `test-ox-d03` no longer invokes this
+# script. Still pins September base 5c83d2d5b; do NOT re-attach without a
+# D1 re-ruling. Behavior below is intentionally UNCHANGED (history).
 base_commit=5c83d2d5b06c2d2a71729e46dda948f44e22d559
 command_timeout="${CABOL_OX_D03_COMPAT_COMMAND_TIMEOUT_SECONDS:-600}"
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/cabol-ox-d03-lsp-cmi.XXXXXX")"

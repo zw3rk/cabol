@@ -769,9 +769,13 @@ test-common-findlib-link: ## Verify installed common/CPS/UPLC/backend/Midnight A
 test-ox-d03: ## Run the focused OX-D03 fail-closed and installed LSP API gates
 	@timeout 1200 dune build src/cabol.exe test/test_ox_d03_type_errors.exe
 	@CABOL_OX_D03_CLI="$(CURDIR)/_build/default/src/cabol.exe" timeout 1200 dune exec test/test_ox_d03_type_errors.exe -- -runner sequential
-	@$(MAKE) --no-print-directory test-ox-d03-lsp-cmi-compat
 
-test-ox-d03-lsp-cmi-compat: ## Link base-compiled LSP clients against the candidate install
+# RETIRED by explicit D1 ruling (USER RULING D1 = Option A, 2026-12-02;
+# ADDENDUM 15, lode/SUBSTRATE_OVERVIEW.md:253-256: the OCaml libraries are
+# internal; the release surface is the CLI plus the UPLC artifacts it
+# writes). Kept as a manual diagnostic only; not part of any gate. Still
+# pins September base 5c83d2d5b — do NOT re-attach without a D1 re-ruling.
+test-ox-d03-lsp-cmi-compat: ## (RETIRED) manual-only LSP CMI-compat diagnostic
 	@timeout 1200 bash scripts/test_ox_d03_lsp_cmi_compat.sh
 
 test-receipt-r1: ## Run strict typed receipt identity tests
