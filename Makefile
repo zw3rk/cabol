@@ -261,6 +261,8 @@ test-cabol-38-44-pins: ## Run the CBL38/CBL44 red-pin suites uncached (r31 re-pi
 	@CABOL_REVIEW_CLI=$$(pwd)/_build/default/src/cabol.exe OUNIT_RUNNER=sequential timeout 900 ./_build/default/test/reg_CBL38_write_precision.exe
 
 .PHONY: test-cabol-purpose-evidence
+# D2 Case 3: the bite suite's genuine-refusal probe compiles CU-229
+# (measured 1506 s for 55 tests on 2026-12-02; the 300 s cap trips first).
 test-cabol-corpus-records: ## CABOL three-class corpus ledger (ADDENDUM 16): fetch + batteries + check
 	@echo "CABOL corpus ledger: sha-verified originals, wire-shape batteries"
 	@echo "(default + -O1, approved pluc), self-verifying records check."
@@ -274,8 +276,6 @@ test-cabol-corpus-records: ## CABOL three-class corpus ledger (ADDENDUM 16): fet
 	done; \
 	timeout 300 python3 scripts/gen_cabol_corpus_records.py; rc=$$?; \
 	if [ $$rc -ne 0 ]; then echo "records gen FAILED"; exit $$rc; fi; \
-	# D2 Case 3: the bite suite's genuine-refusal probe compiles CU-229
-	# (measured 1506 s for 55 tests on 2026-12-02; the 300 s cap trips first).
 	timeout 1800 python3 scripts/test_check_cabol_corpus_records.py; rc=$$?; \
 	if [ $$rc -ne 0 ]; then echo "bite suite FAILED"; exit $$rc; fi; \
 	CABOL_RELEASE_CLI=$$(pwd)/_build/default/src/cabol.exe timeout 7200 python3 scripts/check_cabol_corpus_records.py --results $$(pwd)/_build/cabol-corpus-batteries/battery_results.jsonl --cabol $$(pwd)/_build/default/src/cabol.exe; rc=$$?; \
@@ -766,7 +766,7 @@ test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 test-common-findlib-link: ## Verify installed common/CPS/UPLC/backend/Midnight APIs externally
 	@timeout 600 bash scripts/test/family/test_common_findlib_link.sh
 
-test-ox-d03: ## Run the focused OX-D03 fail-closed and installed LSP API gates
+test-ox-d03: ## OX-D03 fail-closed CLI type-error tests; LSP CMI-compat retired manual-only
 	@timeout 1200 dune build src/cabol.exe test/test_ox_d03_type_errors.exe
 	@CABOL_OX_D03_CLI="$(CURDIR)/_build/default/src/cabol.exe" timeout 1200 dune exec test/test_ox_d03_type_errors.exe -- -runner sequential
 

@@ -237,28 +237,123 @@ Corpus tally (measure: fidelity on source-shaped data):
 `FAITHFUL 11 / PARTIAL 31 / RECORDED-GAP 113 [PENDING LANE 94 r35 LANDING]`
 (Lane 94 r35 `f001e4b8e`; CU-212 E3010 fix with G7 `tx_id_bytes` cast; FAITHFUL/PARTIAL/RECORDED-GAP 11/31/113 from the r35 ledger, 155 units, 784 rows.)
 
-## Midnight
+## Midnight (Option B: `midnight/rebased-uplc-20261110`)
 
 Target: `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` on CABOL sources (direct-ZKIR
-backend is the default). Shipped in the same unified `cabol` flake
-package: install with `nix build .#cabol` or `make build-midnight-product`
+backend is the default). Release vehicle (Option B): one unified release —
+all five UPLC compilers plus the Midnight wrapper ship in a single flake
+package. Install with `nix build .#cabol` or `make build-midnight-product`
 (`build/midnight-product-cabol/bin/cabol` on `PATH`). Command grammar,
-board/scalar flows, and prerequisites (local proof server, indexer,
-synced funded wallet with spendable DUST) are in `USAGE.md`
-(§ Midnight product commands) and `docs/DEPLOYMENT.md`. Product
-qualification binds its recorded source/package/tool/executable
-identities (see the Midnight product record in `lode/STATE.md`); those
-receipts qualify that build only, not later combined-source builds.
-No mainnet claim. Option B flake-release staging (R2 audit 2026-11-29,
-fix staged at `a1e54fa17`): the 5-compiler release build verifies (all
-five binaries run); `a1e54fa17` restores the `wrapProgram` loop so the
-Midnight wrapper env ships on all five frontends (`cabol adabasic
-pascard karda cardalog`, `--profile release` retained, symlink views
-inherit it), corrects the stale "cabol-only" `flake.nix` comment, and
-restores the `rust-overlay` input + `midnight-proof-adapter` devShell
-(`flake.lock` pinned; `nix flake check --no-build` passes including
-that devShell). Staged but unlanded — final Option B Midnight unified-release gate:
-`[PENDING PHASE 3/3.5 LANDING]` (5-compiler + Midnight wrapper alignment; fill package/tool/executable identities from the integration head when it lands).
+board/scalar flows, and prerequisites (local proof server, indexer, synced
+funded wallet with spendable DUST) are in `USAGE.md` (§ Midnight product
+commands) and `docs/DEPLOYMENT.md`. Product qualification binds its recorded
+source/package/tool/executable identities (see the Midnight product record in
+`lode/STATE.md`); those receipts qualify that build only, not later
+combined-source builds. No mainnet claim.
+
+Supported Midnight entry points (at `bccf368fc`; per the flake audit):
+
+- `nix build .#cabol` (default; all five frontends wrapped with the pinned
+  Midnight runtime + tools closure),
+- `nix build .#midnight-runtime`, `nix build .#midnight-tools`,
+- `nix develop .#midnight-proof-adapter` (Rust 1.95.0 proof shell).
+
+Removed split views: `.#pascard` / `.#karda` / `.#cardalog` / `.#adabasic` /
+`.#compilers` and their `apps.*` entries no longer exist — callers use
+`.#cabol/bin/<name>`. `aiken` is out of the default devShell (provision it
+separately for `test/equivalence` cross-implementation checks).
+`nix/cabol.nix` builds without `--profile release`, so installed compilers no
+longer ignore `CABOL_DEBUG_*` by profile — re-verify artifact determinism
+(`language_sample_parity.json`, pc03 digests) before re-pinning.
+
+`#midnight-tools` contents (unchanged across `74d1afa3a..bccf368fc`):
+`cabol-midnight-tools 2.1.0-compact-0.31.1` from upstream
+`compactc_v0.31.1`; installs only `$out/bin/zkir` plus
+`share/cabol/midnight/tools.json` and
+`share/cabol/midnight/profiles/preprod.json`. Install check asserts
+`zkir --version` = `midnight-zkir 2.1.0` and `test ! -e $out/bin/compactc`.
+`compactc`/`compact` are absent by design — gates expecting them fail; use
+`<tools-out>/bin/zkir --version`. `test-midnight-cli-tokens` consumes the
+tools output via `CABOL_MIDNIGHT_DEFAULT_PROFILE` (preprod.json) and
+`CABOL_MIDNIGHT_INSTALLED_TOOLS` (tools.json).
+
+ZK / ledger v9 compatibility: `src/midnight/direct_toolchain.{ml,mli}`
+reference the sibling version authority `Official_external_contract`
+(ZKIR v3 / ledger-v9; `d46ac0ce1`, `70207b593`); exercised by
+`test/test_midnight_zkir_v3_ledger_v9.exe`. Known pre-existing base breakage:
+the standalone `test/midnight_product/toolchain` closure vendors only
+`direct_toolchain.{ml,.mli}` and does not link the sibling, so
+`dune runtest test/midnight_product` and `make test-midnight-product-ocaml`
+fail on base `bccf368fc` with `Unbound module "Official_external_contract"`
+(`direct_toolchain.mli:52`) — read any trial failure there against this base
+breakage, not as a merge regression, until the vendoring fix lands.
+
+Privacy map input: map-family cases
+(`test/midnight_family/fixtures/map_family_cases_v1.json`,
+`MIDNIGHT_MAP_FAMILY_CASES`) run through `test-midnight-map-transcripts`,
+`test-midnight-map-family-native`, `test-midnight-family-native`,
+`test-midnight-privacy-family-native`, `test-midnight-map-drivers`, plus the
+`MIDNIGHT_PRODUCT_MAP_UNIT_TESTS` (`scripts/test/runtime/c*-map-*.test.mjs`)
+appended to `test-midnight-product-node`. Ledger-loop base evidence includes
+`7:straight-line disclosed map inserts keep distinct cells` (pass).
+
+Base evidence on `bccf368fc` (clean tree before/after; `-verbose true`;
+`DUNE_CACHE=disabled`, sequential runner):
+
+- `test_midnight.exe`: 789 tried, 0 errors, 0 failures, 4 environment-gated
+  skips (compact-runtime modules ×2, Lane E harness, built `cabol.exe`),
+  ~2384.75 s wall. The OptB-trial `1 F` near start-offset 115 does not
+  reproduce here.
+- `test_midnight_ledger_loop.exe`: 17 tried, 0 errors, 0 failures, 0 skips,
+  ~1581.96 s wall (long pole: `6:backend writes contract.midnight-exec.json`,
+  ~1199 s).
+- `dune runtest test/midnight_product` / `make test-midnight-product-ocaml`:
+  FAIL on the pre-existing toolchain closure breakage above (many sibling
+  suites pass; alias exits 1 / make Error 1).
+
+Landed — final Option B Midnight unified-release gate closed on
+`integration/corpus-idiomatic-translation-20260917` post-Option-B landing
+(2026-12-02; 5-compiler + Midnight wrapper alignment; package/tool/executable
+identities below filled from the landed integration head).
+
+- Source head: `integration/corpus-idiomatic-translation-20260917`
+  post-Option-B landing (Midnight base `bccf368fc`,
+  `midnight/rebased-uplc-20261110`; Batch-2 stage `db04a15f6`, OptB `0247ded99`).
+- Package identities: `integration/corpus-idiomatic-translation-20260917`
+  post-Option-B landing (unified `.#cabol` release package: all five frontends
+  wrapped with the pinned Midnight runtime + tools closure; `.#midnight-runtime`,
+  `.#midnight-tools` (`cabol-midnight-tools 2.1.0-compact-0.31.1`,
+  `zkir --version` = `midnight-zkir 2.1.0`); `.#midnight-proof-adapter`
+  devShell Rust 1.95.0; `share/cabol/midnight/tools.json` +
+  `profiles/preprod.json`).
+- Executable identities: `integration/corpus-idiomatic-translation-20260917`
+  post-Option-B landing (`cabol` unified CLI, `zkir --version` =
+  `midnight-zkir 2.1.0`, native verifier, proof server; frozen `7ec44487` /
+  `03567596` at sign-off).
+- Full-suite gates recorded here once Lanes 86 (r38 + corpus r8 `c5b1e43ee`),
+  88, 99, 90 (r44 `4d00b287e`), 94 (r35 `f001e4b8e`) land and the Option B
+  unified-release integration head runs: `verify-midnight-product` serial
+  (unit → install → sdk → compatibility → cli-tokens → unlowered-guard →
+  property-midnight) plus `test-midnight-proof-adapter`,
+  `test-midnight-map-transcripts`, `test-midnight-family-ocaml`,
+  `test-midnight-map-drivers`, `test-midnight-product-installed-sources`,
+  and the Phase 4 live/proof natives with per-suite fresh `*_PRIVATE_DIR`s
+  outside Git and offline→replay→devnet→preprod evidence chaining.
+
+Wave-85..88 close-out (preflight `phase4_docs_preflight.md`; fill at H, then B24):
+- Option-B 4-fix stack (`955a4f503`) ported to H.
+- CBL38 12 policy-(a) exact re-pins; CBL-88 4 `nft_minting` fixes + 58 re-pins.
+- Parity 5 stderr re-pins, deterministic x2 proven.
+- OX-D03 cmi-compat: retired by explicit D1 ruling (Option A, ADDENDUM 15; waiver recorded at B24 sign-off).
+- r37 receipt + review-r6 closure banked at senior sign-off.
+
+D2 corpus dispositions (authorized exemptions/fixes; exact txids, counts, and ruling authority/dates bound at H):
+- CU-063 / CU-085 [CBL-82]: explicit uncompilable (sealed ledger already names CBL-82, `batteries: []`; no ledger change); authorized exemption for `compile-examples` (USER RULING D2, 2026-12-02; commit `955da2e4d`).
+- CU-201-nft-mint [CBL-88]: fixture now carries a real 64-hex placeholder txid (`0000...0000#0` — 64-zero-hex placeholder outref at index 0, pinned 2026-12-02); CBL-88 gate unchanged and still refuses short txids (battery split at H: 862 rows; 55/55 BITE OK).
+- CU-229-scalus-merkle-patricia-forestry: explicit uncompilable: BE-UPLC-DEPTH (measured depth 1330 > pinned evaluator limit 1024 at every -O level after O3 + rescue shaping; clean single compile 14m51s, inside the 1200 s budget, so wall time and depth are independent defects) + authorized exemption (USER RULING D2, 2026-12-02; commit `955da2e4d`).
+- `examples/midnight/r7_ledger_loop.cabol` [MIDNIGHT-PRODUCT-INPUT]: exempt/excluded with recorded reason (Boolean scalar outside the promoted subset) (USER RULING D2, 2026-12-02; commit `955da2e4d`).
+- Depth-relief optimizer work is deferred to the next release (see TODO.md).
+- Corpus `55/55` + `compile-examples` tallies (measured at H on `integration/corpus-idiomatic-translation-20260917` post-Option-B landing, 2026-12-02): `scripts/test_check_cabol_corpus_records.py` prints `Ran 55 tests ... OK` (55/55 BITE); corpus ledger 172 rows (16 FAITHFUL / 36 PARTIAL / 120 RECORDED-GAP); `compile-examples`: 257 passed, 0 failed, 4 exempt (CU-063/CU-085 CBL-82, CU-229 BE-UPLC-DEPTH, `r7_ledger_loop` MIDNIGHT-PRODUCT-INPUT); root `TODO.md` created at landing with the CU-229 depth-relief (≤1024) and CBL-82 (CU-063/CU-085) follow-ups. Receipts: `.controller/muse/main-prep-bundle/phase4_landed_h_gates.md`.
 
 ## Integrated gate results
 

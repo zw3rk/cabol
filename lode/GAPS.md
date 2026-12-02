@@ -11089,3 +11089,13 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   by r32; verified by CLI map comparison main-vs-HEAD on the
   reconstructed f9 probe). Span-propagation redesign is out of scope
   for r32; do not weaken the cell.
+
+## 2026-12-02 D2 deferred post-release items live in root TODO.md
+
+- **POINTER (not a duplicate ledger):** the 3 approved next-release items
+  from USER RULING D2 — CBL-82 `OCCURS DYNAMIC` subscripted reads
+  (CU-063/CU-085), optimizer depth `<=1024`/speed (CU-229), and Midnight
+  Boolean scalar inputs (`r7_ledger_loop`) — are tracked in root
+  `TODO.md` (created at the D2 landing, commit `955da2e4d`). This GAPS
+  log keeps recording gaps; `TODO.md` is the single backlog index for
+  those three follow-ups.
