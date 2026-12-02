@@ -314,6 +314,10 @@ BATTERIES = {}
 # artifact-needs-batteries coverage rule (CABOL-CR-012) on the strength
 # of this table. Reason strings cite the refusing compiler rule.
 UNCOMPILABLE = {
+    "CU-229-scalus-merkle-patricia-forestry":
+        "BE-UPLC-DEPTH: program nesting depth 1330 exceeds the pinned "
+        "evaluator limit 1024 after O3 + rescue shaping (backend "
+        "refuses instead of emitting an unloadable artifact)",
     "CU-063-zklogin-aiken":
         "CBL-82: subscripted read through DYNAMIC group PROOFS "
         "(locked surface refuses; artifact predates the lock)",
@@ -2645,22 +2649,6 @@ BATTERIES["CU-228-scalus-merkle-tree"] = [
                   0, (C.b(b"elem"), C.List(()),))),
         "ACCEPT", "REJECT", "gap",
         "member-proof: root deployment-time VALUE SPACES placeholder; datum relocation rejected as trust-model change"),
-    row("minting-purpose",
-        wrong_purpose("minting", currency=POLICY_P),
-        "REJECT", "REJECT", "purpose",
-        "LD-C3: single-purpose spending boundary"),
-]
-
-# --- CU-229 merkle-patricia (spending; root placeholder) ---------------------
-BATTERIES["CU-229-scalus-merkle-patricia-forestry"] = [
-    row("op-shaped",
-        spend(datum=None,
-              redeemer=C.Constr(
-                  0, (C.i(0), C.b(b"k"), C.b(b"v"), C.i(0),
-                      C.List(()),))),
-        "ACCEPT", "REJECT", "gap",
-        "in-bounds op: exact in-bounds; WS-ROOT unfilled (empty "
-        "forest) so the arm rejects as-shipped"),
     row("minting-purpose",
         wrong_purpose("minting", currency=POLICY_P),
         "REJECT", "REJECT", "purpose",

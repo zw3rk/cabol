@@ -47,7 +47,7 @@
       *    The single UTxO whose consumption authorises the mint
       *    (Helios: outputId = TxOutputId::new(txId, TX_IDX)).
            SELECT MINT-AUTH-UTXO ASSIGN TO
-               UTXO-REFERENCE "abc123#0".
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.

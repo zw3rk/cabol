@@ -21,6 +21,7 @@ Lane uncertainties for the reviewer: Reviewer should confirm one decision: for a
 
 ## cabol
 
+- D2 Case 2 placeholder (CBL-88): the source pins a 3-byte authority TxId (#abc123, nft.hl:7); the CBL-88 fixed-width gate requires a 64-hex (32-byte) txid literal, so the artifact pins the corpus-conventional all-zeros placeholder txid ("0000...0000#0" at index 0, same shape as CU-092/CU-134/CU-165/CU-203). The all-zeros outref cannot occur on chain, so the authorising-UTxO leg stays fail-closed until the deployer substitutes the real one-shot outref at deployment.
 - Locked-surface artifact (tagged LINKAGE, MAP-OF in LINKAGE, CALL probe, x""): expected to be rejected by today's pre-lock route per style-guide A6 (LOCK itself fails parse, Unknown keyword '0' at 10:36) — record accepted-pending-route; parser not run by this lane (L-4).
 - Current-route purpose wiring: identification.script_purpose comes only from SCRIPT-PURPOSE (parser.mly:164-166, default Spending; MINTING-POLICY-OF does not set it), so until the locked route derives purpose from MINTING-INFO TAG 0 the pre-lock route would treat this artifact as Spending — recorded per A6, not appeased by adding SCRIPT-PURPOSE (LD-C3 forbids it on tagged linkage).
 - INSPECT TX-INPUT target resolution is pending-route: with_iter_list resolves only FIELD-INDEX subordinates and otherwise falls back to lookup_var (transform_v3_helpers.ml:492-500); LD-C3 bans FIELD-INDEX inside ordered tagged groups, so no locked-surface workaround exists.

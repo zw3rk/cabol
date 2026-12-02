@@ -274,7 +274,9 @@ test-cabol-corpus-records: ## CABOL three-class corpus ledger (ADDENDUM 16): fet
 	done; \
 	timeout 300 python3 scripts/gen_cabol_corpus_records.py; rc=$$?; \
 	if [ $$rc -ne 0 ]; then echo "records gen FAILED"; exit $$rc; fi; \
-	timeout 300 python3 scripts/test_check_cabol_corpus_records.py; rc=$$?; \
+	# D2 Case 3: the bite suite's genuine-refusal probe compiles CU-229
+	# (measured 1506 s for 55 tests on 2026-12-02; the 300 s cap trips first).
+	timeout 1800 python3 scripts/test_check_cabol_corpus_records.py; rc=$$?; \
 	if [ $$rc -ne 0 ]; then echo "bite suite FAILED"; exit $$rc; fi; \
 	CABOL_RELEASE_CLI=$$(pwd)/_build/default/src/cabol.exe timeout 7200 python3 scripts/check_cabol_corpus_records.py --results $$(pwd)/_build/cabol-corpus-batteries/battery_results.jsonl --cabol $$(pwd)/_build/default/src/cabol.exe; rc=$$?; \
 	if [ $$rc -ne 0 ]; then echo "records check FAILED"; exit $$rc; fi; \
@@ -694,10 +696,32 @@ test-property-long: ## Run the high-count local/nightly property profile and ret
 # gate exists to cover -- parse, validation, typecheck, IR lowering, ABI
 # and exec-IR render, and executor-template validation -- and is the same
 # offline surface scripts/test/midnight_product_cli.py asserts.
+# USER RULING D2 exemptions (Cases 1, 3, 4): corpus units whose sealed
+# ledger row carries a non-null "uncompilable" reason in
+# cabol-ledger/records.jsonl are skipped dynamically -- the exemption list
+# is read from the ledger at gate time, so any other failing example still
+# fails loudly (currently CU-063 + CU-085 [CBL-82] and CU-229
+# [BE-UPLC-DEPTH], each printed as EXEMPT with its sealed reason).
+# examples/midnight/r7_ledger_loop.cabol is exempt explicitly below:
+# MIDNIGHT-PRODUCT-INPUT Boolean scalar outside the promoted input
+# subset (persists with CABOL_MIDNIGHT_MAP_READS=1); the contract is
+# covered by test/test_midnight_ledger_loop.ml instead.
 compile-examples: ## Compile (Cardano) / offline-check (Midnight) every contract under examples/ (CI gate)
 	@echo "Compiling examples/..."
-	@pass=0; fail=0; timeouts=0; failures=""; \
+	@pass=0; fail=0; timeouts=0; exempt=0; failures=""; \
+	exempt_list=$$(python3 -c 'import json; recs=[json.loads(l) for l in open("examples/corpus-idiomatic/cardano-2026-08-29/cabol-ledger/records.jsonl") if l.strip()]; print("\n".join(r["artifact"]+chr(9)+(r["uncompilable"] or "") for r in recs if r.get("uncompilable") and r.get("artifact")))'); \
 	for f in $$(find examples -name "*.cabol" -type f | sort); do \
+		reason=$$(printf '%s\n' "$$exempt_list" | awk -F'\t' -v f="$$f" '$$1==f{sub(/^[^\t]*\t/,""); print}'); \
+		if [ -n "$$reason" ]; then \
+			exempt=$$((exempt + 1)); \
+			echo "⊘ $$f (EXEMPT: uncompilable $$reason)"; \
+			continue; \
+		fi; \
+		if [ "$$f" = "examples/midnight/r7_ledger_loop.cabol" ]; then \
+			exempt=$$((exempt + 1)); \
+			echo "⊘ $$f (EXEMPT: MIDNIGHT-PRODUCT-INPUT Boolean scalar outside the promoted input subset, persists with CABOL_MIDNIGHT_MAP_READS=1; verified 17/17 in test/test_midnight_ledger_loop.ml)"; \
+			continue; \
+		fi; \
 		rm -rf /tmp/_cabol_example.uplc; \
 		verb="compile"; out="-o /tmp/_cabol_example.uplc -O 1"; \
 		if grep -q "COMPILER-TARGET\. *MIDNIGHT-ZKIR-V1" "$$f"; then verb="check"; out=""; fi; \
@@ -713,7 +737,7 @@ compile-examples: ## Compile (Cardano) / offline-check (Midnight) every contract
 			failures="$$failures\n  ✗ $$f"; \
 		fi; \
 	done; \
-	echo "examples: $$pass passed, $$fail failed ($$timeouts timeouts)"; \
+	echo "examples: $$pass passed, $$fail failed ($$timeouts timeouts), $$exempt exempt"; \
 	if [ $$fail -gt 0 ]; then \
 		printf "$$failures\n"; \
 		exit 1; \

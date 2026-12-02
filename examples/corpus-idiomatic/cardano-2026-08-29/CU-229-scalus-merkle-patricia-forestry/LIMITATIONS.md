@@ -6,6 +6,7 @@ deviation — never a silent simplification.
 
 ## cabol
 
+- D2 Case 3 depth gate (BE-UPLC-DEPTH): the unit is recorded `uncompilable` — the compile runs through CPS/optimization but the backend refuses with located BE-UPLC-DEPTH (measured program nesting depth 1330 exceeds the pinned evaluator limit 1024 after O3 + rescue shaping; src/backend/compile.ml depth_limit_diagnostic), so no artifact ships. The refusal is fail-closed and genuine (re-proven by `check_cabol_corpus_records.py --cabol`, CABOL-CR-012). Ledger follows the CU-063/CU-085 pattern: `uncompilable` names the refusing gate with empty battery rows and class RECORDED GAP. Depth relief is compiler-side work (optimizer/rescue shaping), not a fixture edit.
 - Returned new state root (insert/delete/update, source 78/90/104) has no value-returning form (CBL-25): computed exactly into WS-NEW-ROOT and unconsumed at the boundary; consumption is deployment-side (no output-datum check fabricated, A2).
 - isEmpty (48) and empty (107) dropped: pure query/constructor with no acceptance effect.
 - Recursion (doIncluding/doCombined/nibbles/merkle*/sparseMerkle*) has no subroutine form (CBL-25): rendered as a bounded table fold plus paragraph climbs; membership is taken from the combined walk's including half (byte-equal, banner argument flagged for review).

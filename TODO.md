@@ -1,0 +1,53 @@
+# TODO — approved next-release items (USER RULING D2 follow-ups)
+
+Ruling: `compile-examples` exemptions for CU-063, CU-085, CU-229 and
+`examples/midnight/r7_ledger_loop.cabol` are intentional and sealed
+(see `Makefile` `compile-examples` comment). The three items below are
+the approved engineering work that removes the need for them. Nothing
+here changes the sealed corpus ledger rows; each item lands as compiler
+or product work plus re-verification.
+
+## 1. Lift CBL-82: subscripted reads through `OCCURS DYNAMIC` groups
+
+Unblocks CU-063 (`CU-063-zklogin-aiken`, `:208`, subscripted read through
+`DYNAMIC` group `PROOFS`) and CU-085 (`CU-085-merkleized-validator`,
+`:245`, subscripted read through `DYNAMIC` group `DELEGATED-REDEEMERS`).
+Both rows are sealed `uncompilable` naming CBL-82 with `batteries: []`;
+the ledger and the locked-surface refusal agree, so this is a language
+change, not a fixture fix.
+
+Done means: the locked route accepts the two subscripted-read sites,
+both units compile, their battery rows are restored (not empty), and
+`records.jsonl` re-records them with `uncompilable: null`. Then drop
+both units from the dynamic exemption set by virtue of the ledger —
+no `Makefile` edit needed.
+
+## 2. Optimizer work: CU-229 UPLC AST depth `<= 1024` (and compile speed)
+
+`CU-229-scalus-merkle-patricia-forestry` is sealed `uncompilable` with
+`BE-UPLC-DEPTH`: measured program nesting depth 1330 exceeds the pinned
+evaluator limit 1024 after O3 + rescue shaping, at every `-O` level
+(the ladder's final rung already is full O3; the CLI has no bypass
+flag). Independent second defect: wall time — a clean run takes
+14m51s, so the 300 s/file gate cap always trips first.
+
+Done means: optimizer/rescue-shaping changes bring the emitted depth
+at or under 1024 *and* the compile inside the gate budget, the unit
+compiles and executes its batteries, and the row is re-recorded
+compilable. Open question to settle on the way: whether the
+`Apply`-counting depth metric over-refuses loadable terms. Until then
+the refusal stays fail-closed and genuine.
+
+## 3. Promote Midnight Boolean scalar inputs beyond `CABOL_MIDNIGHT_MAP_READS=1`
+
+`examples/midnight/r7_ledger_loop.cabol` carries a Boolean scalar
+outside the promoted input subset and fails `cabol check` even with
+`CABOL_MIDNIGHT_MAP_READS=1`. It is explicitly exempted in
+`compile-examples`; coverage lives in `test/test_midnight_ledger_loop.ml`
+(17/17).
+
+Done means: the promoted Midnight product input subset covers the
+contract's Boolean scalar, `cabol check` passes on the file with no
+exemption, and the 17/17 suite still passes. This is a product-surface
+change — promote the subset, do not weaken the check. Then delete the
+explicit exemption (the corpus-dynamic path is unaffected).
