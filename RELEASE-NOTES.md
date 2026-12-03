@@ -1,20 +1,17 @@
-# Release notes — v0.1.0 (draft)
+# Release notes — v0.1.0
 
-> Status: **draft for v0.1.0**. Verified base: `53da77f9c` (lane 94 r17
-> merge HEAD). Final 3-class corpus tallies and final integrated gate
-> results land with Lanes 86, 88, 99, 90, 94 and are marked
-> `[PENDING PHASE 3/3.5 LANDING]` below. Per-language generated corpus tables
-> land with their lanes; this file carries only the locked forward
-> surface, never interim lane numbers.
+> Status: **ready for v0.1.0** (landed on `integration/corpus-idiomatic-translation-20260917`
+> at `4379fbaeb`; `REVIEW_OPTB.md` and `REVIEW_PHASE4.md` both `VERDICT: ACCEPT`).
+> All five language lanes (Lanes 86, 88, 99, 90, 94), CABOL Corpus Ledger r8,
+> Option B Midnight integration, and USER RULING D1/D2 dispositions are landed.
+> This file carries only the locked forward surface.
 >
 > Release vehicle (Option B): one unified release — all five UPLC compilers
 > (CABOL, PasCard, AdaBasic, Karda, CardaLog) plus the Midnight target —
 > via the single `cabol` flake package (`nix build .#cabol`). Release
 > compilers build with `--profile release`, under which every
 > `CABOL_DEBUG_*` knob is ignored: a release compile is a pure function
-> of its inputs (dev-tree builds honor the knobs). Final
-> release-packaging evidence lands with the integration head and is marked
-> `[PENDING PHASE 3/3.5 LANDING]` where it is not yet landed.
+> of its inputs (dev-tree builds honor the knobs).
 
 Scope: all five languages — CABOL, PasCard, AdaBasic, Karda, CardaLog —
 **locked forward surfaces only**. Retired routes (legacy line DSLs,
@@ -67,10 +64,9 @@ cabol compile --source-map contract.cabol
 | PROPOSING | CBL-40 (R3 sanctioned + implemented, all five languages) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL 16 / PARTIAL 36 / RECORDED-GAP 120 [PENDING LANE 86 r38 + CORPUS r8 LANDING]`
-(Lane 86 r38 `b19067189` + corpus r8 `c5b1e43ee`; CABOL per-purpose battery + red-pins; interim
-`main-red` sweep verified 253/253 `cabol compile -O 1` on its lane branch —
-FAITHFUL/PARTIAL/RECORDED-GAP 16/36/120 from the r38/corpus-r8 ledger.)
+`FAITHFUL 16 / PARTIAL 36 / RECORDED-GAP 120`
+(172 units; Lane 86 r38 `b19067189` + corpus r8 `c5b1e43ee` + USER RULING D2 `955da2e4d`;
+55/55 BITE OK, `CABOL corpus ledger gate: PASS`.)
 
 ## CABOL per-purpose evidence (ADDENDUM 12(4), lane 86 r31)
 
@@ -206,8 +202,8 @@ karda compile FILE.karda [-o OUT.uplc]
 | PROPOSING | KRD-28 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL 4 / PARTIAL 17 / RECORDED-GAP 134 [PENDING LANE 90 r44 LANDING]`
-(155 units, Lane 90 r44 `4d00b287e`; FAITHFUL/PARTIAL/RECORDED-GAP 4/17/134 from the r44 ledger.)
+`FAITHFUL 4 / PARTIAL 17 / RECORDED-GAP 134`
+(155 units, 21 batteries, 0 failures; Lane 90 r44 `4d00b287e`.)
 
 ## CardaLog
 
@@ -234,8 +230,8 @@ cardalog eval FILE.clog --tx-signer 'alice_______________________'
 | PROPOSING | CLG-27 (R3 sanctioned + implemented) | implemented |
 
 Corpus tally (measure: fidelity on source-shaped data):
-`FAITHFUL 11 / PARTIAL 31 / RECORDED-GAP 113 [PENDING LANE 94 r35 LANDING]`
-(Lane 94 r35 `f001e4b8e`; CU-212 E3010 fix with G7 `tx_id_bytes` cast; FAITHFUL/PARTIAL/RECORDED-GAP 11/31/113 from the r35 ledger, 155 units, 784 rows.)
+`FAITHFUL 11 / PARTIAL 31 / RECORDED-GAP 113`
+(155 units, 784 rows; Lane 94 r35 `f001e4b8e`; CU-212 E3010 fix with G7 `tx_id_bytes` cast.)
 
 ## Midnight (Option B: `midnight/rebased-uplc-20261110`)
 
@@ -357,32 +353,35 @@ D2 corpus dispositions (authorized exemptions/fixes; exact txids, counts, and ru
 
 ## Integrated gate results
 
-`[PENDING PHASE 3/3.5 LANDING]` — final full-suite gates are recorded here
-once Lanes 86 (r38 + corpus r8 `c5b1e43ee`), 88, 99, 90 (r44 `4d00b287e`), 94 (r35 `f001e4b8e`) land and the Option B unified-release integration head runs.
-Verified on lane branches, awaiting landing (interim reference only):
-`main-red` 253/253 `cabol compile -O 1` (251 direct + 2 slow-file
-recompiles, `pluc --parse-only` clean); xlang `-O1` depth sweep 465/465
-unit×lang (155 corpus units × pascard/abas/karda: 373 OK, 92 named
-refusals, 0 flat FAIL, 0 timeouts); PasCard lane 88 r36 senior ACCEPT
-(both r35 blockers closed); AdaBasic lane 99 r35 senior ACCEPT
-(release gate exit 0, `PASS: 155 units, 15 batteries`); Option B
-5-compiler Midnight wrapper alignment staged at `a1e54fa17` (wrap loop
-over all five frontends + `midnight-proof-adapter` devShell restored)
-`[PENDING PHASE 3/3.5 LANDING]`; family repins staged: R5 v1
-reproducibility golden `548c1d56` (`086216a77`, two sequential
-`test_receipt_r5.exe` runs agree; portfolio/d123 context per
-`b1ef78660`) and CBL-88 txid-width UPLC repins (`743047c77`:
-adabasic-human-source 11125/70529 B; 4/4 audits)
-`[PENDING PHASE 3/3.5 LANDING]`.
-Other interim reference: 775-row boundary sweep HOLD at the verified
-base (Lane 88 r19); Blaster registry 0/24 product-closed
-(`formal proofs: none current`, `lode/BLASTER_STATUS.json` generated
-2026-09-30); gate timing characterized controller-internally at MAIN
-(controller-internal timing, not a tracked repo path: whole-tree wall 9208 s under
-load, 10.2x the 900 s gate; standalone bottleneck reruns killed by
-timeout bounds under load; no idle-machine baseline). Doc/register audits:
-`make test-register-numbers` green at the verified base;
-`make test-language-sample-parity-audit` re-run at landing.
+All five language lanes (Lanes 86 r38 + corpus r8 `c5b1e43ee`, 88 r36 `ec2b09561`,
+99 r35 `62b9d43c6`, 90 r44 `4d00b287e`, 94 r35 `f001e4b8e`), Option B Midnight
+integration (`bccf368fc`), and USER RULING D1/D2 (`955da2e4d`, `5b7de30f8`) are
+landed on `integration/corpus-idiomatic-translation-20260917` (`4379fbaeb`).
+
+- **Senior sign-offs:** `REVIEW_OPTB.md` = `VERDICT: ACCEPT`; `REVIEW_PHASE4.md`
+  (`claude-fable-5-1`) = `VERDICT: ACCEPT` at landed `4379fbaeb`.
+- **Post-land `4379fbaeb` gates (`.controller/muse/main-prep-bundle/phase4_landed_h_gates.md`):**
+  - `make -j 1 compile-examples COMPILE_EXAMPLES_TIMEOUT_SECONDS=900`: 257 passed,
+    0 failed, 0 timeouts, 4 exempt (`CU-063`, `CU-085`, `CU-229`,
+    `examples/midnight/r7_ledger_loop.cabol`), `EXIT=0`.
+  - `make -j 1 test-cabol-corpus-records` + reverify: 55/55 BITE OK, 172 rows,
+    `CABOL corpus ledger gate: PASS`, `EXIT=0`.
+  - `make -j 1 test-ox-d03`: 10/10 OK (`EXIT=0`, retired as manual-only per D1 Option A).
+  - `make -j 1 test-locked-surface-write-acl`: 3/3 OK (81 disjoint paths).
+  - `make -j 1 test-register-numbers`: 34/34 OK.
+  - `make -j 1 test-blaster-status`: 12/12 OK (24 fixtures, 0/24 product-closed,
+    zero drift, anti-fake-close + vacuity OK).
+  - `make -j 1 test-property`: 5/5 OK + 60 generated-property-ok (`EXIT=0`).
+- **Pre-landing integrated & per-language receipts (all ancestors of `4379fbaeb`):**
+  - Unified `.#cabol` 5-compiler Midnight wrapper package (`a1e54fa17`) +
+    `.#midnight-tools` + `.#midnight-proof-adapter` devShell.
+  - R5 v1 reproducibility golden `548c1d56` (`086216a77`), CBL-88 txid-width UPLC
+    repins (`743047c77`), 83/83 `test-example-sourcemaps`, `test-language-sample-parity-audit`,
+    `test-golden-uplc`, `test-karda-corpus-records` (155 units, 21 batteries, 0 failures),
+    `test-adabasic-registration-inventory`, `test-cardalog-corpus-ledger` (155 units),
+    xlang `-O1` depth sweep (465/465: 373 OK, 92 named refusals, 0 flat FAIL).
+  - 775-row boundary sweep HOLD; Blaster registry 0/24 product-closed
+    (`formal proofs: none current`, `lode/BLASTER_STATUS.json`).
 
 ## AdaBasic corpus evidence (appendix)
 
