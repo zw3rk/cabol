@@ -2,14 +2,47 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
   pull_request:
 
 jobs:
-  build-and-test:
+  # Hermetic static-release build: works on public runners and forks
+  # without PLUC_DEPLOY_KEY (uses the no-pluc stub override).
+  static-build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build standalone static binaries
+        run: nix build --override-input pluc path:./nix/no-pluc .#cabol-static -o static-bin -L
+
+      - name: Verify zero /nix/store runtime deps
+        run: bash scripts/check_static_release.sh static-bin/bin
+
+      - name: Smoke-test all five binaries
+        run: bash scripts/smoke_static_release.sh static-bin/bin
+
+  # Full OCaml/UPLC/Midnight/Blaster/corpus suite. Needs the private pluc
+  # input over SSH, so it runs only when PLUC_DEPLOY_KEY is configured
+  # and stays skipped (not failed) on forks without the secret.
+  full-test-suite:
+    if: secrets.PLUC_DEPLOY_KEY != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PLUC_DEPLOY_KEY }}
 
       - uses: cachix/install-nix-action@v27
         with:

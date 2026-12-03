@@ -185,6 +185,13 @@
           midnightRuntime = config.packages.midnight-runtime;
         };
         packages.default = config.packages.cabol;
+        # Standalone static/portable release binaries (no wrapProgram, no
+        # pluc input): `nix build --override-input pluc path:./nix/no-pluc
+        # .#cabol-static` works on runners without pluc-private SSH access.
+        packages.cabol-static = pkgs.callPackage ./nix/cabol-static.nix { };
+        packages.release-tarball = pkgs.callPackage ./nix/release-tarball.nix {
+          cabolStatic = config.packages.cabol-static;
+        };
         # The unified five-compiler release package: bin/ holds cabol,
         # pascard, karda, cardalog and adabasic (all built --profile
         # release). Each compiler carries the Midnight wrapper env
@@ -295,7 +302,11 @@
         '';
 
         devShells.default = pkgs.mkShell {
-          buildInputs = with pkgs; [
+          # Null-tolerant: with the hermetic no-pluc stub
+          # (--override-input pluc path:./nix/no-pluc) the private pluc
+          # package is absent, and the shell still evaluates for the
+          # static-release build. Nulls are filtered, never installed.
+          buildInputs = builtins.filter (x: x != null) (with pkgs; [
             # OCaml development tools
             ocaml
             opam
@@ -332,8 +343,9 @@
             ocamlPackages.qcheck
             ocamlPackages.qcheck-ounit
             
-            # Plutus VM (for testing UPLC output)
-            pluc.packages.${system}.pluc
+            # Plutus VM (for testing UPLC output; absent under the
+            # hermetic no-pluc stub, filtered above)
+            (pluc.packages.${system}.pluc or null)
 
             # Aiken (for cross-implementation equivalence tests in
             # test/equivalence; pkgs.aiken is in nixos-25.05)
@@ -368,7 +380,7 @@
               cryptography
               py-ecc
             ]))
-          ];
+          ]);
 
           shellHook = ''
             echo "CABOL Development Environment"
