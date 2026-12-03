@@ -35,6 +35,18 @@ let
   zarithForLink =
     if isDarwin then ocamlPackages.zarith.override { gmp = pkgs.pkgsStatic.gmp; }
     else ocamlPackages.zarith;
+  # On Linux pkgsStatic, digestif's checkInputs pull alcotest -> fmt ->
+  # astring -> opaline, and opaline fails to build under musl cross
+  # ("sh: as: not found"). Skip digestif's check phase in the static set.
+  digestifForLink =
+    if isLinux then
+      ocamlPackages.digestif.overrideAttrs (_: {
+        doCheck = false;
+        checkInputs = [ ];
+        nativeCheckInputs = [ ];
+      })
+    else
+      ocamlPackages.digestif;
 in
 ocamlPackages.buildDunePackage {
   pname = "cabol-static";
@@ -44,9 +56,10 @@ ocamlPackages.buildDunePackage {
     root = ../.;
     fileset = lib.fileset.unions [ ../src ../dune-project ../cabol.opam ];
   };
-  nativeBuildInputs = [ ocamlPackages.menhir ];
+  # menhir is a build-time parser generator; use the native pre-built binary.
+  nativeBuildInputs = [ pkgs.ocamlPackages.menhir ];
   buildInputs = [
-    ocamlPackages.digestif
+    digestifForLink
     zarithForLink
     ocamlPackages.yojson
     ocamlPackages.ppx_deriving
@@ -84,7 +97,7 @@ ocamlPackages.buildDunePackage {
       for bin in "$out"/bin/*; do
         echo "=== otool -L $bin ==="
         otool -L "$bin"
-        if otool -L "$bin" | grep -q "/nix/store"; then
+        if otool -L "$bin" | tail -n +2 | grep -q "/nix/store"; then
           echo "error: $bin references /nix/store (not a portable release binary)" >&2
           exit 1
         fi

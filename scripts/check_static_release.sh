@@ -18,7 +18,7 @@ for bin in "$BIN_DIR"/*; do
   case "$OS" in
     Darwin)
       otool -L "$bin"
-      if otool -L "$bin" | grep -q "/nix/store"; then
+      if otool -L "$bin" | tail -n +2 | grep -q "/nix/store"; then
         echo "error: $bin references /nix/store (not a portable release binary)" >&2
         fail=1
       fi
