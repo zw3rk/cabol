@@ -22,43 +22,20 @@
 let
   inherit (pkgs.stdenv) isLinux isDarwin;
 
-  # Linux goes through the static package set; macOS has no static libc,
-  # so it builds with the default toolchain plus a shared-library-free gmp.
-  # Override build-time `opaline` on Linux to the native pre-built binary
-  # (under pkgsStatic musl cross, opaline's ocamlbuild invokes bare `as`
-  # and fails).
-  staticPkgs =
-    if isLinux then
-      pkgs.pkgsStatic.extend (_final: prev: {
-        opaline = pkgs.opaline;
-        ocamlPackages = prev.ocamlPackages.overrideScope (_ofinal: oprev: {
-          alcotest = oprev.alcotest.overrideAttrs (_: { doCheck = false; });
-        });
-      })
-    else
-      pkgs;
-  inherit (staticPkgs) stdenv ocamlPackages;
+  # Platform strategy:
+  # - Linux (x86_64-linux, aarch64-linux): use pkgs.pkgsMusl (which keeps
+  #   OCaml Dynlink working for ppx_deriving) plus pkgs.pkgsStatic.gmp
+  #   (libgmp.a) and link with `-ccopt -static` to emit 100% static musl
+  #   ELF binaries (zero NEEDED entries in `readelf -d`).
+  # - macOS (aarch64-darwin, x86_64-darwin): use default pkgs plus
+  #   pkgs.pkgsStatic.gmp (libgmp.a) so `otool -L` shows only Apple's
+  #   /usr/lib/libSystem.B.dylib.
+  targetPkgs = if isLinux then pkgs.pkgsMusl else pkgs;
+  inherit (targetPkgs) ocamlPackages;
 
-  # On macOS, ocamlopt would otherwise link zarith against libgmp.dylib
-  # and record a /nix/store dylib reference. Using pkgs.pkgsStatic.gmp
-  # provides a pre-built static-only libgmp.a (cached on cache.nixos.org)
-  # with no .dylib, forcing a static link with zero GMP rebuild time.
-  # (On Linux the pkgsStatic gmp is already fully static.)
-  zarithForLink =
-    if isDarwin then ocamlPackages.zarith.override { gmp = pkgs.pkgsStatic.gmp; }
-    else ocamlPackages.zarith;
-  # On Linux pkgsStatic, digestif's checkInputs pull alcotest -> fmt ->
-  # astring -> opaline, and opaline fails to build under musl cross
-  # ("sh: as: not found"). Skip digestif's check phase in the static set.
-  digestifForLink =
-    if isLinux then
-      ocamlPackages.digestif.overrideAttrs (_: {
-        doCheck = false;
-        checkInputs = [ ];
-        nativeCheckInputs = [ ];
-      })
-    else
-      ocamlPackages.digestif;
+  # Link zarith against pre-built static libgmp.a (cached on cache.nixos.org)
+  # on both Linux (musl) and macOS (darwin).
+  zarithForLink = ocamlPackages.zarith.override { gmp = pkgs.pkgsStatic.gmp; };
 in
 ocamlPackages.buildDunePackage {
   pname = "cabol-static";
@@ -71,7 +48,7 @@ ocamlPackages.buildDunePackage {
   # menhir is a build-time parser generator; use the native pre-built binary.
   nativeBuildInputs = [ pkgs.ocamlPackages.menhir ];
   buildInputs = [
-    digestifForLink
+    ocamlPackages.digestif
     zarithForLink
     ocamlPackages.yojson
     ocamlPackages.ppx_deriving
@@ -81,8 +58,11 @@ ocamlPackages.buildDunePackage {
     ocamlPackages.ppx_yojson_conv_lib
   ];
   # Same five locked executables, same release profile as nix/cabol.nix.
+  # On Linux/musl, OCAMLPARAM passes `-ccopt -static` to ocamlopt link
+  # invocations so every emitted ELF binary is 100% statically linked.
   buildPhase = ''
     runHook preBuild
+    ${lib.optionalString isLinux ''export OCAMLPARAM="_,ccopt=-static"''}
     dune build -j "''${NIX_BUILD_CORES:-1}" --profile release \
       src/cabol.exe \
       src/pascard/pascard_main.exe \
