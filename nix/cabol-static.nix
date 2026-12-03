@@ -24,7 +24,16 @@ let
 
   # Linux goes through the static package set; macOS has no static libc,
   # so it builds with the default toolchain plus a shared-library-free gmp.
-  staticPkgs = if isLinux then pkgs.pkgsStatic else pkgs;
+  # Override build-time `opaline` on Linux to the native pre-built binary
+  # (under pkgsStatic musl cross, opaline's ocamlbuild invokes bare `as`
+  # and fails).
+  staticPkgs =
+    if isLinux then
+      pkgs.pkgsStatic.extend (_final: _prev: {
+        opaline = pkgs.opaline;
+      })
+    else
+      pkgs;
   inherit (staticPkgs) stdenv ocamlPackages;
 
   # On macOS, ocamlopt would otherwise link zarith against libgmp.dylib
