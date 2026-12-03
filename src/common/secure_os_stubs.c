@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdint.h>
@@ -269,12 +270,35 @@ spawn_session_impl(const char *program, const char *cwd, char **argv,
       goto cleanup;
     }
   }
-#if defined(__linux__)
+#if defined(__linux__) && defined(__GLIBC__)
   *operation = "posix_spawn_file_actions_addclosefrom_np";
   result = posix_spawn_file_actions_addclosefrom_np(&actions,
       STDERR_FILENO + 1);
   if (result != 0) {
     goto cleanup;
+  }
+#elif defined(__linux__)
+  {
+    DIR *fd_dir = opendir("/proc/self/fd");
+    if (fd_dir != NULL) {
+      int dir_fd = dirfd(fd_dir);
+      struct dirent *entry;
+      while ((entry = readdir(fd_dir)) != NULL) {
+        char *end = NULL;
+        long fd_num = strtol(entry->d_name, &end, 10);
+        if (end != entry->d_name && *end == '\0'
+            && fd_num > STDERR_FILENO && fd_num != dir_fd
+            && fd_num <= INT_MAX) {
+          *operation = "posix_spawn_file_actions_addclose";
+          result = add_close_action(&actions, (int)fd_num);
+          if (result != 0) {
+            closedir(fd_dir);
+            goto cleanup;
+          }
+        }
+      }
+      closedir(fd_dir);
+    }
   }
 #endif
 
