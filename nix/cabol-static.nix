@@ -29,8 +29,11 @@ let
   # and fails).
   staticPkgs =
     if isLinux then
-      pkgs.pkgsStatic.extend (_final: _prev: {
+      pkgs.pkgsStatic.extend (_final: prev: {
         opaline = pkgs.opaline;
+        ocamlPackages = prev.ocamlPackages.overrideScope (_ofinal: oprev: {
+          alcotest = oprev.alcotest.overrideAttrs (_: { doCheck = false; });
+        });
       })
     else
       pkgs;
