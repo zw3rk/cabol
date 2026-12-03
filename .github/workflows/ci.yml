@@ -32,10 +32,11 @@ jobs:
         run: bash scripts/smoke_static_release.sh static-bin/bin
 
   # Full OCaml/UPLC/Midnight/Blaster/corpus suite. Needs the private pluc
-  # input over SSH, so it runs only when PLUC_DEPLOY_KEY is configured
-  # and stays skipped (not failed) on forks without the secret.
+  # input over SSH, so it runs only when repo variable ENABLE_PLUC_SUITE=true
+  # (alongside secrets.PLUC_DEPLOY_KEY) is configured, and stays skipped on
+  # public forks without the secret.
   full-test-suite:
-    if: secrets.PLUC_DEPLOY_KEY != ''
+    if: vars.ENABLE_PLUC_SUITE == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
