@@ -265,7 +265,7 @@ Contributions are welcome! Please read our contributing guidelines and submit pu
 
 ## License
 
-[Insert License Here]
+Licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`).
 
 ## Acknowledgments
 

@@ -114,7 +114,7 @@ ocamlPackages.buildDunePackage {
     '';
   meta = {
     description = "CABOL compilers (cabol, pascard, karda, cardalog, adabasic) as standalone static/portable release binaries";
-    license = lib.licenses.mit;
+    license = lib.licenses.asl20;
     mainProgram = "cabol";
     platforms = lib.platforms.unix;
   };
