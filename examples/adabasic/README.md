@@ -163,24 +163,20 @@ fails the build if any sample does not compile. It is wired into
 Only top-level `examples/adabasic/*.abas` files are product samples. The
 gate excludes `legacy/` and other nested directories.
 
-## Ada lineage: what is (not yet) here
+## BASIC lineage (ADA + BASIC)
 
-AdaBasic is Ada-inspired — nominal typed `DIM`/`TYPE` declarations, named
-enums, per-validator typed parameters, no implicit coercion — but it is a
-bounded teaching dialect, not Ada. The missing Ada pillars, named next to
-the Ada feature they would mirror, so nobody reads their absence as an
-oversight:
+AdaBasic takes its name from **Cardano's ADA + structured BASIC** (e.g.
+QuickBASIC / Visual Basic style `DIM ... AS ...`, `TYPE ... AS ...`,
+`FOR EACH ... NEXT`, `IF ... THEN ... END IF`, single-quote `'` comments) —
+not the Ada programming language.
 
-| Ada pillar | AdaBasic today |
-|------------|----------------|
-| **Range constraints / subtypes** (`range 1 .. 8`, derived types, subtypes with predicates) | Absent. Bounds exist only on list `TYPE`s (`… AS LIST OF … MAX 8`) and bounded loop headers (`FOR EACH … UP TO 8`). |
-| **`mod` / `rem` integer operators** | Absent. Integer division exists (floor, matching Plutus `divideInteger`); no `mod`/`rem` surface spellings. |
-| **Packages** (hierarchical namespaces, child units) | Absent. One flat `CONTRACT … END CONTRACT` unit per source; no module/package surface. |
-| **Generics** (generic packages/procedures, formal parameters) | Absent. Validators are monomorphic; parameterization happens through typed `PARAMETER`s, not generic formal parts. |
-
-These are roadmap items for the language-family programme
-(`lode/language-family/`), not omissions in the canonical surface's
-coverage of what it does claim.
+It is a bounded, statically typed structured-BASIC dialect for Plutus V3
+validators: nominal `DIM`/`TYPE` declarations, named enums, per-validator
+typed `PARAMETER`s, bounded list `TYPE`s (`... AS LIST OF ... MAX 8`),
+bounded `FOR EACH ... UP TO 8` loops, and no implicit coercion. Unbounded
+BASIC features (`GOTO`, `GOSUB`, line-number spaghetti, dynamic strings/arrays,
+implicit `Variant` coercion) are intentionally omitted so every validator
+compiles to bounded, predictable UPLC.
 
 ## Surface cheat-sheet (canonical `CONTRACT … END CONTRACT`)
 

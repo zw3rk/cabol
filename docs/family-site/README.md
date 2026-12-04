@@ -58,7 +58,7 @@ as public-example qualification.
 ## Languages Covered
 
 - **PasCard** — refinement of Plutus scripting, ~249 tests
-- **AdaBasic** — Ada-inspired, FOR EACH residual, ~158 tests
+- **AdaBasic** — structured BASIC-inspired (ADA + BASIC), FOR EACH residual, ~158 tests
 - **Karda** — Constr-row / biloc focus
 - **CardaLog** — FACT / RULE / EXPLAIN + thin CLI
 - **CABOL host** — teaching compiler with LSP + Blaster
