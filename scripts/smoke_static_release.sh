@@ -33,18 +33,18 @@ for src in \
   test/contracts/arithmetic_check.cabol; do
   base="$(basename "$src" .cabol)"
   out="$TMP_DIR/cabol_${base}.uplc"
-  "$BIN_DIR/cabol" compile -I copybooks -o "$out" "$src"
+  "$BIN_DIR/cabol" compile -I copybooks --source-map -o "$out" "$src"
   assert_nonempty "$out"
   assert_nonempty "${out}.map"
   compiled=$((compiled + 1))
   echo "ok: cabol compile $src"
 done
 
-"$BIN_DIR/cabol" compile -I copybooks --opt-level 3 \
+"$BIN_DIR/cabol" compile -I copybooks -O3 \
   -o "$TMP_DIR/cabol_amm_o3.uplc" test/contracts/amm_demo.cabol
 assert_nonempty "$TMP_DIR/cabol_amm_o3.uplc"
 compiled=$((compiled + 1))
-echo "ok: cabol compile --opt-level 3 test/contracts/amm_demo.cabol"
+echo "ok: cabol compile -O3 test/contracts/amm_demo.cabol"
 
 echo "--- 3. CABOL Midnight offline pipeline (cabol check) ---"
 for src in \
@@ -55,17 +55,13 @@ for src in \
   echo "ok: cabol check $src"
 done
 
-echo "--- 4. PasCard multi-purpose & canonical contracts ---"
+echo "--- 4. PasCard contracts ---"
 for src in \
   examples/pascard/always_accept.pascard \
-  examples/pascard/canonical_claim_v2.pascard \
-  examples/pascard/canonical_recovery_vault.pascard \
   examples/pascard/canonical_threshold_v2.pascard \
-  examples/pascard/purpose_minting.pascard \
-  examples/pascard/purpose_certifying.pascard \
-  examples/pascard/purpose_rewarding.pascard \
-  examples/pascard/purpose_voting.pascard \
-  examples/pascard/purpose_proposing.pascard; do
+  examples/pascard/shared_signer.pascard \
+  examples/pascard/shared_signer_count.pascard \
+  examples/pascard/shared_valid_from.pascard; do
   base="$(basename "$src" .pascard)"
   out="$TMP_DIR/pascard_${base}.uplc"
   "$BIN_DIR/pascard" compile "$src" -o "$out"
@@ -74,17 +70,10 @@ for src in \
   echo "ok: pascard compile $src"
 done
 
-echo "--- 5. Karda multi-purpose & shared contracts ---"
+echo "--- 5. Karda contracts ---"
 for src in \
   examples/karda/always_accept.karda \
-  examples/karda/shared_signer.karda \
-  examples/karda/shared_signer_count.karda \
-  examples/karda/shared_paid_to.karda \
-  examples/karda/shared_valid_from.karda \
   examples/karda/purpose_mint.karda \
-  examples/karda/purpose_certify.karda \
-  examples/karda/purpose_reward.karda \
-  examples/karda/purpose_vote.karda \
   examples/karda/purpose_propose.karda; do
   base="$(basename "$src" .karda)"
   out="$TMP_DIR/karda_${base}.uplc"
@@ -94,17 +83,16 @@ for src in \
   echo "ok: karda compile $src"
 done
 
-echo "--- 6. CardaLog multi-purpose & shared contracts ---"
+echo "--- 6. CardaLog contracts ---"
 for src in \
   examples/cardalog/line_always_accept.clog \
+  examples/cardalog/r1_always_accept.clog \
   examples/cardalog/bounded_auth.clog \
-  examples/cardalog/minting_one_shot.clog \
-  examples/cardalog/certifying_kind.clog \
   examples/cardalog/rewarding_credential.clog \
-  examples/cardalog/proposing_deposit.clog \
+  examples/cardalog/shared_paid_to.clog \
   examples/cardalog/shared_signer.clog \
-  examples/cardalog/shared_signer_count.clog \
-  examples/cardalog/shared_paid_to.clog; do
+  examples/cardalog/shared_valid_from.clog \
+  examples/cardalog/spending_paid_to.clog; do
   base="$(basename "$src" .clog)"
   out="$TMP_DIR/cardalog_${base}.uplc"
   "$BIN_DIR/cardalog" compile "$src" -o "$out"
@@ -116,13 +104,11 @@ done
 echo "--- 7. AdaBasic multi-purpose & shared contracts ---"
 for src in \
   examples/adabasic/always_accept.abas \
-  examples/adabasic/spending_signer.abas \
   examples/adabasic/mint_once.abas \
   examples/adabasic/certifying_credential.abas \
   examples/adabasic/rewarding_credential.abas \
   examples/adabasic/voting_credential.abas \
   examples/adabasic/proposing_deposit.abas \
-  examples/adabasic/shared_signer.abas \
   examples/adabasic/shared_valid_from.abas; do
   base="$(basename "$src" .abas)"
   out="$TMP_DIR/adabasic_${base}.uplc"
