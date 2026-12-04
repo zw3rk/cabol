@@ -9,11 +9,16 @@ jobs:
   # Hermetic static-release build: works on public runners and forks
   # without PLUC_DEPLOY_KEY (uses the no-pluc stub override).
   static-build:
-    runs-on: ${{ matrix.os }}
+    name: static-build (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        include:
+          - target: x86_64-linux
+            runner: ubuntu-latest
+          - target: aarch64-darwin
+            runner: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -22,14 +27,64 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      - name: Build standalone static binaries
-        run: nix build --override-input pluc path:./nix/no-pluc .#cabol-static -o static-bin -L
+      - name: Build release tarball (includes cabol-static)
+        run: nix build --override-input pluc path:./nix/no-pluc .#release-tarball -o release-tb -L
+
+      - name: Package CI artifact and checksum
+        run: |
+          mkdir -p dist
+          cp release-tb/cabol-static-*.tar.gz "dist/cabol-ci-${{ matrix.target }}.tar.gz"
+          (cd dist && shasum -a 256 "cabol-ci-${{ matrix.target }}.tar.gz" > "cabol-ci-${{ matrix.target }}.tar.gz.sha256")
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabol-ci-${{ matrix.target }}
+          path: dist/
+
+  # Clean-room verification: runs on a bare runner with NO Nix installed,
+  # downloads the built tarball artifact, verifies its checksum, extracts it,
+  # and compiles real sample contracts across all 5 languages + Midnight.
+  verify-artifacts:
+    name: clean-room verify (${{ matrix.target }})
+    needs: static-build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-linux
+            runner: ubuntu-latest
+          - target: aarch64-darwin
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assert clean-room runner (no /nix/store)
+        run: |
+          if [ -d /nix/store ]; then
+            echo "error: /nix/store unexpectedly exists on clean-room runner" >&2
+            exit 1
+          fi
+          echo "ok: clean-room runner confirmed (no /nix/store)"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cabol-ci-${{ matrix.target }}
+          path: dist
+
+      - name: Verify SHA-256 checksum and extract tarball
+        run: |
+          (cd dist && shasum -a 256 -c "cabol-ci-${{ matrix.target }}.tar.gz.sha256")
+          mkdir -p stage
+          tar -xzf "dist/cabol-ci-${{ matrix.target }}.tar.gz" -C stage
+          ls -la stage stage/bin
 
       - name: Verify zero /nix/store runtime deps
-        run: bash scripts/check_static_release.sh static-bin/bin
+        run: bash scripts/check_static_release.sh stage/bin
 
-      - name: Smoke-test all five binaries
-        run: bash scripts/smoke_static_release.sh static-bin/bin
+      - name: Compile sample contracts across all five languages + Midnight
+        run: bash scripts/smoke_static_release.sh stage/bin
 
   # Full OCaml/UPLC/Midnight/Blaster/corpus suite. Needs the private pluc
   # input over SSH, so it runs only when repo variable ENABLE_PLUC_SUITE=true
